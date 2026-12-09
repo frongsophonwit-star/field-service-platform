@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คลังอะไหล่ - Galaxy STAFF Service</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --blue-900: #0B3D91; --blue-700: #1565C0; --blue-500: #1E88E5;
+      --bg-page: #F2F6FC; --surface: #FFFFFF; --text-main: #0F172A; --text-sub: #64748B; --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Prompt', sans-serif; background: var(--bg-page); color: var(--text-main); padding-bottom: 78px; }
+    .hero-header {
+      background: linear-gradient(135deg, var(--blue-900) 0%, var(--blue-700) 55%, var(--blue-500) 100%);
+      color: #fff; padding: 16px 18px 26px; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .back-btn {
+      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.3);
+      color: #fff; border-radius: 12px; padding: 7px 12px; font-family: inherit; font-weight: 600; cursor: pointer;
+    }
+    .main-wrap { max-width: 820px; margin: -14px auto 0; padding: 0 14px; }
+    .card {
+      background: var(--surface); border-radius: 18px; border: 1px solid var(--border);
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05); padding: 16px; margin-bottom: 14px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 600px) { .grid-2 { grid-template-columns: repeat(2, 1fr); } }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #CBD5E1;
+      font-family: inherit; font-size: 13px;
+    }
+    .btn-submit {
+      margin-top: 12px; width: 100%; padding: 11px; border: none; border-radius: 12px;
+      background: linear-gradient(90deg, var(--blue-700), var(--blue-500));
+      color: #fff; font-family: inherit; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: #F8FAFC; color: var(--blue-900); font-weight: 700; }
+    .low-tag { background: #FEE2E2; color: #B91C1C; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .ok-tag { background: #DCFCE7; color: #15803D; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; background: #fff;
+      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 0; z-index: 50;
+    }
+    .nav-item {
+      background: none; border: none; font-family: inherit; color: var(--text-sub);
+      display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; cursor: pointer;
+    }
+    .nav-item.active { color: var(--blue-700); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="hero-header">
+    <div>
+      <div style="font-size:18px; font-weight:800;">📦 คลังอะไหล่ (Stock Center)</div>
+      <div style="font-size:11px; opacity:0.9;">ทำรายการรับเข้า–เบิกออกอะไหล่ และตรวจสอบสต็อก</div>
+    </div>
+    <button class="back-btn" type="button" onclick="goPage('home')">← หน้าหลัก</button>
+  </header>
+
+  <main class="main-wrap">
+    <div class="card">
+      <div style="font-weight:700; font-size:15px; margin-bottom:10px;">ทำรายการรับเข้า / เบิกออกอะไหล่</div>
+      <div class="grid-2">
+        <select id="txType">
+          <option value="OUT">เบิกออก (OUT)</option>
+          <option value="IN">รับเข้า (IN)</option>
+        </select>
+        <select id="skuSelect">
+          <option value="">-- เลือกรหัสอะไหล่ --</option>
+        </select>
+        <input type="number" id="txQty" min="1" value="1" placeholder="จำนวน" />
+        <input type="text" id="txUser" placeholder="ชื่อผู้รับเข้า/ผู้เบิก" />
+        <input type="text" id="txRef" placeholder="เลขที่อ้างอิง (PO / ใบเบิก)" />
+        <input type="password" id="txPwd" placeholder="รหัสผ่านคลัง (1234)" />
+      </div>
+      <button class="btn-submit" type="button" onclick="submitTx()">บันทึกรายการสต็อก</button>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700; font-size:15px; margin-bottom:10px;">รายการอะไหล่คงคลัง</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>ชื่ออะไหล่</th>
+              <th>หมวดหมู่</th>
+              <th>สาขา</th>
+              <th>คงเหลือ</th>
+              <th>จุดเตือน</th>
+              <th>สถานะ</th>
+            </tr>
+          </thead>
+          <tbody id="stockBody">
+            <tr><td colspan="7">กำลังโหลดข้อมูล...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-item" type="button" onclick="goPage('home')"><span>🏠</span><span>หน้าหลัก</span></button>
+    <button class="nav-item" type="button" onclick="goPage('staff')"><span>📋</span><span>งานช่าง</span></button>
+    <button class="nav-item" type="button" onclick="goPage('portal')"><span>🔍</span><span>ติดตาม</span></button>
+    <button class="nav-item active" type="button" onclick="goPage('strack')"><span>📦</span><span>คลัง</span></button>
+    <button class="nav-item" type="button" onclick="goPage('summary')"><span>📊</span><span>สรุป</span></button>
+  </nav>
+
+  <script>
+    const BASE_EXEC_URL = window.location.href.split('?')[0];
+    let productsList = [];
+
+    function goPage(p) {
+      const targetUrl = (!p || p === 'home')
+        ? BASE_EXEC_URL
+        : BASE_EXEC_URL + '?page=' + encodeURIComponent(p);
+
+      try {
+        window.location.assign(targetUrl);
+      } catch (err) {
+        try {
+          window.location.href = targetUrl;
+        } catch (err2) {
+          window.open(targetUrl, '_top');
+        }
+      }
+    }
+
+    function renderProducts(list) {
+      productsList = Array.isArray(list) ? list : [];
+      const sel = document.getElementById('skuSelect');
+      sel.innerHTML = '<option value="">-- เลือกรหัสอะไหล่ --</option>' +
+        productsList.map(p => `<option value="${p.sku}">${p.sku} - ${p.name} (เหลือ ${p.qty})</option>`).join('');
+
+      const tbody = document.getElementById('stockBody');
+      if (!productsList.length) {
+        tbody.innerHTML = '<tr><td colspan="7">ยังไม่มีข้อมูลอะไหล่ในชีต Stock_Products</td></tr>';
+        return;
+      }
+      tbody.innerHTML = productsList.map(p => {
+        const isLow = p.qty <= p.min;
+        return `
+          <tr>
+            <td><strong>${p.sku}</strong></td>
+            <td>${p.name}</td>
+            <td>${p.category || '-'}</td>
+            <td>${p.branch || 'สาขาหลัก'}</td>
+            <td><strong>${p.qty}</strong></td>
+            <td>${p.min}</td>
+            <td>${isLow ? '<span class="low-tag">ใกล้หมด</span>' : '<span class="ok-tag">ปกติ</span>'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function submitTx() {
+      const sku = document.getElementById('skuSelect').value;
+      const qty = parseInt(document.getElementById('txQty').value, 10);
+      const pwd = document.getElementById('txPwd').value;
+      if (!sku || !qty || qty < 1) {
+        alert('กรุณาเลือกอะไหล่และระบุจำนวนให้ถูกต้อง');
+        return;
+      }
+      if (!pwd) {
+        alert('กรุณากรอกรหัสผ่าน');
+        return;
+      }
+      if (!window.google || !google.script || !google.script.run) {
+        alert('ไม่พบการเชื่อมต่อ Google Apps Script');
+        return;
+      }
+
+      const found = productsList.find(x => x.sku === sku);
+      const data = {
+        type: document.getElementById('txType').value,
+        sku: sku,
+        qty: qty,
+        branch: found ? (found.branch || 'สาขาหลัก') : 'สาขาหลัก',
+        user: document.getElementById('txUser').value.trim() || 'ช่างคลัง',
+        ref: document.getElementById('txRef').value.trim() || '',
+        password: pwd
+      };
+
+      google.script.run
+        .withSuccessHandler(res => {
+          alert('✅ ทำรายการสำเร็จ คงเหลือใหม่: ' + res.newQty + ' ชิ้น');
+          document.getElementById('txPwd').value = '';
+          loadProducts();
+        })
+        .withFailureHandler(err => {
+          alert('❌ ทำรายการไม่สำเร็จ: ' + (err && err.message ? err.message : err));
+        })
+        .processStockTransaction(data);
+    }
+
+    function loadProducts() {
+      const tbody = document.getElementById('stockBody');
+      tbody.innerHTML = '<tr><td colspan="7">กำลังโหลดข้อมูล...</td></tr>';
+      if (!window.google || !google.script || !google.script.run) {
+        tbody.innerHTML = '<tr><td colspan="7" style="color:#B91C1C;">❌ ไม่พบการเชื่อมต่อ Google Apps Script</td></tr>';
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(renderProducts)
+        .withFailureHandler(err => {
+          tbody.innerHTML = `<tr><td colspan="7" style="color:#B91C1C;">❌ โหลดข้อมูลไม่สำเร็จ: ${err && err.message ? err.message : err}</td></tr>`;
+        })
+        .getStockProducts();
+    }
+
+    window.addEventListener('DOMContentLoaded', loadProducts);
+  </script>
+</body>
+</html>

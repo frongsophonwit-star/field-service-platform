@@ -1,0 +1,6 @@
+{
+  "name": "Engineering AI Assistant",
+  "description": "แพลตฟอร์มผู้ช่วยวิศวกรและช่างเทคนิคครบวงจร: วิเคราะห์ปัญหาด้วย Gemini AI, ฐานข้อมูลคู่มือ RAG, วิเคราะห์ภาพอุปกรณ์, คำนวณวิศวกรรม, ไดอะแกรม Mermaid, ค้นหาอะไหล่ Marketplace และรายงานซ่อมบำรุง",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

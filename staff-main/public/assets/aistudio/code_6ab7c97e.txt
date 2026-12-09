@@ -1,0 +1,1131 @@
+ /**
+ * Galaxy STAFF Service
+ * Google Apps Script - Full Backend Code
+ */
+
+function getLineAccessToken() {
+  const token = PropertiesService
+    .getScriptProperties()
+    .getProperty('LINE_ACCESS_TOKEN');
+
+  if (!token) {
+    throw new Error('ยังไม่ได้ตั้งค่า LINE_ACCESS_TOKEN');
+  }
+
+  return token;
+}
+
+const USER_ID = 'C76a0bd9cbab8c471aad715f2be5a18a1';
+
+const STATUS_SHEET_MAP = {
+  "รอดำเนินการ": "รอดำเนินการ",
+  "กำลังดำเนินการ": "กำลังดำเนินการ",
+  "ดำเนินการเสร็จสิ้น": "ดำเนินการเสร็จสิ้น"
+};
+
+// ==========================================
+// 0. Web App Entry Point & Dashboard Summary
+// ==========================================
+
+function getWebAppUrl() {
+  return ScriptApp.getService().getUrl();
+}
+
+function doGet(e) {
+  const page = (e && e.parameter && e.parameter.page)
+    ? String(e.parameter.page).toLowerCase().trim()
+    : 'home';
+
+  let templateName = 'index';
+  let pageTitle = 'Galaxy STAFF Service';
+
+  if (page === 'form') {
+    templateName = 'form';
+    pageTitle = 'แจ้งซ่อม - Galaxy STAFF Service';
+  } else if (page === 'staff') {
+    templateName = 'staff';
+    pageTitle = 'จัดการงานช่าง - Galaxy STAFF Service';
+  } else if (page === 'portal') {
+    templateName = 'portal';
+    pageTitle = 'ติดตามสถานะ - Galaxy STAFF Service';
+  } else if (page === 'strack') {
+    templateName = 'strack';
+    pageTitle = 'คลังอะไหล่ - Galaxy STAFF Service';
+  } else if (page === 'summary') {
+    templateName = 'summary';
+    pageTitle = 'สรุปงานและรายงาน - Galaxy STAFF Service';
+  }
+
+  return HtmlService.createTemplateFromFile(templateName)
+    .evaluate()
+    .setTitle(pageTitle)
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+}
+
+function getSheetOverviewData() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  let outSheet = ss.getSheetByName("Outstanding Task");
+  if (!outSheet) {
+    rebuildCleanSummarySheet();
+    outSheet = ss.getSheetByName("Outstanding Task");
+  }
+  const outRows = outSheet && outSheet.getLastRow() > 0
+    ? outSheet.getDataRange().getDisplayValues()
+    : [];
+
+  const pivotSheet = ss.getSheetByName("Pivot_Report");
+  const pivotRows = pivotSheet && pivotSheet.getLastRow() > 0
+    ? pivotSheet.getDataRange().getDisplayValues()
+    : [];
+
+  const liveSummary = getWorkSummaryBySiteAndTech();
+
+  return {
+    outstandingRows: outRows,
+    pivotRows: pivotRows,
+    liveSummary: liveSummary
+  };
+}
+
+function getDashboardSummary() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheets = ss.getSheets();
+  let done = 0;
+  let doing = 0;
+  let wait = 0;
+  let latestNotice = null;
+
+  sheets.forEach(sheet => {
+    const name = sheet.getName();
+    if (name.toLowerCase().includes('stock') || name.toLowerCase().includes('log') || name.toLowerCase().includes('user')) return;
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return;
+
+    const data = sheet.getDataRange().getValues();
+    const headers = data[0].map(h => String(h).trim());
+    const statusCol = headers.findIndex(h => h.includes('สถานะ'));
+    const issueCol = headers.findIndex(h => h.includes('กลุ่ม') || h.includes('ปัญหา') || h.includes('หัวข้อ'));
+    const descCol = headers.findIndex(h => h.includes('อาการ') || h.includes('รายละเอียด'));
+    const dateCol = headers.findIndex(h => h.includes('ประทับเวลา') || h.includes('วันที่'));
+
+    if (statusCol === -1) return;
+
+    for (let i = 1; i < data.length; i++) {
+      const st = String(data[i][statusCol] || '').trim();
+      if (st === 'ดำเนินการเสร็จสิ้น' || st === 'เสร็จสิ้น' || st === 'ซ่อมเสร็จสิ้น') {
+        done++;
+      } else if (st === 'กำลังดำเนินการ') {
+        doing++;
+      } else if (st === 'รอดำเนินการ' || st === 'รอแก้ไข' || st !== '') {
+        wait++;
+        latestNotice = {
+          title: issueCol !== -1 ? String(data[i][issueCol] || 'งานแจ้งซ่อมใหม่') : 'งานแจ้งซ่อมใหม่',
+          desc: descCol !== -1 ? String(data[i][descCol] || 'โปรดตรวจสอบและดำเนินการ') : 'โปรดตรวจสอบและดำเนินการ',
+          date: dateCol !== -1 && data[i][dateCol]
+            ? Utilities.formatDate(new Date(data[i][dateCol]), "GMT+7", "dd/MM/yyyy")
+            : 'วันนี้'
+        };
+      }
+    }
+  });
+
+  return {
+    done: done,
+    doing: doing,
+    wait: wait,
+    latestNotice: latestNotice
+  };
+}
+
+// ==========================================
+// 1. ระบบแจ้งซ่อม & STAFF DASHBOARD
+// ==========================================
+
+function normalizeStatusLabel(rawStatus) {
+  const val = String(rawStatus || "").trim();
+  if (val === "ซ่อมเสร็จสิ้น" || val === "ดำเนินการเสร็จสิ้น") return "ดำเนินการเสร็จสิ้น";
+  if (val === "กำลังดำเนินการ") return "กำลังดำเนินการ";
+  return "รอดำเนินการ";
+}
+
+function cleanSiteLabel(rawDept) {
+  const s = String(rawDept || "").trim();
+  if (!s) return "ไม่ระบุสถานที่";
+  return s.replace(/^(พิมพ์ที่อยู่:|แนบลิงก์ Google Maps:|อื่นๆ:)\s*/i, "").trim() || s;
+}
+
+function normalizeTechGroupLabel(rawTech) {
+  const cleaned = String(rawTech || "")
+    .split(",")
+    .map(name => name.trim())
+    .filter(Boolean)
+    .join(", ");
+  return cleaned || "ไม่ระบุผู้รับผิดชอบ";
+}
+
+function formatCompletionTimestamp(dateObj) {
+  const tz = Session.getScriptTimeZone() || "Asia/Bangkok";
+  return Utilities.formatDate(dateObj || new Date(), tz, "dd/MM/yyyy, HH:mm:ss");
+}
+
+function fixColumnsIAndJFormat(sheet) {
+  if (!sheet) return;
+  const maxRows = Math.max(sheet.getMaxRows(), 2);
+
+  sheet.getRange("I1").setValue("อาการ/ปัญหา");
+  sheet.getRange("J1").setValue("วันที่แก้ไขสำเร็จ");
+
+  const colIRange = sheet.getRange(2, 9, maxRows - 1, 1);
+  const colJRange = sheet.getRange(2, 10, maxRows - 1, 1);
+
+  try {
+    colIRange.clearDataValidations();
+    colJRange.clearDataValidations();
+  } catch (err) {}
+
+  try {
+    colIRange.setNumberFormat("@");
+  } catch (err) {}
+
+  try {
+    colJRange.setNumberFormat("dd/MM/yyyy, HH:mm:ss");
+  } catch (err) {}
+
+  sheet.setColumnWidth(9, 240);
+  sheet.setColumnWidth(10, 185);
+}
+
+function ensureStatusSheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const mainSheet = ss.getSheetByName("การตอบแบบฟอร์ม 1");
+  let headerRow = ["ประทับเวลา", "รายละเอียดปัญหา", "เอกสารประกอบปัญหา", "ชื่อผู้แจ้ง", "แผนก", "กลุ่มของปัญหา", "สถานะ", "ผู้รับผิดชอบ", "อาการ/ปัญหา", "วันที่แก้ไขสำเร็จ"];
+
+  if (mainSheet && mainSheet.getLastRow() >= 1) {
+    try {
+      const colCount = Math.min(Math.max(mainSheet.getLastColumn(), 10), mainSheet.getMaxColumns());
+      const readHeaders = mainSheet.getRange(1, 1, 1, colCount).getValues()[0];
+      if (readHeaders && readHeaders.length > 0) {
+        headerRow = readHeaders.slice(0, 10);
+        while (headerRow.length < 10) {
+          headerRow.push("");
+        }
+      }
+    } catch (err) {}
+  }
+
+  headerRow[8] = "อาการ/ปัญหา";
+  headerRow[9] = "วันที่แก้ไขสำเร็จ";
+
+  Object.values(STATUS_SHEET_MAP).forEach(sheetName => {
+    let sh = ss.getSheetByName(sheetName);
+    if (!sh) {
+      sh = ss.insertSheet(sheetName);
+      sh.getRange(1, 1, 1, headerRow.length).setValues([headerRow]);
+      fixColumnsIAndJFormat(sh);
+    }
+  });
+}
+
+function getRepairData(statusFilter) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ensureStatusSheets();
+
+  const normalizedFilter = statusFilter ? normalizeStatusLabel(statusFilter) : null;
+  const targetSheetName = normalizedFilter && STATUS_SHEET_MAP[normalizedFilter]
+    ? STATUS_SHEET_MAP[normalizedFilter]
+    : "การตอบแบบฟอร์ม 1";
+
+  const sheet = ss.getSheetByName(targetSheetName);
+  if (!sheet || sheet.getLastRow() <= 1) return [];
+
+  const rows = sheet.getDataRange().getDisplayValues();
+  let results = [];
+
+  for (let i = 1; i < rows.length; i++) {
+    const desc = String(rows[i][1] || "").trim();
+    const reporter = String(rows[i][3] || "").trim();
+    if (!desc && !reporter) continue;
+
+    const rowStatus = normalizeStatusLabel(rows[i][6] || "รอดำเนินการ");
+    if (normalizedFilter && rowStatus !== normalizedFilter) {
+      continue;
+    }
+    results.push({
+      sheetName: targetSheetName,
+      rowIndex: i + 1,
+      timestamp: rows[i][0],
+      description: rows[i][1],
+      imageUrl: rows[i][2],
+      name: rows[i][3],
+      department: cleanSiteLabel(rows[i][4]),
+      rawDepartment: rows[i][4],
+      issueGroup: rows[i][5],
+      status: rowStatus,
+      technician: rows[i][7] || "",
+      note: rows[i][8] || "",
+      completedAt: rows[i][9] || ""
+    });
+  }
+  return results.reverse();
+}
+
+function syncRepairRowToStatusSheet(mainRowValues, newStatus) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ensureStatusSheets();
+
+  const normalizedStatus = normalizeStatusLabel(newStatus);
+  const targetName = STATUS_SHEET_MAP[normalizedStatus];
+  if (!targetName) return;
+
+  const rowToWrite = mainRowValues.slice(0, 10);
+  while (rowToWrite.length < 10) {
+    rowToWrite.push("");
+  }
+  rowToWrite[6] = normalizedStatus;
+
+  Object.values(STATUS_SHEET_MAP).forEach(shName => {
+    const sh = ss.getSheetByName(shName);
+    if (!sh || sh.getLastRow() <= 1) return;
+    const data = sh.getDataRange().getValues();
+    for (let r = data.length - 1; r >= 1; r--) {
+      if (
+        String(data[r][0]) === String(rowToWrite[0]) &&
+        String(data[r][3]) === String(rowToWrite[3]) &&
+        String(data[r][1]) === String(rowToWrite[1])
+      ) {
+        sh.deleteRow(r + 1);
+      }
+    }
+  });
+
+  const destSheet = ss.getSheetByName(targetName);
+  if (destSheet) {
+    destSheet.appendRow(rowToWrite);
+  }
+}
+
+function uploadStaffImages(files) {
+  let fileUrls = [];
+  files.forEach(f => {
+    const blob = Utilities.newBlob(Utilities.base64Decode(f.fileData), f.fileType || 'image/jpeg', f.fileName);
+    const file = DriveApp.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    fileUrls.push(file.getUrl());
+  });
+  return fileUrls;
+}
+
+function updateRepairStatusWithImage(data, password) {
+  if (password !== "1234") throw new Error("รหัสผ่านไม่ถูกต้อง!");
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const mainSheet = ss.getSheetByName("การตอบแบบฟอร์ม 1");
+  if (!mainSheet) throw new Error("ไม่พบชีตแจ้งซ่อม");
+
+  const normalizedStatus = normalizeStatusLabel(data.status);
+  const sourceSheetName = data.sheetName || "การตอบแบบฟอร์ม 1";
+  const sourceSheet = ss.getSheetByName(sourceSheetName);
+  if (!sourceSheet) throw new Error("ไม่พบชีตต้นทาง");
+
+  const issueText = data.note !== undefined ? data.note : "";
+  sourceSheet.getRange(data.rowIndex, 7).setValue(normalizedStatus);
+  sourceSheet.getRange(data.rowIndex, 8).setValue(data.technician || "");
+  sourceSheet.getRange(data.rowIndex, 9).setValue(issueText);
+
+  if (normalizedStatus === "ดำเนินการเสร็จสิ้น") {
+    const existingCompletedAt = sourceSheet.getRange(data.rowIndex, 10).getValue();
+    const completedAt = existingCompletedAt || formatCompletionTimestamp(new Date());
+    sourceSheet.getRange(data.rowIndex, 10).setValue(completedAt);
+  }
+
+  if (data.newImageUrl) {
+    let currentImage = sourceSheet.getRange(data.rowIndex, 3).getValue();
+    let updatedImages = currentImage ? currentImage + "\n" + data.newImageUrl : data.newImageUrl;
+    sourceSheet.getRange(data.rowIndex, 3).setValue(updatedImages);
+  }
+
+  const updatedRow = sourceSheet.getRange(data.rowIndex, 1, 1, 10).getValues()[0];
+  updatedRow[6] = normalizedStatus;
+  updatedRow[8] = issueText;
+
+  if (sourceSheetName !== "การตอบแบบฟอร์ม 1") {
+    const mainData = mainSheet.getDataRange().getValues();
+    for (let i = 1; i < mainData.length; i++) {
+      if (
+        String(mainData[i][0]) === String(updatedRow[0]) &&
+        String(mainData[i][3]) === String(updatedRow[3]) &&
+        String(mainData[i][1]) === String(updatedRow[1])
+      ) {
+        mainSheet.getRange(i + 1, 7).setValue(normalizedStatus);
+        mainSheet.getRange(i + 1, 8).setValue(updatedRow[7]);
+        mainSheet.getRange(i + 1, 9).setValue(updatedRow[8]);
+        mainSheet.getRange(i + 1, 10).setValue(updatedRow[9]);
+        mainSheet.getRange(i + 1, 3).setValue(updatedRow[2]);
+        break;
+      }
+    }
+  }
+
+  syncRepairRowToStatusSheet(updatedRow, normalizedStatus);
+  refreshSummaryChartsSafely();
+  return { status: "success" };
+}
+
+function processFormMultipleImages(data) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("การตอบแบบฟอร์ม 1");
+  if (!sheet) throw new Error('ไม่พบชีตแจ้งซ่อม');
+
+  const timestamp = new Date();
+  let fileUrls = [];
+
+  if (data.files && data.files.length > 0) {
+    data.files.forEach(f => {
+      const blob = Utilities.newBlob(Utilities.base64Decode(f.fileData), f.fileType || 'image/jpeg', f.fileName);
+      const file = DriveApp.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      fileUrls.push(file.getUrl());
+    });
+  }
+
+  const fullNameWithCompany = data.company ? `${data.name} (ทีม: ${data.company})` : data.name;
+  const initialStatus = "รอดำเนินการ";
+  const newRow = [timestamp, data.description, fileUrls.join("\n"), fullNameWithCompany, data.department, data.issueGroup, initialStatus, "", "", ""];
+
+  sheet.appendRow(newRow);
+  syncRepairRowToStatusSheet(newRow, initialStatus);
+  sendLineRepairFlex(fullNameWithCompany, data.department, data.issueGroup, data.description, fileUrls);
+
+  return { status: "success" };
+}
+
+function searchCustomerTasks(keyword) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("การตอบแบบฟอร์ม 1");
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getDisplayValues();
+  let results = [];
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i][3].toLowerCase().includes(keyword.toLowerCase()) || rows[i][4].toLowerCase().includes(keyword.toLowerCase())) {
+      results.push({
+        rowIndex: i + 1,
+        timestamp: rows[i][0],
+        description: rows[i][1],
+        name: rows[i][3],
+        department: rows[i][4],
+        issueGroup: rows[i][5],
+        status: rows[i][6] || 'รอดำเนินการ',
+        technician: rows[i][7] || '',
+        note: rows[i][8] || '',
+        completedAt: rows[i][9] || ''
+      });
+    }
+  }
+  return results;
+}
+
+// ==========================================
+// 2. ระบบแจ้งเตือน LINE FLEX MESSAGE
+// ==========================================
+
+function sendLineRepairFlex(name, department, issueGroup, description, fileUrls) {
+  let contentsBody = [
+    { type: "text", text: `ผู้แจ้ง: ${name}`, color: "#f1f5f9", size: "sm", wrap: true },
+    { type: "text", text: `สถานที่: ${department}`, color: "#f1f5f9", size: "sm", wrap: true },
+    { type: "text", text: `ระบบที่เสีย: ${issueGroup}`, color: "#ff3d00", size: "sm", weight: "bold", wrap: true },
+    { type: "text", text: `อาการ: ${description}`, color: "#94a3b8", size: "sm", wrap: true }
+  ];
+
+  if (fileUrls && fileUrls.length > 0) {
+    contentsBody.push({ type: "separator", margin: "md", color: "#334155" });
+    contentsBody.push({ type: "text", text: `🖼️ รูปภาพหลักฐานแนบ (${fileUrls.length} รูป - แตะที่รูปเพื่อขยาย):`, color: "#00e5ff", size: "xs", margin: "md", wrap: true });
+
+    fileUrls.forEach((url) => {
+      let directUrl = url;
+      if (url.includes('id=')) {
+        let fileId = url.split('id=')[1].split('&')[0];
+        directUrl = `https://lh3.googleusercontent.com/d/${fileId}`;
+      } else if (url.includes('/file/d/')) {
+        let fileId = url.split('/file/d/')[1].split('/')[0];
+        directUrl = `https://lh3.googleusercontent.com/d/${fileId}`;
+      }
+
+      contentsBody.push({
+        type: "image",
+        url: directUrl,
+        size: "full",
+        aspectRatio: "4:3",
+        aspectMode: "cover",
+        margin: "sm",
+        action: {
+          type: "uri",
+          uri: url
+        }
+      });
+    });
+  }
+
+  const payload = {
+    to: USER_ID,
+    messages: [{
+      type: "flex",
+      altText: "🚨 แจ้งซ่อมด่วน (Galaxy STAFF Service)",
+      contents: {
+        type: "bubble",
+        size: "giga",
+        header: {
+          type: "box",
+          layout: "vertical",
+          backgroundColor: "#0b3d91",
+          contents: [
+            { type: "text", text: "🏁 GALAXY STAFF SERVICE", weight: "bold", size: "xs", color: "#90caf9" },
+            { type: "text", text: "⚡ แจ้งซ่อมด่วน", weight: "bold", size: "xl", color: "#ffffff" }
+          ]
+        },
+        body: {
+          type: "box",
+          layout: "vertical",
+          spacing: "md",
+          backgroundColor: "#0f172a",
+          contents: contentsBody
+        }
+      }
+    }]
+  };
+
+  pushLineApi(payload);
+}
+
+function pushLineApi(payload) {
+  try {
+    UrlFetchApp.fetch(
+      "https://api.line.me/v2/bot/message/push",
+      {
+        method: 'post',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + getLineAccessToken()
+        },
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      }
+    );
+  } catch (e) {
+    console.error("LINE Send Error: " + e.message);
+  }
+}
+
+function sendLineLowStockFlex(productName, sku, qty, minStock) {
+  const payload = {
+    to: USER_ID,
+    messages: [{
+      type: "flex",
+      altText: "⚠️ สินค้าใกล้หมดสต็อก",
+      contents: {
+        type: "bubble",
+        size: "giga",
+        header: {
+          type: "box",
+          layout: "vertical",
+          backgroundColor: "#7f1d1d",
+          contents: [
+            { type: "text", text: "⚠️ LOW STOCK WARNING", weight: "bold", size: "xs", color: "#fca5a5" },
+            { type: "text", text: "📦 อะไหล่ใกล้หมดคลัง", weight: "bold", size: "xl", color: "#ffffff" }
+          ]
+        },
+        body: {
+          type: "box",
+          layout: "vertical",
+          spacing: "md",
+          backgroundColor: "#0f172a",
+          contents: [
+            { type: "text", text: `อะไหล่: ${productName} (${sku})`, color: "#ffffff", weight: "bold", size: "md", wrap: true },
+            { type: "text", text: `คงเหลือ: ${qty} ชิ้น (จุดเตือน ${minStock})`, color: "#ff5722", size: "sm", wrap: true }
+          ]
+        }
+      }
+    }]
+  };
+  pushLineApi(payload);
+}
+
+// ==========================================
+// 3. ระบบ STOCK CENTER
+// ==========================================
+
+function getStockProducts() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Stock_Products");
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getDisplayValues();
+  if (rows.length <= 1) return [];
+
+  return rows.slice(1).map(r => ({
+    sku: r[0], name: r[1], category: r[2], branch: r[3] || 'สาขาหลัก',
+    cost: parseFloat(r[4]) || 0, price: parseFloat(r[5]) || 0,
+    qty: parseInt(r[6]) || 0, min: parseInt(r[7]) || 5
+  }));
+}
+
+function generateNextPO() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Stock_Transactions");
+  if (!sheet || sheet.getLastRow() <= 1) return "PO-0001";
+
+  const rows = sheet.getDataRange().getValues();
+  let maxNum = 0;
+  for (let i = 1; i < rows.length; i++) {
+    let ref = String(rows[i][8] || "");
+    if (ref.startsWith("PO-")) {
+      let num = parseInt(ref.replace("PO-", ""));
+      if (!isNaN(num) && num > maxNum) maxNum = num;
+    }
+  }
+  return "PO-" + String(maxNum + 1).padStart(4, '0');
+}
+
+function saveStockProduct(product, password) {
+  if (password !== "1234") throw new Error("รหัสผ่านไม่ถูกต้อง!");
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Stock_Products");
+  if (!sheet) throw new Error('ไม่พบชีต Stock_Products');
+  const rows = sheet.getDataRange().getValues();
+  let found = false;
+
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i][0] === product.sku) {
+      sheet.getRange(i + 1, 1, 1, 8).setValues([[product.sku, product.name, product.category, product.branch, product.cost, product.price, product.qty, product.min]]);
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    sheet.appendRow([product.sku, product.name, product.category, product.branch, product.cost, product.price, product.qty, product.min]);
+  }
+  return { status: "success" };
+}
+
+function processStockTransaction(data) {
+  if (data.password !== "1234") throw new Error("รหัสผ่านไม่ถูกต้อง!");
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let prodSheet = ss.getSheetByName("Stock_Products");
+  let transSheet = ss.getSheetByName("Stock_Transactions");
+  if (!prodSheet || !transSheet) throw new Error('ไม่พบแผ่นงาน Stock');
+
+  const rows = prodSheet.getDataRange().getValues();
+  let targetRow = -1;
+  let currentQty = 0;
+  let prodName = "";
+  let minStock = 5;
+
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i][0] === data.sku) {
+      targetRow = i + 1;
+      currentQty = parseInt(rows[i][6]) || 0;
+      prodName = rows[i][1];
+      minStock = parseInt(rows[i][7]) || 5;
+      break;
+    }
+  }
+
+  if (targetRow === -1) throw new Error("ไม่พบรหัสอะไหล่นี้ในคลัง");
+
+  let newQty = currentQty;
+  if (data.type === "IN") {
+    newQty += parseInt(data.qty);
+  } else if (data.type === "OUT") {
+    if (parseInt(data.qty) > currentQty) {
+      throw new Error(`⚠️ เบิกไม่ได้! คงเหลือในคลัง (${currentQty}) ไม่พอ (${data.qty})`);
+    }
+    newQty -= parseInt(data.qty);
+  }
+
+  prodSheet.getRange(targetRow, 7).setValue(newQty);
+  transSheet.appendRow([new Date(), data.type, data.sku, prodName, data.branch || 'สาขาหลัก', data.qty, newQty, data.user || 'ช่างคลัง', data.ref]);
+
+  if (newQty <= minStock) {
+    sendLineLowStockFlex(prodName, data.sku, newQty, minStock);
+  }
+
+  return { status: "success", newQty: newQty };
+}
+
+function getStockHistory() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Stock_Transactions");
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getDisplayValues();
+  if (rows.length <= 1) return [];
+  return rows.slice(1).reverse();
+}
+
+// ==========================================
+// 4. ซิงก์อัตโนมัติ (onEdit) & จัดระเบียบชีต
+// ==========================================
+
+function refreshSummaryChartsSafely() {
+  try {
+    if (typeof rebuildCleanSummarySheet === "function") {
+      rebuildCleanSummarySheet();
+    }
+  } catch (err) {
+    console.error("Chart refresh error: " + err.message);
+  }
+}
+
+function onEdit(e) {
+  if (!e || !e.range) return;
+  const sh = e.range.getSheet();
+  const sheetName = sh.getName();
+  const row = e.range.getRow();
+  const col = e.range.getColumn();
+
+  if (row <= 1) return;
+  const statusSheetNames = Object.values(STATUS_SHEET_MAP || {});
+  if (sheetName !== "การตอบแบบฟอร์ม 1" && !statusSheetNames.includes(sheetName)) return;
+
+  if (col === 7 || col === 8 || col === 9) {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const mainSheet = ss.getSheetByName("การตอบแบบฟอร์ม 1");
+    if (!mainSheet) return;
+
+    const maxCol = Math.min(sh.getLastColumn(), 10);
+    const rawValues = sh.getRange(row, 1, 1, Math.max(maxCol, 10)).getValues()[0];
+    const rowValues = rawValues.slice(0, 10);
+    while (rowValues.length < 10) {
+      rowValues.push("");
+    }
+
+    const normalizedStatus = normalizeStatusLabel(rowValues[6] || "รอดำเนินการ");
+    rowValues[6] = normalizedStatus;
+    sh.getRange(row, 7).setValue(normalizedStatus);
+
+    if (normalizedStatus === "ดำเนินการเสร็จสิ้น") {
+      const existingCompletedAt = String(sh.getRange(row, 10).getValue() || "").trim();
+      const completedAt = existingCompletedAt || formatCompletionTimestamp(new Date());
+      sh.getRange(row, 10).setValue(completedAt);
+      rowValues[9] = completedAt;
+    }
+
+    if (sheetName === "การตอบแบบฟอร์ม 1") {
+      mainSheet.getRange(row, 7).setValue(rowValues[6]);
+      mainSheet.getRange(row, 8).setValue(rowValues[7]);
+      mainSheet.getRange(row, 9).setValue(rowValues[8]);
+      mainSheet.getRange(row, 10).setValue(rowValues[9]);
+    } else {
+      const mainData = mainSheet.getDataRange().getValues();
+      for (let i = 1; i < mainData.length; i++) {
+        if (
+          String(mainData[i][0]) === String(rowValues[0]) &&
+          String(mainData[i][3]) === String(rowValues[3]) &&
+          String(mainData[i][1]) === String(rowValues[1])
+        ) {
+          if (!rowValues[2]) {
+            rowValues[2] = mainData[i][2];
+          }
+          mainSheet.getRange(i + 1, 7).setValue(rowValues[6]);
+          mainSheet.getRange(i + 1, 8).setValue(rowValues[7]);
+          mainSheet.getRange(i + 1, 9).setValue(rowValues[8]);
+          mainSheet.getRange(i + 1, 10).setValue(rowValues[9]);
+          break;
+        }
+      }
+    }
+
+    if (typeof syncRepairRowToStatusSheet === "function") {
+      syncRepairRowToStatusSheet(rowValues, normalizedStatus);
+    }
+    refreshSummaryChartsSafely();
+  }
+}
+
+function syncAllMainRowsToStatusSheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const mainSheet = ss.getSheetByName("การตอบแบบฟอร์ม 1");
+  if (!mainSheet || mainSheet.getLastRow() <= 1) return;
+
+  const lastRow = mainSheet.getLastRow();
+  const data = mainSheet.getRange(2, 1, lastRow - 1, 10).getValues();
+  data.forEach(row => {
+    const hasContent = String(row[1] || "").trim() || String(row[3] || "").trim();
+    if (!hasContent) return;
+    const status = normalizeStatusLabel(row[6] || "รอดำเนินการ");
+    row[6] = status;
+    if (typeof syncRepairRowToStatusSheet === "function") {
+      syncRepairRowToStatusSheet(row, status);
+    }
+  });
+}
+
+function moveCompletionDateToJAndRenameI() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName("การตอบแบบฟอร์ม 1");
+  if (!sheet) throw new Error("ไม่พบชีต การตอบแบบฟอร์ม 1");
+
+  const lastRow = Math.max(sheet.getLastRow(), 1);
+  const currentJ1 = String(sheet.getRange("J1").getValue() || "").trim();
+  const currentI1 = String(sheet.getRange("I1").getValue() || "").trim();
+
+  if (currentI1 === "วันที่แก้ไขสำเร็จ" && currentJ1 !== "วันที่แก้ไขสำเร็จ") {
+    try {
+      const colIValues = sheet.getRange(1, 9, lastRow, 1).getValues();
+      sheet.getRange(1, 10, lastRow, 1).setValues(colIValues);
+      sheet.getRange(1, 9, lastRow, 1).clearContent();
+    } catch (err) {
+      console.error("Move column I to J error: " + err.message);
+    }
+  }
+
+  fixColumnsIAndJFormat(sheet);
+
+  if (typeof ensureStatusSheets === "function") {
+    ensureStatusSheets();
+    Object.values(STATUS_SHEET_MAP || {}).forEach(shName => {
+      const subSh = ss.getSheetByName(shName);
+      if (subSh) {
+        fixColumnsIAndJFormat(subSh);
+      }
+    });
+  }
+}
+
+function cleanUpUnnecessarySheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const unnecessarySheets = ["ForWebapp", "สรุปหน้างานจริง"];
+
+  unnecessarySheets.forEach(name => {
+    const sh = ss.getSheetByName(name);
+    if (sh) {
+      ss.deleteSheet(sh);
+    }
+  });
+}
+
+function formatMainSheetForReadability() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName("การตอบแบบฟอร์ม 1");
+  if (!sheet || sheet.getLastRow() < 1) return;
+
+  const lastRow = sheet.getLastRow();
+  const lastCol = Math.max(sheet.getLastColumn(), 10);
+
+  sheet.setFrozenRows(1);
+  const headerRange = sheet.getRange(1, 1, 1, lastCol);
+  headerRange.setFontWeight("bold");
+  headerRange.setVerticalAlignment("middle");
+
+  if (lastRow > 1) {
+    const bodyRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
+    bodyRange.setVerticalAlignment("middle");
+    sheet.setRowHeights(2, lastRow - 1, 28);
+  }
+
+  const widths = {
+    1: 150,
+    2: 240,
+    3: 180,
+    4: 180,
+    5: 170,
+    6: 220,
+    7: 140,
+    8: 150,
+    9: 240,
+    10: 185
+  };
+
+  Object.keys(widths).forEach(colIdx => {
+    const col = Number(colIdx);
+    if (col <= lastCol) {
+      sheet.setColumnWidth(col, widths[col]);
+    }
+  });
+}
+
+function getWorkSummaryBySiteAndTech() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName("การตอบแบบฟอร์ม 1");
+  if (!sheet || sheet.getLastRow() <= 1) {
+    return { totalJobs: 0, bySite: {}, byTechnician: {} };
+  }
+
+  const rows = sheet.getDataRange().getDisplayValues();
+  const bySite = {};
+  const byTechnician = {};
+  let totalJobs = 0;
+
+  for (let i = 1; i < rows.length; i++) {
+    const desc = String(rows[i][1] || "").trim();
+    const name = String(rows[i][3] || "").trim();
+    if (!desc && !name) continue;
+
+    totalJobs++;
+    const status = normalizeStatusLabel(rows[i][6] || "รอดำเนินการ");
+    const site = cleanSiteLabel(rows[i][4]);
+    const techLabel = normalizeTechGroupLabel(rows[i][7]);
+
+    if (!bySite[site]) {
+      bySite[site] = { "รอดำเนินการ": 0, "กำลังดำเนินการ": 0, "ดำเนินการเสร็จสิ้น": 0, total: 0 };
+    }
+    bySite[site][status]++;
+    bySite[site].total++;
+
+    if (!byTechnician[techLabel]) {
+      byTechnician[techLabel] = { "รอดำเนินการ": 0, "กำลังดำเนินการ": 0, "ดำเนินการเสร็จสิ้น": 0, total: 0 };
+    }
+    byTechnician[techLabel][status]++;
+    byTechnician[techLabel].total++;
+  }
+
+  return {
+    totalJobs: totalJobs,
+    bySite: bySite,
+    byTechnician: byTechnician
+  };
+}
+
+function rebuildCleanSummarySheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const mainSheet = ss.getSheetByName("การตอบแบบฟอร์ม 1");
+  if (!mainSheet) throw new Error("ไม่พบชีต การตอบแบบฟอร์ม 1");
+
+  const rows = mainSheet.getDataRange().getDisplayValues();
+  const bySite = {};
+  const byTech = {};
+  let totalCount = 0;
+
+  for (let i = 1; i < rows.length; i++) {
+    const desc = String(rows[i][1] || "").trim();
+    const reporter = String(rows[i][3] || "").trim();
+    const statusRaw = String(rows[i][6] || "").trim();
+
+    if (!desc && !reporter && !statusRaw) continue;
+
+    const status = normalizeStatusLabel(statusRaw || "รอดำเนินการ");
+    const site = cleanSiteLabel(rows[i][4]);
+    const tech = normalizeTechGroupLabel(rows[i][7]);
+
+    totalCount++;
+
+    if (!bySite[site]) {
+      bySite[site] = { pending: 0, doing: 0, done: 0, total: 0 };
+    }
+    if (status === "รอดำเนินการ") bySite[site].pending++;
+    else if (status === "กำลังดำเนินการ") bySite[site].doing++;
+    else bySite[site].done++;
+    bySite[site].total++;
+
+    if (!byTech[tech]) {
+      byTech[tech] = { pending: 0, doing: 0, done: 0, total: 0 };
+    }
+    if (status === "รอดำเนินการ") byTech[tech].pending++;
+    else if (status === "กำลังดำเนินการ") byTech[tech].doing++;
+    else byTech[tech].done++;
+    byTech[tech].total++;
+  }
+
+  let taskSheet = ss.getSheetByName("Outstanding Task");
+  if (!taskSheet) {
+    taskSheet = ss.insertSheet("Outstanding Task");
+  } else {
+    taskSheet.clear();
+    taskSheet.clearConditionalFormatRules();
+    const existingCharts = taskSheet.getCharts();
+    existingCharts.forEach(chart => taskSheet.removeChart(chart));
+  }
+
+  const output = [];
+  output.push(["สรุปงานซ่อมตามหน้างานจริง (1 รายการ = 1 งาน)", "", "", "", ""]);
+  output.push(["งานซ่อมจริงทั้งหมด", totalCount, "", "", ""]);
+  output.push(["", "", "", "", ""]);
+
+  output.push(["1. แยกตามสถานที่ / หน้างานจริง", "รอดำเนินการ", "กำลังดำเนินการ", "ดำเนินการเสร็จสิ้น", "รวม"]);
+  let siteSum = { pending: 0, doing: 0, done: 0, total: 0 };
+  const siteKeys = Object.keys(bySite);
+  siteKeys.forEach(site => {
+    const s = bySite[site];
+    output.push([site, s.pending, s.doing, s.done, s.total]);
+    siteSum.pending += s.pending;
+    siteSum.doing += s.doing;
+    siteSum.done += s.done;
+    siteSum.total += s.total;
+  });
+  output.push(["รวมทั้งหมด (ตามสถานที่)", siteSum.pending, siteSum.doing, siteSum.done, siteSum.total]);
+
+  output.push(["", "", "", "", ""]);
+  const techHeaderIndex = output.length;
+  output.push(["2. แยกตามผู้รับผิดชอบ", "รอดำเนินการ", "กำลังดำเนินการ", "เสร็จงาน", "รวม"]);
+  let techSum = { pending: 0, doing: 0, done: 0, total: 0 };
+  const techKeys = Object.keys(byTech);
+  techKeys.forEach(tech => {
+    const t = byTech[tech];
+    output.push([tech, t.pending, t.doing, t.done, t.total]);
+    techSum.pending += t.pending;
+    techSum.doing += t.doing;
+    techSum.done += t.done;
+    techSum.total += t.total;
+  });
+  const techTotalIndex = output.length;
+  output.push(["รวมทั้งหมด (ตามผู้รับผิดชอบ)", techSum.pending, techSum.doing, techSum.done, techSum.total]);
+
+  taskSheet.getRange(1, 1, output.length, 5).setValues(output);
+  taskSheet.getRange(1, 1, 1, 5).setFontWeight("bold");
+  taskSheet.getRange(2, 1, 1, 2).setFontWeight("bold");
+  taskSheet.getRange(4, 1, 1, 5).setFontWeight("bold");
+  taskSheet.getRange(4 + siteKeys.length + 1, 1, 1, 5).setFontWeight("bold");
+
+  const sec2HeaderRow = techHeaderIndex + 1;
+  const sec2TotalRow = techTotalIndex + 1;
+  taskSheet.getRange(sec2HeaderRow, 1, 1, 5).setFontWeight("bold");
+  taskSheet.getRange(sec2TotalRow, 1, 1, 5).setFontWeight("bold");
+
+  const firstTechRow = sec2HeaderRow + 1;
+  const numTechRows = sec2TotalRow - firstTechRow;
+  if (techKeys.length > 0 && numTechRows > 0) {
+    const nameRange = taskSheet.getRange(firstTechRow, 1, numTechRows, 1);
+    const doingRange = taskSheet.getRange(firstTechRow, 3, numTechRows, 1);
+    const doneRange = taskSheet.getRange(firstTechRow, 4, numTechRows, 1);
+
+    const doingChart = taskSheet.newChart()
+      .setChartType(Charts.ChartType.COLUMN)
+      .addRange(nameRange)
+      .addRange(doingRange)
+      .setPosition(2, 7, 0, 0)
+      .setOption("title", "กราฟกำลังดำเนินการ (แยกตามผู้รับผิดชอบ)")
+      .setOption("legend", { position: "none" })
+      .setOption("colors", ["#f59e0b"])
+      .setOption("hAxis", { title: "ผู้รับผิดชอบ" })
+      .setOption("vAxis", { title: "จำนวนงาน", minValue: 0, format: "0" })
+      .setOption("width", 520)
+      .setOption("height", 300)
+      .build();
+
+    const doneChart = taskSheet.newChart()
+      .setChartType(Charts.ChartType.COLUMN)
+      .addRange(nameRange)
+      .addRange(doneRange)
+      .setPosition(18, 7, 0, 0)
+      .setOption("title", "กราฟเสร็จงาน (แยกตามผู้รับผิดชอบ)")
+      .setOption("legend", { position: "none" })
+      .setOption("colors", ["#10b981"])
+      .setOption("hAxis", { title: "ผู้รับผิดชอบ" })
+      .setOption("vAxis", { title: "จำนวนงาน", minValue: 0, format: "0" })
+      .setOption("width", 520)
+      .setOption("height", 300)
+      .build();
+
+    taskSheet.insertChart(doingChart);
+    taskSheet.insertChart(doneChart);
+  }
+
+  taskSheet.setFrozenRows(1);
+  taskSheet.autoResizeColumns(1, 5);
+}
+
+// ==========================================
+// 5. ฟังก์ชันทดสอบ (Test Suite)
+// ==========================================
+
+function testAllCoreFunctions() {
+  const results = [];
+  const log = (name, ok, msg) => {
+    results.push({ name, ok, msg });
+    console.log((ok ? "✅" : "❌") + " " + name + (msg ? " → " + msg : ""));
+  };
+
+  try {
+    const status = normalizeStatusLabel("ซ่อมเสร็จสิ้น");
+    log("normalizeStatusLabel", status === "ดำเนินการเสร็จสิ้น", status);
+
+    const site = cleanSiteLabel("พิมพ์ที่อยู่: อาคาร A");
+    log("cleanSiteLabel", site === "อาคาร A", site);
+
+    ensureStatusSheets();
+    log("ensureStatusSheets", true, "สร้าง/ตรวจสอบชีตสถานะเรียบร้อย");
+
+    const data = getRepairData();
+    log("getRepairData", Array.isArray(data), "พบ " + data.length + " รายการ");
+
+    const products = getStockProducts();
+    log("getStockProducts", Array.isArray(products), "พบ " + products.length + " รายการ");
+
+    const po = generateNextPO();
+    log("generateNextPO", typeof po === "string" && po.startsWith("PO-"), po);
+
+    const summary = getWorkSummaryBySiteAndTech();
+    log("getWorkSummaryBySiteAndTech", summary && typeof summary.totalJobs === "number", "totalJobs = " + summary.totalJobs);
+
+    rebuildCleanSummarySheet();
+    log("rebuildCleanSummarySheet", true, "สร้างชีต Outstanding Task เรียบร้อย");
+
+    formatMainSheetForReadability();
+    log("formatMainSheetForReadability", true, "จัดรูปแบบเรียบร้อย");
+
+  } catch (err) {
+    log("ERROR", false, err.message);
+  }
+
+  const passed = results.filter(r => r.ok).length;
+  const total = results.length;
+  console.log("\n========== สรุปการทดสอบ ==========");
+  console.log("ผ่าน: " + passed + "/" + total);
+  console.log("=================================");
+
+  return {
+    passed: passed,
+    total: total,
+    results: results
+  };
+}
+
+function testStockTransactionSafe() {
+  try {
+    const products = getStockProducts();
+    if (products.length === 0) {
+      console.log("⚠️ ยังไม่มีสินค้าในคลัง กรุณาเพิ่มสินค้าก่อน");
+      return { status: "no_products" };
+    }
+
+    const sample = products[0];
+    console.log("ทดสอบกับสินค้า:", sample.sku, sample.name, "คงเหลือ:", sample.qty);
+
+    const resultIn = processStockTransaction({
+      password: "1234",
+      sku: sample.sku,
+      type: "IN",
+      qty: 1,
+      branch: sample.branch || "สาขาหลัก",
+      user: "ทดสอบระบบ",
+      ref: "TEST-IN"
+    });
+    console.log("✅ ทดสอบ IN สำเร็จ → newQty:", resultIn.newQty);
+
+    const resultOut = processStockTransaction({
+      password: "1234",
+      sku: sample.sku,
+      type: "OUT",
+      qty: 1,
+      branch: sample.branch || "สาขาหลัก",
+      user: "ทดสอบระบบ",
+      ref: "TEST-OUT"
+    });
+    console.log("✅ ทดสอบ OUT สำเร็จ → newQty:", resultOut.newQty);
+
+    return { status: "success", in: resultIn, out: resultOut };
+  } catch (err) {
+    console.error("❌ ทดสอบ Stock ล้มเหลว:", err.message);
+    return { status: "error", message: err.message };
+  }
+}
+
+function testSendLineAlert() {
+  try {
+    sendLineRepairFlex(
+      "ทดสอบระบบ",
+      "อาคารทดสอบ",
+      "ระบบไฟฟ้า",
+      "นี่คือข้อความทดสอบจาก Script Editor",
+      []
+    );
+    console.log("✅ ส่ง LINE แจ้งซ่อมสำเร็จ (ตรวจสอบในแชท)");
+    return { status: "success" };
+  } catch (err) {
+    console.error("❌ ส่ง LINE ล้มเหลว:", err.message);
+    return { status: "error", message: err.message };
+  }
+}

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>สรุปงานและรายงาน - Galaxy STAFF Service</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --blue-900: #0B3D91; --blue-700: #1565C0; --blue-500: #1E88E5;
+      --bg-page: #F2F6FC; --surface: #FFFFFF; --text-main: #0F172A; --text-sub: #64748B; --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Prompt', sans-serif; background: var(--bg-page); color: var(--text-main); padding-bottom: 78px; }
+    .hero-header {
+      background: linear-gradient(135deg, var(--blue-900) 0%, var(--blue-700) 55%, var(--blue-500) 100%);
+      color: #fff; padding: 16px 18px 26px; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .back-btn {
+      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.3);
+      color: #fff; border-radius: 12px; padding: 7px 12px; font-family: inherit; font-weight: 600; cursor: pointer;
+    }
+    .main-wrap { max-width: 860px; margin: -14px auto 0; padding: 0 14px; }
+    .card {
+      background: var(--surface); border-radius: 18px; border: 1px solid var(--border);
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05); padding: 16px; margin-bottom: 14px;
+    }
+    .card-title { font-weight: 700; font-size: 15px; margin-bottom: 10px; color: var(--blue-900); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: #F8FAFC; color: var(--blue-900); font-weight: 700; }
+    tr.total-row td { font-weight: 700; background: #EFF6FF; }
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; background: #fff;
+      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 0; z-index: 50;
+    }
+    .nav-item {
+      background: none; border: none; font-family: inherit; color: var(--text-sub);
+      display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; cursor: pointer;
+    }
+    .nav-item.active { color: var(--blue-700); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="hero-header">
+    <div>
+      <div style="font-size:18px; font-weight:800;">📊 สรุปงาน & รายงาน Pivot</div>
+      <div style="font-size:11px; opacity:0.9;">ข้อมูลจากชีต Outstanding Task และ Pivot_Report</div>
+    </div>
+    <button class="back-btn" type="button" onclick="goPage('home')">← หน้าหลัก</button>
+  </header>
+
+  <main class="main-wrap">
+    <div class="card">
+      <div class="card-title">1. สรุปแยกตามผู้รับผิดชอบ (Pivot_Report)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ผู้รับผิดชอบ</th>
+              <th>รอดำเนินการ</th>
+              <th>กำลังดำเนินการ</th>
+              <th>ดำเนินการเสร็จสิ้น</th>
+              <th>รวมทั้งหมด</th>
+            </tr>
+          </thead>
+          <tbody id="techSummaryBody">
+            <tr><td colspan="5">กำลังโหลดข้อมูล...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">2. สรุปแยกตามสถานที่ / หน้างานจริง (Outstanding Task)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>สถานที่ / หน้างานจริง</th>
+              <th>รอดำเนินการ</th>
+              <th>กำลังดำเนินการ</th>
+              <th>ดำเนินการเสร็จสิ้น</th>
+              <th>รวมทั้งหมด</th>
+            </tr>
+          </thead>
+          <tbody id="siteSummaryBody">
+            <tr><td colspan="5">กำลังโหลดข้อมูล...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-item" type="button" onclick="goPage('home')"><span>🏠</span><span>หน้าหลัก</span></button>
+    <button class="nav-item" type="button" onclick="goPage('staff')"><span>📋</span><span>งานช่าง</span></button>
+    <button class="nav-item" type="button" onclick="goPage('portal')"><span>🔍</span><span>ติดตาม</span></button>
+    <button class="nav-item" type="button" onclick="goPage('strack')"><span>📦</span><span>คลัง</span></button>
+    <button class="nav-item active" type="button" onclick="goPage('summary')"><span>📊</span><span>สรุป</span></button>
+  </nav>
+
+  <script>
+    const BASE_EXEC_URL = window.location.href.split('?')[0];
+
+    function goPage(p) {
+      const targetUrl = (!p || p === 'home')
+        ? BASE_EXEC_URL
+        : BASE_EXEC_URL + '?page=' + encodeURIComponent(p);
+
+      try {
+        window.location.assign(targetUrl);
+      } catch (err) {
+        try {
+          window.location.href = targetUrl;
+        } catch (err2) {
+          window.open(targetUrl, '_top');
+        }
+      }
+    }
+
+    function renderOverview(res) {
+      const techBody = document.getElementById('techSummaryBody');
+      const siteBody = document.getElementById('siteSummaryBody');
+      if (!res || !res.liveSummary) {
+        techBody.innerHTML = '<tr><td colspan="5">ไม่พบข้อมูลสรุป</td></tr>';
+        siteBody.innerHTML = '<tr><td colspan="5">ไม่พบข้อมูลสรุป</td></tr>';
+        return;
+      }
+
+      const byTech = res.liveSummary.byTechnician || {};
+      const techKeys = Object.keys(byTech);
+      let tWait = 0, tDoing = 0, tDone = 0, tAll = 0;
+
+      if (!techKeys.length) {
+        techBody.innerHTML = '<tr><td colspan="5">ไม่มีข้อมูลผู้รับผิดชอบ</td></tr>';
+      } else {
+        techBody.innerHTML = techKeys.map(k => {
+          const r = byTech[k];
+          tWait += r['รอดำเนินการ'] || 0;
+          tDoing += r['กำลังดำเนินการ'] || 0;
+          tDone += r['ดำเนินการเสร็จสิ้น'] || 0;
+          tAll += r.total || 0;
+          return `
+            <tr>
+              <td><strong>${k}</strong></td>
+              <td>${r['รอดำเนินการ'] || 0}</td>
+              <td>${r['กำลังดำเนินการ'] || 0}</td>
+              <td>${r['ดำเนินการเสร็จสิ้น'] || 0}</td>
+              <td><strong>${r.total || 0}</strong></td>
+            </tr>
+          `;
+        }).join('') + `
+          <tr class="total-row">
+            <td>รวมทั้งหมด</td>
+            <td>${tWait}</td>
+            <td>${tDoing}</td>
+            <td>${tDone}</td>
+            <td>${tAll}</td>
+          </tr>
+        `;
+      }
+
+      const bySite = res.liveSummary.bySite || {};
+      const siteKeys = Object.keys(bySite);
+      let sWait = 0, sDoing = 0, sDone = 0, sAll = 0;
+
+      if (!siteKeys.length) {
+        siteBody.innerHTML = '<tr><td colspan="5">ไม่มีข้อมูลสถานที่</td></tr>';
+      } else {
+        siteBody.innerHTML = siteKeys.map(k => {
+          const r = bySite[k];
+          sWait += r['รอดำเนินการ'] || 0;
+          sDoing += r['กำลังดำเนินการ'] || 0;
+          sDone += r['ดำเนินการเสร็จสิ้น'] || 0;
+          sAll += r.total || 0;
+          return `
+            <tr>
+              <td><strong>${k}</strong></td>
+              <td>${r['รอดำเนินการ'] || 0}</td>
+              <td>${r['กำลังดำเนินการ'] || 0}</td>
+              <td>${r['ดำเนินการเสร็จสิ้น'] || 0}</td>
+              <td><strong>${r.total || 0}</strong></td>
+            </tr>
+          `;
+        }).join('') + `
+          <tr class="total-row">
+            <td>รวมทั้งหมด</td>
+            <td>${sWait}</td>
+            <td>${sDoing}</td>
+            <td>${sDone}</td>
+            <td>${sAll}</td>
+          </tr>
+        `;
+      }
+    }
+
+    function loadOverview() {
+      if (!window.google || !google.script || !google.script.run) return;
+      google.script.run
+        .withSuccessHandler(renderOverview)
+        .withFailureHandler(err => {
+          const msg = err && err.message ? err.message : err;
+          document.getElementById('techSummaryBody').innerHTML = `<tr><td colspan="5" style="color:#B91C1C;">❌ ${msg}</td></tr>`;
+          document.getElementById('siteSummaryBody').innerHTML = `<tr><td colspan="5" style="color:#B91C1C;">❌ ${msg}</td></tr>`;
+        })
+        .getSheetOverviewData();
+    }
+
+    window.addEventListener('DOMContentLoaded', loadOverview);
+  </script>
+</body>
+</html>

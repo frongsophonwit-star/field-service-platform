@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>จัดการงานช่าง - Galaxy STAFF Service</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --blue-900: #0B3D91; --blue-700: #1565C0; --blue-500: #1E88E5;
+      --bg-page: #F2F6FC; --surface: #FFFFFF; --text-main: #0F172A; --text-sub: #64748B; --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Prompt', sans-serif; background: var(--bg-page); color: var(--text-main); padding-bottom: 78px; }
+    .hero-header {
+      background: linear-gradient(135deg, var(--blue-900) 0%, var(--blue-700) 55%, var(--blue-500) 100%);
+      color: #fff; padding: 16px 18px 26px; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .back-btn {
+      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.3);
+      color: #fff; border-radius: 12px; padding: 7px 12px; font-family: inherit; font-weight: 600; cursor: pointer;
+    }
+    .main-wrap { max-width: 780px; margin: -14px auto 0; padding: 0 14px; }
+    .card {
+      background: var(--surface); border-radius: 18px; border: 1px solid var(--border);
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05); padding: 16px; margin-bottom: 14px;
+    }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filter-btn {
+      padding: 8px 13px; border-radius: 999px; border: 1px solid #CBD5E1; background: #fff;
+      font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--text-main);
+    }
+    .filter-btn.active { background: var(--blue-700); color: #fff; border-color: var(--blue-700); }
+    .job-grid-inputs { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+    @media (min-width: 600px) { .job-grid-inputs { grid-template-columns: repeat(2, 1fr); } }
+    input, select {
+      width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid #CBD5E1;
+      font-family: inherit; font-size: 13px;
+    }
+    .btn-save {
+      margin-top: 10px; padding: 9px 16px; border: none; border-radius: 10px;
+      background: linear-gradient(90deg, var(--blue-700), var(--blue-500));
+      color: #fff; font-family: inherit; font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .btn-save:disabled { opacity: 0.6; cursor: not-allowed; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .b-wait { background: #FEE2E2; color: #B91C1C; }
+    .b-doing { background: #FEF3C7; color: #B45309; }
+    .b-done { background: #DCFCE7; color: #15803D; }
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; background: #fff;
+      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 0; z-index: 50;
+    }
+    .nav-item {
+      background: none; border: none; font-family: inherit; color: var(--text-sub);
+      display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; cursor: pointer;
+    }
+    .nav-item.active { color: var(--blue-700); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="hero-header">
+    <div>
+      <div style="font-size:18px; font-weight:800;">📋 จัดการงานช่าง</div>
+      <div style="font-size:11px; opacity:0.9;">อัปเดตสถานะ ผู้รับผิดชอบ และบันทึกการแก้ไข</div>
+    </div>
+    <button class="back-btn" type="button" onclick="goPage('home')">← หน้าหลัก</button>
+  </header>
+
+  <main class="main-wrap">
+    <div class="card">
+      <div class="filter-row">
+        <button class="filter-btn active" type="button" onclick="setFilter(null, this)">ทั้งหมด</button>
+        <button class="filter-btn" type="button" onclick="setFilter('รอดำเนินการ', this)">รอดำเนินการ</button>
+        <button class="filter-btn" type="button" onclick="setFilter('กำลังดำเนินการ', this)">กำลังดำเนินการ</button>
+        <button class="filter-btn" type="button" onclick="setFilter('ดำเนินการเสร็จสิ้น', this)">ดำเนินการเสร็จสิ้น</button>
+      </div>
+    </div>
+
+    <div id="jobsList"></div>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-item" type="button" onclick="goPage('home')"><span>🏠</span><span>หน้าหลัก</span></button>
+    <button class="nav-item active" type="button" onclick="goPage('staff')"><span>📋</span><span>งานช่าง</span></button>
+    <button class="nav-item" type="button" onclick="goPage('portal')"><span>🔍</span><span>ติดตาม</span></button>
+    <button class="nav-item" type="button" onclick="goPage('strack')"><span>📦</span><span>คลัง</span></button>
+    <button class="nav-item" type="button" onclick="goPage('summary')"><span>📊</span><span>สรุป</span></button>
+  </nav>
+
+  <script>
+    const BASE_EXEC_URL = window.location.href.split('?')[0];
+    let currentFilter = null;
+    let currentJobs = [];
+
+    function goPage(p) {
+      const targetUrl = (!p || p === 'home')
+        ? BASE_EXEC_URL
+        : BASE_EXEC_URL + '?page=' + encodeURIComponent(p);
+
+      try {
+        window.location.assign(targetUrl);
+      } catch (err) {
+        try {
+          window.location.href = targetUrl;
+        } catch (err2) {
+          window.open(targetUrl, '_top');
+        }
+      }
+    }
+
+    function setFilter(st, btn) {
+      currentFilter = st;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      loadJobs();
+    }
+
+    function badgeHtml(st) {
+      if (st === 'ดำเนินการเสร็จสิ้น') return '<span class="badge b-done">✔ ดำเนินการเสร็จสิ้น</span>';
+      if (st === 'กำลังดำเนินการ') return '<span class="badge b-doing">🕒 กำลังดำเนินการ</span>';
+      return '<span class="badge b-wait">! รอดำเนินการ</span>';
+    }
+
+    function renderJobs(jobs) {
+      currentJobs = Array.isArray(jobs) ? jobs : [];
+      const box = document.getElementById('jobsList');
+      if (!currentJobs.length) {
+        box.innerHTML = '<div class="card" style="text-align:center; color:var(--text-sub);">ไม่มีงานในหมวดนี้</div>';
+        return;
+      }
+
+      box.innerHTML = currentJobs.map((j, idx) => `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <div>
+              <div style="font-weight:700; font-size:15px;">${j.issueGroup || 'งานซ่อม'} • ${j.department || '-'}</div>
+              <div style="font-size:12px; color:var(--text-sub);">ผู้แจ้ง: ${j.name || '-'} | ${j.timestamp || ''}</div>
+            </div>
+            ${badgeHtml(j.status)}
+          </div>
+          <div style="margin-top:8px; font-size:14px;">${j.description || '-'}</div>
+
+          <div class="job-grid-inputs">
+            <select id="st_${idx}">
+              <option value="รอดำเนินการ" ${j.status === 'รอดำเนินการ' ? 'selected' : ''}>รอดำเนินการ</option>
+              <option value="กำลังดำเนินการ" ${j.status === 'กำลังดำเนินการ' ? 'selected' : ''}>กำลังดำเนินการ</option>
+              <option value="ดำเนินการเสร็จสิ้น" ${j.status === 'ดำเนินการเสร็จสิ้น' ? 'selected' : ''}>ดำเนินการเสร็จสิ้น</option>
+            </select>
+            <input type="text" id="tech_${idx}" value="${(j.technician || '').replace(/"/g, '&quot;')}" placeholder="ผู้รับผิดชอบ" />
+            <input type="text" id="note_${idx}" value="${(j.note || '').replace(/"/g, '&quot;')}" placeholder="อาการ/ปัญหา หรือบันทึกการแก้ไข" />
+            <input type="password" id="pwd_${idx}" placeholder="รหัสผ่านช่าง (1234)" />
+          </div>
+
+          <button class="btn-save" id="btn_${idx}" type="button" onclick="saveJob(${idx})">บันทึกการอัปเดต</button>
+        </div>
+      `).join('');
+    }
+
+    function saveJob(idx) {
+      const job = currentJobs[idx];
+      if (!job) return;
+      const pwd = document.getElementById('pwd_' + idx).value;
+      if (!pwd) {
+        alert('กรุณากรอกรหัสผ่านช่าง');
+        return;
+      }
+      if (!window.google || !google.script || !google.script.run) {
+        alert('ไม่พบการเชื่อมต่อ Google Apps Script');
+        return;
+      }
+
+      const btn = document.getElementById('btn_' + idx);
+      const originalText = btn.innerText;
+      btn.disabled = true;
+      btn.innerText = '⏳ กำลังบันทึก...';
+
+      const updatedData = {
+        sheetName: job.sheetName || 'การตอบแบบฟอร์ม 1',
+        rowIndex: job.rowIndex,
+        status: document.getElementById('st_' + idx).value,
+        technician: document.getElementById('tech_' + idx).value.trim(),
+        note: document.getElementById('note_' + idx).value.trim()
+      };
+
+      google.script.run
+        .withSuccessHandler(() => {
+          alert('✅ บันทึกสถานะเรียบร้อยแล้ว');
+          loadJobs();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          btn.innerText = originalText;
+          alert('❌ บันทึกไม่สำเร็จ: ' + (err && err.message ? err.message : err));
+        })
+        .updateRepairStatusWithImage(updatedData, pwd);
+    }
+
+    function loadJobs() {
+      const box = document.getElementById('jobsList');
+      box.innerHTML = '<div class="card">กำลังโหลดรายการงาน...</div>';
+      if (!window.google || !google.script || !google.script.run) {
+        box.innerHTML = '<div class="card" style="color:#B91C1C;">❌ ไม่พบการเชื่อมต่อ Google Apps Script</div>';
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(renderJobs)
+        .withFailureHandler(err => {
+          box.innerHTML = `<div class="card" style="color:#B91C1C;">❌ โหลดข้อมูลไม่สำเร็จ: ${err && err.message ? err.message : err}</div>`;
+        })
+        .getRepairData(currentFilter);
+    }
+
+    window.addEventListener('DOMContentLoaded', loadJobs);
+  </script>
+</body>
+</html>

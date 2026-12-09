@@ -1,0 +1,8 @@
+{
+  "name": "MotoDiag ECU — ระบบสแกนและลบโค้ดมอเตอร์ไซค์ทุกรุ่น",
+  "description": "เว็บแอปพลิเคชันสแกนตรวจสอบรหัสข้อผิดพลาด (DTC) ในกล่อง ECU/ECM รถจักรยานยนต์ทุกรุ่น รองรับการเชื่อมต่อ OBD2/K-Line อ่านค่าสดเซ็นเซอร์ และลบโค้ดรีเซ็ตกล่อง",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

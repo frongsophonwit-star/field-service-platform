@@ -1,0 +1,756 @@
+import { ChangeEvent, FormEvent, useMemo, useState } from 'react';
+import {
+  ArrowUpDown,
+  CheckCircle2,
+  Clock,
+  Handshake,
+  PackageSearch,
+  QrCode,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  Upload,
+  X,
+} from 'lucide-react';
+import { ProfileData } from '../data/portfolioData';
+import { PortfolioLang } from '../data/portfolioI18n';
+import {
+  compressImageFileToDataUrl,
+  filterSurplusProducts,
+  SEVEN_DAY_WARRANTY_TERMS,
+  SURPLUS_CATEGORY_LABELS,
+  SURPLUS_STATUS_LABELS,
+  SurplusFilter,
+  SurplusOrder,
+  SurplusOrderDraft,
+  SurplusProduct,
+} from '../utils/commerceHubLogic';
+import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
+import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPay';
+import { QrCodeSvg } from './QrCodeSvg';
+
+interface SurplusStoreSectionProps {
+  products: SurplusProduct[];
+  profile: ProfileData;
+  paymentProfile: PaymentProfile;
+  lang: PortfolioLang;
+  surplusCommissionPct?: number;
+  onPlaceOrder: (
+    draft: SurplusOrderDraft
+  ) => Promise<{ ok: boolean; error?: string; createdOrder?: SurplusOrder }>;
+  onOpenCustomerTracking: (prefillPhone?: string) => void;
+  onOpenConsignment: () => void;
+}
+
+const FILTER_OPTIONS: Array<{ id: SurplusFilter; labelTh: string; labelEn: string }> = [
+  { id: 'ALL', labelTh: 'ทั้งหมด', labelEn: 'All' },
+  { id: 'TOOLS', labelTh: 'เครื่องมือช่าง', labelEn: 'Tools' },
+  { id: 'MOTO_PARTS', labelTh: 'อะไหล่มอเตอร์ไซค์', labelEn: 'Moto Parts' },
+  { id: 'ELECTRONICS', labelTh: 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์', labelEn: 'Electronics' },
+  { id: 'AVAILABLE', labelTh: 'พร้อมส่ง', labelEn: 'Available' },
+  { id: 'PENDING_VERIFY', labelTh: 'รอตรวจสอบยอด', labelEn: 'Pending Verify' },
+  { id: 'SOLD', labelTh: 'ขายแล้ว', labelEn: 'Sold' },
+];
+
+function formatThb(amount: number): string {
+  return `฿${amount.toLocaleString('th-TH')}`;
+}
+
+export function SurplusStoreSection({
+  products,
+  profile,
+  paymentProfile,
+  lang,
+  surplusCommissionPct = 10,
+  onPlaceOrder,
+  onOpenCustomerTracking,
+  onOpenConsignment,
+}: SurplusStoreSectionProps) {
+  const isEn = lang === 'en';
+  const [activeFilter, setActiveFilter] = useState<SurplusFilter>('ALL');
+  const [searchInput, setSearchInput] = useState('');
+  const [sortBy, setSortBy] = useState<'DEFAULT' | 'PRICE_ASC' | 'PRICE_DESC'>('DEFAULT');
+  const [selectedProduct, setSelectedProduct] = useState<SurplusProduct | null>(null);
+
+  // Checkout state
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [shippingAddress, setShippingAddress] = useState('');
+  const [slipDataUrl, setSlipDataUrl] = useState('');
+  const [slipFileName, setSlipFileName] = useState('');
+  const [notes, setNotes] = useState('');
+  const [agreedWarranty, setAgreedWarranty] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [completedOrder, setCompletedOrder] = useState<SurplusOrder | null>(null);
+
+  const visibleProducts = useMemo(() => {
+    const filtered = filterSurplusProducts(products, activeFilter);
+    const q = searchInput.trim().toLowerCase();
+    const searched = q
+      ? filtered.filter((item) =>
+          [
+            item.title,
+            item.description,
+            item.conditionLabel,
+            SURPLUS_CATEGORY_LABELS[item.category],
+          ]
+            .join(' ')
+            .toLowerCase()
+            .includes(q)
+        )
+      : filtered;
+    if (sortBy === 'PRICE_ASC') {
+      return [...searched].sort((a, b) => a.priceThb - b.priceThb);
+    }
+    if (sortBy === 'PRICE_DESC') {
+      return [...searched].sort((a, b) => b.priceThb - a.priceThb);
+    }
+    return searched;
+  }, [products, activeFilter, searchInput, sortBy]);
+
+  const openCheckout = (product: SurplusProduct) => {
+    setSelectedProduct(product);
+    setCustomerName('');
+    setCustomerPhone('');
+    setShippingAddress('');
+    setSlipDataUrl('');
+    setSlipFileName('');
+    setNotes('');
+    setAgreedWarranty(false);
+    setCheckoutError(null);
+    setCompletedOrder(null);
+  };
+
+  const handleSlipUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const res = await compressImageFileToDataUrl(file, 1024, 0.72);
+    if (!res.ok || !res.dataUrl) {
+      setCheckoutError(res.error || 'ไม่สามารถอ่านรูปสลิปได้');
+      return;
+    }
+    setSlipDataUrl(res.dataUrl);
+    setSlipFileName(file.name);
+    setCheckoutError(null);
+  };
+
+  const handleConfirmOrder = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedProduct) return;
+    if (!agreedWarranty) {
+      setCheckoutError('กรุณาติ๊กยอมรับเงื่อนไขการรับประกันใจ 7 วันก่อนยืนยันคำสั่งซื้อ');
+      return;
+    }
+    if (!slipDataUrl) {
+      setCheckoutError('กรุณาอัปโหลดรูปสลิปโอนเงินเพื่อล็อกสินค้าและส่งให้ช่างตรวจสอบยอด');
+      return;
+    }
+    setSubmitting(true);
+    setCheckoutError(null);
+    const res = await onPlaceOrder({
+      productId: selectedProduct.id,
+      customerName,
+      customerPhone,
+      shippingAddress,
+      slipDataUrl,
+      slipFileName,
+      notes,
+    });
+    setSubmitting(false);
+    if (!res.ok || !res.createdOrder) {
+      setCheckoutError(res.error || 'ไม่สามารถส่งคำสั่งซื้อได้');
+      return;
+    }
+    setCompletedOrder(res.createdOrder);
+  };
+
+  const checkoutTotal = selectedProduct
+    ? selectedProduct.priceThb + selectedProduct.shippingFeeThb
+    : 0;
+  const promptPayPayload = selectedProduct
+    ? buildPromptPayPayload(paymentProfile.promptPayId, checkoutTotal)
+    : '';
+
+  return (
+    <section
+      id="surplus-store"
+      data-testid="surplus-store-section"
+      aria-label={isEn ? 'Surplus & Technician Gear Store' : 'คลังอะไหล่และเครื่องมือช่างแบ่งปัน'}
+      className="bg-slate-50/70 py-14 sm:py-16 min-h-[70vh]"
+    >
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+        {/* Section Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-800">
+              <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {isEn
+                  ? 'Surplus & Gear Store · Tested by Technician'
+                  : 'คลังอะไหล่ & เครื่องมือช่างแบ่งปัน · ทดสอบก่อนส่งทุกชิ้น'}
+              </span>
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-navy-900 mt-1.5">
+              {isEn
+                ? 'Technician-Tested Parts & Workshop Tools'
+                : 'คลังอะไหล่ & เครื่องมือช่างแบ่งปัน'}
+            </h1>
+            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+              {isEn
+                ? 'Genuine surplus tools, motorcycle parts, and bench-tested electronics boards. Direct PromptPay checkout with 7-day personal guarantee.'
+                : 'คัดเฉพาะเครื่องมือช่าง อะไหล่มอเตอร์ไซค์ และบอร์ดอิเล็กทรอนิกส์ที่ผ่านการตรวจวัดจริงบนโต๊ะช่าง สั่งซื้อจ่ายผ่าน QR PromptPay พร้อมรับประกันใจ 7 วัน'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              data-testid="store-consignment-btn"
+              onClick={onOpenConsignment}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-emerald-900 bg-emerald-50 border border-emerald-300 rounded-lg hover:bg-emerald-100 transition-colors whitespace-nowrap"
+            >
+              <Handshake className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+              <span>
+                {isEn ? 'Consign Parts / Tools' : 'ฝากขายอะไหล่ / เครื่องมือช่าง'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="store-open-tracking-btn"
+              onClick={() => onOpenCustomerTracking()}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >
+              <PackageSearch className="w-4 h-4 text-blue-800" aria-hidden="true" />
+              <span>
+                {isEn
+                  ? 'Customer Portal (Parcel / Installment / Repair / Rental Expiry)'
+                  : 'สำหรับลูกค้า (เช็กพัสดุ / ยอดผ่อน / สถานะซ่อม / วันหมดอายุเช่าระบบ)'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Customer Search Bar + Price Sort */}
+        <form
+          onSubmit={(e) => e.preventDefault()}
+          className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+        >
+          <div className="relative flex-1">
+            <Search
+              className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              data-testid="store-search-input"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder={
+                isEn
+                  ? 'Search tools, ECU, PCB boards, motorcycle parts...'
+                  : 'ค้นหาชื่อสินค้า รุ่นอะไหล่ เครื่องมือช่าง เช่น มิเตอร์, ECU, บอร์ดแอร์...'
+              }
+              aria-label={isEn ? 'Search store products' : 'ค้นหาสินค้าในคลังอะไหล่'}
+              className="w-full pl-10 pr-9 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                data-testid="store-search-clear"
+                onClick={() => setSearchInput('')}
+                aria-label="ล้างคำค้นหา"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-navy-900 rounded"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="submit"
+              data-testid="store-search-btn"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
+            >
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isEn ? 'Search' : 'ค้นหาสินค้า'}</span>
+            </button>
+
+            <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-700">
+              <ArrowUpDown className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-hidden="true" />
+              <select
+                data-testid="store-sort-select"
+                value={sortBy}
+                onChange={(e) =>
+                  setSortBy(e.target.value as 'DEFAULT' | 'PRICE_ASC' | 'PRICE_DESC')
+                }
+                aria-label="เรียงลำดับสินค้า"
+                className="bg-transparent text-xs font-medium text-navy-900 focus:outline-none"
+              >
+                <option value="DEFAULT">{isEn ? 'Latest' : 'แนะนำ / ล่าสุด'}</option>
+                <option value="PRICE_ASC">{isEn ? 'Price: Low to High' : 'ราคา: ต่ำ → สูง'}</option>
+                <option value="PRICE_DESC">{isEn ? 'Price: High to Low' : 'ราคา: สูง → ต่ำ'}</option>
+              </select>
+            </label>
+          </div>
+        </form>
+
+        {/* Filter Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200">
+          <div
+            role="tablist"
+            aria-label="ตัวกรองสินค้า"
+            className="flex items-center gap-2 overflow-x-auto pb-1"
+          >
+            {FILTER_OPTIONS.map((opt) => {
+              const active = activeFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`store-filter-${opt.id}`}
+                  onClick={() => setActiveFilter(opt.id)}
+                  className={`px-3 py-2 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'border-navy-900 text-navy-900'
+                      : 'border-transparent text-slate-500 hover:text-navy-900'
+                  }`}
+                >
+                  {isEn ? opt.labelEn : opt.labelTh}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-slate-500 pb-2 sm:pb-1 whitespace-nowrap">
+            {isEn
+              ? `Found ${visibleProducts.length} items`
+              : `พบ ${visibleProducts.length} จาก ${products.length} รายการ`}
+          </p>
+        </div>
+
+        {/* Product Grid */}
+        {visibleProducts.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-2">
+            <p className="text-sm font-semibold text-navy-900">
+              {searchInput.trim()
+                ? `ไม่พบสินค้าที่ตรงกับคำค้นหา "${searchInput.trim()}"`
+                : 'ยังไม่มีสินค้าในหมวดหมู่หรือสถานะที่เลือก'}
+            </p>
+            {(searchInput.trim() || activeFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setActiveFilter('ALL');
+                }}
+                className="text-xs font-semibold text-blue-800 hover:text-navy-900 underline underline-offset-4"
+              >
+                ล้างคำค้นหาและแสดงสินค้าทั้งหมด
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {visibleProducts.map((item) => {
+              const isAvailable = item.status === 'AVAILABLE' && item.quantity > 0;
+              const isPending = item.status === 'PENDING_VERIFY';
+              return (
+                <article
+                  key={item.id}
+                  data-testid={`surplus-card-${item.id}`}
+                  className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between transition-all hover:border-slate-300 hover:shadow-sm"
+                >
+                  <div>
+                    <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title}
+                        loading="lazy"
+                        className={`w-full h-full object-cover ${
+                          item.status === 'SOLD' ? 'grayscale opacity-75' : ''
+                        }`}
+                      />
+                      <span
+                        data-testid={`surplus-status-${item.id}`}
+                        className={`absolute top-3 right-3 px-2.5 py-1 text-[11px] font-semibold rounded-md border ${
+                          isAvailable
+                            ? 'bg-white/95 text-emerald-800 border-emerald-200'
+                            : isPending
+                              ? 'bg-amber-50/95 text-amber-900 border-amber-300'
+                              : 'bg-slate-900/90 text-white border-slate-700'
+                        }`}
+                      >
+                        {SURPLUS_STATUS_LABELS[item.status]}
+                      </span>
+                    </div>
+
+                    <div className="p-5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium">
+                        <span className="text-blue-800 font-semibold">
+                          {SURPLUS_CATEGORY_LABELS[item.category]}
+                          {item.isConsignment ? ' · ฝากขายผ่านช่าง' : ''}
+                        </span>
+                        <span className="text-slate-600">{item.conditionLabel}</span>
+                      </div>
+
+                      <h2 className="font-display text-base font-bold text-navy-900 leading-snug">
+                        {item.title}
+                      </h2>
+
+                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                        {item.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="px-5 pb-5 pt-3 border-t border-slate-100 space-y-3">
+                    <div className="flex items-end justify-between gap-2">
+                      <div>
+                        <p className="font-mono text-xl font-bold text-navy-900 tabular-nums">
+                          {formatThb(item.priceThb)}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          ค่าจัดส่ง {formatThb(item.shippingFeeThb)} · คงเหลือ{' '}
+                          <span className="font-mono font-semibold text-navy-900">
+                            {item.quantity}
+                          </span>{' '}
+                          ชิ้น
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                        <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>ประกันใจ 7 วัน</span>
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!isAvailable}
+                      data-testid={`order-product-btn-${item.id}`}
+                      onClick={() => openCheckout(item)}
+                      className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg transition-colors ${
+                        isAvailable
+                          ? 'bg-navy-900 text-white hover:bg-navy-800 cursor-pointer'
+                          : isPending
+                            ? 'bg-amber-50 text-amber-800 border border-amber-200 cursor-not-allowed'
+                            : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                      }`}
+                    >
+                      {isAvailable ? (
+                        <>
+                          <QrCode className="w-4 h-4" aria-hidden="true" />
+                          <span>สั่งซื้อสินค้า (QR พร้อมเพย์)</span>
+                        </>
+                      ) : isPending ? (
+                        <>
+                          <Clock className="w-4 h-4" aria-hidden="true" />
+                          <span>รอตรวจสอบยอดโอน (ล็อกสต็อกชั่วคราว)</span>
+                        </>
+                      ) : (
+                        <span>ขายแล้ว</span>
+                      )}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Checkout + Anti-Fraud Stock Lock Modal */}
+      {selectedProduct && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="surplus-checkout-title"
+          data-testid="surplus-checkout-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedProduct(null);
+          }}
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+        >
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
+            {/* Modal Header */}
+            <div className="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
+              <div>
+                <p className="text-[11px] font-semibold text-blue-800">
+                  สั่งซื้อสินค้า · ชำระผ่าน QR PromptPay พร้อมระบบล็อกสต็อก
+                </p>
+                <h2
+                  id="surplus-checkout-title"
+                  className="font-display text-base sm:text-lg font-bold text-navy-900 mt-0.5"
+                >
+                  {selectedProduct.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedProduct(null)}
+                aria-label="ปิดหน้าต่างสั่งซื้อ"
+                className="p-2 text-slate-500 hover:text-navy-900 hover:bg-slate-100 rounded-lg"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
+              {completedOrder ? (
+                <div
+                  data-testid="checkout-success-panel"
+                  className="space-y-4 text-center py-4"
+                >
+                  <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" aria-hidden="true" />
+                  <div className="space-y-1">
+                    <h3 className="font-display text-lg font-bold text-navy-900">
+                      ส่งสลิปและล็อกสินค้าเรียบร้อยแล้ว!
+                    </h3>
+                    <p className="text-xs text-slate-600">
+                      เลขออเดอร์{' '}
+                      <span className="font-mono font-bold text-navy-900">
+                        {completedOrder.orderNo}
+                      </span>{' '}
+                      · สถานะสินค้าเปลี่ยนเป็น <strong>"รอตรวจสอบยอด"</strong> ชั่วคราวแล้ว
+                    </p>
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-700 space-y-1 text-left max-w-md mx-auto">
+                    <p>
+                      <strong>สินค้า:</strong> {completedOrder.productTitle}
+                    </p>
+                    <p>
+                      <strong>ยอดโอนรวมค่าส่ง:</strong>{' '}
+                      <span className="font-mono font-bold text-navy-900">
+                        {formatThb(completedOrder.totalThb)}
+                      </span>
+                    </p>
+                    <p>
+                      <strong>ผู้รับ:</strong> {completedOrder.customerName} (
+                      {completedOrder.customerPhone})
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      data-testid="checkout-go-tracking-btn"
+                      onClick={() => {
+                        const phone = completedOrder.customerPhone;
+                        setSelectedProduct(null);
+                        onOpenCustomerTracking(phone);
+                      }}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
+                    >
+                      <PackageSearch className="w-4 h-4" aria-hidden="true" />
+                      <span>ไปหน้าเช็กสถานะพัสดุของฉัน</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProduct(null)}
+                      className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                    >
+                      ปิดหน้าต่าง
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleConfirmOrder} className="space-y-5">
+                  {/* Price Summary + PromptPay QR */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 border border-slate-200 rounded-xl p-4 items-center">
+                    <div className="space-y-2 text-xs">
+                      <p className="font-semibold text-navy-900">สรุปยอดชำระอัตโนมัติ</p>
+                      <div className="flex justify-between text-slate-600">
+                        <span>ราคาสินค้า (1 ชิ้น)</span>
+                        <span className="font-mono font-semibold text-navy-900">
+                          {formatThb(selectedProduct.priceThb)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>ค่าจัดส่งพัสดุ</span>
+                        <span className="font-mono font-semibold text-navy-900">
+                          {formatThb(selectedProduct.shippingFeeThb)}
+                        </span>
+                      </div>
+                      <div className="pt-2 border-t border-slate-200 flex justify-between items-baseline">
+                        <span className="font-semibold text-navy-900">ยอดโอนสุทธิ</span>
+                        <span
+                          data-testid="checkout-total-label"
+                          className="font-mono text-lg font-bold text-blue-800 tabular-nums"
+                        >
+                          {formatThb(checkoutTotal)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 pt-1">
+                        พร้อมเพย์: {formatPromptPayDisplay(paymentProfile.promptPayId)} (
+                        {paymentProfile.accountName || profile.fullName})
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col items-center justify-center bg-white border border-slate-200 rounded-xl p-3">
+                      {promptPayPayload ? (
+                        <QrCodeSvg
+                          value={promptPayPayload}
+                          size={148}
+                          label={`PromptPay QR ${formatThb(checkoutTotal)}`}
+                        />
+                      ) : (
+                        <p className="text-xs text-slate-500 py-8">ไม่พบรหัสพร้อมเพย์</p>
+                      )}
+                      <span className="text-[11px] font-medium text-slate-600 mt-1.5">
+                        สแกนจ่ายยอด {formatThb(checkoutTotal)} อัตโนมัติ
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Customer Shipping Details */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        ชื่อ-นามสกุลผู้รับ *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        data-testid="checkout-name"
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        placeholder="เช่น คุณสมชาย ใจดี"
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        เบอร์โทรศัพท์ (ใช้เช็กพัสดุ) *
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        data-testid="checkout-phone"
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        placeholder="เช่น 08x-xxx-xxxx"
+                        className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        ที่อยู่จัดส่งพัสดุ (บ้านเลขที่ / ถนน / ตำบล / อำเภอ / จังหวัด / รหัสไปรษณีย์) *
+                      </label>
+                      <textarea
+                        rows={2}
+                        required
+                        data-testid="checkout-address"
+                        value={shippingAddress}
+                        onChange={(e) => setShippingAddress(e.target.value)}
+                        placeholder="กรอกที่อยู่จัดส่งให้ครบถ้วนเพื่อความรวดเร็วในการออกใบปะหน้า"
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Slip Upload */}
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      อัปโหลดรูปสลิปโอนเงิน (เพื่อล็อกสินค้ารอตรวจสอบยอด) *
+                    </label>
+                    <label className="flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-semibold text-navy-900 transition-colors">
+                      <Upload className="w-4 h-4 text-blue-700" aria-hidden="true" />
+                      <span>
+                        {slipFileName
+                          ? `แนบไฟล์แล้ว: ${slipFileName} (กดเพื่อเปลี่ยนรูป)`
+                          : 'เลือกรูปสลิปโอนเงิน (PNG / JPG / WebP)'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        data-testid="checkout-slip-input"
+                        onChange={handleSlipUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    {slipDataUrl && (
+                      <div className="flex items-center gap-3 p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg">
+                        <img
+                          src={slipDataUrl}
+                          alt="ตัวอย่างสลิปโอนเงิน"
+                          className="w-12 h-12 object-cover rounded border border-emerald-300"
+                        />
+                        <p className="text-xs text-emerald-800 font-medium">
+                          พร้อมส่งสลิปตรวจสอบยอดและล็อกสินค้าทันที
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 7-Day Personal Warranty Box */}
+                  <div
+                    data-testid="warranty-7day-box"
+                    className="bg-blue-50/60 border border-blue-200 rounded-xl p-4 space-y-2"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-navy-900">
+                      <ShieldCheck className="w-4 h-4 text-blue-800 shrink-0" aria-hidden="true" />
+                      <span>{SEVEN_DAY_WARRANTY_TERMS.title}</span>
+                    </div>
+                    <ul className="space-y-1 text-[11px] text-slate-700 list-disc list-inside leading-relaxed">
+                      {SEVEN_DAY_WARRANTY_TERMS.bullets.map((b) => (
+                        <li key={b}>{b}</li>
+                      ))}
+                    </ul>
+                    <label className="pt-2 flex items-start gap-2 text-xs font-semibold text-navy-900 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        data-testid="checkout-warranty-agree"
+                        checked={agreedWarranty}
+                        onChange={(e) => setAgreedWarranty(e.target.checked)}
+                        className="mt-0.5 rounded border-slate-400"
+                      />
+                      <span>
+                        รับทราบและยอมรับเงื่อนไขการรับประกันใจ 7 วัน (ถ่ายคลิปขณะแกะกล่อง ไม่ดัดแปลง/ต่อผิดขั้ว)
+                      </span>
+                    </label>
+                  </div>
+
+                  {checkoutError && (
+                    <p
+                      role="alert"
+                      data-testid="checkout-error"
+                      className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5"
+                    >
+                      {checkoutError}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProduct(null)}
+                      className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      data-testid="checkout-submit-btn"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 disabled:opacity-60 transition-colors"
+                    >
+                      <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                      <span>
+                        {submitting
+                          ? 'กำลังบันทึกคำสั่งซื้อ...'
+                          : 'ยืนยันคำสั่งซื้อ & ล็อกสินค้ารอตรวจสลิป'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

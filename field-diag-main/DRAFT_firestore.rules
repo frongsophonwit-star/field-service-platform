@@ -1,0 +1,842 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'frongsophonwit@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 200));
+    }
+
+    function isValidUrlOrEmpty(val) {
+      return val is string && val.size() <= 1000 && (val == '' || val.matches('^https?://.*$'));
+    }
+
+    function isValidThumbnailOrEmpty(val) {
+      return val is string && val.size() <= 60000 && (val == '' || val.matches('^data:image/(jpeg|png|webp);base64,.*$'));
+    }
+
+    // --- Entity Validation Blueprints (Pillar 2) ---
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'department', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'department', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 120)
+        && isValidString(data.email, 3, 200)
+        && data.role in ['Administrator', 'Engineer', 'Technician', 'User']
+        && isValidString(data.department, 0, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserMemoryProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'jobTitle', 'specialty', 'responseStyle',
+          'managedAssets', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'jobTitle', 'specialty', 'responseStyle',
+          'managedAssets', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 120)
+        && isValidString(data.jobTitle, 0, 120)
+        && data.specialty in ['MEP', 'EV/Auto', 'PCB', 'Mechanical/Piping', 'Civil/Network', 'All-Discipline']
+        && data.responseStyle in ['concise', 'detailed', 'step_by_step']
+        && isValidString(data.managedAssets, 0, 1000)
+        && isValidString(data.notes, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserJobRecord(data, userId, jobId) {
+      return data.keys().hasAll([
+          'jobId', 'ownerId', 'discipline', 'title', 'userQuestion',
+          'thumbnailDataUrl', 'operatingPrinciple', 'safetySummary', 'resultPayload', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'jobId', 'ownerId', 'discipline', 'title', 'userQuestion',
+          'thumbnailDataUrl', 'operatingPrinciple', 'safetySummary', 'resultPayload', 'createdAt'
+        ])
+        && data.jobId == jobId
+        && isValidId(data.jobId)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.discipline in ['MEP', 'EV/Auto', 'PCB', 'Mechanical/Piping', 'Civil/Network']
+        && isValidString(data.title, 1, 200)
+        && isValidString(data.userQuestion, 0, 3000)
+        && isValidThumbnailOrEmpty(data.thumbnailDataUrl)
+        && isValidString(data.operatingPrinciple, 0, 4000)
+        && isValidString(data.safetySummary, 0, 2000)
+        && data.resultPayload is map
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminRole(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 200)
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVerifiedKnowledge(data, knowledgeId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'verifiedByName', 'title', 'discipline', 'knowledgeType',
+          'systemOrBuilding', 'content', 'keySpecs', 'mermaidCode', 'safetyNotes',
+          'tags', 'verifiedDate', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'verifiedByName', 'verifiedBy', 'title', 'discipline', 'knowledgeType',
+          'sourceType', 'referenceTitle', 'referenceUrl', 'linkStatus', 'lastCheckedAt',
+          'systemOrBuilding', 'content', 'keySpecs', 'mermaidCode', 'safetyNotes',
+          'tags', 'verifiedDate', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.id == knowledgeId
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidString(data.verifiedByName, 1, 120)
+        && (!('verifiedBy' in data) || isValidString(data.verifiedBy, 0, 200))
+        && isValidString(data.title, 1, 200)
+        && data.discipline in ['MEP', 'EV/Auto', 'PCB', 'Mechanical/Piping', 'Civil/Network']
+        && data.knowledgeType in ['Equipment Spec', 'Verified Circuit', 'SOP', 'Troubleshooting Guide']
+        && (!('sourceType' in data) || data.sourceType in [
+          'มาตรฐานสากล/วสท. (IEC/IEEE/ISO/EIT)',
+          'Datasheet / คู่มือผู้ผลิต',
+          'ตรวจวัดหน้างานจริง (Field Verified)'
+        ])
+        && (!('referenceTitle' in data) || isValidString(data.referenceTitle, 0, 240))
+        && (!('referenceUrl' in data) || isValidUrlOrEmpty(data.referenceUrl))
+        && (!('linkStatus' in data) || data.linkStatus in ['verified', 'unverified', 'broken', 'no-link'])
+        && (!('lastCheckedAt' in data) || isValidString(data.lastCheckedAt, 0, 64))
+        && isValidString(data.systemOrBuilding, 1, 160)
+        && isValidString(data.content, 1, 20000)
+        && isValidString(data.keySpecs, 0, 4000)
+        && isValidString(data.mermaidCode, 0, 15000)
+        && isValidString(data.safetyNotes, 0, 3000)
+        && isValidStringList(data.tags, 15)
+        && isValidString(data.verifiedDate, 1, 40)
+        && data.visibility == 'workspace'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKnowledgeDoc(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'docType', 'category', 'fileName', 'mimeType',
+          'pageCount', 'extractedText', 'summary', 'sections', 'tags', 'visibility',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'docType', 'category', 'fileName', 'mimeType',
+          'pageCount', 'extractedText', 'summary', 'sections', 'tags', 'visibility',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidString(data.title, 1, 200)
+        && data.docType in [
+          'Service Manual', 'Wiring Diagram', 'Datasheet', 'Technical Manual',
+          'Equipment Specification', 'Maintenance Procedure', 'Engineering Reference', 'Standard'
+        ]
+        && data.category in [
+          'Electrical', 'Electronics', 'HVAC', 'Motor', 'Pump', 'Mechanical',
+          'Automotive', 'Motorcycle', 'Plumbing', 'Industrial', 'General'
+        ]
+        && isValidString(data.fileName, 1, 255)
+        && isValidString(data.mimeType, 1, 120)
+        && data.pageCount is number && data.pageCount >= 1 && data.pageCount <= 5000
+        && isValidString(data.extractedText, 0, 120000)
+        && isValidString(data.summary, 0, 2000)
+        && isValidStringList(data.sections, 40)
+        && isValidStringList(data.tags, 15)
+        && data.visibility in ['private', 'workspace']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, productId) {
+      return data.keys().hasAll([
+          'productId', 'ownerId', 'productName', 'brand', 'partNumber', 'oemNumber',
+          'modelNumber', 'category', 'specifications', 'compatibleModels',
+          'compatibilityStatus', 'productImage', 'marketplace', 'marketplaceProductId',
+          'sellerName', 'price', 'currency', 'stockStatus', 'rating', 'reviewCount',
+          'productUrl', 'affiliateUrl', 'sourceType', 'sourceReference', 'verifiedAt',
+          'isActive', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'productId', 'ownerId', 'productName', 'brand', 'partNumber', 'oemNumber',
+          'modelNumber', 'category', 'specifications', 'compatibleModels',
+          'compatibilityStatus', 'productImage', 'marketplace', 'marketplaceProductId',
+          'sellerName', 'price', 'currency', 'stockStatus', 'stockQty', 'shippingTerms',
+          'sellerContact', 'rating', 'reviewCount',
+          'productUrl', 'affiliateUrl', 'sourceType', 'sourceReference', 'verifiedAt',
+          'isActive', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.productId == productId
+        && isValidId(data.productId)
+        && isValidId(data.ownerId)
+        && isValidString(data.productName, 1, 240)
+        && isValidString(data.brand, 0, 100)
+        && isValidString(data.partNumber, 1, 120)
+        && isValidString(data.oemNumber, 0, 120)
+        && isValidString(data.modelNumber, 0, 120)
+        && data.category in [
+          'Electrical', 'Electronics', 'Automotive', 'Motorcycle',
+          'HVAC', 'Mechanical', 'Plumbing', 'Industrial Equipment'
+        ]
+        && isValidString(data.specifications, 0, 4000)
+        && isValidStringList(data.compatibleModels, 30)
+        && data.compatibilityStatus in ['EXACT MATCH', 'COMPATIBLE', 'POSSIBLE ALTERNATIVE', 'NOT VERIFIED']
+        && isValidUrlOrEmpty(data.productImage)
+        && data.marketplace in ['Shopee Thailand', 'Lazada Thailand', 'Personal Store', 'Manual Catalog']
+        && isValidString(data.marketplaceProductId, 0, 128)
+        && isValidString(data.sellerName, 0, 160)
+        && data.price is number && data.price >= 0 && data.price <= 100000000
+        && isValidString(data.currency, 1, 10)
+        && data.stockStatus in ['Active', 'Inactive', 'Unknown']
+        && (!('stockQty' in data) || (data.stockQty is number && data.stockQty >= 0 && data.stockQty <= 1000000))
+        && (!('shippingTerms' in data) || isValidString(data.shippingTerms, 0, 300))
+        && (!('sellerContact' in data) || isValidString(data.sellerContact, 0, 200))
+        && data.rating is number && data.rating >= 0 && data.rating <= 5
+        && data.reviewCount is number && data.reviewCount >= 0 && data.reviewCount <= 10000000
+        && isValidUrlOrEmpty(data.productUrl)
+        && isValidUrlOrEmpty(data.affiliateUrl)
+        && data.sourceType in ['MANUAL', 'CSV_IMPORT', 'SHOPEE_API', 'LAZADA_API']
+        && isValidString(data.sourceReference, 0, 300)
+        && isValidString(data.verifiedAt, 0, 64)
+        && data.isActive is bool
+        && data.visibility in ['private', 'workspace']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPersonalOrder(data, orderId) {
+      return data.keys().hasAll([
+          'orderId', 'productId', 'productName', 'partNumber', 'unitPrice', 'quantity',
+          'totalAmount', 'buyerName', 'buyerPhone', 'buyerNote', 'buyerUid',
+          'status', 'stockDeducted', 'stockDeductedAt', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'productId', 'productName', 'partNumber', 'unitPrice', 'quantity',
+          'totalAmount', 'buyerName', 'buyerPhone', 'buyerNote', 'buyerUid',
+          'status', 'stockDeducted', 'stockDeductedAt', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.orderId == orderId
+        && isValidId(data.orderId)
+        && isValidId(data.productId)
+        && isValidString(data.productName, 1, 240)
+        && isValidString(data.partNumber, 1, 120)
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 100000000
+        && data.quantity is number && data.quantity >= 1 && data.quantity <= 10000
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 1000000000
+        && isValidString(data.buyerName, 1, 120)
+        && isValidString(data.buyerPhone, 1, 40)
+        && isValidString(data.buyerNote, 0, 1000)
+        && isValidId(data.buyerUid)
+        && data.status in ['รอติดต่อ', 'กำลังจัดส่ง', 'ปิดการขาย', 'ยกเลิก']
+        && data.stockDeducted is bool
+        && isValidString(data.stockDeductedAt, 0, 64)
+        && isValidString(data.adminNote, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductClick(data, clickId) {
+      return data.keys().hasAll([
+          'clickId', 'productId', 'productName', 'partNumber', 'channel', 'actorUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'clickId', 'productId', 'productName', 'partNumber', 'channel', 'actorUid', 'createdAt'
+        ])
+        && data.clickId == clickId
+        && isValidId(data.clickId)
+        && isValidId(data.productId)
+        && isValidString(data.productName, 1, 240)
+        && isValidString(data.partNumber, 1, 120)
+        && data.channel in ['Shopee Thailand', 'Lazada Thailand', 'Personal Store', 'Manual Catalog']
+        && isValidId(data.actorUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdSettings(data, settingId) {
+      return data.keys().hasAll([
+          'settingId', 'enabled', 'sponsorLabel', 'title', 'description',
+          'ctaLabel', 'targetUrl', 'imageUrl', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'settingId', 'enabled', 'sponsorLabel', 'title', 'description',
+          'ctaLabel', 'targetUrl', 'imageUrl', 'updatedBy', 'updatedAt'
+        ])
+        && data.settingId == settingId
+        && isValidId(data.settingId)
+        && data.enabled is bool
+        && isValidString(data.sponsorLabel, 0, 80)
+        && isValidString(data.title, 0, 160)
+        && isValidString(data.description, 0, 400)
+        && isValidString(data.ctaLabel, 0, 60)
+        && isValidUrlOrEmpty(data.targetUrl)
+        && isValidUrlOrEmpty(data.imageUrl)
+        && isValidString(data.updatedBy, 0, 200)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidToolUrlOrEmpty(url) {
+      return url is string && url.size() <= 1000 && (
+        url == '' ||
+        url.matches('^https?://.*') ||
+        url.matches('^internal:[a-z0-9_\\-]+$')
+      );
+    }
+
+    function isValidSpecialToolSlot(tool) {
+      return tool is map
+        && tool.keys().hasAll([
+          'enabled', 'slotTitle', 'slotDescription', 'buttonLabel',
+          'toolUrl', 'queryParamCode', 'queryParamSymptom', 'queryParamContext', 'statusNote'
+        ])
+        && tool.keys().hasOnly([
+          'enabled', 'slotTitle', 'slotDescription', 'buttonLabel',
+          'toolUrl', 'queryParamCode', 'queryParamSymptom', 'queryParamContext', 'statusNote'
+        ])
+        && tool.enabled is bool
+        && isValidString(tool.slotTitle, 1, 200)
+        && isValidString(tool.slotDescription, 0, 600)
+        && isValidString(tool.buttonLabel, 1, 100)
+        && isValidToolUrlOrEmpty(tool.toolUrl)
+        && isValidString(tool.queryParamCode, 1, 40)
+        && isValidString(tool.queryParamSymptom, 1, 40)
+        && isValidString(tool.queryParamContext, 1, 40)
+        && isValidString(tool.statusNote, 0, 400);
+    }
+
+    function isValidDisciplineBlock(block, expectedCode) {
+      return block is map
+        && block.keys().hasAll([
+          'code', 'titleTh', 'subtitleTh', 'safetyWarningTh',
+          'diagramGuideTh', 'suggestedQuestions', 'specialTool'
+        ])
+        && block.keys().hasOnly([
+          'code', 'titleTh', 'subtitleTh', 'safetyWarningTh',
+          'diagramGuideTh', 'suggestedQuestions', 'specialTool'
+        ])
+        && block.code == expectedCode
+        && isValidString(block.titleTh, 1, 160)
+        && isValidString(block.subtitleTh, 0, 400)
+        && isValidString(block.safetyWarningTh, 1, 1200)
+        && isValidString(block.diagramGuideTh, 0, 1200)
+        && isValidStringList(block.suggestedQuestions, 15)
+        && isValidSpecialToolSlot(block.specialTool);
+    }
+
+    function isValidVisionHubConfig(data, settingId) {
+      return settingId == 'vision_hub'
+        && data.keys().hasAll([
+          'settingId', 'hubTitleTh', 'hubSubtitleTh', 'photoGuideTh',
+          'diagramGuideGeneralTh', 'qualityGateNoteTh', 'branches', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'settingId', 'hubTitleTh', 'hubSubtitleTh', 'photoGuideTh',
+          'diagramGuideGeneralTh', 'qualityGateNoteTh', 'branches', 'updatedBy', 'updatedAt'
+        ])
+        && data.settingId == 'vision_hub'
+        && isValidString(data.hubTitleTh, 1, 200)
+        && isValidString(data.hubSubtitleTh, 0, 600)
+        && isValidString(data.photoGuideTh, 0, 1200)
+        && isValidString(data.diagramGuideGeneralTh, 0, 1200)
+        && isValidString(data.qualityGateNoteTh, 0, 1200)
+        && data.branches is map
+        && data.branches.keys().hasAll(['MEP', 'MECH_PIPING', 'CIVIL_NET', 'PCB', 'EV_AUTO'])
+        && data.branches.keys().hasOnly(['MEP', 'MECH_PIPING', 'CIVIL_NET', 'PCB', 'EV_AUTO'])
+        && isValidDisciplineBlock(data.branches.MEP, 'MEP')
+        && isValidDisciplineBlock(data.branches.MECH_PIPING, 'MECH_PIPING')
+        && isValidDisciplineBlock(data.branches.CIVIL_NET, 'CIVIL_NET')
+        && isValidDisciplineBlock(data.branches.PCB, 'PCB')
+        && isValidDisciplineBlock(data.branches.EV_AUTO, 'EV_AUTO')
+        && isValidString(data.updatedBy, 0, 200)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaintenanceReport(data, reportId) {
+      return data.keys().hasAll([
+          'reportId', 'ownerId', 'reportType', 'reportDate', 'location', 'technicianName',
+          'equipmentName', 'equipmentModel', 'reportedSymptom', 'inspectionFindings',
+          'rootCause', 'correctiveAction', 'testResults', 'workStatus', 'recommendations',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reportId', 'ownerId', 'reportType', 'reportDate', 'location', 'technicianName',
+          'equipmentName', 'equipmentModel', 'reportedSymptom', 'inspectionFindings',
+          'rootCause', 'correctiveAction', 'testResults', 'workStatus', 'recommendations',
+          'createdAt', 'updatedAt'
+        ])
+        && data.reportId == reportId
+        && isValidId(data.reportId)
+        && isValidId(data.ownerId)
+        && data.reportType in [
+          'Maintenance Report', 'PM Report', 'CM Report',
+          'Inspection Report', 'Troubleshooting Report', 'Repair History'
+        ]
+        && isValidString(data.reportDate, 1, 40)
+        && isValidString(data.location, 1, 200)
+        && isValidString(data.technicianName, 1, 120)
+        && isValidString(data.equipmentName, 1, 200)
+        && isValidString(data.equipmentModel, 0, 120)
+        && isValidString(data.reportedSymptom, 0, 3000)
+        && isValidString(data.inspectionFindings, 0, 5000)
+        && isValidString(data.rootCause, 0, 3000)
+        && isValidString(data.correctiveAction, 0, 5000)
+        && isValidString(data.testResults, 0, 3000)
+        && data.workStatus in ['Open', 'In Progress', 'Pending Parts', 'Verified Completed', 'Closed']
+        && isValidString(data.recommendations, 0, 3000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDiagram(data, diagramId) {
+      return data.keys().hasAll([
+          'diagramId', 'ownerId', 'title', 'diagramType', 'mermaidCode', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'diagramId', 'ownerId', 'title', 'diagramType', 'mermaidCode', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.diagramId == diagramId
+        && isValidId(data.diagramId)
+        && isValidId(data.ownerId)
+        && isValidString(data.title, 1, 200)
+        && data.diagramType in [
+          'Electrical Diagram', 'Power Circuit', 'Control Circuit', 'Wiring Diagram',
+          'Process Flow', 'P&ID Concept', 'Troubleshooting Flowchart', 'Network Diagram'
+        ]
+        && isValidString(data.mermaidCode, 1, 25000)
+        && isValidString(data.notes, 0, 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnalysisRecord(data, analysisId) {
+      return data.keys().hasAll([
+          'analysisId', 'ownerId', 'mode', 'category', 'title', 'inputSummary', 'resultPayload', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'analysisId', 'ownerId', 'mode', 'category', 'title', 'inputSummary', 'resultPayload', 'createdAt'
+        ])
+        && data.analysisId == analysisId
+        && isValidId(data.analysisId)
+        && isValidId(data.ownerId)
+        && data.mode in ['engineering_ai', 'image_analysis', 'technical_diagnosis']
+        && isValidString(data.category, 1, 120)
+        && isValidString(data.title, 1, 200)
+        && isValidString(data.inputSummary, 0, 4000)
+        && data.resultPayload is map
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data, logId) {
+      return data.keys().hasAll([
+          'logId', 'actorId', 'actorEmail', 'action', 'resourceType', 'resourceId', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'logId', 'actorId', 'actorEmail', 'action', 'resourceType', 'resourceId', 'details', 'createdAt'
+        ])
+        && data.logId == logId
+        && isValidId(data.logId)
+        && data.actorId == request.auth.uid
+        && isValidString(data.actorEmail, 0, 200)
+        && isValidString(data.action, 1, 120)
+        && isValidString(data.resourceType, 1, 80)
+        && isValidString(data.resourceId, 0, 128)
+        && isValidString(data.details, 0, 1000)
+        && data.createdAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users (PII isolated)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().role == 'User') ||
+          (isOwner(userId) && isBootstrappedAdmin() && incoming().role == 'Administrator') ||
+          isAdmin()
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'updatedAt'])) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'role', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // 1b. User AI Memory Profile Subcollection (Master Gate + Strict PII Isolation)
+    match /users/{userId}/profile/{profileDocId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(profileDocId)
+        && (isOwner(userId) || isAdmin())
+        && exists(/databases/$(database)/documents/users/$(userId));
+      allow list: if isSignedIn() && isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && resource.data.uid == userId;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(profileDocId)
+        && isValidUserMemoryProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isOwner(userId) || isAdmin())
+        && exists(/databases/$(database)/documents/users/$(userId));
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(profileDocId)
+        && isValidUserMemoryProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(userId) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'jobTitle', 'specialty', 'responseStyle', 'managedAssets', 'notes', 'updatedAt'
+        ])
+        && exists(/databases/$(database)/documents/users/$(userId));
+      allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(profileDocId)
+        && (isOwner(userId) || isAdmin());
+    }
+
+    // 1c. User Private Field Jobs History Subcollection (Master Gate + Strict Owner Isolation)
+    match /users/{userId}/jobs/{jobId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(jobId)
+        && (isOwner(userId) || isAdmin())
+        && exists(/databases/$(database)/documents/users/$(userId));
+      allow list: if isSignedIn() && isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && resource.data.ownerId == userId;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(jobId)
+        && isValidUserJobRecord(incoming(), userId, jobId)
+        && incoming().createdAt == request.time
+        && isOwner(userId)
+        && exists(/databases/$(database)/documents/users/$(userId));
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(jobId)
+        && (isOwner(userId) || isAdmin())
+        && exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // 2. Admins (Trusted RBAC store)
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidAdminRole(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // 3. Curated Verified Engineering Knowledge Base (Priority #1 Ground Truth — Admin-Curated)
+    match /verified_knowledge/{knowledgeId} {
+      allow get: if isSignedIn() && isValidId(knowledgeId)
+        && (existing().visibility == 'workspace' || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.visibility == 'workspace' || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(knowledgeId)
+        && isValidVerifiedKnowledge(incoming(), knowledgeId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(knowledgeId)
+        && isValidVerifiedKnowledge(incoming(), knowledgeId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'verifiedByName', 'verifiedBy', 'title', 'discipline', 'knowledgeType',
+          'sourceType', 'referenceTitle', 'referenceUrl', 'linkStatus', 'lastCheckedAt',
+          'systemOrBuilding', 'content', 'keySpecs', 'mermaidCode', 'safetyNotes',
+          'tags', 'verifiedDate', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(knowledgeId);
+    }
+
+    // 4. Engineering Knowledge Base Documents (Uploaded Manuals / PDFs)
+    match /knowledgeDocs/{docId} {
+      allow get: if isSignedIn() && isValidId(docId)
+        && (existing().ownerId == request.auth.uid || existing().visibility == 'workspace' || isAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.ownerId == request.auth.uid || resource.data.visibility == 'workspace' || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(docId)
+        && isValidKnowledgeDoc(incoming(), docId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(docId)
+        && isValidKnowledgeDoc(incoming(), docId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'docType', 'category', 'extractedText', 'summary', 'sections', 'tags', 'visibility', 'updatedAt'
+          ])) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'docType', 'category', 'extractedText', 'summary', 'sections', 'tags', 'visibility', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(docId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 5. Spare Parts Product Catalog (Public active storefront read + Admin-managed writes)
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (
+        (existing().visibility == 'workspace' && existing().isActive == true) ||
+        (isSignedIn() && (existing().visibility == 'workspace' || existing().ownerId == request.auth.uid || isAdmin()))
+      );
+      allow list: if (resource.data.visibility == 'workspace' && resource.data.isActive == true)
+        || (isSignedIn() && (resource.data.visibility == 'workspace' || resource.data.ownerId == request.auth.uid || isAdmin()));
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming(), productId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming(), productId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'productName', 'brand', 'partNumber', 'oemNumber', 'modelNumber', 'category',
+          'specifications', 'compatibleModels', 'compatibilityStatus', 'productImage',
+          'marketplace', 'marketplaceProductId', 'sellerName', 'price', 'currency',
+          'stockStatus', 'stockQty', 'shippingTerms', 'sellerContact', 'rating', 'reviewCount',
+          'productUrl', 'affiliateUrl', 'sourceType', 'sourceReference', 'verifiedAt',
+          'isActive', 'visibility', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // 5b. Personal Store Orders (Customer create; Strict Admin frongsophonwit@gmail.com read/update/delete)
+    match /personal_orders/{orderId} {
+      allow get: if isBootstrappedAdmin() && isValidId(orderId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(orderId)
+        && isValidPersonalOrder(incoming(), orderId)
+        && incoming().status == 'รอติดต่อ'
+        && incoming().stockDeducted == false
+        && incoming().stockDeductedAt == ''
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isSignedIn() && incoming().buyerUid == request.auth.uid) ||
+          (!isSignedIn() && incoming().buyerUid == 'guest')
+        )
+        && exists(/databases/$(database)/documents/products/$(incoming().productId));
+      allow update: if isBootstrappedAdmin()
+        && isValidId(orderId)
+        && isValidPersonalOrder(incoming(), orderId)
+        && incoming().orderId == existing().orderId
+        && incoming().productId == existing().productId
+        && incoming().buyerUid == existing().buyerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'stockDeducted', 'stockDeductedAt', 'adminNote', 'updatedAt'
+        ]);
+      allow delete: if isBootstrappedAdmin() && isValidId(orderId);
+    }
+
+    // 5c. Product Click Analytics (Append-only click capture; Strict Admin read/delete)
+    match /product_clicks/{clickId} {
+      allow get: if isBootstrappedAdmin() && isValidId(clickId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(clickId)
+        && isValidProductClick(incoming(), clickId)
+        && incoming().createdAt == request.time
+        && (
+          (isSignedIn() && incoming().actorUid == request.auth.uid) ||
+          (!isSignedIn() && incoming().actorUid == 'guest')
+        )
+        && exists(/databases/$(database)/documents/products/$(incoming().productId));
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(clickId);
+    }
+
+    // 5d. Admin-Managed Site, Ad Banner & Vision Hub Editable Blocks Settings (list disabled, Admin write only)
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'ads' || settingId == 'vision_hub' || isSignedIn());
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && (
+          (settingId == 'ads' && isValidAdSettings(incoming(), settingId)) ||
+          (settingId == 'vision_hub' && isValidVisionHubConfig(incoming(), settingId))
+        )
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && incoming().settingId == existing().settingId
+        && incoming().updatedAt == request.time
+        && (
+          (settingId == 'ads'
+            && isValidAdSettings(incoming(), settingId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'enabled', 'sponsorLabel', 'title', 'description',
+              'ctaLabel', 'targetUrl', 'imageUrl', 'updatedBy', 'updatedAt'
+            ])) ||
+          (settingId == 'vision_hub'
+            && isValidVisionHubConfig(incoming(), settingId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'hubTitleTh', 'hubSubtitleTh', 'photoGuideTh', 'diagramGuideGeneralTh',
+              'qualityGateNoteTh', 'branches', 'updatedBy', 'updatedAt'
+            ]))
+        );
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // 6. Maintenance Reports (with Terminal State Locking on 'Closed')
+    match /maintenanceReports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidMaintenanceReport(incoming(), reportId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidMaintenanceReport(incoming(), reportId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerId == request.auth.uid && existing().workStatus != 'Closed' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'reportType', 'reportDate', 'location', 'technicianName', 'equipmentName',
+            'equipmentModel', 'reportedSymptom', 'inspectionFindings', 'rootCause',
+            'correctiveAction', 'testResults', 'workStatus', 'recommendations', 'updatedAt'
+          ])) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'reportType', 'reportDate', 'location', 'technicianName', 'equipmentName',
+            'equipmentModel', 'reportedSymptom', 'inspectionFindings', 'rootCause',
+            'correctiveAction', 'testResults', 'workStatus', 'recommendations', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(reportId)
+        && ((existing().ownerId == request.auth.uid && existing().workStatus != 'Closed') || isAdmin());
+    }
+
+    // 7. Saved Engineering Diagrams
+    match /diagrams/{diagramId} {
+      allow get: if isSignedIn() && isValidId(diagramId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(diagramId)
+        && isValidDiagram(incoming(), diagramId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(diagramId)
+        && isValidDiagram(incoming(), diagramId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'diagramType', 'mermaidCode', 'notes', 'updatedAt'
+          ])) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'diagramType', 'mermaidCode', 'notes', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(diagramId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 8. Analysis History
+    match /analysisHistory/{analysisId} {
+      allow get: if isSignedIn() && isValidId(analysisId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(analysisId)
+        && isValidAnalysisRecord(incoming(), analysisId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(analysisId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 9. Append-Only Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (existing().actorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.actorId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidAuditLog(incoming(), logId);
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

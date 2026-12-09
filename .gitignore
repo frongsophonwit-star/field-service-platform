@@ -1,0 +1,22 @@
+# Dependencies & Build
+node_modules/
+dist/
+dev-dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Secrets & Environment Variables
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service-account*.json
+firebase-adminsdk*.json
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,612 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile with RBAC role and department",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["Administrator", "Engineer", "Technician", "User"] },
+        "department": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "department", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted administrator membership record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "KnowledgeDocument": {
+      "title": "KnowledgeDocument",
+      "description": "Engineering Knowledge Base document for RAG retrieval and citations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "docType": {
+          "type": "string",
+          "enum": [
+            "Service Manual",
+            "Wiring Diagram",
+            "Datasheet",
+            "Technical Manual",
+            "Equipment Specification",
+            "Maintenance Procedure",
+            "Engineering Reference",
+            "Standard"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Electrical",
+            "Electronics",
+            "HVAC",
+            "Motor",
+            "Pump",
+            "Mechanical",
+            "Automotive",
+            "Motorcycle",
+            "Plumbing",
+            "Industrial",
+            "General"
+          ]
+        },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "pageCount": { "type": "number" },
+        "extractedText": { "type": "string", "maxLength": 120000 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "sections": { "type": "array" },
+        "tags": { "type": "array" },
+        "visibility": { "type": "string", "enum": ["private", "workspace"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "docType",
+        "category",
+        "fileName",
+        "mimeType",
+        "pageCount",
+        "extractedText",
+        "summary",
+        "sections",
+        "tags",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductCatalogItem": {
+      "title": "ProductCatalogItem",
+      "description": "Spare parts catalog record with technical compatibility and marketplace metadata",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "brand": { "type": "string", "maxLength": 100 },
+        "partNumber": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "oemNumber": { "type": "string", "maxLength": 120 },
+        "modelNumber": { "type": "string", "maxLength": 120 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Electrical",
+            "Electronics",
+            "Automotive",
+            "Motorcycle",
+            "HVAC",
+            "Mechanical",
+            "Plumbing",
+            "Industrial Equipment"
+          ]
+        },
+        "specifications": { "type": "string", "maxLength": 4000 },
+        "compatibleModels": { "type": "array" },
+        "compatibilityStatus": {
+          "type": "string",
+          "enum": ["EXACT MATCH", "COMPATIBLE", "POSSIBLE ALTERNATIVE", "NOT VERIFIED"]
+        },
+        "productImage": { "type": "string", "maxLength": 1000 },
+        "marketplace": { "type": "string", "enum": ["Shopee Thailand", "Lazada Thailand", "Personal Store", "Manual Catalog"] },
+        "marketplaceProductId": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "maxLength": 160 },
+        "price": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "stockStatus": { "type": "string", "enum": ["Active", "Inactive", "Unknown"] },
+        "stockQty": { "type": "number" },
+        "shippingTerms": { "type": "string", "maxLength": 300 },
+        "sellerContact": { "type": "string", "maxLength": 200 },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "productUrl": { "type": "string", "maxLength": 1000 },
+        "affiliateUrl": { "type": "string", "maxLength": 1000 },
+        "sourceType": { "type": "string", "enum": ["MANUAL", "CSV_IMPORT", "SHOPEE_API", "LAZADA_API"] },
+        "sourceReference": { "type": "string", "maxLength": 300 },
+        "verifiedAt": { "type": "string", "maxLength": 64 },
+        "isActive": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["private", "workspace"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "productId",
+        "ownerId",
+        "productName",
+        "brand",
+        "partNumber",
+        "oemNumber",
+        "modelNumber",
+        "category",
+        "specifications",
+        "compatibleModels",
+        "compatibilityStatus",
+        "productImage",
+        "marketplace",
+        "marketplaceProductId",
+        "sellerName",
+        "price",
+        "currency",
+        "stockStatus",
+        "rating",
+        "reviewCount",
+        "productUrl",
+        "affiliateUrl",
+        "sourceType",
+        "sourceReference",
+        "verifiedAt",
+        "isActive",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MaintenanceReport": {
+      "title": "MaintenanceReport",
+      "description": "Engineering maintenance, PM, CM, inspection, and repair history report",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportType": {
+          "type": "string",
+          "enum": [
+            "Maintenance Report",
+            "PM Report",
+            "CM Report",
+            "Inspection Report",
+            "Troubleshooting Report",
+            "Repair History"
+          ]
+        },
+        "reportDate": { "type": "string", "maxLength": 40 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "technicianName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "equipmentName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "equipmentModel": { "type": "string", "maxLength": 120 },
+        "reportedSymptom": { "type": "string", "maxLength": 3000 },
+        "inspectionFindings": { "type": "string", "maxLength": 5000 },
+        "rootCause": { "type": "string", "maxLength": 3000 },
+        "correctiveAction": { "type": "string", "maxLength": 5000 },
+        "testResults": { "type": "string", "maxLength": 3000 },
+        "workStatus": {
+          "type": "string",
+          "enum": ["Open", "In Progress", "Pending Parts", "Verified Completed", "Closed"]
+        },
+        "recommendations": { "type": "string", "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reportId",
+        "ownerId",
+        "reportType",
+        "reportDate",
+        "location",
+        "technicianName",
+        "equipmentName",
+        "equipmentModel",
+        "reportedSymptom",
+        "inspectionFindings",
+        "rootCause",
+        "correctiveAction",
+        "testResults",
+        "workStatus",
+        "recommendations",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EngineeringDiagram": {
+      "title": "EngineeringDiagram",
+      "description": "Saved Mermaid.js technical diagram",
+      "type": "object",
+      "properties": {
+        "diagramId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "diagramType": {
+          "type": "string",
+          "enum": [
+            "Electrical Diagram",
+            "Power Circuit",
+            "Control Circuit",
+            "Wiring Diagram",
+            "Process Flow",
+            "P&ID Concept",
+            "Troubleshooting Flowchart",
+            "Network Diagram"
+          ]
+        },
+        "mermaidCode": { "type": "string", "minLength": 1, "maxLength": 25000 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["diagramId", "ownerId", "title", "diagramType", "mermaidCode", "notes", "createdAt", "updatedAt"]
+    },
+    "AnalysisRecord": {
+      "title": "AnalysisRecord",
+      "description": "Saved Gemini Engineering AI, Image Analysis, or Root Cause Diagnosis record",
+      "type": "object",
+      "properties": {
+        "analysisId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["engineering_ai", "image_analysis", "technical_diagnosis"] },
+        "category": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "inputSummary": { "type": "string", "maxLength": 4000 },
+        "resultPayload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["analysisId", "ownerId", "mode", "category", "title", "inputSummary", "resultPayload", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable append-only security and operations audit log",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "resourceType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "actorId", "actorEmail", "action", "resourceType", "resourceId", "details", "createdAt"]
+    },
+    "VerifiedKnowledge": {
+      "title": "VerifiedKnowledge",
+      "description": "Curated verified engineering facts, circuits, specs, SOPs, and troubleshooting guides",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verifiedByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "verifiedBy": { "type": "string", "maxLength": 200 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "discipline": {
+          "type": "string",
+          "enum": ["MEP", "EV/Auto", "PCB", "Mechanical/Piping", "Civil/Network"]
+        },
+        "knowledgeType": {
+          "type": "string",
+          "enum": ["Equipment Spec", "Verified Circuit", "SOP", "Troubleshooting Guide"]
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": [
+            "มาตรฐานสากล/วสท. (IEC/IEEE/ISO/EIT)",
+            "Datasheet / คู่มือผู้ผลิต",
+            "ตรวจวัดหน้างานจริง (Field Verified)"
+          ]
+        },
+        "referenceTitle": { "type": "string", "maxLength": 240 },
+        "referenceUrl": { "type": "string", "maxLength": 1000 },
+        "linkStatus": {
+          "type": "string",
+          "enum": ["verified", "unverified", "broken", "no-link"]
+        },
+        "lastCheckedAt": { "type": "string", "maxLength": 64 },
+        "systemOrBuilding": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "keySpecs": { "type": "string", "maxLength": 4000 },
+        "mermaidCode": { "type": "string", "maxLength": 15000 },
+        "safetyNotes": { "type": "string", "maxLength": 3000 },
+        "tags": { "type": "array" },
+        "verifiedDate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "visibility": { "type": "string", "enum": ["workspace"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "verifiedByName",
+        "title",
+        "discipline",
+        "knowledgeType",
+        "systemOrBuilding",
+        "content",
+        "keySpecs",
+        "mermaidCode",
+        "safetyNotes",
+        "tags",
+        "verifiedDate",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserMemoryProfile": {
+      "title": "UserMemoryProfile",
+      "description": "Personal AI assistant memory profile for tailoring engineering answers per user",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "jobTitle": { "type": "string", "maxLength": 120 },
+        "specialty": {
+          "type": "string",
+          "enum": ["MEP", "EV/Auto", "PCB", "Mechanical/Piping", "Civil/Network", "All-Discipline"]
+        },
+        "responseStyle": {
+          "type": "string",
+          "enum": ["concise", "detailed", "step_by_step"]
+        },
+        "managedAssets": { "type": "string", "maxLength": 1000 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "jobTitle",
+        "specialty",
+        "responseStyle",
+        "managedAssets",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserJobRecord": {
+      "title": "UserJobRecord",
+      "description": "Private per-user field inspection and image analysis job history with thumbnail",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "discipline": {
+          "type": "string",
+          "enum": ["MEP", "EV/Auto", "PCB", "Mechanical/Piping", "Civil/Network"]
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "userQuestion": { "type": "string", "maxLength": 3000 },
+        "thumbnailDataUrl": { "type": "string", "maxLength": 60000 },
+        "operatingPrinciple": { "type": "string", "maxLength": 4000 },
+        "safetySummary": { "type": "string", "maxLength": 2000 },
+        "resultPayload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "jobId",
+        "ownerId",
+        "discipline",
+        "title",
+        "userQuestion",
+        "thumbnailDataUrl",
+        "operatingPrinciple",
+        "safetySummary",
+        "resultPayload",
+        "createdAt"
+      ]
+    },
+    "AdBannerSettings": {
+      "title": "AdBannerSettings",
+      "description": "Admin-managed shop ad banner slot configuration",
+      "type": "object",
+      "properties": {
+        "settingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "enabled": { "type": "boolean" },
+        "sponsorLabel": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 400 },
+        "ctaLabel": { "type": "string", "maxLength": 60 },
+        "targetUrl": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "settingId",
+        "enabled",
+        "sponsorLabel",
+        "title",
+        "description",
+        "ctaLabel",
+        "targetUrl",
+        "imageUrl",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "VisionHubConfig": {
+      "title": "VisionHubConfig",
+      "description": "Admin-editable text blocks, safety warnings, suggested questions, photo/diagram guides, and 5-branch Special Tool Slot / OBD2 Scanner URL settings",
+      "type": "object",
+      "properties": {
+        "settingId": { "type": "string", "enum": ["vision_hub"] },
+        "hubTitleTh": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "hubSubtitleTh": { "type": "string", "maxLength": 600 },
+        "photoGuideTh": { "type": "string", "maxLength": 1200 },
+        "diagramGuideGeneralTh": { "type": "string", "maxLength": 1200 },
+        "qualityGateNoteTh": { "type": "string", "maxLength": 1200 },
+        "branches": { "type": "object" },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "settingId",
+        "hubTitleTh",
+        "hubSubtitleTh",
+        "photoGuideTh",
+        "diagramGuideGeneralTh",
+        "qualityGateNoteTh",
+        "branches",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "PersonalOrder": {
+      "title": "PersonalOrder",
+      "description": "Direct customer order for Personal Store items with admin status tracking and stock deduction",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "partNumber": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "unitPrice": { "type": "number" },
+        "quantity": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "buyerPhone": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "buyerNote": { "type": "string", "maxLength": 1000 },
+        "buyerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": {
+          "type": "string",
+          "enum": ["รอติดต่อ", "กำลังจัดส่ง", "ปิดการขาย", "ยกเลิก"]
+        },
+        "stockDeducted": { "type": "boolean" },
+        "stockDeductedAt": { "type": "string", "maxLength": 64 },
+        "adminNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderId",
+        "productId",
+        "productName",
+        "partNumber",
+        "unitPrice",
+        "quantity",
+        "totalAmount",
+        "buyerName",
+        "buyerPhone",
+        "buyerNote",
+        "buyerUid",
+        "status",
+        "stockDeducted",
+        "stockDeductedAt",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductClickEvent": {
+      "title": "ProductClickEvent",
+      "description": "Append-only click analytics event for shop outbound order buttons across Shopee, Lazada, and Personal Store",
+      "type": "object",
+      "properties": {
+        "clickId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "partNumber": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "channel": {
+          "type": "string",
+          "enum": ["Shopee Thailand", "Lazada Thailand", "Personal Store", "Manual Catalog"]
+        },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clickId",
+        "productId",
+        "productName",
+        "partNumber",
+        "channel",
+        "actorUid",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles with RBAC roles"
+    },
+    "/users/{userId}/profile/{profileDocId}": {
+      "schema": { "$ref": "#/entities/UserMemoryProfile" },
+      "description": "Private personal AI memory preferences (role, specialty, answer style, managed assets)"
+    },
+    "/users/{userId}/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/UserJobRecord" },
+      "description": "Private personal field analysis jobs with compact thumbnail"
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Trusted administrator membership documents"
+    },
+    "/verified_knowledge/{knowledgeId}": {
+      "schema": { "$ref": "#/entities/VerifiedKnowledge" },
+      "description": "Curated verified engineering knowledge base prioritized by AI"
+    },
+    "/knowledgeDocs/{docId}": {
+      "schema": { "$ref": "#/entities/KnowledgeDocument" },
+      "description": "Engineering Knowledge Base documents for RAG"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/ProductCatalogItem" },
+      "description": "Spare Parts Product Catalog with Shopee, Lazada, and Personal Store items"
+    },
+    "/personal_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/PersonalOrder" },
+      "description": "Direct orders for Personal Store products (customer create; strict Admin read/update/delete)"
+    },
+    "/product_clicks/{clickId}": {
+      "schema": { "$ref": "#/entities/ProductClickEvent" },
+      "description": "Append-only click analytics for shop products across Shopee, Lazada, and Personal Store"
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AdBannerSettings" },
+      "description": "Admin-managed site and ad banner settings"
+    },
+    "/maintenanceReports/{reportId}": {
+      "schema": { "$ref": "#/entities/MaintenanceReport" },
+      "description": "Maintenance, PM, CM, and Inspection Reports"
+    },
+    "/diagrams/{diagramId}": {
+      "schema": { "$ref": "#/entities/EngineeringDiagram" },
+      "description": "Saved Mermaid engineering diagrams"
+    },
+    "/analysisHistory/{analysisId}": {
+      "schema": { "$ref": "#/entities/AnalysisRecord" },
+      "description": "Saved AI engineering analysis and diagnosis records"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only security audit log"
+    }
+  }
+}

@@ -1,0 +1,3363 @@
+import { useEffect, useState } from 'react';
+import { Megaphone, MessageCircle, X } from 'lucide-react';
+import { INITIAL_PROFILE, INITIAL_WORK_STATS } from './data/portfolioData';
+import { PortfolioLang } from './data/portfolioI18n';
+import {
+  computeMaRenewalAlerts,
+  computeNextMaEndDateAfterRenewal,
+  getAppMaExpiryDate,
+  getAppRenewalFeeThb,
+  parseLiveStatsPayload,
+  PortfolioWorkStats,
+  validateLiveStatsEndpoint,
+} from './utils/clientToolsLogic';
+import {
+  addCertification,
+  buildProfileWithResume,
+  CertificationDraft,
+  changeOwnerPassword,
+  DEFAULT_SITE_CONFIG,
+  getDefaultStoredState,
+  parseStoredState,
+  ProfileOverrides,
+  removeCertification,
+  SiteConfig,
+  STORAGE_KEY,
+  StoredPortfolioState,
+  updateCaseStudyImage,
+  updateCertification,
+  validateProfileOverrides,
+  validateSiteConfig,
+  verifyOwnerPin,
+} from './utils/portfolioLogic';
+import {
+  addSaasApp,
+  applyAppPaymentConfirmed,
+  applyAppStatusToggle,
+  computeWarrantyStatus,
+  getCurrentYearMonth,
+  HANDOVER_CHECKLIST_STEPS,
+  HandoverStepKey,
+  INITIAL_SAAS_APPS,
+  parseStoredSaasApps,
+  removeSaasApp,
+  SAAS_STORAGE_KEY,
+  SaasAppDraft,
+  SaasAppItem,
+  SaasSystemStatus,
+  toggleHandoverChecklistStep,
+  updateSaasApp,
+} from './utils/saasControlLogic';
+import {
+  addExpense,
+  addFuturePlan,
+  addQuotation,
+  BillingRecord,
+  BillingRecordStatus,
+  cycleFuturePlanStage,
+  ExpenseCategory,
+  FuturePlanCategory,
+  MaFollowUpState,
+  OWNER_EXTRAS_STORAGE_KEY,
+  OwnerWorkspaceExtras,
+  parseStoredOwnerExtras,
+  PaymentProfile,
+  PreliminaryLeadInput,
+  QuotationDraft,
+  QuotationStatus,
+  removeBillingRecord,
+  removeExpense,
+  removeFuturePlan,
+  removeQuotation,
+  updatePaymentProfile,
+  updateQuotationStatus,
+  upsertBillingRecord,
+  upsertLeadQuotation,
+} from './utils/ownerWorkspaceLogic';
+import {
+  APPS_REGISTRY_STORAGE_KEY,
+  AppRegistryDraft,
+  AppRegistryItem,
+  INITIAL_APPS_REGISTRY,
+  deleteAppRegistryItem,
+  parseStoredAppsRegistry,
+  upsertAppRegistryItem,
+} from './utils/appsRegistryLogic';
+import {
+  addAppLauncherLink,
+  addMilestonePayment,
+  addPipelineJob,
+  addServiceOffer,
+  addSetupTemplate,
+  addSupportTicket,
+  AppLauncherItem,
+  computeBackupReminderStatus,
+  cycleSupportTicketStatus,
+  getInitialOwnerHubData,
+  MilestonePaymentItem,
+  movePipelineJobStage,
+  OWNER_HUB_STORAGE_KEY,
+  OwnerHubData,
+  parseStoredOwnerHub,
+  PipelineJobItem,
+  PipelineStage,
+  removeAppLauncherLink,
+  removeMilestonePayment,
+  removePipelineJob,
+  removeServiceOffer,
+  removeSetupTemplate,
+  removeSupportTicket,
+  resetTemplateSteps,
+  ServiceOfferDraft,
+  ServiceOfferItem,
+  SupportTicketItem,
+  toggleMilestonePaid,
+  toggleTemplateStep,
+  updateServiceOffer,
+} from './utils/hubLogic';
+import { prepareStandaloneHtmlWithEmbeddedImages } from './utils/standaloneExport';
+import { Header } from './components/Header';
+import { HeroSection } from './components/HeroSection';
+import { SkillsMatrixSection } from './components/SkillsMatrixSection';
+import { ServicesAndAppsSection } from './components/ServicesAndAppsSection';
+import { CertificationsSection } from './components/CertificationsSection';
+import { CaseStudiesSection } from './components/CaseStudiesSection';
+import { ExperienceAndContactSection } from './components/ExperienceAndContactSection';
+import { OwnerSaasControlSection } from './components/OwnerSaasControlSection';
+import { FacilityAppDemoModal } from './components/FacilityAppDemoModal';
+import { MobileInstallBanner, OfflineIndicator } from './components/PWAControls';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import {
+  HandoverDocumentModal,
+  ImageLightbox,
+  OwnerPinModal,
+  PmChecklistSampleModal,
+  ResumePreviewModal,
+} from './components/Modals';
+import {
+  AgreementDraftInput,
+  InvoiceDocumentModal,
+  QuotationDocumentModal,
+  ServiceAgreementModal,
+} from './components/OwnerDocumentModals';
+import {
+  addInstallmentContract,
+  addMotorcycleItem,
+  approveMotorcycleBooking,
+  approvePendingSlipLocal,
+  callMotorcycleOwnerApi,
+  cancelMotorcycleBookingAndRestore,
+  createMotorcycleBookingWithLock,
+  getDefaultMotorcycleWorkspace,
+  InstallmentContractDraft,
+  InstallmentContractItem,
+  InstallmentPaymentRecord,
+  markMotorcycleBookingConverted,
+  MOTORCYCLE_STORAGE_KEY,
+  MotorcycleBookingDraft,
+  MotorcycleBookingItem,
+  MotorcycleDraft,
+  MotorcycleItem,
+  parseStoredMotorcycleWorkspace,
+  recordInstallmentPaymentWithReceipt,
+  RecordPaymentSlipInput,
+  removeInstallmentContract,
+  removeMotorcycleItem,
+  sanitizeGoogleSheetUrl,
+  sanitizeSheetDisplayName,
+  StoredMotorcycleWorkspace,
+  submitCustomerSlipLocal,
+  submitCustomerSlipRemote,
+  submitMotorcycleBookingRemote,
+  updateMotorcycleItem,
+  validateMotoApiUrl,
+} from './utils/motorcycleLogic';
+import {
+  CategoryShortcutCards,
+  PublicCategoryId,
+} from './components/CategoryShortcutCards';
+import { ElectronicsRepairSection } from './components/ElectronicsRepairSection';
+import { SurplusStoreSection } from './components/SurplusStoreSection';
+import { MotorcycleShowroomSection } from './components/MotorcycleShowroomSection';
+import { CustomerTrackingPortal } from './components/CustomerTrackingPortal';
+import { LiveSystemsDomainsSection } from './components/LiveSystemsDomainsSection';
+import { SystemDemoPlaygroundModal } from './components/SystemDemoPlaygroundModal';
+import { DemoSystemSlug, parseDemoSlugFromSearch } from './utils/demoDomainsLogic';
+import {
+  addManualCodeSubscription,
+  approveSubscriptionAndExtend,
+  CodeSubscriptionDraft,
+  CodeSubscriptionItem,
+  createCodeSubscriptionRequest,
+  deleteCodeSubscription,
+  extendSubscriptionDays,
+  INITIAL_CODE_SUBSCRIPTIONS,
+  ManualCodeSubscriptionDraft,
+  parseStoredSubscriptions,
+  submitSubscriptionRemote,
+  SubscriptionBillingCycle,
+  SUBSCRIPTIONS_STORAGE_KEY,
+  switchSubscriptionBillingCycle,
+  toggleSubscriptionSuspend,
+} from './utils/subscriptionLogic';
+import {
+  addRepairJob,
+  addSurplusProduct,
+  callCommerceOwnerApi,
+  cancelRepairByCustomerLocal,
+  cancelSurplusOrderAndRestoreStock,
+  ChannelOrderDraft,
+  COMMERCE_HUB_STORAGE_KEY,
+  confirmSurplusOrderPayment,
+  createChannelOrder,
+  createCustomerRepairRequest,
+  createSurplusOrderWithStockLock,
+  CustomerRepairRequestDraft,
+  deleteRepairJob,
+  deleteSurplusProduct,
+  getDefaultCommerceHubState,
+  parseStoredCommerceHubState,
+  RepairJob,
+  RepairJobDraft,
+  StoredCommerceHubState,
+  submitRepairInboundRemote,
+  submitRepairInboundTrackingLocal,
+  submitRepairPaymentSlipLocal,
+  submitRepairRequestRemote,
+  submitRepairSlipRemote,
+  submitSurplusOrderRemote,
+  SurplusOrder,
+  SurplusOrderDraft,
+  SurplusProduct,
+  SurplusProductDraft,
+  updateRepairJob,
+  updateSurplusOrderTracking,
+  updateSurplusProduct,
+  validateOwnerSecretKeyInput,
+} from './utils/commerceHubLogic';
+import {
+  CustomerInstallmentPortal,
+  CustomerSlipSubmitPayload,
+} from './components/CustomerInstallmentPortal';
+import {
+  HirePurchaseContractModal,
+  InstallmentInvoiceModal,
+  InstallmentReceiptModal,
+} from './components/MotorcycleDocumentModals';
+import {
+  buildMotorcycleFromConsignment,
+  buildSurplusProductFromConsignment,
+  calculateConsignmentBreakdown,
+  ConsignmentDraft,
+  ConsignmentRatesConfig,
+  ConsignmentSubmission,
+  ConsignmentType,
+  createConsignmentSubmission,
+  sanitizeConsignmentList,
+  sanitizeConsignmentRates,
+  submitConsignmentRemote,
+  syncConsignmentSoldByPublishedId,
+} from './utils/consignmentLogic';
+import { ConsignmentSubmitModal } from './components/ConsignmentSubmitModal';
+import { LandingThreeZoneShowcase } from './components/LandingThreeZoneShowcase';
+import { BeforeAfterCaseStudySection } from './components/BeforeAfterCaseStudySection';
+import { SolutionPricingComparisonSection } from './components/SolutionPricingComparisonSection';
+import {
+  buildSolutionTierQuotationContext,
+  SOLUTION_TIER_PACKAGES,
+  SolutionTierId,
+} from './data/solutionPackagesData';
+import {
+  CampaignAttribution,
+  loadCampaignAttributionFromSession,
+  parseCampaignFromSearch,
+  saveCampaignAttributionToSession,
+} from './utils/campaignFunnelLogic';
+import {
+  PreliminaryPackageContext,
+  PreliminaryQuotationModal,
+} from './components/PreliminaryQuotationModal';
+
+export default function App() {
+  const [state, setState] = useState<StoredPortfolioState>(() => {
+    try {
+      return parseStoredState(window.localStorage.getItem(STORAGE_KEY));
+    } catch {
+      return parseStoredState(null);
+    }
+  });
+
+  // Strictly separated Owner-only Code Sales & Multi-App SaaS Control state (never exported in Read-Only HTML)
+  const [saasApps, setSaasApps] = useState<SaasAppItem[]>(() => {
+    try {
+      return parseStoredSaasApps(window.localStorage.getItem(SAAS_STORAGE_KEY));
+    } catch {
+      return parseStoredSaasApps(null);
+    }
+  });
+
+  // Strictly separated Owner Workspace Extras (Quotations, Billing Ledger, MA Follow-Up, Future Plans)
+  const [ownerExtras, setOwnerExtras] = useState<OwnerWorkspaceExtras>(() => {
+    try {
+      return parseStoredOwnerExtras(
+        window.localStorage.getItem(OWNER_EXTRAS_STORAGE_KEY)
+      );
+    } catch {
+      return parseStoredOwnerExtras(null);
+    }
+  });
+
+  // Strictly separated Owner Operations Hub (Pipeline, Milestones, Support, App Launcher, Templates)
+  const [ownerHub, setOwnerHub] = useState<OwnerHubData>(() => {
+    try {
+      return parseStoredOwnerHub(window.localStorage.getItem(OWNER_HUB_STORAGE_KEY));
+    } catch {
+      return parseStoredOwnerHub(null);
+    }
+  });
+
+  const [activeCategory, setActiveCategory] = useState<PublicCategoryId>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const cat = params.get('tab') || params.get('view');
+    if (cat === 'store' || cat === 'surplus' || cat === 'parts') return 'store';
+    if (cat === 'mep' || cat === 'repair') return 'mep';
+    if (cat === 'showroom' || cat === 'moto' || cat === 'bikes') return 'showroom';
+    if (cat === 'services' || cat === 'software' || cat === 'code') return 'software';
+    if (cat === 'profile' || cat === 'overview' || cat === 'domains') return 'profile';
+    return 'store';
+  });
+  const [subscriptions, setSubscriptions] = useState<CodeSubscriptionItem[]>(() => {
+    try {
+      return parseStoredSubscriptions(window.localStorage.getItem(SUBSCRIPTIONS_STORAGE_KEY));
+    } catch {
+      return parseStoredSubscriptions(null);
+    }
+  });
+  const [appsRegistry, setAppsRegistry] = useState<AppRegistryItem[]>(() => {
+    try {
+      return parseStoredAppsRegistry(window.localStorage.getItem(APPS_REGISTRY_STORAGE_KEY));
+    } catch {
+      return parseStoredAppsRegistry(null);
+    }
+  });
+  const [consignmentModalType, setConsignmentModalType] = useState<ConsignmentType | null>(null);
+  const [announcementDismissed, setAnnouncementDismissed] = useState(false);
+  const [commerceHub, setCommerceHub] = useState<StoredCommerceHubState>(() => {
+    try {
+      return parseStoredCommerceHubState(
+        window.localStorage.getItem(COMMERCE_HUB_STORAGE_KEY)
+      );
+    } catch {
+      return parseStoredCommerceHubState(null);
+    }
+  });
+  // Session-only Commerce GAS Secret Key (never persisted to localStorage)
+  const [commerceSecretKey, setCommerceSecretKey] = useState('');
+  const [isSyncingCommerceGas, setIsSyncingCommerceGas] = useState(false);
+  const [trackingPortalPhone, setTrackingPortalPhone] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const track = params.get('track');
+    return track !== null ? track.trim() : null;
+  });
+  const [motoWorkspace, setMotoWorkspace] = useState<StoredMotorcycleWorkspace>(() => {
+    try {
+      return parseStoredMotorcycleWorkspace(
+        window.localStorage.getItem(MOTORCYCLE_STORAGE_KEY)
+      );
+    } catch {
+      return parseStoredMotorcycleWorkspace(null);
+    }
+  });
+  // OWNER_SECRET_KEY stays strictly in session memory (never saved to localStorage)
+  const [motoSecretKey, setMotoSecretKey] = useState('');
+  const [isSyncingMotoGas, setIsSyncingMotoGas] = useState(false);
+  const [motoInvoiceContractId, setMotoInvoiceContractId] = useState<string | null>(null);
+  const [motoHireContractId, setMotoHireContractId] = useState<string | null>(null);
+  const [activeMotoReceipt, setActiveMotoReceipt] = useState<{
+    contract: InstallmentContractItem;
+    record: InstallmentPaymentRecord;
+  } | null>(null);
+  const [portalRequest, setPortalRequest] = useState<{
+    contractNo: string;
+    token: string;
+  } | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const portal = params.get('portal')?.trim();
+    const contract = params.get('contract')?.trim();
+    const token = params.get('token')?.trim();
+    if (portal) return { contractNo: portal, token: token || '' };
+    if (contract) return { contractNo: contract, token: '' };
+    return null;
+  });
+  const [lang, setLang] = useState<PortfolioLang>('th');
+  const [isOwnerMode, setIsOwnerMode] = useState(false);
+  const [ownerSurface, setOwnerSurface] = useState<'workspace' | 'portfolio'>('workspace');
+  const [pinModalMode, setPinModalMode] = useState<'unlock' | 'change' | null>(null);
+  const [resumeOpen, setResumeOpen] = useState(false);
+  const [initialCampaignRoute] = useState(() =>
+    parseCampaignFromSearch(typeof window !== 'undefined' ? window.location.search : '')
+  );
+  const [campaignAttribution, setCampaignAttribution] = useState<CampaignAttribution | null>(() =>
+    initialCampaignRoute.hasCampaignParams
+      ? initialCampaignRoute.attribution
+      : loadCampaignAttributionFromSession()
+  );
+  const [campaignBannerDismissed, setCampaignBannerDismissed] = useState(false);
+
+  const [pmSampleOpen, setPmSampleOpen] = useState(false);
+  const [appDemoOpen, setAppDemoOpen] = useState(false);
+  const [activeDemoDomain, setActiveDemoDomain] = useState<DemoSystemSlug | null>(
+    () => initialCampaignRoute.autoOpenDemoSlug
+  );
+  const [activeLandingPrelimPkg, setActiveLandingPrelimPkg] =
+    useState<PreliminaryPackageContext | null>(null);
+  const [highlightedTierId, setHighlightedTierId] = useState<SolutionTierId | null>(
+    () => initialCampaignRoute.highlightedTierId
+  );
+
+  // Persist inbound UTM / Campaign attribution in session & auto-scroll to matched landing section
+  useEffect(() => {
+    if (!initialCampaignRoute.hasCampaignParams) return;
+    saveCampaignAttributionToSession(initialCampaignRoute.attribution);
+    setCampaignAttribution(initialCampaignRoute.attribution);
+
+    if (initialCampaignRoute.scrollTargetId) {
+      const targetId = initialCampaignRoute.scrollTargetId;
+      const timer = window.setTimeout(() => {
+        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+      }, 180);
+      return () => window.clearTimeout(timer);
+    }
+  }, [initialCampaignRoute]);
+  const [handoverDocAppId, setHandoverDocAppId] = useState<string | null>(null);
+  const [quotationDocId, setQuotationDocId] = useState<string | null>(null);
+  const [invoiceDocId, setInvoiceDocId] = useState<string | null>(null);
+  const [agreementDoc, setAgreementDoc] = useState<AgreementDraftInput | null>(null);
+  const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
+  const [workStats, setWorkStats] = useState<PortfolioWorkStats>({
+    ...INITIAL_WORK_STATS,
+    isLive: false,
+  });
+
+  useEffect(() => {
+    const endpoint = state.liveStatsEndpoint?.trim();
+    if (!endpoint) {
+      setWorkStats({ ...INITIAL_WORK_STATS, isLive: false });
+      return;
+    }
+    const valid = validateLiveStatsEndpoint(endpoint);
+    if (!valid.ok || !valid.value) {
+      setWorkStats({ ...INITIAL_WORK_STATS, isLive: false });
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 6000);
+
+    fetch(valid.value, {
+      method: 'GET',
+      mode: 'cors',
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error('Non-OK stats response');
+        return res.json();
+      })
+      .then((json) => {
+        setWorkStats(parseLiveStatsPayload(json, INITIAL_WORK_STATS));
+      })
+      .catch(() => {
+        // Offline or unreachable endpoint: cleanly fall back to portfolioData.ts defaults
+        setWorkStats({ ...INITIAL_WORK_STATS, isLive: false });
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
+      });
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [state.liveStatsEndpoint]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota issues safely
+    }
+  }, [state]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SAAS_STORAGE_KEY, JSON.stringify(saasApps));
+    } catch {
+      // Ignore storage quota issues safely
+    }
+  }, [saasApps]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        OWNER_EXTRAS_STORAGE_KEY,
+        JSON.stringify(ownerExtras)
+      );
+    } catch {
+      // Ignore storage quota issues safely
+    }
+  }, [ownerExtras]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(OWNER_HUB_STORAGE_KEY, JSON.stringify(ownerHub));
+    } catch {
+      // Ignore storage quota issues safely
+    }
+  }, [ownerHub]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        MOTORCYCLE_STORAGE_KEY,
+        JSON.stringify(motoWorkspace)
+      );
+    } catch {
+      // Ignore storage quota issues safely
+    }
+  }, [motoWorkspace]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        COMMERCE_HUB_STORAGE_KEY,
+        JSON.stringify(commerceHub)
+      );
+    } catch {
+      // Ignore storage quota issues safely
+    }
+  }, [commerceHub]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        SUBSCRIPTIONS_STORAGE_KEY,
+        JSON.stringify(subscriptions)
+      );
+    } catch {
+      // Ignore storage quota issues safely
+    }
+  }, [subscriptions]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        APPS_REGISTRY_STORAGE_KEY,
+        JSON.stringify(appsRegistry)
+      );
+    } catch {
+      // Ignore storage quota issues safely
+    }
+  }, [appsRegistry]);
+
+  const fetchPublicMotorcycles = async (endpointUrl?: string) => {
+    const urlToUse = endpointUrl ?? motoWorkspace.motoApiUrl;
+    if (!urlToUse) return;
+    const valid = validateMotoApiUrl(urlToUse);
+    if (!valid.ok || !valid.value) return;
+    setIsSyncingMotoGas(true);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(valid.value, {
+        method: 'GET',
+        mode: 'cors',
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (!res.ok) return;
+      const json = (await res.json()) as { ok?: boolean; motorcycles?: MotorcycleItem[] };
+      if (json?.ok && Array.isArray(json.motorcycles) && json.motorcycles.length > 0) {
+        setMotoWorkspace((prev) => ({
+          ...prev,
+          motorcycles: json.motorcycles!,
+        }));
+      }
+    } catch {
+      // Offline or unconfigured: keep local showroom inventory smoothly
+    } finally {
+      window.clearTimeout(timer);
+      setIsSyncingMotoGas(false);
+    }
+  };
+
+  useEffect(() => {
+    if (motoWorkspace.motoApiUrl) {
+      void fetchPublicMotorcycles(motoWorkspace.motoApiUrl);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [motoWorkspace.motoApiUrl]);
+
+  const bumpUnsavedChanges = () => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+  };
+
+  const handleMarkBackupCompleted = () => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      lastBackupAt: new Date().toISOString(),
+      unsavedChangesSinceBackup: 0,
+    }));
+  };
+
+  useEffect(() => {
+    const onShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        if (isOwnerMode) {
+          setIsOwnerMode(false);
+          setOwnerSurface('workspace');
+          setHandoverDocAppId(null);
+          setQuotationDocId(null);
+          setInvoiceDocId(null);
+          setAgreementDoc(null);
+        } else {
+          setPinModalMode('unlock');
+        }
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [isOwnerMode]);
+
+  const profile = buildProfileWithResume(INITIAL_PROFILE, state);
+  const siteConfig: SiteConfig = state.siteConfig ?? DEFAULT_SITE_CONFIG;
+  const resolvedCategory: PublicCategoryId =
+    (activeCategory === 'mep' && !siteConfig.showMep) ||
+    (activeCategory === 'software' && !siteConfig.showSoftware) ||
+    (activeCategory === 'store' && !siteConfig.showStore) ||
+    (activeCategory === 'showroom' && !siteConfig.showShowroom)
+      ? 'profile'
+      : activeCategory;
+  const backupReminder = computeBackupReminderStatus(
+    ownerHub.lastBackupAt,
+    ownerHub.unsavedChangesSinceBackup
+  );
+  const handoverDocProject =
+    isOwnerMode && handoverDocAppId
+      ? saasApps.find((item) => item.id === handoverDocAppId) || null
+      : null;
+  const activeQuotationDoc =
+    isOwnerMode && quotationDocId
+      ? ownerExtras.quotations.find((q) => q.id === quotationDocId) || null
+      : null;
+  const activeInvoiceDoc =
+    isOwnerMode && invoiceDocId
+      ? ownerExtras.billingHistory.find((b) => b.id === invoiceDocId) || null
+      : null;
+
+  const activeMotoInvoiceContract =
+    isOwnerMode && motoInvoiceContractId
+      ? motoWorkspace.contracts.find((c) => c.id === motoInvoiceContractId) || null
+      : null;
+  const activeMotoHireContract =
+    isOwnerMode && motoHireContractId
+      ? motoWorkspace.contracts.find((c) => c.id === motoHireContractId) || null
+      : null;
+
+  const handleSelectCategory = (category: PublicCategoryId) => {
+    setActiveCategory(category);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleGoContact = () => {
+    setActiveCategory('profile');
+    window.setTimeout(() => {
+      const el = document.getElementById('contact');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 60);
+  };
+
+  const handleOpenElectronicsRepair = () => {
+    setActiveCategory('mep');
+    window.setTimeout(() => {
+      const el = document.getElementById('electronics-repair');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 80);
+  };
+
+  const handleUnlockOwner = (inputPin: string): boolean => {
+    const valid = verifyOwnerPin(inputPin, state.ownerPin);
+    if (valid) {
+      setIsOwnerMode(true);
+      setOwnerSurface('workspace');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    return valid;
+  };
+
+  const handleLockOwner = () => {
+    setIsOwnerMode(false);
+    setOwnerSurface('workspace');
+    setMotoSecretKey('');
+    setCommerceSecretKey('');
+    setHandoverDocAppId(null);
+    setQuotationDocId(null);
+    setInvoiceDocId(null);
+    setAgreementDoc(null);
+    setMotoInvoiceContractId(null);
+    setMotoHireContractId(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleChangePassword = (
+    currentPassword: string,
+    newPassword: string,
+    confirmPassword: string
+  ) => {
+    const res = changeOwnerPassword(
+      currentPassword,
+      state.ownerPin,
+      newPassword,
+      confirmPassword
+    );
+    if (!res.ok || !res.value) {
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({ ...prev, ownerPin: res.value! }));
+    return { ok: true };
+  };
+
+  const handleUpdateProfileOverrides = (draft: ProfileOverrides) => {
+    const res = validateProfileOverrides(draft);
+    if (!res.ok || !res.value) {
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({ ...prev, profileOverrides: res.value }));
+    return { ok: true };
+  };
+
+  const handleSaveLiveStatsEndpoint = (rawUrl: string) => {
+    const res = validateLiveStatsEndpoint(rawUrl);
+    if (!res.ok) {
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({
+      ...prev,
+      liveStatsEndpoint: res.value || undefined,
+    }));
+    return { ok: true };
+  };
+
+  const handleUpdateSiteConfig = (next: SiteConfig) => {
+    const clean = validateSiteConfig(next);
+    setState((prev) => ({
+      ...prev,
+      siteConfig: clean,
+    }));
+    setAnnouncementDismissed(false);
+    bumpUnsavedChanges();
+  };
+
+  const handleRenewMaAndOpenInvoice = (app: SaasAppItem, renewalFeeThb: number) => {
+    const billingMonth = getCurrentYearMonth();
+    const nextMaEndDate = computeNextMaEndDateAfterRenewal(app);
+    const renewalNote = `ค่าต่ออายุสัญญาดูแลระบบ (MA Renewal) ถึงวันที่ ${nextMaEndDate}`;
+    const nextHistory = upsertBillingRecord(
+      ownerExtras.billingHistory,
+      {
+        id: app.id,
+        appName: `${app.appName} (ต่ออายุสัญญา MA)`,
+        companyName: app.companyName,
+        monthlyFeeThb: renewalFeeThb,
+        dueDay: app.dueDay || 5,
+      },
+      billingMonth,
+      'INVOICED',
+      renewalNote
+    );
+
+    setOwnerExtras((prev) => ({
+      ...prev,
+      billingHistory: nextHistory,
+      maStatusByAppId: { ...prev.maStatusByAppId, [app.id]: 'CONTACTED' },
+    }));
+    bumpUnsavedChanges();
+
+    const target = nextHistory.find(
+      (b) => b.appId === app.id && b.billingMonth === billingMonth
+    );
+    if (target) {
+      setInvoiceDocId(target.id);
+    }
+  };
+
+  const handleResetSystemData = () => {
+    setState(getDefaultStoredState());
+    setSaasApps(INITIAL_SAAS_APPS);
+    setOwnerExtras(parseStoredOwnerExtras(null));
+    setOwnerHub(getInitialOwnerHubData());
+    setMotoWorkspace(getDefaultMotorcycleWorkspace());
+    setCommerceHub(getDefaultCommerceHubState());
+    setSubscriptions(INITIAL_CODE_SUBSCRIPTIONS);
+    setAppsRegistry(INITIAL_APPS_REGISTRY);
+    setMotoSecretKey('');
+    setCommerceSecretKey('');
+    setHandoverDocAppId(null);
+    setQuotationDocId(null);
+    setInvoiceDocId(null);
+    setAgreementDoc(null);
+    setMotoInvoiceContractId(null);
+    setMotoHireContractId(null);
+  };
+
+  // =========================================================================
+  // CODE RENTAL SUBSCRIPTIONS HANDLERS (MONTHLY 30d / YEARLY 365d)
+  // =========================================================================
+  const handleSubmitCodeSubscription = async (
+    draft: CodeSubscriptionDraft
+  ): Promise<{ ok: boolean; error?: string; created?: CodeSubscriptionItem }> => {
+    const res = createCodeSubscriptionRequest(subscriptions, draft);
+    if (!res.ok || !res.value || !res.created) {
+      return { ok: false, error: res.error || 'ไม่สามารถส่งคำขอเช่าระบบได้' };
+    }
+    if (commerceHub.commerceApiUrl) {
+      try {
+        await submitSubscriptionRemote(commerceHub.commerceApiUrl, res.created);
+      } catch {
+        // Offline-safe fallback to local storage
+      }
+    }
+    setSubscriptions(res.value);
+    bumpUnsavedChanges();
+    return { ok: true, created: res.created };
+  };
+
+  const handleApproveCodeSubscription = (id: string) => {
+    setSubscriptions((prev) => approveSubscriptionAndExtend(prev, id));
+    bumpUnsavedChanges();
+  };
+
+  const handleExtendCodeSubscription = (id: string, extraDays: number) => {
+    setSubscriptions((prev) => extendSubscriptionDays(prev, id, extraDays));
+    bumpUnsavedChanges();
+  };
+
+  const handleSwitchCodeSubscriptionCycle = (
+    id: string,
+    nextCycle: SubscriptionBillingCycle
+  ) => {
+    setSubscriptions((prev) => switchSubscriptionBillingCycle(prev, id, nextCycle));
+    bumpUnsavedChanges();
+  };
+
+  const handleToggleCodeSubscriptionSuspend = (id: string) => {
+    setSubscriptions((prev) => toggleSubscriptionSuspend(prev, id));
+    bumpUnsavedChanges();
+  };
+
+  const handleAddManualCodeSubscription = (draft: ManualCodeSubscriptionDraft) => {
+    const res = addManualCodeSubscription(subscriptions, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setSubscriptions(res.value);
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleDeleteCodeSubscription = (id: string) => {
+    setSubscriptions((prev) => deleteCodeSubscription(prev, id));
+    bumpUnsavedChanges();
+  };
+
+  // =========================================================================
+  // SURPLUS STORE, MAIL-IN REPAIRS & CUSTOMER TRACKING PORTAL HANDLERS
+  // =========================================================================
+  const handleOpenCustomerTracking = (prefillPhone?: string) => {
+    setTrackingPortalPhone(prefillPhone?.trim() || '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleExitCustomerTracking = () => {
+    setTrackingPortalPhone(null);
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('track')) {
+        url.searchParams.delete('track');
+        window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+      }
+    } catch {
+      // Ignore history restrictions
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePlaceSurplusOrder = async (
+    draft: SurplusOrderDraft
+  ): Promise<{ ok: boolean; error?: string; createdOrder?: SurplusOrder }> => {
+    let remoteSlipDriveUrl: string | undefined;
+    if (commerceHub.commerceApiUrl) {
+      try {
+        const remote = await submitSurplusOrderRemote(commerceHub.commerceApiUrl, draft);
+        if (!remote.ok) {
+          // If the server explicitly rejected due to stock lock / validation (not a network outage), stop immediately to prevent double-booking!
+          if (
+            remote.error &&
+            !remote.error.includes('เชื่อมต่อระบบหลังบ้านไม่สำเร็จ') &&
+            !remote.error.includes('ยังไม่ได้ตั้งค่า')
+          ) {
+            return { ok: false, error: remote.error };
+          }
+        } else if (remote.slipDriveUrl) {
+          remoteSlipDriveUrl = remote.slipDriveUrl;
+        }
+      } catch {
+        // Offline fallback when network itself is unavailable
+      }
+    }
+
+    const res = createSurplusOrderWithStockLock(
+      commerceHub.products,
+      commerceHub.orders,
+      { ...draft, slipDriveUrl: remoteSlipDriveUrl || draft.slipDriveUrl }
+    );
+    if (!res.ok || !res.value) {
+      return { ok: false, error: res.error || 'ไม่สามารถยืนยันคำสั่งซื้อได้' };
+    }
+    setCommerceHub((prev) => ({
+      ...prev,
+      products: res.value!.products,
+      orders: res.value!.orders,
+    }));
+    bumpUnsavedChanges();
+    return { ok: true, createdOrder: res.value.createdOrder };
+  };
+
+  const handleSubmitRepairSlip = async (
+    jobId: string,
+    phone: string,
+    payload: { slipDataUrl: string; slipFileName?: string }
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (commerceHub.commerceApiUrl) {
+      try {
+        await submitRepairSlipRemote(commerceHub.commerceApiUrl, {
+          jobId,
+          phone,
+          slipDataUrl: payload.slipDataUrl,
+          slipFileName: payload.slipFileName,
+        });
+      } catch {
+        // Fallback locally so customer slip is still captured
+      }
+    }
+
+    const res = submitRepairPaymentSlipLocal(commerceHub.repairJobs, jobId, payload);
+    if (!res.ok || !res.value) {
+      return { ok: false, error: res.error || 'ไม่พบงานซ่อมนี้' };
+    }
+    setCommerceHub((prev) => ({
+      ...prev,
+      repairJobs: res.value!,
+    }));
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleSubmitCustomerRepairRequest = async (
+    draft: CustomerRepairRequestDraft
+  ): Promise<{ ok: boolean; createdJob?: RepairJob; error?: string }> => {
+    const res = createCustomerRepairRequest(commerceHub.repairJobs, draft);
+    if (!res.ok || !res.value || !res.created) {
+      return { ok: false, error: res.error || 'ไม่สามารถส่งใบแจ้งซ่อมได้' };
+    }
+    let createdJob = res.created;
+    let nextJobs = res.value;
+    if (commerceHub.commerceApiUrl) {
+      try {
+        const remote = await submitRepairRequestRemote(commerceHub.commerceApiUrl, createdJob);
+        if (remote.ok && remote.jobNo) {
+          createdJob = { ...createdJob, jobNo: remote.jobNo };
+          nextJobs = [createdJob, ...nextJobs.slice(1)];
+        }
+      } catch {
+        // Offline-safe fallback to local storage
+      }
+    }
+    setCommerceHub((prev) => ({
+      ...prev,
+      repairJobs: nextJobs,
+    }));
+    bumpUnsavedChanges();
+    return { ok: true, createdJob };
+  };
+
+  const handleSubmitRepairInbound = async (
+    jobId: string,
+    phone: string,
+    payload: { inboundTrackingNo: string; inboundCarrierName?: string }
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = submitRepairInboundTrackingLocal(commerceHub.repairJobs, jobId, phone, payload);
+    if (!res.ok || !res.value) {
+      return { ok: false, error: res.error || 'ไม่สามารถบันทึกเลขพัสดุขาเข้าได้' };
+    }
+    if (commerceHub.commerceApiUrl) {
+      try {
+        await submitRepairInboundRemote(commerceHub.commerceApiUrl, {
+          action: 'submitRepairInbound',
+          jobId,
+          phone,
+          inboundTrackingNo: payload.inboundTrackingNo,
+          inboundCarrierName: payload.inboundCarrierName,
+        });
+      } catch {
+        // Keep local update smoothly when offline
+      }
+    }
+    setCommerceHub((prev) => ({
+      ...prev,
+      repairJobs: res.value!,
+    }));
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleCancelRepairByCustomer = async (
+    jobId: string,
+    phone: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = cancelRepairByCustomerLocal(commerceHub.repairJobs, jobId, phone);
+    if (!res.ok || !res.value) {
+      return { ok: false, error: res.error || 'ไม่สามารถยกเลิกใบซ่อมได้' };
+    }
+    if (commerceHub.commerceApiUrl) {
+      try {
+        await submitRepairInboundRemote(commerceHub.commerceApiUrl, {
+          action: 'cancelRepairByCustomer',
+          jobId,
+          phone,
+        });
+      } catch {
+        // Keep local update smoothly when offline
+      }
+    }
+    setCommerceHub((prev) => ({
+      ...prev,
+      repairJobs: res.value!,
+    }));
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleAddSurplusProduct = (draft: SurplusProductDraft) => {
+    const res = addSurplusProduct(commerceHub.products, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setCommerceHub((prev) => ({ ...prev, products: res.value! }));
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleUpdateSurplusProduct = (id: string, draft: SurplusProductDraft) => {
+    const res = updateSurplusProduct(commerceHub.products, id, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setCommerceHub((prev) => ({ ...prev, products: res.value! }));
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleDeleteSurplusProduct = (id: string) => {
+    setCommerceHub((prev) => ({
+      ...prev,
+      products: deleteSurplusProduct(prev.products, id),
+    }));
+    bumpUnsavedChanges();
+  };
+
+  const handleConfirmSurplusOrder = (orderId: string) => {
+    setCommerceHub((prev) => {
+      const targetOrder = prev.orders.find((o) => o.id === orderId);
+      const next = confirmSurplusOrderPayment(prev.products, prev.orders, orderId);
+      const nextConsignments = targetOrder
+        ? syncConsignmentSoldByPublishedId(prev.consignments, targetOrder.productId)
+        : prev.consignments;
+      return {
+        ...prev,
+        products: next.products,
+        orders: next.orders,
+        consignments: nextConsignments,
+      };
+    });
+    bumpUnsavedChanges();
+  };
+
+  const handleCancelSurplusOrderRestoreStock = (orderId: string) => {
+    setCommerceHub((prev) => {
+      const next = cancelSurplusOrderAndRestoreStock(prev.products, prev.orders, orderId);
+      return { ...prev, products: next.products, orders: next.orders };
+    });
+    bumpUnsavedChanges();
+  };
+
+  const handleSaveSurplusOrderTracking = (
+    orderId: string,
+    trackingNo: string,
+    carrierName?: string
+  ) => {
+    setCommerceHub((prev) => ({
+      ...prev,
+      orders: updateSurplusOrderTracking(prev.orders, orderId, trackingNo, carrierName),
+    }));
+    bumpUnsavedChanges();
+  };
+
+  const handleCreateChannelOrder = (draft: ChannelOrderDraft) => {
+    const res = createChannelOrder(commerceHub.products, commerceHub.orders, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setCommerceHub((prev) => ({
+      ...prev,
+      products: res.value!.products,
+      orders: res.value!.orders,
+    }));
+    bumpUnsavedChanges();
+    return { ok: true, createdOrder: res.value.createdOrder };
+  };
+
+  const handleAddRepairJob = (draft: RepairJobDraft) => {
+    const res = addRepairJob(commerceHub.repairJobs, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setCommerceHub((prev) => ({ ...prev, repairJobs: res.value! }));
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleUpdateRepairJob = (
+    jobId: string,
+    patch: Partial<
+      Pick<
+        RepairJob,
+        | 'status'
+        | 'quoteNote'
+        | 'repairDetail'
+        | 'repairFeeThb'
+        | 'returnShippingFeeThb'
+        | 'testMediaUrl'
+        | 'isPaid'
+        | 'trackingNo'
+        | 'carrierName'
+      >
+    >
+  ) => {
+    setCommerceHub((prev) => ({
+      ...prev,
+      repairJobs: updateRepairJob(prev.repairJobs, jobId, patch),
+    }));
+    bumpUnsavedChanges();
+  };
+
+  const handleDeleteRepairJob = (jobId: string) => {
+    setCommerceHub((prev) => ({
+      ...prev,
+      repairJobs: deleteRepairJob(prev.repairJobs, jobId),
+    }));
+    bumpUnsavedChanges();
+  };
+
+  const handleUpdateCommerceSheetMeta = (sheetName: string, sheetUrl: string) => {
+    const cleanName = sanitizeSheetDisplayName(sheetName);
+    const cleanUrl = sanitizeGoogleSheetUrl(sheetUrl);
+    setCommerceHub((prev) => ({
+      ...prev,
+      commerceSheetName: cleanName,
+      commerceSheetUrl: cleanUrl,
+    }));
+  };
+
+  const handleSaveCommerceApiConfig = async (
+    rawUrl: string,
+    secretKey: string,
+    sheetName?: string,
+    sheetUrl?: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    const valid = validateMotoApiUrl(rawUrl);
+    if (!valid.ok) {
+      return { ok: false, message: valid.error || 'Web App URL ไม่ถูกต้อง' };
+    }
+    const cleanUrl = valid.value || '';
+    const cleanSheetName = sanitizeSheetDisplayName(sheetName);
+    const cleanSheetUrl = sanitizeGoogleSheetUrl(sheetUrl);
+    setCommerceHub((prev) => ({
+      ...prev,
+      commerceApiUrl: cleanUrl || undefined,
+      commerceSheetName: sheetName !== undefined ? cleanSheetName : prev.commerceSheetName,
+      commerceSheetUrl: sheetUrl !== undefined ? cleanSheetUrl : prev.commerceSheetUrl,
+    }));
+    // Unified Single Web App URL: sync the exact same URL & session secret key to Motorcycle Showroom too
+    setMotoWorkspace((prev) => ({
+      ...prev,
+      motoApiUrl: cleanUrl || undefined,
+      motoSheetName: sheetName !== undefined ? cleanSheetName : prev.motoSheetName,
+      motoSheetUrl: sheetUrl !== undefined ? cleanSheetUrl : prev.motoSheetUrl,
+    }));
+    setCommerceSecretKey(secretKey.trim());
+    setMotoSecretKey(secretKey.trim());
+
+    if (!cleanUrl) {
+      return {
+        ok: true,
+        message: 'ล้าง Web App URL แล้ว ระบบจะทำงานแบบออฟไลน์บนเครื่องนี้',
+      };
+    }
+
+    if (!secretKey.trim()) {
+      return {
+        ok: true,
+        message: 'บันทึกการตั้งค่าแล้ว (กรอก OWNER_SECRET_KEY เพื่อทดสอบซิงก์กับ Google Sheets)',
+      };
+    }
+
+    setIsSyncingCommerceGas(true);
+    try {
+      const ping = await callCommerceOwnerApi<{
+        productsCount?: number;
+        ordersCount?: number;
+        repairsCount?: number;
+        sheetName?: string;
+        sheetUrl?: string;
+      }>(cleanUrl, secretKey, 'ping');
+      if (!ping.ok) {
+        return {
+          ok: false,
+          message: `บันทึก URL แล้ว แต่ทดสอบไม่ผ่าน: ${ping.error || 'ตรวจสอบการ Deploy'}`,
+        };
+      }
+      const remoteName = sanitizeSheetDisplayName(ping.data?.sheetName);
+      const remoteUrl = sanitizeGoogleSheetUrl(ping.data?.sheetUrl);
+      if (remoteName || remoteUrl) {
+        setCommerceHub((prev) => ({
+          ...prev,
+          commerceSheetName: remoteName || prev.commerceSheetName,
+          commerceSheetUrl: remoteUrl || prev.commerceSheetUrl,
+        }));
+      }
+      const sheetLabel = remoteName ? ` · ชีต "${remoteName}"` : '';
+      return {
+        ok: true,
+        message: `เชื่อมต่อสำเร็จ${sheetLabel} (สินค้า ${ping.data?.productsCount ?? 0} · ออเดอร์ ${ping.data?.ordersCount ?? 0} · งานซ่อม ${ping.data?.repairsCount ?? 0})`,
+      };
+    } finally {
+      setIsSyncingCommerceGas(false);
+    }
+  };
+
+  const handleRotateCommerceSecretKey = async (
+    currentKey: string,
+    newKey: string,
+    confirmKey: string
+  ): Promise<{ ok: boolean; message: string; appliedSecretKey?: string }> => {
+    const valid = validateOwnerSecretKeyInput(newKey);
+    if (!valid.ok || !valid.value) {
+      return { ok: false, message: valid.error || 'รหัสลับใหม่ไม่ถูกต้อง' };
+    }
+    if (valid.value !== confirmKey.trim()) {
+      return { ok: false, message: 'ยืนยัน OWNER_SECRET_KEY ใหม่ไม่ตรงกัน' };
+    }
+    const cleanCurrent = currentKey.trim();
+    if (commerceHub.commerceApiUrl && cleanCurrent) {
+      setIsSyncingCommerceGas(true);
+      try {
+        const res = await callCommerceOwnerApi<{
+          sheetName?: string;
+          sheetUrl?: string;
+          message?: string;
+        }>(commerceHub.commerceApiUrl, cleanCurrent, 'rotateOwnerSecret', {
+          newSecretKey: valid.value,
+        });
+        if (!res.ok) {
+          return {
+            ok: false,
+            message: res.error || 'เปลี่ยนรหัสบน Google Apps Script ไม่สำเร็จ (ตรวจสอบรหัสเดิมหรืออัปเดต Code.gs เวอร์ชันล่าสุด)',
+          };
+        }
+        const remoteName = sanitizeSheetDisplayName(res.data?.sheetName);
+        const remoteUrl = sanitizeGoogleSheetUrl(res.data?.sheetUrl);
+        if (remoteName || remoteUrl) {
+          setCommerceHub((prev) => ({
+            ...prev,
+            commerceSheetName: remoteName || prev.commerceSheetName,
+            commerceSheetUrl: remoteUrl || prev.commerceSheetUrl,
+          }));
+        }
+        setCommerceSecretKey(valid.value);
+        return {
+          ok: true,
+          appliedSecretKey: valid.value,
+          message:
+            res.data?.message ||
+            'อัปเดต OWNER_SECRET_KEY บน Google Apps Script และเซสชันนี้เรียบร้อยแล้ว',
+        };
+      } finally {
+        setIsSyncingCommerceGas(false);
+      }
+    }
+
+    setCommerceSecretKey(valid.value);
+    return {
+      ok: true,
+      appliedSecretKey: valid.value,
+      message:
+        'ตั้งค่า OWNER_SECRET_KEY ใหม่ในเซสชันนี้แล้ว — นำรหัสนี้ไปวางที่ Script Properties (OWNER_SECRET_KEY) ใน Google Apps Script ได้เลย',
+    };
+  };
+
+  const handlePushSyncCommerceGas = async (): Promise<{ ok: boolean; message: string }> => {
+    if (!commerceHub.commerceApiUrl) {
+      return { ok: false, message: 'กรุณาตั้งค่า Web App URL ก่อนกดซิงก์' };
+    }
+    setIsSyncingCommerceGas(true);
+    try {
+      const res = await callCommerceOwnerApi<{
+        sheetName?: string;
+        sheetUrl?: string;
+      }>(commerceHub.commerceApiUrl, commerceSecretKey, 'syncAll', {
+        products: commerceHub.products,
+        orders: commerceHub.orders,
+        repairJobs: commerceHub.repairJobs,
+        consignments: commerceHub.consignments,
+      });
+      if (!res.ok) {
+        return { ok: false, message: res.error || 'ซิงก์ขึ้น Google Sheets ไม่สำเร็จ' };
+      }
+      const remoteName = sanitizeSheetDisplayName(res.data?.sheetName);
+      const remoteUrl = sanitizeGoogleSheetUrl(res.data?.sheetUrl);
+      if (remoteName || remoteUrl) {
+        setCommerceHub((prev) => ({
+          ...prev,
+          commerceSheetName: remoteName || prev.commerceSheetName,
+          commerceSheetUrl: remoteUrl || prev.commerceSheetUrl,
+        }));
+      }
+      return {
+        ok: true,
+        message: `ซิงก์ข้อมูลสินค้า (${commerceHub.products.length}), ออเดอร์ (${commerceHub.orders.length}), งานซ่อม (${commerceHub.repairJobs.length}) และฝากขาย (${commerceHub.consignments.length}) ขึ้น 4 ชีตเรียบร้อยแล้ว`,
+      };
+    } finally {
+      setIsSyncingCommerceGas(false);
+    }
+  };
+
+  const handlePullSyncCommerceGas = async (): Promise<{ ok: boolean; message: string }> => {
+    if (!commerceHub.commerceApiUrl) {
+      return { ok: false, message: 'กรุณาตั้งค่า Web App URL ก่อนดึงข้อมูล' };
+    }
+    setIsSyncingCommerceGas(true);
+    try {
+      const res = await callCommerceOwnerApi<{
+        products?: SurplusProduct[];
+        orders?: SurplusOrder[];
+        repairJobs?: RepairJob[];
+        consignments?: ConsignmentSubmission[];
+        sheetName?: string;
+        sheetUrl?: string;
+      }>(commerceHub.commerceApiUrl, commerceSecretKey, 'getOwnerData');
+      if (!res.ok) {
+        return { ok: false, message: res.error || 'ดึงข้อมูลจาก Google Sheets ไม่สำเร็จ' };
+      }
+      const remoteName = sanitizeSheetDisplayName(res.data?.sheetName);
+      const remoteUrl = sanitizeGoogleSheetUrl(res.data?.sheetUrl);
+      setCommerceHub((prev) => ({
+        ...prev,
+        products:
+          Array.isArray(res.data?.products) && res.data.products.length > 0
+            ? res.data.products
+            : prev.products,
+        orders: Array.isArray(res.data?.orders) ? res.data.orders : prev.orders,
+        repairJobs: Array.isArray(res.data?.repairJobs)
+          ? res.data.repairJobs
+          : prev.repairJobs,
+        consignments: Array.isArray(res.data?.consignments)
+          ? sanitizeConsignmentList(res.data.consignments)
+          : prev.consignments,
+        commerceSheetName: remoteName || prev.commerceSheetName,
+        commerceSheetUrl: remoteUrl || prev.commerceSheetUrl,
+      }));
+      return {
+        ok: true,
+        message: remoteName
+          ? `ดึงข้อมูลล่าสุดจากชีต "${remoteName}" เรียบร้อยแล้ว`
+          : 'ดึงข้อมูลล่าสุดจาก 3 ชีต (Products, Orders, Repair_Jobs) เรียบร้อยแล้ว',
+      };
+    } finally {
+      setIsSyncingCommerceGas(false);
+    }
+  };
+
+  // =========================================================================
+  // CUSTOMER CONSIGNMENT (ฝากขายรถมอเตอร์ไซค์ & อะไหล่/อุปกรณ์ หัก % มาตรฐาน)
+  // =========================================================================
+  const handleSubmitConsignment = async (
+    draft: ConsignmentDraft
+  ): Promise<{ ok: boolean; error?: string; created?: ConsignmentSubmission }> => {
+    const res = createConsignmentSubmission(
+      commerceHub.consignments,
+      draft,
+      commerceHub.consignmentRates
+    );
+    if (!res.ok || !res.value) {
+      return { ok: false, error: res.error || 'ไม่สามารถส่งคำขอฝากขายได้' };
+    }
+    let finalSubmission = res.value;
+    if (commerceHub.commerceApiUrl) {
+      try {
+        const remote = await submitConsignmentRemote(
+          commerceHub.commerceApiUrl,
+          finalSubmission
+        );
+        if (remote.ok && remote.imageDriveUrl) {
+          finalSubmission = { ...finalSubmission, imageDriveUrl: remote.imageDriveUrl };
+        }
+      } catch {
+        // Still save locally cleanly when offline
+      }
+    }
+    setCommerceHub((prev) => ({
+      ...prev,
+      consignments: [finalSubmission, ...prev.consignments],
+    }));
+    bumpUnsavedChanges();
+    return { ok: true, created: finalSubmission };
+  };
+
+  const handleUpdateConsignmentRates = (next: ConsignmentRatesConfig) => {
+    const clean = sanitizeConsignmentRates(next);
+    setCommerceHub((prev) => ({ ...prev, consignmentRates: clean }));
+    bumpUnsavedChanges();
+  };
+
+  const handleAddOwnerConsignment = (
+    draft: ConsignmentDraft,
+    autoPublish = false
+  ): { ok: boolean; error?: string; created?: ConsignmentSubmission; publishedLabel?: string } => {
+    const res = createConsignmentSubmission(
+      commerceHub.consignments,
+      draft,
+      commerceHub.consignmentRates
+    );
+    if (!res.ok || !res.value) {
+      return { ok: false, error: res.error || 'ไม่สามารถบันทึกรายการฝากขายได้' };
+    }
+    let created = res.value;
+    let publishedLabel: string | undefined;
+
+    if (autoPublish) {
+      if (created.type === 'MOTORCYCLE') {
+        const bike = buildMotorcycleFromConsignment(created, created.askingPriceThb);
+        created = {
+          ...created,
+          status: 'APPROVED_LISTED',
+          publishedItemId: bike.id,
+        };
+        publishedLabel = `${bike.model} (โชว์รูมรถมือ 2)`;
+        setMotoWorkspace((prev) => ({
+          ...prev,
+          motorcycles: [bike, ...prev.motorcycles],
+        }));
+      } else {
+        const product = buildSurplusProductFromConsignment(created, created.askingPriceThb);
+        created = {
+          ...created,
+          status: 'APPROVED_LISTED',
+          publishedItemId: product.id,
+        };
+        publishedLabel = `${product.title} (คลังอะไหล่)`;
+        setCommerceHub((prev) => ({
+          ...prev,
+          products: [product, ...prev.products],
+          consignments: [created, ...prev.consignments],
+        }));
+        bumpUnsavedChanges();
+        return { ok: true, created, publishedLabel };
+      }
+    }
+
+    setCommerceHub((prev) => ({
+      ...prev,
+      consignments: [created, ...prev.consignments],
+    }));
+    bumpUnsavedChanges();
+    return { ok: true, created, publishedLabel };
+  };
+
+  const handleApprovePublishConsignment = (
+    id: string,
+    overrides: { askingPriceThb: number; commissionRatePct: number; ownerNote?: string }
+  ): { ok: boolean; error?: string; publishedLabel?: string } => {
+    const target = commerceHub.consignments.find((c) => c.id === id);
+    if (!target) {
+      return { ok: false, error: 'ไม่พบคำขอฝากขายนี้' };
+    }
+    const breakdown = calculateConsignmentBreakdown(
+      overrides.askingPriceThb,
+      target.type,
+      commerceHub.consignmentRates,
+      overrides.commissionRatePct
+    );
+    const today = new Date().toISOString().slice(0, 10);
+    let publishedItemId = '';
+    let publishedLabel = target.title;
+
+    if (target.type === 'MOTORCYCLE') {
+      const bike = buildMotorcycleFromConsignment(target, breakdown.askingPriceThb);
+      publishedItemId = bike.id;
+      publishedLabel = `${bike.model} (โชว์รูมรถมือ 2)`;
+      setMotoWorkspace((prev) => ({
+        ...prev,
+        motorcycles: [bike, ...prev.motorcycles],
+      }));
+    } else {
+      const product = buildSurplusProductFromConsignment(target, breakdown.askingPriceThb);
+      publishedItemId = product.id;
+      publishedLabel = `${product.title} (คลังอะไหล่)`;
+      setCommerceHub((prev) => ({
+        ...prev,
+        products: [product, ...prev.products],
+      }));
+    }
+
+    setCommerceHub((prev) => ({
+      ...prev,
+      consignments: prev.consignments.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              askingPriceThb: breakdown.askingPriceThb,
+              commissionRatePct: breakdown.appliedRatePct,
+              commissionFeeThb: breakdown.commissionFeeThb,
+              netPayoutThb: breakdown.netPayoutThb,
+              status: 'APPROVED_LISTED',
+              publishedItemId,
+              ownerNote: overrides.ownerNote?.trim() || c.ownerNote,
+              updatedAt: today,
+            }
+          : c
+      ),
+    }));
+    bumpUnsavedChanges();
+    return { ok: true, publishedLabel };
+  };
+
+  const handleMarkConsignmentSold = (id: string) => {
+    const target = commerceHub.consignments.find((c) => c.id === id);
+    if (!target) return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (target.publishedItemId) {
+      if (target.type === 'MOTORCYCLE') {
+        setMotoWorkspace((prev) => ({
+          ...prev,
+          motorcycles: prev.motorcycles.map((m) =>
+            m.id === target.publishedItemId ? { ...m, status: 'SOLD', updatedAt: today } : m
+          ),
+        }));
+      } else {
+        setCommerceHub((prev) => ({
+          ...prev,
+          products: prev.products.map((p) =>
+            p.id === target.publishedItemId
+              ? { ...p, status: 'SOLD', quantity: 0, updatedAt: today }
+              : p
+          ),
+        }));
+      }
+    }
+    setCommerceHub((prev) => ({
+      ...prev,
+      consignments: prev.consignments.map((c) =>
+        c.id === id
+          ? { ...c, status: 'SOLD_PENDING_PAYOUT', soldAt: today, updatedAt: today }
+          : c
+      ),
+    }));
+    bumpUnsavedChanges();
+  };
+
+  const handleMarkConsignmentPaidOut = (id: string) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setCommerceHub((prev) => ({
+      ...prev,
+      consignments: prev.consignments.map((c) =>
+        c.id === id ? { ...c, status: 'PAID_OUT', paidOutAt: today, updatedAt: today } : c
+      ),
+    }));
+    bumpUnsavedChanges();
+  };
+
+  const handleRejectConsignment = (id: string, ownerNote?: string) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setCommerceHub((prev) => ({
+      ...prev,
+      consignments: prev.consignments.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              status: 'REJECTED',
+              ownerNote: ownerNote?.trim() || c.ownerNote,
+              updatedAt: today,
+            }
+          : c
+      ),
+    }));
+    bumpUnsavedChanges();
+  };
+
+  const handleDeleteConsignment = (id: string) => {
+    setCommerceHub((prev) => ({
+      ...prev,
+      consignments: prev.consignments.filter((c) => c.id !== id),
+    }));
+    bumpUnsavedChanges();
+  };
+
+  // Motorcycle Showroom & Installment Contract Handlers (Owner Mode)
+  const handleAddMotorcycle = (draft: MotorcycleDraft) => {
+    const res = addMotorcycleItem(motoWorkspace.motorcycles, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setMotoWorkspace((prev) => ({ ...prev, motorcycles: res.value! }));
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleUpdateMotorcycle = (id: string, draft: MotorcycleDraft) => {
+    const res = updateMotorcycleItem(motoWorkspace.motorcycles, id, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setMotoWorkspace((prev) => ({ ...prev, motorcycles: res.value! }));
+    if (draft.status === 'SOLD') {
+      setCommerceHub((prev) => ({
+        ...prev,
+        consignments: syncConsignmentSoldByPublishedId(prev.consignments, id),
+      }));
+    }
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleDeleteMotorcycle = (id: string) => {
+    setMotoWorkspace((prev) => ({
+      ...prev,
+      motorcycles: removeMotorcycleItem(prev.motorcycles, id),
+    }));
+    bumpUnsavedChanges();
+  };
+
+  const handleSubmitMotoBooking = async (
+    draft: MotorcycleBookingDraft
+  ): Promise<{ ok: boolean; bookingNo?: string; error?: string }> => {
+    const localPreview = createMotorcycleBookingWithLock(
+      motoWorkspace.motorcycles,
+      motoWorkspace.bookings,
+      draft
+    );
+    if (!localPreview.ok || !localPreview.value) {
+      return { ok: false, error: localPreview.error || 'ไม่สามารถจองรถคันนี้ได้ในขณะนี้' };
+    }
+
+    let finalBooking = localPreview.value.createdBooking;
+    let finalBookings = localPreview.value.bookings;
+    const nextMotorcycles = localPreview.value.motorcycles;
+    if (motoWorkspace.motoApiUrl) {
+      try {
+        const remote = await submitMotorcycleBookingRemote(motoWorkspace.motoApiUrl, draft);
+        if (!remote.ok && remote.error && remote.error.includes('ติดจอง')) {
+          return { ok: false, error: remote.error };
+        }
+        if (remote.ok && (remote.slipDriveUrl || remote.bookingNo)) {
+          finalBooking = {
+            ...finalBooking,
+            bookingNo: remote.bookingNo || finalBooking.bookingNo,
+            slipDriveUrl: remote.slipDriveUrl || finalBooking.slipDriveUrl,
+          };
+          finalBookings = [finalBooking, ...finalBookings.slice(1)];
+        }
+      } catch {
+        // Offline-safe fallback to local storage
+      }
+    }
+
+    setMotoWorkspace((prev) => ({
+      ...prev,
+      motorcycles: nextMotorcycles,
+      bookings: finalBookings,
+    }));
+    bumpUnsavedChanges();
+    return { ok: true, bookingNo: finalBooking.bookingNo };
+  };
+
+  const handleApproveMotoBooking = (bookingId: string) => {
+    setMotoWorkspace((prev) => {
+      const updated = approveMotorcycleBooking(prev.motorcycles, prev.bookings, bookingId);
+      return {
+        ...prev,
+        bookings: updated.bookings,
+        motorcycles: updated.motorcycles,
+      };
+    });
+    bumpUnsavedChanges();
+  };
+
+  const handleCancelMotoBooking = (bookingId: string) => {
+    setMotoWorkspace((prev) => {
+      const updated = cancelMotorcycleBookingAndRestore(
+        prev.motorcycles,
+        prev.bookings,
+        bookingId
+      );
+      return {
+        ...prev,
+        bookings: updated.bookings,
+        motorcycles: updated.motorcycles,
+      };
+    });
+    bumpUnsavedChanges();
+  };
+
+  const handleAddMotoContract = (
+    draft: InstallmentContractDraft,
+    sourceBookingId?: string
+  ) => {
+    const res = addInstallmentContract(motoWorkspace.contracts, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    const createdContract = res.value[0];
+    setMotoWorkspace((prev) => {
+      if (sourceBookingId && createdContract) {
+        const converted = markMotorcycleBookingConverted(
+          prev.motorcycles,
+          prev.bookings,
+          sourceBookingId,
+          createdContract.contractNo
+        );
+        return {
+          ...prev,
+          contracts: res.value!,
+          bookings: converted.bookings,
+          motorcycles: converted.motorcycles,
+        };
+      }
+      return { ...prev, contracts: res.value! };
+    });
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleRecordMotoPaymentWithSlip = async (
+    contractId: string,
+    input: RecordPaymentSlipInput
+  ): Promise<{ ok: boolean; error?: string; slipDriveUrl?: string }> => {
+    let slipDriveUrl: string | undefined;
+
+    // If Google Apps Script backend & secret key are configured, upload slip to Google Drive first
+    if (motoWorkspace.motoApiUrl && motoSecretKey.trim()) {
+      setIsSyncingMotoGas(true);
+      try {
+        const res = await callMotorcycleOwnerApi<{
+          receiptNo?: string;
+          slipDriveUrl?: string;
+        }>(motoWorkspace.motoApiUrl, motoSecretKey, 'recordPaymentWithSlip', {
+          contractId,
+          paidDate: input.paidDate,
+          amountThb: input.amountThb,
+          slipDataUrl: input.slipDataUrl,
+          slipFileName: input.slipFileName,
+          note: input.note,
+        });
+        if (res.ok && res.data?.slipDriveUrl) {
+          slipDriveUrl = res.data.slipDriveUrl;
+        }
+      } catch {
+        // Still record payment locally so offline/field use never loses data
+      } finally {
+        setIsSyncingMotoGas(false);
+      }
+    }
+
+    const result = recordInstallmentPaymentWithReceipt(motoWorkspace.contracts, contractId, {
+      ...input,
+      slipDriveUrl,
+    });
+    if (!result.createdRecord) {
+      return { ok: false, error: 'ไม่พบสัญญาหรือสัญญานี้ชำระครบทุกงวดแล้ว' };
+    }
+
+    setMotoWorkspace((prev) => ({
+      ...prev,
+      contracts: result.contracts,
+    }));
+    bumpUnsavedChanges();
+
+    const updatedContract = result.contracts.find((c) => c.id === contractId);
+    if (updatedContract) {
+      setActiveMotoReceipt({ contract: updatedContract, record: result.createdRecord });
+    }
+
+    return { ok: true, slipDriveUrl };
+  };
+
+  const handleApproveMotoPendingSlip = (contractId: string, submissionId: string) => {
+    const result = approvePendingSlipLocal(motoWorkspace.contracts, contractId, submissionId);
+    if (!result.createdRecord) return;
+    setMotoWorkspace((prev) => ({
+      ...prev,
+      contracts: result.contracts,
+    }));
+    bumpUnsavedChanges();
+    const updatedContract = result.contracts.find((c) => c.id === contractId);
+    if (updatedContract) {
+      setActiveMotoReceipt({ contract: updatedContract, record: result.createdRecord });
+    }
+  };
+
+  const handleCustomerSubmitSlip = async (
+    contract: InstallmentContractItem,
+    payload: CustomerSlipSubmitPayload
+  ): Promise<{
+    ok: boolean;
+    error?: string;
+    slipDriveUrl?: string;
+    updatedContract?: InstallmentContractItem;
+  }> => {
+    let slipDriveUrl: string | undefined;
+    let remoteUpdatedContract: InstallmentContractItem | undefined;
+
+    if (motoWorkspace.motoApiUrl) {
+      try {
+        const remoteRes = await submitCustomerSlipRemote(motoWorkspace.motoApiUrl, {
+          contractNo: contract.contractNo,
+          portalToken: payload.portalToken,
+          phone: payload.phone,
+          idLast4: payload.idLast4,
+          amountThb: payload.amountThb,
+          slipDataUrl: payload.slipDataUrl,
+          slipFileName: payload.slipFileName,
+          note: payload.note,
+        });
+        if (remoteRes.ok) {
+          slipDriveUrl = remoteRes.slipDriveUrl;
+          remoteUpdatedContract = remoteRes.contract;
+        }
+      } catch {
+        // Fallback cleanly to local pending slip storage
+      }
+    }
+
+    const existsLocally = motoWorkspace.contracts.some((c) => c.id === contract.id);
+    if (existsLocally) {
+      const localRes = submitCustomerSlipLocal(motoWorkspace.contracts, contract.id, {
+        amountThb: payload.amountThb,
+        slipDataUrl: payload.slipDataUrl,
+        slipDriveUrl,
+        slipFileName: payload.slipFileName,
+        note: payload.note,
+      });
+      if (!localRes.submission) {
+        return { ok: false, error: 'ไม่สามารถบันทึกสลิปได้ สัญญานี้อาจชำระครบทุกงวดแล้ว' };
+      }
+      setMotoWorkspace((prev) => ({
+        ...prev,
+        contracts: localRes.contracts,
+      }));
+      bumpUnsavedChanges();
+      const updatedLocal = localRes.contracts.find((c) => c.id === contract.id);
+      return {
+        ok: true,
+        slipDriveUrl,
+        updatedContract: remoteUpdatedContract || updatedLocal,
+      };
+    }
+
+    if (remoteUpdatedContract) {
+      return { ok: true, slipDriveUrl, updatedContract: remoteUpdatedContract };
+    }
+
+    const syntheticLocal = submitCustomerSlipLocal([contract], contract.id, {
+      amountThb: payload.amountThb,
+      slipDataUrl: payload.slipDataUrl,
+      slipDriveUrl,
+      slipFileName: payload.slipFileName,
+      note: payload.note,
+    });
+    return {
+      ok: Boolean(syntheticLocal.submission),
+      slipDriveUrl,
+      updatedContract: syntheticLocal.contracts[0],
+      error: syntheticLocal.submission ? undefined : 'ไม่สามารถส่งสลิปได้ในขณะนี้',
+    };
+  };
+
+  const handleOpenCustomerPortal = () => {
+    setPortalRequest({ contractNo: '', token: '' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePreviewMotoCustomerPortal = (contract: InstallmentContractItem) => {
+    setPortalRequest({
+      contractNo: contract.contractNo,
+      token: contract.portalToken,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleExitCustomerPortal = () => {
+    setPortalRequest(null);
+    try {
+      const url = new URL(window.location.href);
+      if (
+        url.searchParams.has('portal') ||
+        url.searchParams.has('token') ||
+        url.searchParams.has('contract')
+      ) {
+        url.searchParams.delete('portal');
+        url.searchParams.delete('token');
+        url.searchParams.delete('contract');
+        window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+      }
+    } catch {
+      // Ignore history errors in restricted environments
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDeleteMotoContract = (contractId: string) => {
+    if (motoInvoiceContractId === contractId) setMotoInvoiceContractId(null);
+    if (motoHireContractId === contractId) setMotoHireContractId(null);
+    if (activeMotoReceipt?.contract.id === contractId) setActiveMotoReceipt(null);
+    setMotoWorkspace((prev) => ({
+      ...prev,
+      contracts: removeInstallmentContract(prev.contracts, contractId),
+    }));
+    bumpUnsavedChanges();
+  };
+
+  const handleUpdateMotoSheetMeta = (sheetName: string, sheetUrl: string) => {
+    const cleanName = sanitizeSheetDisplayName(sheetName);
+    const cleanUrl = sanitizeGoogleSheetUrl(sheetUrl);
+    setMotoWorkspace((prev) => ({
+      ...prev,
+      motoSheetName: cleanName,
+      motoSheetUrl: cleanUrl,
+    }));
+  };
+
+  const handleSaveMotoApiConfig = async (
+    rawUrl: string,
+    secretKey: string,
+    sheetName?: string,
+    sheetUrl?: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    const valid = validateMotoApiUrl(rawUrl);
+    if (!valid.ok) {
+      return { ok: false, message: valid.error || 'Web App URL ไม่ถูกต้อง' };
+    }
+    const cleanUrl = valid.value || '';
+    const cleanSheetName = sanitizeSheetDisplayName(sheetName);
+    const cleanSheetUrl = sanitizeGoogleSheetUrl(sheetUrl);
+    setMotoWorkspace((prev) => ({
+      ...prev,
+      motoApiUrl: cleanUrl || undefined,
+      motoSheetName: sheetName !== undefined ? cleanSheetName : prev.motoSheetName,
+      motoSheetUrl: sheetUrl !== undefined ? cleanSheetUrl : prev.motoSheetUrl,
+    }));
+    setMotoSecretKey(secretKey.trim());
+
+    if (!cleanUrl) {
+      return {
+        ok: true,
+        message: 'ล้าง Web App URL แล้ว ระบบจะทำงานแบบออฟไลน์บนเครื่องนี้',
+      };
+    }
+
+    if (!secretKey.trim()) {
+      return {
+        ok: true,
+        message: 'บันทึกการตั้งค่าแล้ว (กรอก OWNER_SECRET_KEY เพื่อทดสอบซิงก์หลังบ้าน)',
+      };
+    }
+
+    setIsSyncingMotoGas(true);
+    try {
+      const ping = await callMotorcycleOwnerApi<{
+        message?: string;
+        motorcyclesCount?: number;
+        bookingsCount?: number;
+        contractsCount?: number;
+        sheetName?: string;
+        sheetUrl?: string;
+      }>(cleanUrl, secretKey, 'ping');
+      if (!ping.ok) {
+        return {
+          ok: false,
+          message: `บันทึก URL แล้ว แต่ทดสอบไม่ผ่าน: ${ping.error || 'ตรวจสอบการ Deploy'}`,
+        };
+      }
+      const remoteName = sanitizeSheetDisplayName(ping.data?.sheetName);
+      const remoteUrl = sanitizeGoogleSheetUrl(ping.data?.sheetUrl);
+      if (remoteName || remoteUrl) {
+        setMotoWorkspace((prev) => ({
+          ...prev,
+          motoSheetName: remoteName || prev.motoSheetName,
+          motoSheetUrl: remoteUrl || prev.motoSheetUrl,
+        }));
+      }
+      const sheetLabel = remoteName ? ` · ชีต "${remoteName}"` : '';
+      return {
+        ok: true,
+        message: `เชื่อมต่อ Google Sheets สำเร็จ${sheetLabel} (รถ ${ping.data?.motorcyclesCount ?? 0} คัน · จอง ${ping.data?.bookingsCount ?? 0} · สัญญา ${ping.data?.contractsCount ?? 0} รายการ)`,
+      };
+    } finally {
+      setIsSyncingMotoGas(false);
+    }
+  };
+
+  const handleRotateMotoSecretKey = async (
+    currentKey: string,
+    newKey: string,
+    confirmKey: string
+  ): Promise<{ ok: boolean; message: string; appliedSecretKey?: string }> => {
+    const valid = validateOwnerSecretKeyInput(newKey);
+    if (!valid.ok || !valid.value) {
+      return { ok: false, message: valid.error || 'รหัสลับใหม่ไม่ถูกต้อง' };
+    }
+    if (valid.value !== confirmKey.trim()) {
+      return { ok: false, message: 'ยืนยัน OWNER_SECRET_KEY ใหม่ไม่ตรงกัน' };
+    }
+    const cleanCurrent = currentKey.trim();
+    if (motoWorkspace.motoApiUrl && cleanCurrent) {
+      setIsSyncingMotoGas(true);
+      try {
+        const res = await callMotorcycleOwnerApi<{
+          sheetName?: string;
+          sheetUrl?: string;
+          message?: string;
+        }>(motoWorkspace.motoApiUrl, cleanCurrent, 'rotateOwnerSecret', {
+          newSecretKey: valid.value,
+        });
+        if (!res.ok) {
+          return {
+            ok: false,
+            message:
+              res.error ||
+              'เปลี่ยนรหัสบน Google Apps Script ไม่สำเร็จ (ตรวจสอบรหัสเดิมหรืออัปเดต Code.gs เวอร์ชันล่าสุด)',
+          };
+        }
+        const remoteName = sanitizeSheetDisplayName(res.data?.sheetName);
+        const remoteUrl = sanitizeGoogleSheetUrl(res.data?.sheetUrl);
+        if (remoteName || remoteUrl) {
+          setMotoWorkspace((prev) => ({
+            ...prev,
+            motoSheetName: remoteName || prev.motoSheetName,
+            motoSheetUrl: remoteUrl || prev.motoSheetUrl,
+          }));
+        }
+        setMotoSecretKey(valid.value);
+        return {
+          ok: true,
+          appliedSecretKey: valid.value,
+          message:
+            res.data?.message ||
+            'อัปเดต OWNER_SECRET_KEY บน Google Apps Script และเซสชันนี้เรียบร้อยแล้ว',
+        };
+      } finally {
+        setIsSyncingMotoGas(false);
+      }
+    }
+
+    setMotoSecretKey(valid.value);
+    return {
+      ok: true,
+      appliedSecretKey: valid.value,
+      message:
+        'ตั้งค่า OWNER_SECRET_KEY ใหม่ในเซสชันนี้แล้ว — นำรหัสนี้ไปวางที่ Script Properties (OWNER_SECRET_KEY) ใน Google Apps Script ได้เลย',
+    };
+  };
+
+  const handlePushSyncMotoGas = async (): Promise<{ ok: boolean; message: string }> => {
+    if (!motoWorkspace.motoApiUrl) {
+      return { ok: false, message: 'กรุณาตั้งค่า Web App URL ในแท็บตั้งค่าก่อน' };
+    }
+    setIsSyncingMotoGas(true);
+    try {
+      const maContractsPayload = saasApps
+        .map((app) => {
+          const maEndDate = getAppMaExpiryDate(app);
+          if (!maEndDate) return null;
+          return {
+            id: app.id,
+            clientName: app.companyName,
+            appName: app.appName,
+            maEndDate,
+            renewalFeeThb: getAppRenewalFeeThb(app),
+            status: ownerExtras.maStatusByAppId[app.id] || 'PENDING',
+          };
+        })
+        .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+      const res = await callMotorcycleOwnerApi(
+        motoWorkspace.motoApiUrl,
+        motoSecretKey,
+        'syncAll',
+        {
+          motorcycles: motoWorkspace.motorcycles,
+          bookings: motoWorkspace.bookings,
+          contracts: motoWorkspace.contracts,
+          maContracts: maContractsPayload,
+        }
+      );
+      if (!res.ok) {
+        return { ok: false, message: res.error || 'ซิงค์ขึ้น Google Sheets ไม่สำเร็จ' };
+      }
+      return {
+        ok: true,
+        message: `ซิงค์ข้อมูลรถ (${motoWorkspace.motorcycles.length} คัน), คำขอจอง (${motoWorkspace.bookings.length}), สัญญา (${motoWorkspace.contracts.length} รายการ) และสัญญา MA (${maContractsPayload.length} รายการ) ขึ้น Google Sheets เรียบร้อยแล้ว`,
+      };
+    } finally {
+      setIsSyncingMotoGas(false);
+    }
+  };
+
+  const handlePullSyncMotoGas = async (): Promise<{ ok: boolean; message: string }> => {
+    if (!motoWorkspace.motoApiUrl) {
+      return { ok: false, message: 'กรุณาตั้งค่า Web App URL ในแท็บตั้งค่าก่อน' };
+    }
+    setIsSyncingMotoGas(true);
+    try {
+      const res = await callMotorcycleOwnerApi<{
+        motorcycles?: MotorcycleItem[];
+        bookings?: MotorcycleBookingItem[];
+        contracts?: InstallmentContractItem[];
+        sheetName?: string;
+        sheetUrl?: string;
+      }>(motoWorkspace.motoApiUrl, motoSecretKey, 'getOwnerData');
+      if (!res.ok) {
+        return { ok: false, message: res.error || 'ดึงข้อมูลจาก Google Sheets ไม่สำเร็จ' };
+      }
+      const remoteName = sanitizeSheetDisplayName(res.data?.sheetName);
+      const remoteUrl = sanitizeGoogleSheetUrl(res.data?.sheetUrl);
+      setMotoWorkspace((prev) => ({
+        ...prev,
+        motorcycles:
+          Array.isArray(res.data?.motorcycles) && res.data.motorcycles.length > 0
+            ? res.data.motorcycles
+            : prev.motorcycles,
+        bookings: Array.isArray(res.data?.bookings) ? res.data.bookings : prev.bookings,
+        contracts: Array.isArray(res.data?.contracts) ? res.data.contracts : prev.contracts,
+        motoSheetName: remoteName || prev.motoSheetName,
+        motoSheetUrl: remoteUrl || prev.motoSheetUrl,
+      }));
+      return {
+        ok: true,
+        message: remoteName
+          ? `ดึงข้อมูลล่าสุดจากชีต "${remoteName}" เรียบร้อยแล้ว`
+          : 'ดึงข้อมูลรถ คำขอจอง และสัญญาผ่อนล่าสุดจาก Google Sheets เรียบร้อยแล้ว',
+      };
+    } finally {
+      setIsSyncingMotoGas(false);
+    }
+  };
+
+  // Public Service & App Catalog CRUD handlers (Owner Mode inline)
+  const handleAddServiceOffer = (draft: ServiceOfferDraft) => {
+    const res = addServiceOffer(state.serviceCatalog, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setState((prev) => ({ ...prev, serviceCatalog: res.value! }));
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleUpdateServiceOffer = (id: string, draft: ServiceOfferDraft) => {
+    const res = updateServiceOffer(state.serviceCatalog, id, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setState((prev) => ({ ...prev, serviceCatalog: res.value! }));
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleDeleteServiceOffer = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      serviceCatalog: removeServiceOffer(prev.serviceCatalog, id),
+    }));
+    bumpUnsavedChanges();
+  };
+
+  const handleAddCertification = (draft: CertificationDraft) => {
+    const res = addCertification(state.certifications, draft);
+    if (!res.ok || !res.value) {
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({ ...prev, certifications: res.value! }));
+    return { ok: true };
+  };
+
+  const handleUpdateCertification = (id: string, draft: CertificationDraft) => {
+    const res = updateCertification(state.certifications, id, draft);
+    if (!res.ok || !res.value) {
+      return { ok: false, error: res.error };
+    }
+    setState((prev) => ({ ...prev, certifications: res.value! }));
+    return { ok: true };
+  };
+
+  const handleDeleteCertification = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      certifications: removeCertification(prev.certifications, id),
+    }));
+  };
+
+  const handleUpdateCaseImage = (
+    caseId: string,
+    slot: 'main' | 'before' | 'after',
+    dataUrl: string
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      caseStudies: updateCaseStudyImage(prev.caseStudies, caseId, slot, dataUrl),
+    }));
+  };
+
+  const handleUploadResumePdf = (dataUrl: string, fileName: string) => {
+    setState((prev) => ({
+      ...prev,
+      customResumeDataUrl: dataUrl,
+      customResumeFileName: fileName,
+    }));
+  };
+
+  const handleClearResumePdf = () => {
+    setState((prev) => ({
+      ...prev,
+      customResumeDataUrl: undefined,
+      customResumeFileName: undefined,
+    }));
+  };
+
+  const handleExportStandaloneHtml = async () => {
+    // Strictly exports ONLY public portfolio data + embedded photos (ZERO Code Sales / Owner Workspace data)
+    const html = await prepareStandaloneHtmlWithEmbeddedImages(
+      profile,
+      state.certifications,
+      state.caseStudies
+    );
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'portfolio-sophonwit-mep.html';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // Code Sales & Multi-App SaaS Control handlers (Owner Mode only)
+  const handleAddSaasApp = (draft: SaasAppDraft) => {
+    const res = addSaasApp(saasApps, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setSaasApps(res.value);
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleUpdateSaasApp = (id: string, draft: SaasAppDraft) => {
+    const res = updateSaasApp(saasApps, id, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setSaasApps(res.value);
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleDeleteSaasApp = (id: string) => {
+    if (handoverDocAppId === id) setHandoverDocAppId(null);
+    setSaasApps((prev) => removeSaasApp(prev, id));
+    bumpUnsavedChanges();
+  };
+
+  const handleReplaceWorkspace = (
+    nextApps: SaasAppItem[],
+    nextExtras?: OwnerWorkspaceExtras,
+    nextHub?: OwnerHubData,
+    nextServiceCatalog?: ServiceOfferItem[],
+    nextMotoWorkspace?: StoredMotorcycleWorkspace,
+    nextCommerceHub?: StoredCommerceHubState,
+    nextSiteConfig?: SiteConfig
+  ) => {
+    setSaasApps(nextApps);
+    if (nextExtras) {
+      setOwnerExtras(nextExtras);
+    }
+    if (nextHub) {
+      setOwnerHub({ ...nextHub, unsavedChangesSinceBackup: 0 });
+    }
+    if (nextServiceCatalog || nextSiteConfig) {
+      setState((prev) => ({
+        ...prev,
+        ...(nextServiceCatalog ? { serviceCatalog: nextServiceCatalog } : {}),
+        ...(nextSiteConfig ? { siteConfig: validateSiteConfig(nextSiteConfig) } : {}),
+      }));
+    }
+    if (nextMotoWorkspace) {
+      setMotoWorkspace(nextMotoWorkspace);
+    }
+    if (nextCommerceHub) {
+      setCommerceHub(nextCommerceHub);
+    }
+  };
+
+  const handleToggleChecklistStep = (id: string, stepKey: HandoverStepKey) => {
+    setSaasApps((prev) => toggleHandoverChecklistStep(prev, id, stepKey));
+  };
+
+  const handleConfirmSaasPayment = (id: string, paidMonth?: string) => {
+    const targetMonth = paidMonth || getCurrentYearMonth();
+    const targetApp = saasApps.find((a) => a.id === id);
+    setSaasApps((prev) => applyAppPaymentConfirmed(prev, id, targetMonth));
+    if (targetApp) {
+      setOwnerExtras((prev) => ({
+        ...prev,
+        billingHistory: upsertBillingRecord(
+          prev.billingHistory,
+          targetApp,
+          targetMonth,
+          'PAID'
+        ),
+      }));
+    }
+  };
+
+  const handleToggleSaasStatus = (id: string, nextStatus: SaasSystemStatus) => {
+    setSaasApps((prev) => applyAppStatusToggle(prev, id, nextStatus));
+  };
+
+  // Owner Workspace Extra Tabs handlers
+  const handleAddQuotation = (draft: QuotationDraft) => {
+    const res = addQuotation(ownerExtras.quotations, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setOwnerExtras((prev) => ({ ...prev, quotations: res.value! }));
+    return { ok: true };
+  };
+
+  const handleSaveLeadQuotation = (input: PreliminaryLeadInput) => {
+    const res = upsertLeadQuotation(ownerExtras.quotations, input);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setOwnerExtras((prev) => ({ ...prev, quotations: res.value! }));
+    bumpUnsavedChanges();
+    return { ok: true, docNumber: res.created?.docNumber };
+  };
+
+  const handleUpsertRegistryApp = (draft: AppRegistryDraft, editingAppId?: string | null) => {
+    const res = upsertAppRegistryItem(appsRegistry, draft, editingAppId);
+    if (!res.ok) return { ok: false, error: res.error };
+    setAppsRegistry(res.items);
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleDeleteRegistryApp = (appId: string) => {
+    setAppsRegistry((prev) => deleteAppRegistryItem(prev, appId));
+    bumpUnsavedChanges();
+  };
+
+  const handleToggleRegistryAppVisibility = (appId: string) => {
+    setAppsRegistry((prev) =>
+      prev.map((app) =>
+        app.App_ID === appId
+          ? {
+              ...app,
+              Visibility: app.Visibility === 'สาธารณะ' ? 'เฉพาะ Owner Mode' : 'สาธารณะ',
+              Updated_At: new Date().toISOString().slice(0, 10),
+            }
+          : app
+      )
+    );
+    bumpUnsavedChanges();
+  };
+
+  const handleUpdateQuotationStatus = (id: string, status: QuotationStatus) => {
+    setOwnerExtras((prev) => ({
+      ...prev,
+      quotations: updateQuotationStatus(prev.quotations, id, status),
+    }));
+  };
+
+  const handleDeleteQuotation = (id: string) => {
+    if (quotationDocId === id) setQuotationDocId(null);
+    setOwnerExtras((prev) => ({
+      ...prev,
+      quotations: removeQuotation(prev.quotations, id),
+    }));
+  };
+
+  const handleCreateOrUpdateInvoice = (
+    app: SaasAppItem,
+    billingMonth: string,
+    status: BillingRecordStatus,
+    openPdfAfter = false
+  ) => {
+    const nextHistory = upsertBillingRecord(
+      ownerExtras.billingHistory,
+      app,
+      billingMonth,
+      status
+    );
+    setOwnerExtras((prev) => ({ ...prev, billingHistory: nextHistory }));
+    if (openPdfAfter) {
+      const target = nextHistory.find(
+        (b) => b.appId === app.id && b.billingMonth === billingMonth
+      );
+      if (target) setInvoiceDocId(target.id);
+    }
+  };
+
+  const handleToggleBillingStatus = (record: BillingRecord) => {
+    const nextStatus: BillingRecordStatus =
+      record.status === 'PAID' ? 'INVOICED' : 'PAID';
+    setOwnerExtras((prev) => ({
+      ...prev,
+      billingHistory: upsertBillingRecord(
+        prev.billingHistory,
+        {
+          id: record.appId,
+          appName: record.appName,
+          companyName: record.companyName,
+          monthlyFeeThb: record.amountThb,
+          dueDay: record.dueDay,
+        },
+        record.billingMonth,
+        nextStatus
+      ),
+    }));
+  };
+
+  const handleDeleteBillingRecord = (id: string) => {
+    if (invoiceDocId === id) setInvoiceDocId(null);
+    setOwnerExtras((prev) => ({
+      ...prev,
+      billingHistory: removeBillingRecord(prev.billingHistory, id),
+    }));
+  };
+
+  const handleSetMaStatus = (appId: string, nextState: MaFollowUpState) => {
+    setOwnerExtras((prev) => ({
+      ...prev,
+      maStatusByAppId: { ...prev.maStatusByAppId, [appId]: nextState },
+    }));
+  };
+
+  const handleAddFuturePlan = (draft: {
+    title: string;
+    category: FuturePlanCategory;
+    targetNote: string;
+  }) => {
+    const res = addFuturePlan(ownerExtras.futurePlans, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setOwnerExtras((prev) => ({ ...prev, futurePlans: res.value! }));
+    return { ok: true };
+  };
+
+  const handleCycleFuturePlanStage = (id: string) => {
+    setOwnerExtras((prev) => ({
+      ...prev,
+      futurePlans: cycleFuturePlanStage(prev.futurePlans, id),
+    }));
+  };
+
+  const handleDeleteFuturePlan = (id: string) => {
+    setOwnerExtras((prev) => ({
+      ...prev,
+      futurePlans: removeFuturePlan(prev.futurePlans, id),
+    }));
+  };
+
+  const handleSavePaymentProfile = (draft: PaymentProfile) => {
+    const res = updatePaymentProfile(draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setOwnerExtras((prev) => ({ ...prev, paymentProfile: res.value! }));
+    return { ok: true };
+  };
+
+  const handleAddExpense = (draft: {
+    date: string;
+    category: ExpenseCategory;
+    description: string;
+    amountThb: number;
+  }) => {
+    const res = addExpense(ownerExtras.expenses, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setOwnerExtras((prev) => ({ ...prev, expenses: res.value! }));
+    return { ok: true };
+  };
+
+  const handleDeleteExpense = (id: string) => {
+    setOwnerExtras((prev) => ({
+      ...prev,
+      expenses: removeExpense(prev.expenses, id),
+    }));
+  };
+
+  // Owner Operations Hub handlers (Pipeline, Milestones, Support, Launcher, Templates)
+  const handleAddPipelineJob = (draft: Omit<PipelineJobItem, 'id'>) => {
+    const res = addPipelineJob(ownerHub.pipelineJobs, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setOwnerHub((prev) => ({
+      ...prev,
+      pipelineJobs: res.value!,
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+    return { ok: true };
+  };
+
+  const handleMovePipelineStage = (id: string, stage: PipelineStage) => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      pipelineJobs: movePipelineJobStage(prev.pipelineJobs, id, stage),
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+  };
+
+  const handleDeletePipelineJob = (id: string) => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      pipelineJobs: removePipelineJob(prev.pipelineJobs, id),
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+  };
+
+  const handleAddMilestone = (
+    draft: Omit<MilestonePaymentItem, 'id' | 'status' | 'paidAt'>
+  ) => {
+    const res = addMilestonePayment(ownerHub.milestones, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setOwnerHub((prev) => ({
+      ...prev,
+      milestones: res.value!,
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+    return { ok: true };
+  };
+
+  const handleToggleMilestonePaid = (id: string) => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      milestones: toggleMilestonePaid(prev.milestones, id),
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+  };
+
+  const handleDeleteMilestone = (id: string) => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      milestones: removeMilestonePayment(prev.milestones, id),
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+  };
+
+  const handleAddSupportTicket = (
+    draft: Omit<SupportTicketItem, 'id' | 'status' | 'reportedDate'>
+  ) => {
+    const res = addSupportTicket(ownerHub.supportTickets, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setOwnerHub((prev) => ({
+      ...prev,
+      supportTickets: res.value!,
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+    return { ok: true };
+  };
+
+  const handleCycleSupportTicketStatus = (id: string) => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      supportTickets: cycleSupportTicketStatus(prev.supportTickets, id),
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+  };
+
+  const handleDeleteSupportTicket = (id: string) => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      supportTickets: removeSupportTicket(prev.supportTickets, id),
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+  };
+
+  const handleAddAppLink = (draft: Omit<AppLauncherItem, 'id'>) => {
+    const res = addAppLauncherLink(ownerHub.appLinks, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setOwnerHub((prev) => ({
+      ...prev,
+      appLinks: res.value!,
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+    return { ok: true };
+  };
+
+  const handleDeleteAppLink = (id: string) => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      appLinks: removeAppLauncherLink(prev.appLinks, id),
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+  };
+
+  const handleToggleTemplateStep = (templateId: string, stepId: string) => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      setupTemplates: toggleTemplateStep(prev.setupTemplates, templateId, stepId),
+    }));
+  };
+
+  const handleResetTemplateSteps = (templateId: string) => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      setupTemplates: resetTemplateSteps(prev.setupTemplates, templateId),
+    }));
+  };
+
+  const handleAddSetupTemplate = (draft: {
+    title: string;
+    category: string;
+    stepsText: string;
+  }) => {
+    const res = addSetupTemplate(ownerHub.setupTemplates, draft);
+    if (!res.ok || !res.value) return { ok: false, error: res.error };
+    setOwnerHub((prev) => ({
+      ...prev,
+      setupTemplates: res.value!,
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+    return { ok: true };
+  };
+
+  const handleDeleteSetupTemplate = (id: string) => {
+    setOwnerHub((prev) => ({
+      ...prev,
+      setupTemplates: removeSetupTemplate(prev.setupTemplates, id),
+      unsavedChangesSinceBackup: prev.unsavedChangesSinceBackup + 1,
+    }));
+  };
+
+  const handleOpenDemoDomain = (slug: DemoSystemSlug) => {
+    setActiveDemoDomain(slug);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('demo', slug);
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore history API restrictions
+    }
+  };
+
+  const handleOpenBudgetEstimator = () => {
+    handleSelectCategory('software');
+    window.setTimeout(() => {
+      document.getElementById('quote-estimator')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }, 80);
+  };
+
+  const showDedicatedOwnerWorkspace = isOwnerMode && ownerSurface === 'workspace';
+  const showPortfolioEditSurface = isOwnerMode && ownerSurface === 'portfolio';
+
+  return (
+    <div className="min-h-screen flex flex-col bg-white text-slate-900">
+      <OfflineIndicator />
+
+      {trackingPortalPhone !== null ? (
+        <CustomerTrackingPortal
+          initialPhone={trackingPortalPhone}
+          orders={commerceHub.orders}
+          repairJobs={commerceHub.repairJobs}
+          motoBookings={motoWorkspace.bookings}
+          subscriptions={subscriptions}
+          commerceApiUrl={commerceHub.commerceApiUrl}
+          repairShopAddress={siteConfig.repairShopAddress}
+          profile={profile}
+          paymentProfile={ownerExtras.paymentProfile}
+          onBackToSite={handleExitCustomerTracking}
+          onSubmitRepairSlip={handleSubmitRepairSlip}
+          onSubmitRepairInbound={handleSubmitRepairInbound}
+          onCancelRepairJob={handleCancelRepairByCustomer}
+        />
+      ) : portalRequest ? (
+        <CustomerInstallmentPortal
+          initialContractNo={portalRequest.contractNo}
+          initialPortalToken={portalRequest.token}
+          localContracts={motoWorkspace.contracts}
+          localMotorcycles={motoWorkspace.motorcycles}
+          motoApiUrl={motoWorkspace.motoApiUrl}
+          profile={profile}
+          paymentProfile={ownerExtras.paymentProfile}
+          onBackToSite={handleExitCustomerPortal}
+          onOpenReceipt={(contract, record) => setActiveMotoReceipt({ contract, record })}
+          onCustomerSubmitSlip={handleCustomerSubmitSlip}
+        />
+      ) : showDedicatedOwnerWorkspace ? (
+        <main className="flex-1 bg-slate-50">
+          <OwnerSaasControlSection
+            profile={profile}
+            customResumeFileName={state.customResumeFileName}
+            apps={saasApps}
+            extras={ownerExtras}
+            hub={ownerHub}
+            serviceCatalog={state.serviceCatalog}
+            backupReminder={backupReminder}
+            onViewPortfolioEdit={() => {
+              setOwnerSurface('portfolio');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onAddApp={handleAddSaasApp}
+            onUpdateApp={handleUpdateSaasApp}
+            onDeleteApp={handleDeleteSaasApp}
+            onReplaceWorkspace={handleReplaceWorkspace}
+            onMarkBackupCompleted={handleMarkBackupCompleted}
+            onToggleChecklistStep={handleToggleChecklistStep}
+            onOpenHandoverDoc={(app) => setHandoverDocAppId(app.id)}
+            onConfirmPaymentLocal={handleConfirmSaasPayment}
+            onToggleStatusLocal={handleToggleSaasStatus}
+            onAddQuotation={handleAddQuotation}
+            onUpdateQuotationStatus={handleUpdateQuotationStatus}
+            onDeleteQuotation={handleDeleteQuotation}
+            onOpenQuotationDoc={(id) => setQuotationDocId(id)}
+            onCreateOrUpdateInvoice={handleCreateOrUpdateInvoice}
+            onToggleBillingStatus={handleToggleBillingStatus}
+            onDeleteBillingRecord={handleDeleteBillingRecord}
+            onOpenInvoiceDoc={(id) => setInvoiceDocId(id)}
+            onSetMaStatus={handleSetMaStatus}
+            onAddFuturePlan={handleAddFuturePlan}
+            onCycleFuturePlanStage={handleCycleFuturePlanStage}
+            onDeleteFuturePlan={handleDeleteFuturePlan}
+            onOpenAgreement={(draft) => setAgreementDoc(draft)}
+            onSavePaymentProfile={handleSavePaymentProfile}
+            onAddExpense={handleAddExpense}
+            onDeleteExpense={handleDeleteExpense}
+            onAddPipelineJob={handleAddPipelineJob}
+            onMovePipelineStage={handleMovePipelineStage}
+            onDeletePipelineJob={handleDeletePipelineJob}
+            onAddMilestone={handleAddMilestone}
+            onToggleMilestonePaid={handleToggleMilestonePaid}
+            onDeleteMilestone={handleDeleteMilestone}
+            onAddSupportTicket={handleAddSupportTicket}
+            onCycleSupportTicketStatus={handleCycleSupportTicketStatus}
+            onDeleteSupportTicket={handleDeleteSupportTicket}
+            onAddAppLink={handleAddAppLink}
+            onDeleteAppLink={handleDeleteAppLink}
+            onToggleTemplateStep={handleToggleTemplateStep}
+            onResetTemplateSteps={handleResetTemplateSteps}
+            onAddSetupTemplate={handleAddSetupTemplate}
+            onDeleteSetupTemplate={handleDeleteSetupTemplate}
+            liveStatsEndpoint={state.liveStatsEndpoint}
+            onSaveLiveStatsEndpoint={handleSaveLiveStatsEndpoint}
+            onRenewMaAndOpenInvoice={handleRenewMaAndOpenInvoice}
+            motorcycles={motoWorkspace.motorcycles}
+            motoContracts={motoWorkspace.contracts}
+            motoBookings={motoWorkspace.bookings}
+            motoApiUrl={motoWorkspace.motoApiUrl}
+            motoSheetName={motoWorkspace.motoSheetName}
+            motoSheetUrl={motoWorkspace.motoSheetUrl}
+            motoSecretKey={motoSecretKey}
+            isSyncingMotoGas={isSyncingMotoGas}
+            onAddMotorcycle={handleAddMotorcycle}
+            onUpdateMotorcycle={handleUpdateMotorcycle}
+            onDeleteMotorcycle={handleDeleteMotorcycle}
+            onApproveMotoBooking={handleApproveMotoBooking}
+            onCancelMotoBooking={handleCancelMotoBooking}
+            onAddMotoContract={handleAddMotoContract}
+            onRecordMotoPaymentWithSlip={handleRecordMotoPaymentWithSlip}
+            onApproveMotoPendingSlip={handleApproveMotoPendingSlip}
+            onDeleteMotoContract={handleDeleteMotoContract}
+            onOpenMotoInstallmentInvoice={(c) => setMotoInvoiceContractId(c.id)}
+            onOpenMotoHirePurchaseContract={(c) => setMotoHireContractId(c.id)}
+            onOpenMotoReceipt={(contract, record) => setActiveMotoReceipt({ contract, record })}
+            onPreviewMotoCustomerPortal={handlePreviewMotoCustomerPortal}
+            onSaveMotoApiConfig={handleSaveMotoApiConfig}
+            onUpdateMotoSheetMeta={handleUpdateMotoSheetMeta}
+            onRotateMotoSecretKey={handleRotateMotoSecretKey}
+            onPushSyncMotoGas={handlePushSyncMotoGas}
+            onPullSyncMotoGas={handlePullSyncMotoGas}
+            surplusProducts={commerceHub.products}
+            surplusOrders={commerceHub.orders}
+            repairJobs={commerceHub.repairJobs}
+            commerceApiUrl={commerceHub.commerceApiUrl}
+            commerceSheetName={commerceHub.commerceSheetName}
+            commerceSheetUrl={commerceHub.commerceSheetUrl}
+            commerceSecretKey={commerceSecretKey}
+            isSyncingCommerceGas={isSyncingCommerceGas}
+            onAddSurplusProduct={handleAddSurplusProduct}
+            onUpdateSurplusProduct={handleUpdateSurplusProduct}
+            onDeleteSurplusProduct={handleDeleteSurplusProduct}
+            onConfirmSurplusOrder={handleConfirmSurplusOrder}
+            onCancelSurplusOrderRestoreStock={handleCancelSurplusOrderRestoreStock}
+            onSaveSurplusOrderTracking={handleSaveSurplusOrderTracking}
+            onCreateChannelOrder={handleCreateChannelOrder}
+            onAddRepairJob={handleAddRepairJob}
+            onUpdateRepairJob={handleUpdateRepairJob}
+            onDeleteRepairJob={handleDeleteRepairJob}
+            onSaveCommerceApiConfig={handleSaveCommerceApiConfig}
+            onUpdateCommerceSheetMeta={handleUpdateCommerceSheetMeta}
+            onRotateCommerceSecretKey={handleRotateCommerceSecretKey}
+            onPushSyncCommerceGas={handlePushSyncCommerceGas}
+            onPullSyncCommerceGas={handlePullSyncCommerceGas}
+            consignments={commerceHub.consignments}
+            consignmentRates={commerceHub.consignmentRates}
+            onUpdateConsignmentRates={handleUpdateConsignmentRates}
+            onAddOwnerConsignment={handleAddOwnerConsignment}
+            onApprovePublishConsignment={handleApprovePublishConsignment}
+            onMarkConsignmentSold={handleMarkConsignmentSold}
+            onMarkConsignmentPaidOut={handleMarkConsignmentPaidOut}
+            onRejectConsignment={handleRejectConsignment}
+            onDeleteConsignment={handleDeleteConsignment}
+            subscriptions={subscriptions}
+            onApproveSubscription={handleApproveCodeSubscription}
+            onExtendSubscription={handleExtendCodeSubscription}
+            onSwitchSubscriptionCycle={handleSwitchCodeSubscriptionCycle}
+            onToggleSubscriptionSuspend={handleToggleCodeSubscriptionSuspend}
+            onAddManualSubscription={handleAddManualCodeSubscription}
+            onDeleteSubscription={handleDeleteCodeSubscription}
+            appsRegistry={appsRegistry}
+            onUpsertRegistryApp={handleUpsertRegistryApp}
+            onDeleteRegistryApp={handleDeleteRegistryApp}
+            onToggleRegistryAppVisibility={handleToggleRegistryAppVisibility}
+            siteConfig={siteConfig}
+            onUpdateSiteConfig={handleUpdateSiteConfig}
+            onChangePassword={handleChangePassword}
+            onUpdateProfile={handleUpdateProfileOverrides}
+            onUploadResumePdf={handleUploadResumePdf}
+            onClearResumePdf={handleClearResumePdf}
+            onExportStandaloneHtml={handleExportStandaloneHtml}
+            onLockOwnerMode={handleLockOwner}
+            onResetSystemData={handleResetSystemData}
+          />
+        </main>
+      ) : (
+        <>
+          {showPortfolioEditSurface && (
+            <div
+              data-testid="owner-portfolio-edit-bar"
+              className="bg-navy-950 text-white border-b border-navy-800 no-print"
+            >
+              <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="font-medium text-slate-200">
+                  โหมดแก้ไขหน้า Portfolio — สามารถแก้ไขใบอนุญาตและเปลี่ยนรูปผลงานหน้างานได้โดยตรง
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="back-to-owner-workspace-btn"
+                    onClick={() => {
+                      setOwnerSurface('workspace');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="px-3 py-1.5 font-semibold text-navy-950 bg-white hover:bg-slate-100 rounded-md transition-colors"
+                  >
+                    กลับระบบจัดการหลังบ้าน
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleLockOwner}
+                    className="px-3 py-1.5 font-medium text-slate-300 hover:text-white transition-colors"
+                  >
+                    ออกจากระบบ
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <Header
+            lang={lang}
+            activeCategory={resolvedCategory}
+            siteConfig={siteConfig}
+            onSelectCategory={handleSelectCategory}
+            onGoContact={handleGoContact}
+            onChangeLang={setLang}
+            onOpenCustomerPortal={() => handleOpenCustomerTracking('')}
+          />
+
+          {siteConfig.announcementEnabled &&
+            siteConfig.announcementText.trim().length > 0 &&
+            !announcementDismissed && (
+              <div
+                data-testid="site-announcement-bar"
+                role="status"
+                className="bg-navy-900 text-white border-b border-navy-800 no-print"
+              >
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 h-10 flex items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Megaphone className="w-3.5 h-3.5 text-blue-300 shrink-0" aria-hidden="true" />
+                    <p className="truncate font-medium">{siteConfig.announcementText}</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="ปิดประกาศ"
+                    onClick={() => setAnnouncementDismissed(true)}
+                    className="p-1 text-slate-300 hover:text-white rounded transition-colors shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+          <main className="flex-1">
+            {/* CATEGORY 01: คลังอะไหล่ & เครื่องมือช่างแบ่งปัน (แสดงต่อจาก Hero ทันทีเพื่อปิดการขายไว) */}
+            {resolvedCategory === 'store' && (
+              <>
+                <HeroSection
+                  profile={profile}
+                  certificationsCount={state.certifications.length}
+                  workStats={workStats}
+                  lang={lang}
+                  onGoContact={handleGoContact}
+                  onExploreWork={() => {
+                    document
+                      .getElementById('landing-3zones')
+                      ?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                />
+
+                {initialCampaignRoute.hasCampaignParams && !campaignBannerDismissed && (
+                  <div
+                    role="region"
+                    aria-label="แถบนำทางจากลิงก์แคมเปญ"
+                    data-testid="campaign-landing-bar"
+                    className="bg-slate-50 border-b border-slate-200"
+                  >
+                    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <p className="font-medium text-navy-900">
+                        {initialCampaignRoute.headlineTh}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {initialCampaignRoute.autoOpenDemoSlug && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenDemoDomain(initialCampaignRoute.autoOpenDemoSlug!)
+                            }
+                            className="px-3 py-1.5 font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
+                          >
+                            เปิดเดโมตรงเคสทันที
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const matchedTier =
+                              SOLUTION_TIER_PACKAGES.find(
+                                (t) => t.id === (initialCampaignRoute.highlightedTierId ?? 'pro')
+                              ) ?? SOLUTION_TIER_PACKAGES[1];
+                            setActiveLandingPrelimPkg(
+                              buildSolutionTierQuotationContext(matchedTier, 'MONTHLY')
+                            );
+                          }}
+                          className="px-3 py-1.5 font-semibold text-navy-900 bg-white border border-slate-300 hover:border-navy-900 rounded-lg whitespace-nowrap"
+                        >
+                          ขอใบเสนอราคาตรงสายงาน
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCampaignBannerDismissed(true)}
+                          className="px-2 py-1 text-slate-500 hover:text-navy-900"
+                        >
+                          ซ่อน
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <LandingThreeZoneShowcase
+                  lang={lang}
+                  onSelectCategory={handleSelectCategory}
+                  onOpenElectronicsRepair={handleOpenElectronicsRepair}
+                  onOpenPmSample={() => setPmSampleOpen(true)}
+                  onOpenDemoDomain={handleOpenDemoDomain}
+                  onRequestQuotation={(ctx) => setActiveLandingPrelimPkg(ctx)}
+                />
+
+                <BeforeAfterCaseStudySection
+                  lang={lang}
+                  sectionId="before-after-cases"
+                  initialTrack={initialCampaignRoute.caseStudyTrack}
+                  onSelectTierInPricing={(tierId) => {
+                    setHighlightedTierId(tierId);
+                    document
+                      .getElementById('solution-pricing')
+                      ?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  onRequestQuotation={(ctx) => setActiveLandingPrelimPkg(ctx)}
+                  onOpenDemoDomain={handleOpenDemoDomain}
+                />
+
+                <SolutionPricingComparisonSection
+                  profile={profile}
+                  lang={lang}
+                  sectionId="solution-pricing"
+                  highlightedTierId={highlightedTierId}
+                  onOpenDemoDomain={handleOpenDemoDomain}
+                  onRequestQuotation={(ctx) => setActiveLandingPrelimPkg(ctx)}
+                  onOpenBudgetEstimator={handleOpenBudgetEstimator}
+                />
+
+                <CategoryShortcutCards
+                  lang={lang}
+                  activeCategory={resolvedCategory}
+                  availableProductsCount={
+                    commerceHub.products.filter(
+                      (p) => p.status === 'AVAILABLE' && p.quantity > 0
+                    ).length
+                  }
+                  availableBikesCount={
+                    motoWorkspace.motorcycles.filter((m) => m.status === 'AVAILABLE').length
+                  }
+                  siteConfig={siteConfig}
+                  onSelectCategory={handleSelectCategory}
+                  onOpenElectronicsRepair={handleOpenElectronicsRepair}
+                  onOpenCustomerPortal={handleOpenCustomerPortal}
+                  onOpenCustomerTracking={() => handleOpenCustomerTracking('')}
+                />
+
+                <SurplusStoreSection
+                  products={commerceHub.products}
+                  profile={profile}
+                  paymentProfile={ownerExtras.paymentProfile}
+                  lang={lang}
+                  surplusCommissionPct={commerceHub.consignmentRates.surplusCommissionPct}
+                  onPlaceOrder={handlePlaceSurplusOrder}
+                  onOpenCustomerTracking={handleOpenCustomerTracking}
+                  onOpenConsignment={() => setConsignmentModalType('SURPLUS_ITEM')}
+                />
+              </>
+            )}
+
+            {/* CATEGORY 02: งานช่างอาคาร PM & รับซ่อมอิเล็กทรอนิกส์ */}
+            {resolvedCategory === 'mep' && (
+              <>
+                <SkillsMatrixSection
+                  lang={lang}
+                  onOpenPmSample={() => setPmSampleOpen(true)}
+                  onOpenAppDemo={() => setAppDemoOpen(true)}
+                />
+
+                <ElectronicsRepairSection
+                  profile={profile}
+                  lang={lang}
+                  onOpenCustomerTracking={handleOpenCustomerTracking}
+                  onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
+                />
+
+                <CertificationsSection
+                  certifications={state.certifications}
+                  isOwnerMode={showPortfolioEditSurface}
+                  lang={lang}
+                  customResumeFileName={state.customResumeFileName}
+                  onAddCertification={handleAddCertification}
+                  onUpdateCertification={handleUpdateCertification}
+                  onDeleteCertification={handleDeleteCertification}
+                  onUploadResumePdf={handleUploadResumePdf}
+                  onClearResumePdf={handleClearResumePdf}
+                  onExportStandaloneHtml={handleExportStandaloneHtml}
+                  onOpenPinSettings={() => setPinModalMode('change')}
+                  onLockOwnerMode={handleLockOwner}
+                  onOpenLightbox={(src, caption) => setLightbox({ src, caption })}
+                />
+
+                <CaseStudiesSection
+                  caseStudies={state.caseStudies}
+                  isOwnerMode={showPortfolioEditSurface}
+                  lang={lang}
+                  onUpdateImage={handleUpdateCaseImage}
+                  onOpenLightbox={(src, caption) => setLightbox({ src, caption })}
+                  onOpenAppDemo={() => setAppDemoOpen(true)}
+                />
+              </>
+            )}
+
+            {/* CATEGORY 03: โชว์รูมรถมอเตอร์ไซค์คัดสภาพ */}
+            {resolvedCategory === 'showroom' && (
+              <MotorcycleShowroomSection
+                motorcycles={motoWorkspace.motorcycles}
+                profile={profile}
+                paymentProfile={ownerExtras.paymentProfile}
+                lang={lang}
+                isSyncingRemote={isSyncingMotoGas}
+                hasRemoteBackend={Boolean(motoWorkspace.motoApiUrl)}
+                motoCommissionPct={commerceHub.consignmentRates.motoCommissionPct}
+                onRefreshRemote={() => void fetchPublicMotorcycles()}
+                onOpenCustomerPortal={handleOpenCustomerPortal}
+                onOpenConsignment={() => setConsignmentModalType('MOTORCYCLE')}
+                onSubmitBooking={handleSubmitMotoBooking}
+              />
+            )}
+
+            {/* CATEGORY 04: ร้านขายโค้ด เช่าระบบ & แพ็กเกจวางระบบ (Zone 1 ซื้อขาด + Zone 2 เช่ารายเดือน/รายปี) */}
+            {resolvedCategory === 'software' && (
+              <ServicesAndAppsSection
+                services={state.serviceCatalog}
+                appsRegistry={appsRegistry}
+                lang={lang}
+                isOwnerMode={showPortfolioEditSurface}
+                profile={profile}
+                paymentProfile={ownerExtras.paymentProfile}
+                onOpenFacilityDemo={() => setAppDemoOpen(true)}
+                onOpenDemoDomain={handleOpenDemoDomain}
+                onAddService={handleAddServiceOffer}
+                onUpdateService={handleUpdateServiceOffer}
+                onDeleteService={handleDeleteServiceOffer}
+                onSubmitSubscription={handleSubmitCodeSubscription}
+                onSaveLeadQuotation={handleSaveLeadQuotation}
+                onOpenCustomerTracking={handleOpenCustomerTracking}
+              />
+            )}
+
+            {/* CATEGORY 05: โปรไฟล์ ผลงาน & โชว์โดเมนระบบทั้งหมด (รวมประวัติ 5 ปี + Resume + ติดต่อ) */}
+            {resolvedCategory === 'profile' && (
+              <>
+                <LiveSystemsDomainsSection
+                  lang={lang}
+                  onOpenFacilityDemo={() => setAppDemoOpen(true)}
+                  onOpenDemoDomain={handleOpenDemoDomain}
+                  onOpenCustomerTracking={() => handleOpenCustomerTracking('')}
+                  onSelectCategory={handleSelectCategory}
+                />
+
+                <ExperienceAndContactSection
+                  profile={profile}
+                  isOwnerMode={showPortfolioEditSurface}
+                  lang={lang}
+                  onOpenResume={() => setResumeOpen(true)}
+                  onOpenOwnerModal={() => setPinModalMode('unlock')}
+                  onLockOwnerMode={handleLockOwner}
+                />
+              </>
+            )}
+
+            {/* Compact Subtle Footer for Sub-Category Tabs (Profile has full Contact + Footer) */}
+            {resolvedCategory !== 'profile' && (
+              <footer className="bg-navy-950 text-slate-400 border-t border-white/10 pt-6 pb-24 lg:pb-6 no-print">
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+                  <p>
+                    {profile.fullName} · {profile.phoneDisplay} · Line: {profile.lineId}
+                  </p>
+                  <div className="flex items-center gap-4">
+                    <button
+                      type="button"
+                      onClick={handleGoContact}
+                      className="text-slate-300 hover:text-white transition-colors"
+                    >
+                      {lang === 'en' ? 'Contact' : 'ช่องทางติดต่อ'}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="footer-owner-entry-btn"
+                      onClick={() =>
+                        showPortfolioEditSurface
+                          ? handleLockOwner()
+                          : setPinModalMode('unlock')
+                      }
+                      className="text-slate-500 hover:text-slate-300 transition-colors"
+                    >
+                      {showPortfolioEditSurface ? 'ออกจากโหมดเจ้าของระบบ' : 'สำหรับเจ้าของระบบ'}
+                    </button>
+                  </div>
+                </div>
+              </footer>
+            )}
+          </main>
+
+          {/* General Inquiry Floating LINE Chat Button (Public Views Only) */}
+          <a
+            href={`https://line.me/ti/p/~${encodeURIComponent(profile.lineId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="floating-line-inquiry-btn"
+            aria-label={lang === 'en' ? 'Contact via LINE' : 'ติดต่อสอบถามผ่าน LINE'}
+            className="fixed right-4 bottom-20 lg:bottom-6 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg transition-colors no-print"
+          >
+            <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">
+              {lang === 'en' ? 'Chat on LINE' : 'สอบถามผ่าน LINE'}
+            </span>
+            <span className="sm:hidden">LINE</span>
+          </a>
+
+          <MobileInstallBanner lang={lang} />
+          <MobileBottomNav
+            lang={lang}
+            activeCategory={resolvedCategory}
+            siteConfig={siteConfig}
+            onSelectCategory={handleSelectCategory}
+          />
+        </>
+      )}
+
+      {pinModalMode && (
+        <OwnerPinModal
+          mode={pinModalMode}
+          onClose={() => setPinModalMode(null)}
+          onUnlock={handleUnlockOwner}
+          onChangePassword={handleChangePassword}
+        />
+      )}
+
+      {resumeOpen && (
+        <ResumePreviewModal
+          profile={profile}
+          certifications={state.certifications}
+          caseStudies={state.caseStudies}
+          lang={lang}
+          onClose={() => setResumeOpen(false)}
+        />
+      )}
+
+      {pmSampleOpen && (
+        <PmChecklistSampleModal
+          profile={profile}
+          onClose={() => setPmSampleOpen(false)}
+        />
+      )}
+
+      {appDemoOpen && (
+        <FacilityAppDemoModal
+          lang={lang}
+          onClose={() => setAppDemoOpen(false)}
+        />
+      )}
+
+      {activeDemoDomain && (
+        <SystemDemoPlaygroundModal
+          activeSlug={activeDemoDomain}
+          lang={lang}
+          promptPayId={ownerExtras.paymentProfile.promptPayId}
+          onChangeSlug={(slug) => {
+            setActiveDemoDomain(slug);
+            try {
+              const url = new URL(window.location.href);
+              url.searchParams.set('demo', slug);
+              window.history.replaceState({}, '', url.toString());
+            } catch {
+              // Ignore history API restrictions
+            }
+          }}
+          onClose={() => {
+            setActiveDemoDomain(null);
+            try {
+              const url = new URL(window.location.href);
+              url.searchParams.delete('demo');
+              window.history.replaceState({}, '', url.toString());
+            } catch {
+              // Ignore history API restrictions
+            }
+          }}
+          onSelectCategory={handleSelectCategory}
+          onOpenRealCustomerPortal={() => handleOpenCustomerTracking('')}
+        />
+      )}
+
+      {handoverDocProject && (
+        <HandoverDocumentModal
+          profile={profile}
+          project={handoverDocProject}
+          warrantyEndDate={
+            computeWarrantyStatus(
+              handoverDocProject.handoverDate,
+              handoverDocProject.warrantyDays
+            ).warrantyEndDate
+          }
+          checklistSteps={HANDOVER_CHECKLIST_STEPS}
+          onClose={() => setHandoverDocAppId(null)}
+        />
+      )}
+
+      {activeQuotationDoc && (
+        <QuotationDocumentModal
+          profile={profile}
+          quotation={activeQuotationDoc}
+          paymentProfile={ownerExtras.paymentProfile}
+          onClose={() => setQuotationDocId(null)}
+        />
+      )}
+
+      {activeInvoiceDoc && (
+        <InvoiceDocumentModal
+          profile={profile}
+          record={activeInvoiceDoc}
+          paymentProfile={ownerExtras.paymentProfile}
+          onClose={() => setInvoiceDocId(null)}
+        />
+      )}
+
+      {isOwnerMode && agreementDoc && (
+        <ServiceAgreementModal
+          profile={profile}
+          agreement={agreementDoc}
+          paymentProfile={ownerExtras.paymentProfile}
+          onClose={() => setAgreementDoc(null)}
+        />
+      )}
+
+      {activeMotoInvoiceContract && (
+        <InstallmentInvoiceModal
+          profile={profile}
+          contract={activeMotoInvoiceContract}
+          paymentProfile={ownerExtras.paymentProfile}
+          onClose={() => setMotoInvoiceContractId(null)}
+        />
+      )}
+
+      {activeMotoHireContract && (
+        <HirePurchaseContractModal
+          profile={profile}
+          contract={activeMotoHireContract}
+          onClose={() => setMotoHireContractId(null)}
+        />
+      )}
+
+      {activeMotoReceipt && (
+        <InstallmentReceiptModal
+          profile={profile}
+          contract={activeMotoReceipt.contract}
+          record={activeMotoReceipt.record}
+          onClose={() => setActiveMotoReceipt(null)}
+        />
+      )}
+
+      {consignmentModalType && (
+        <ConsignmentSubmitModal
+          initialType={consignmentModalType}
+          rates={commerceHub.consignmentRates}
+          profile={profile}
+          lang={lang}
+          onSubmitConsignment={handleSubmitConsignment}
+          onClose={() => setConsignmentModalType(null)}
+        />
+      )}
+
+      {activeLandingPrelimPkg && (
+        <PreliminaryQuotationModal
+          pkg={activeLandingPrelimPkg}
+          profile={profile}
+          campaignAttribution={campaignAttribution}
+          onSaveLeadQuotation={handleSaveLeadQuotation}
+          onClose={() => setActiveLandingPrelimPkg(null)}
+        />
+      )}
+
+      {lightbox && (
+        <ImageLightbox
+          src={lightbox.src}
+          caption={lightbox.caption}
+          onClose={() => setLightbox(null)}
+        />
+      )}
+    </div>
+  );
+}

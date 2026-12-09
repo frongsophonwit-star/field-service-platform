@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="EngHelper Icon">
+  <defs>
+    <linearGradient id="engBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#1d4ed8" />
+    </linearGradient>
+  </defs>
+  <!-- Full-bleed rounded background -->
+  <rect width="512" height="512" rx="112" fill="url(#engBg)" />
+
+  <!-- Subtle technical circuit traces -->
+  <g stroke="#ffffff" stroke-opacity="0.24" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M88 148 H156 L192 184" />
+    <circle cx="88" cy="148" r="10" fill="#ffffff" fill-opacity="0.35" stroke="none" />
+    <path d="M424 148 H356 L320 184" />
+    <circle cx="424" cy="148" r="10" fill="#ffffff" fill-opacity="0.35" stroke="none" />
+    <path d="M88 364 H156 L192 328" />
+    <circle cx="88" cy="364" r="10" fill="#ffffff" fill-opacity="0.35" stroke="none" />
+    <path d="M424 364 H356 L320 328" />
+    <circle cx="424" cy="364" r="10" fill="#ffffff" fill-opacity="0.35" stroke="none" />
+    <path d="M256 76 V120" />
+    <circle cx="256" cy="76" r="10" fill="#ffffff" fill-opacity="0.35" stroke="none" />
+    <path d="M256 392 V436" />
+    <circle cx="256" cy="436" r="10" fill="#ffffff" fill-opacity="0.35" stroke="none" />
+  </g>
+
+  <!-- Central engineering shield ring -->
+  <circle cx="256" cy="256" r="144" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.32" stroke-width="6" />
+
+  <!-- Bold white wrench + electrical lightning bolt motif -->
+  <g fill="#ffffff">
+    <!-- Precision diagonal wrench -->
+    <path d="M337.6 184.2a56 56 0 0 1-74.9 66.4l-78.6 78.6a24 24 0 0 1-33.9-33.9l78.6-78.6a56 56 0 0 1 66.4-74.9l-29.5 29.5 14.1 28.3 28.3 14.1 29.5-29.5z" />
+    <!-- Small precision bolt hole inside wrench handle -->
+    <circle cx="167" cy="312" r="8" fill="#1d4ed8" />
+    <!-- Crisp electrical circuit lightning accent -->
+    <path d="M324 274 L286 330 H314 L296 382 L352 316 H322 Z" fill="#ffffff" />
+  </g>
+</svg>

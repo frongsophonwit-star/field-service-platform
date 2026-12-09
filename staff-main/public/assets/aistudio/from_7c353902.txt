@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>แจ้งซ่อม - Galaxy STAFF Service</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --blue-900: #0B3D91;
+      --blue-700: #1565C0;
+      --blue-500: #1E88E5;
+      --bg-page: #F2F6FC;
+      --surface: #FFFFFF;
+      --text-main: #0F172A;
+      --text-sub: #64748B;
+      --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Prompt', sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      padding-bottom: 84px;
+    }
+    .topbar {
+      background: linear-gradient(135deg, var(--blue-900), var(--blue-700));
+      color: #fff;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .topbar-title { font-size: 17px; font-weight: 700; }
+    .back-btn {
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .wrap { max-width: 640px; margin: 18px auto; padding: 0 14px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 6px 20px rgba(15,23,42,0.05);
+    }
+    .field { margin-bottom: 12px; }
+    .label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 14px;
+    }
+    .textarea { min-height: 92px; resize: vertical; }
+    .btn-submit {
+      width: 100%;
+      background: linear-gradient(90deg, var(--blue-700), var(--blue-500));
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+    .msg-box { margin-top: 10px; font-size: 13px; }
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 8px 0;
+      z-index: 50;
+    }
+    .nav-item {
+      background: none;
+      border: none;
+      font-family: inherit;
+      color: var(--text-sub);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .nav-item.active { color: var(--blue-700); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-title">🔧 แจ้งซ่อมอุปกรณ์</div>
+    <button class="back-btn" type="button" onclick="goPage('home')">← หน้าหลัก</button>
+  </header>
+
+  <main class="wrap">
+    <form id="repairForm" class="card" onsubmit="submitRepair(event)">
+      <div class="field">
+        <label class="label">ชื่อผู้แจ้ง *</label>
+        <input id="fName" class="input" type="text" required placeholder="ระบุชื่อ-นามสกุล" />
+      </div>
+      <div class="field">
+        <label class="label">แผนก / ทีม</label>
+        <input id="fCompany" class="input" type="text" placeholder="เช่น ฝ่ายซ่อมบำรุง / ทีมช่าง" />
+      </div>
+      <div class="field">
+        <label class="label">สถานที่ / แผนกที่แจ้ง *</label>
+        <select id="fDepartment" class="select" required>
+          <option value="">-- เลือกสถานที่ --</option>
+          <option value="อาคาร A">อาคาร A</option>
+          <option value="อาคาร B">อาคาร B</option>
+          <option value="ฝ่ายผลิต">ฝ่ายผลิต</option>
+          <option value="สำนักงาน">สำนักงาน</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="label">กลุ่มของปัญหา *</label>
+        <select id="fIssueGroup" class="select" required>
+          <option value="">-- เลือกกลุ่มปัญหา --</option>
+          <option value="ระบบไฟฟ้า / แสงสว่าง">ระบบไฟฟ้า / แสงสว่าง</option>
+          <option value="เครื่องปรับอากาศ / ลม">เครื่องปรับอากาศ / ลม</option>
+          <option value="ลิฟต์ / เครื่องจักร">ลิฟต์ / เครื่องจักร</option>
+          <option value="อุปกรณ์ทั่วไป / อาคาร">อุปกรณ์ทั่วไป / อาคาร</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="label">รายละเอียดอาการเสีย *</label>
+        <textarea id="fDescription" class="textarea" required placeholder="อธิบายอาการเสียหรือจุดที่ต้องการให้แก้ไข..."></textarea>
+      </div>
+      <div class="field">
+        <label class="label">แนบรูปภาพ / ถ่ายรูปประกอบ (เลือกได้หลายรูป)</label>
+        <input id="fFiles" class="input" type="file" accept="image/*" multiple />
+      </div>
+      <button id="btnSubmit" class="btn-submit" type="submit">ส่งใบแจ้งซ่อม</button>
+      <div id="msgBox" class="msg-box"></div>
+    </form>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-item" type="button" onclick="goPage('home')"><span>🏠</span><span>หน้าหลัก</span></button>
+    <button class="nav-item" type="button" onclick="goPage('staff')"><span>📋</span><span>งานช่าง</span></button>
+    <button class="nav-item" type="button" onclick="goPage('portal')"><span>🔍</span><span>ติดตาม</span></button>
+    <button class="nav-item" type="button" onclick="goPage('strack')"><span>📦</span><span>คลัง</span></button>
+    <button class="nav-item" type="button" onclick="goPage('summary')"><span>📊</span><span>สรุป</span></button>
+  </nav>
+
+  <script>
+    const BASE_EXEC_URL = window.location.href.split('?')[0];
+
+    function goPage(p) {
+      const targetUrl = (!p || p === 'home')
+        ? BASE_EXEC_URL
+        : BASE_EXEC_URL + '?page=' + encodeURIComponent(p);
+
+      try {
+        window.location.assign(targetUrl);
+      } catch (err) {
+        try {
+          window.location.href = targetUrl;
+        } catch (err2) {
+          window.open(targetUrl, '_top');
+        }
+      }
+    }
+
+    function readFilesAsBase64(fileList) {
+      const files = Array.from(fileList || []);
+      return Promise.all(files.map(file => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const base64 = String(reader.result || '').split(',')[1] || '';
+          resolve({
+            fileName: file.name,
+            fileType: file.type || 'image/jpeg',
+            fileData: base64
+          });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      })));
+    }
+
+    async function submitRepair(event) {
+      event.preventDefault();
+      const btn = document.getElementById('btnSubmit');
+      const msg = document.getElementById('msgBox');
+
+      if (!window.google || !google.script || !google.script.run) {
+        msg.style.color = '#B91C1C';
+        msg.innerText = 'ไม่พบการเชื่อมต่อ Google Apps Script';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerText = '⏳ กำลังส่งใบแจ้งซ่อม...';
+      msg.style.color = '#334155';
+      msg.innerText = '';
+
+      try {
+        const encodedFiles = await readFilesAsBase64(document.getElementById('fFiles').files);
+        const payload = {
+          name: document.getElementById('fName').value.trim(),
+          company: document.getElementById('fCompany').value.trim(),
+          department: document.getElementById('fDepartment').value,
+          issueGroup: document.getElementById('fIssueGroup').value,
+          description: document.getElementById('fDescription').value.trim(),
+          files: encodedFiles
+        };
+
+        google.script.run
+          .withSuccessHandler(() => {
+            btn.disabled = false;
+            btn.innerText = 'ส่งใบแจ้งซ่อม';
+            document.getElementById('repairForm').reset();
+            msg.style.color = '#15803D';
+            msg.innerText = '✅ ส่งใบแจ้งซ่อมเรียบร้อยแล้ว';
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false;
+            btn.innerText = 'ส่งใบแจ้งซ่อม';
+            msg.style.color = '#B91C1C';
+            msg.innerText = '❌ ส่งใบแจ้งซ่อมไม่สำเร็จ: ' + (err && err.message ? err.message : err);
+          })
+          .processFormMultipleImages(payload);
+      } catch (e) {
+        btn.disabled = false;
+        btn.innerText = 'ส่งใบแจ้งซ่อม';
+        msg.style.color = '#B91C1C';
+        msg.innerText = '❌ อ่านไฟล์รูปภาพไม่สำเร็จ: ' + (e && e.message ? e.message : e);
+      }
+    }
+  </script>
+</body>
+</html>

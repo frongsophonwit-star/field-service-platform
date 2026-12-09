@@ -1,0 +1,199 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCodeList(arr) {
+      return arr is list
+        && arr.size() <= 25
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 32));
+    }
+
+    function isValidServiceLog(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'timestamp',
+          'createdAt',
+          'brand',
+          'modelName',
+          'ecuUnit',
+          'plateOrVin',
+          'plateNormalized',
+          'connectionMode',
+          'action',
+          'codesFound',
+          'codesCleared',
+          'remainingCodes',
+          'technicianNote'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'timestamp',
+          'createdAt',
+          'brand',
+          'modelName',
+          'ecuUnit',
+          'plateOrVin',
+          'plateNormalized',
+          'connectionMode',
+          'action',
+          'codesFound',
+          'codesCleared',
+          'remainingCodes',
+          'technicianNote'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.timestamp is string
+        && data.timestamp.size() >= 1
+        && data.timestamp.size() <= 64
+        && data.createdAt is timestamp
+        && data.brand is string
+        && data.brand.size() >= 1
+        && data.brand.size() <= 60
+        && data.modelName is string
+        && data.modelName.size() >= 1
+        && data.modelName.size() <= 120
+        && data.ecuUnit is string
+        && data.ecuUnit.size() >= 1
+        && data.ecuUnit.size() <= 120
+        && data.plateOrVin is string
+        && data.plateOrVin.size() <= 64
+        && data.plateNormalized is string
+        && data.plateNormalized.size() <= 64
+        && data.connectionMode in ['simulation', 'serial', 'bluetooth']
+        && data.action in ['scan', 'clear', 'actuator', 'battery', 'special']
+        && isValidCodeList(data.codesFound)
+        && isValidCodeList(data.codesCleared)
+        && isValidCodeList(data.remainingCodes)
+        && data.technicianNote is string
+        && data.technicianNote.size() <= 500;
+    }
+
+    function isValidMemberProfile(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'plan',
+          'status',
+          'shopName',
+          'expiresAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'plan',
+          'status',
+          'shopName',
+          'expiresAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.plan is string
+        && data.plan in ['free', 'pro_trial', 'pro_monthly', 'pro_yearly']
+        && data.status is string
+        && data.status in ['active', 'cancelled']
+        && data.shopName is string
+        && data.shopName.size() <= 100
+        && data.expiresAtIso is string
+        && data.expiresAtIso.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /serviceLogs/{logId} {
+      allow get: if isSignedIn()
+        && isValidId(logId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidServiceLog(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(logId)
+        && isValidServiceLog(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'plateOrVin',
+          'plateNormalized',
+          'technicianNote'
+        ]);
+
+      allow delete: if isVerified()
+        && isValidId(logId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /memberProfiles/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && userId == request.auth.uid;
+
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidMemberProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidMemberProfile(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'plan',
+          'status',
+          'shopName',
+          'expiresAtIso',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

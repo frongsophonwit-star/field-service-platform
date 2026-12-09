@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "ServiceLog": {
+      "title": "ServiceLog",
+      "description": "Motorcycle ECU diagnostic scan, code clear, actuator test, or battery test record linked to a mechanic account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the workshop technician who created this record."
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Formatted Thai locale timestamp for display."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp."
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Motorcycle brand name."
+        },
+        "modelName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Motorcycle model name."
+        },
+        "ecuUnit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "ECU/ECM hardware unit identifier."
+        },
+        "plateOrVin": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "License plate or VIN entered by the technician."
+        },
+        "plateNormalized": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Normalized uppercase plate/VIN without spaces for lookup."
+        },
+        "connectionMode": {
+          "type": "string",
+          "enum": ["simulation", "serial", "bluetooth"],
+          "description": "Connection interface used during the diagnostic session."
+        },
+        "action": {
+          "type": "string",
+          "enum": ["scan", "clear", "actuator", "battery", "special"],
+          "description": "Type of diagnostic operation logged."
+        },
+        "codesFound": {
+          "type": "array",
+          "description": "List of DTC codes detected (max 25 items)."
+        },
+        "codesCleared": {
+          "type": "array",
+          "description": "List of DTC codes cleared (max 25 items)."
+        },
+        "remainingCodes": {
+          "type": "array",
+          "description": "List of DTC codes remaining after operation (max 25 items)."
+        },
+        "technicianNote": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Workshop technician repair notes or test results."
+        }
+      },
+      "required": [
+        "ownerId",
+        "timestamp",
+        "createdAt",
+        "brand",
+        "modelName",
+        "ecuUnit",
+        "plateOrVin",
+        "plateNormalized",
+        "connectionMode",
+        "action",
+        "codesFound",
+        "codesCleared",
+        "remainingCodes",
+        "technicianNote"
+      ]
+    },
+    "MemberProfile": {
+      "title": "MemberProfile",
+      "description": "Per-user MotoDiag Pro membership plan and workshop display preference stored strictly under the authenticated user's UID.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "pro_trial", "pro_monthly", "pro_yearly"],
+          "description": "Active subscription tier for feature gating."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "cancelled"],
+          "description": "Membership lifecycle state."
+        },
+        "shopName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional workshop or technician label."
+        },
+        "expiresAtIso": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO-8601 expiration timestamp for display."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated profile creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "plan",
+        "status",
+        "shopName",
+        "expiresAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/serviceLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ServiceLog" },
+      "description": "Per-technician cloud workshop diagnostic history searchable by license plate or VIN."
+    },
+    "/memberProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/MemberProfile" },
+      "description": "Private per-user membership tier and workshop profile strictly scoped to request.auth.uid."
+    }
+  }
+}
