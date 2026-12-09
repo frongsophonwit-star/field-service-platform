@@ -1,0 +1,12 @@
+{
+  "projects": {
+    "default": "zinc-effort-sv0ns"
+  },
+  "targets": {
+    "zinc-effort-sv0ns": {
+      "hosting": {
+        "diag": ["zinc-effort-sv0ns-diag"]
+      }
+    }
+  }
+}
