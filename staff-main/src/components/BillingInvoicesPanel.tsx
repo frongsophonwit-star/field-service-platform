@@ -4,6 +4,7 @@ import {
   Bell,
   CalendarClock,
   CheckCircle2,
+  ExternalLink,
   FileText,
   Loader2,
   Plus,
@@ -423,6 +424,16 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
             </button>
           ))}
         </div>
+
+        <a
+          href="https://web-staging-del.pages.dev/#solution-pricing"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 text-[#0B3D91] hover:bg-blue-100 text-xs font-semibold"
+        >
+          <ExternalLink className="w-3.5 h-3.5" />
+          อัปเกรดแพ็กเกจ
+        </a>
 
         {isAdmin && (
           <div className="flex flex-wrap items-center gap-2">

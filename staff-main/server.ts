@@ -20,6 +20,12 @@ import type {
   PurchaseRequestItem,
   PurchaseRequestStatus,
   ShiftRosterEntry,
+  SubscriptionBillingCycle,
+  SubscriptionInvoice,
+  SubscriptionPlanId,
+  SubscriptionQuotaKind,
+  SubscriptionState,
+  SubscriptionWebhookEvent,
   UserAccessRole,
   WarehouseLocation,
   WarehouseType,
@@ -61,6 +67,15 @@ import {
   normalizeIndustryProfileConfig,
   resolveIndustryTemplate,
 } from './src/utils/industryPacks.ts';
+import {
+  SubscriptionMutationLock,
+  changeSubscriptionPlan,
+  consumeSubscriptionQuota,
+  createInitialSubscription,
+  getSubscriptionEntitlement,
+  processSubscriptionWebhook,
+  purchaseSubscriptionAddOn,
+} from './src/utils/subscriptionEngine.ts';
 
 const dotenvResult = dotenv.config();
 if (dotenvResult.parsed) {
@@ -1446,6 +1461,8 @@ interface AppStore {
     updatedAt: string;
   }>;
   ownerTenants?: OwnerTenantRecord[];
+  subscription?: SubscriptionState;
+  subscriptionInvoices?: SubscriptionInvoice[];
   branding?: CompanyBranding;
   mobileNotifications?: MobileNotificationItem[];
   lineLogs: LineNotificationLog[];
@@ -2311,6 +2328,8 @@ function createInitialStore(): AppStore {
     pushSubscriptions: [],
     systemVersionLogs: [],
     industryProfile: normalizeIndustryProfileConfig(),
+    subscription: createInitialSubscription(),
+    subscriptionInvoices: [],
   };
 }
 
@@ -2448,6 +2467,14 @@ function loadStore(): AppStore {
     }
     if (!Array.isArray(parsed.auditLogs)) {
       parsed.auditLogs = [];
+      dirty = true;
+    }
+    if (!parsed.subscription) {
+      parsed.subscription = createInitialSubscription();
+      dirty = true;
+    }
+    if (!Array.isArray(parsed.subscriptionInvoices)) {
+      parsed.subscriptionInvoices = [];
       dirty = true;
     }
     if (!Array.isArray(parsed.pushSubscriptions)) {
@@ -5948,6 +5975,106 @@ function buildDailySummaryFlex(store: AppStore) {
 
 async function startServer() {
   const app = express();
+  const subscriptionLock = new SubscriptionMutationLock();
+
+  app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), async (req, res) => {
+    const secret = String(process.env.PAYMENT_WEBHOOK_SECRET || '').trim();
+    if (!secret) {
+      res.status(503).json({ ok: false, error: 'Payment webhook secret is not configured' });
+      return;
+    }
+    const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from('');
+    const signatureHeader = String(req.headers['x-payment-signature'] || '').trim();
+    const signature = signatureHeader.replace(/^sha256=/i, '');
+    const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+    if (
+      !/^[a-f0-9]{64}$/i.test(signature) ||
+      expected.length !== signature.length ||
+      !crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(signature, 'hex'))
+    ) {
+      res.status(401).json({ ok: false, error: 'Invalid payment webhook signature' });
+      return;
+    }
+    const idempotencyKey = String(req.headers['x-idempotency-key'] || '').trim();
+    if (!idempotencyKey || idempotencyKey.length > 200) {
+      res.status(400).json({ ok: false, error: 'x-idempotency-key is required' });
+      return;
+    }
+    let payload: Record<string, unknown>;
+    try {
+      payload = JSON.parse(rawBody.toString('utf8')) as Record<string, unknown>;
+    } catch {
+      res.status(400).json({ ok: false, error: 'Invalid webhook JSON' });
+      return;
+    }
+    const eventType = String(payload.type || '');
+    const providerEventId = String(payload.providerEventId || '').trim();
+    if (
+      !providerEventId ||
+      ![
+        'payment_succeeded',
+        'payment_failed',
+        'subscription_cancelled',
+        'subscription_reactivated',
+      ].includes(eventType)
+    ) {
+      res.status(400).json({ ok: false, error: 'Unsupported or incomplete webhook event' });
+      return;
+    }
+    const event: SubscriptionWebhookEvent = {
+      idempotencyKey,
+      providerEventId,
+      type: eventType as SubscriptionWebhookEvent['type'],
+      planId:
+        payload.planId === 'starter' || payload.planId === 'pro' || payload.planId === 'enterprise'
+          ? payload.planId
+          : undefined,
+      billingCycle:
+        payload.billingCycle === 'monthly' || payload.billingCycle === 'yearly'
+          ? payload.billingCycle
+          : undefined,
+      amount: Number(payload.amount) || 0,
+      paymentMethod:
+        payload.paymentMethod === 'PROMPTPAY_QR' || payload.paymentMethod === 'CREDIT_CARD'
+          ? payload.paymentMethod
+          : undefined,
+      periodEnd: typeof payload.periodEnd === 'string' ? payload.periodEnd : undefined,
+      receivedAt: new Date().toISOString(),
+    };
+    try {
+      const result = await subscriptionLock.runExclusive(() => {
+        const store = loadStore();
+        const current = store.subscription || createInitialSubscription();
+        const processed = processSubscriptionWebhook(current, event);
+        if (processed.duplicate) return processed;
+        store.subscription = processed.state;
+        if (!Array.isArray(store.subscriptionInvoices)) store.subscriptionInvoices = [];
+        if (processed.invoice) store.subscriptionInvoices.unshift(processed.invoice);
+        appendAuditLog(store, undefined, {
+          action: 'PROCESS_SUBSCRIPTION_WEBHOOK',
+          entityType: 'SETTINGS',
+          entityId: event.providerEventId,
+          summary: `Webhook ${event.type} · key ${idempotencyKey}`,
+          before: current,
+          after: processed.state,
+        });
+        saveStore(store);
+        return processed;
+      });
+      res.json({
+        ok: true,
+        duplicate: result.duplicate,
+        subscription: result.state,
+        invoice: result.invoice,
+      });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Webhook processing failed',
+      });
+    }
+  });
+
   app.use(express.json({ limit: '15mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -5998,6 +6125,125 @@ async function startServer() {
       industryProfile: normalizeIndustryProfileConfig(store.industryProfile),
     });
   });
+
+  app.get('/api/billing/subscription', requireAuth, (req: AuthenticatedRequest, res) => {
+      const store = loadStore();
+      const subscription = store.subscription || createInitialSubscription();
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        ok: true,
+        subscription,
+        entitlement: getSubscriptionEntitlement(subscription),
+        invoices: store.subscriptionInvoices || [],
+      });
+    });
+
+    app.post('/api/billing/subscription/change-plan', requireAuth, requireAdmin, async (req: AuthenticatedRequest, res) => {
+      const planId = req.body?.planId;
+      const billingCycle = req.body?.billingCycle;
+      if (
+        (planId !== 'starter' && planId !== 'pro' && planId !== 'enterprise') ||
+        (billingCycle !== 'monthly' && billingCycle !== 'yearly')
+      ) {
+        res.status(400).json({ error: 'Invalid subscription plan or billing cycle' });
+        return;
+      }
+      try {
+        const result = await subscriptionLock.runExclusive(() => {
+          const store = loadStore();
+          const before = store.subscription || createInitialSubscription();
+          const after = changeSubscriptionPlan(
+            before,
+            planId as SubscriptionPlanId,
+            billingCycle as SubscriptionBillingCycle
+          );
+          store.subscription = after;
+          appendAuditLog(store, req.authUser, {
+            action: 'CHANGE_SUBSCRIPTION_PLAN',
+            entityType: 'SETTINGS',
+            entityId: after.id,
+            summary: `เปลี่ยนแพ็กเกจเป็น ${planId} · ${billingCycle}`,
+            before,
+            after,
+          });
+          saveStore(store);
+          return after;
+        });
+        res.json({ ok: true, subscription: result, entitlement: getSubscriptionEntitlement(result) });
+      } catch (err) {
+        res.status(500).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Plan change failed',
+        });
+      }
+    });
+
+    app.post('/api/billing/subscription/add-on', requireAuth, requireAdmin, async (req: AuthenticatedRequest, res) => {
+      const extraSeats = Number(req.body?.extraSeats) || 0;
+      const aiCredits = Number(req.body?.aiCredits) || 0;
+      if (extraSeats < 0 || aiCredits < 0 || (!extraSeats && !aiCredits)) {
+        res.status(400).json({ error: 'At least one add-on quantity is required' });
+        return;
+      }
+      try {
+        const result = await subscriptionLock.runExclusive(() => {
+          const store = loadStore();
+          const before = store.subscription || createInitialSubscription();
+          const after = purchaseSubscriptionAddOn(before, { extraSeats, aiCredits });
+          store.subscription = after;
+          appendAuditLog(store, req.authUser, {
+            action: 'PURCHASE_SUBSCRIPTION_ADD_ON',
+            entityType: 'SETTINGS',
+            entityId: after.id,
+            summary: `ซื้อ Add-on · ช่าง ${extraSeats} · AI ${aiCredits}`,
+            before,
+            after,
+          });
+          saveStore(store);
+          return after;
+        });
+        res.json({ ok: true, subscription: result, entitlement: getSubscriptionEntitlement(result) });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Add-on purchase failed';
+        res.status(message.includes('not available') ? 409 : 500).json({
+          ok: false,
+          error: message,
+        });
+      }
+    });
+
+    app.post('/api/billing/usage/consume', requireAuth, async (req: AuthenticatedRequest, res) => {
+      const kind = req.body?.kind;
+      const amount = Number(req.body?.amount);
+      if (
+        (kind !== 'activeSeats' && kind !== 'aiCalls' && kind !== 'storageGb') ||
+        !Number.isFinite(amount)
+      ) {
+        res.status(400).json({ error: 'Invalid quota kind or amount' });
+        return;
+      }
+      try {
+        const result = await subscriptionLock.runExclusive(() => {
+          const store = loadStore();
+          const current = store.subscription || createInitialSubscription();
+          const consumed = consumeSubscriptionQuota(current, kind as SubscriptionQuotaKind, amount);
+          if (!consumed.ok) return consumed;
+          store.subscription = consumed.state;
+          saveStore(store);
+          return consumed;
+        });
+        if (!result.ok) {
+          res.status(409).json({ ok: false, error: result.error, entitlement: result.entitlement });
+          return;
+        }
+        res.json({ ok: true, subscription: result.state, entitlement: result.entitlement });
+      } catch (err) {
+        res.status(500).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Quota consumption failed',
+        });
+      }
+    });
 
   app.put(
     '/api/industry-profile',

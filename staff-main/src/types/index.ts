@@ -1053,6 +1053,88 @@ export interface MAContract {
   updatedAt: string;
 }
 
+export type SubscriptionPlanId = 'starter' | 'pro' | 'enterprise';
+export type SubscriptionBillingCycle = 'monthly' | 'yearly';
+export type SubscriptionStatus = 'trial' | 'active' | 'past_due' | 'grace_period' | 'suspended';
+export type SubscriptionQuotaKind = 'activeSeats' | 'aiCalls' | 'storageGb';
+
+export interface SubscriptionPlanLimits {
+  activeSeats: number;
+  aiCallsPerMonth: number;
+  obd2Enabled: boolean;
+  storageGb: number;
+}
+
+export interface SubscriptionAddOns {
+  extraSeats: number;
+  aiCredits: number;
+}
+
+export interface SubscriptionUsage {
+  activeSeats: number;
+  aiCallsThisMonth: number;
+  storageGb: number;
+}
+
+export interface SubscriptionState {
+  id: string;
+  planId: SubscriptionPlanId;
+  billingCycle: SubscriptionBillingCycle;
+  status: SubscriptionStatus;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  trialEndsAt?: string;
+  cancelAtPeriodEnd: boolean;
+  addOns: SubscriptionAddOns;
+  usage: SubscriptionUsage;
+  processedWebhookKeys: string[];
+  updatedAt: string;
+}
+
+export interface SubscriptionEntitlement {
+  planId: SubscriptionPlanId;
+  status: SubscriptionStatus;
+  limits: SubscriptionPlanLimits;
+  usage: SubscriptionUsage;
+  remaining: {
+    activeSeats: number;
+    aiCalls: number;
+    storageGb: number;
+  };
+  canRead: boolean;
+  canExport: boolean;
+  canCreateJob: boolean;
+  canUseAddOn: boolean;
+  canUseObd2: boolean;
+  reason?: string;
+}
+
+export type SubscriptionInvoiceStatus = 'ISSUED' | 'PAID' | 'VOID';
+export type SubscriptionPaymentMethod = 'PROMPTPAY_QR' | 'CREDIT_CARD';
+
+export interface SubscriptionInvoice {
+  id: string;
+  providerEventId: string;
+  amount: number;
+  currency: 'THB';
+  status: SubscriptionInvoiceStatus;
+  paymentMethod: SubscriptionPaymentMethod;
+  issuedAt: string;
+  paidAt?: string;
+}
+
+export interface SubscriptionWebhookEvent {
+  idempotencyKey: string;
+  providerEventId: string;
+  type: 'payment_succeeded' | 'payment_failed' | 'subscription_cancelled' | 'subscription_reactivated';
+  planId?: SubscriptionPlanId;
+  billingCycle?: SubscriptionBillingCycle;
+  amount?: number;
+  paymentMethod?: SubscriptionPaymentMethod;
+  periodEnd?: string;
+  receivedAt: string;
+}
+
 export interface OwnerTenantBillingSnapshot {
   clientName: string;
   contractType: 'MONTHLY_SAAS' | 'ONE_TIME_SALE';

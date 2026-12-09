@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
+  ExternalLink,
   KeyRound,
   PauseCircle,
   PlayCircle,
@@ -10,7 +11,7 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import { OwnerTenantRecord } from '../types';
+import { OwnerTenantRecord, SubscriptionEntitlement, SubscriptionInvoice } from '../types';
 
 interface OwnerConsolePanelProps {
   authToken: string;
@@ -35,6 +36,8 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({ authToken 
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [syncingAll, setSyncingAll] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [subscriptionEntitlement, setSubscriptionEntitlement] = useState<SubscriptionEntitlement | null>(null);
+  const [subscriptionInvoices, setSubscriptionInvoices] = useState<SubscriptionInvoice[]>([]);
 
   // Add tenant form
   const [showAddForm, setShowAddForm] = useState(false);
@@ -76,9 +79,28 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({ authToken 
     }
   };
 
+  const loadSubscription = async () => {
+    try {
+      const res = await fetch('/api/billing/subscription', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'โหลดข้อมูล Subscription ไม่สำเร็จ');
+      setSubscriptionEntitlement(data.entitlement || null);
+      setSubscriptionInvoices(Array.isArray(data.invoices) ? data.invoices : []);
+    } catch (err) {
+      setNotice({ type: 'err', text: err instanceof Error ? err.message : 'โหลดข้อมูล Subscription ไม่สำเร็จ' });
+    }
+  };
+
   useEffect(() => {
     if (authToken) {
       void loadTenants();
+      void loadSubscription();
+      const subscriptionRefresh = window.setInterval(() => {
+        void loadSubscription();
+      }, 30000);
+      return () => window.clearInterval(subscriptionRefresh);
     }
   }, [authToken]);
 
@@ -334,6 +356,61 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({ authToken 
           เพื่อความปลอดภัย คีย์ลับจะไม่ถูกบันทึกลงดิสก์หรือเบราว์เซอร์ และการตรวจสถานะชีตลูกค้าที่ถูกระงับจะไม่กระทบการทำงานของเครื่องหลักนี้
         </p>
       </div>
+
+      {subscriptionEntitlement && (
+        <div className="bg-white border border-slate-200 rounded-xl p-5">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div>
+              <h4 className="text-sm font-bold text-slate-900">Subscription & Usage</h4>
+              <p className="text-xs text-slate-500 mt-1">
+                แพ็กเกจ {subscriptionEntitlement.planId.toUpperCase()} · สถานะ {subscriptionEntitlement.status}
+              </p>
+            </div>
+            <a
+              href="https://web-staging-del.pages.dev/#solution-pricing"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 text-[#0B3D91] text-xs font-semibold"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              อัปเกรดแพ็กเกจ
+            </a>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+            {([
+              ['Active Seats', subscriptionEntitlement.usage.activeSeats, subscriptionEntitlement.limits.activeSeats],
+              ['AI calls / month', subscriptionEntitlement.usage.aiCallsThisMonth, subscriptionEntitlement.limits.aiCallsPerMonth],
+              ['Storage (GB)', subscriptionEntitlement.usage.storageGb, subscriptionEntitlement.limits.storageGb],
+            ] as const).map(([label, used, limit]) => (
+              <div key={label} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-600">{label}</span>
+                  <span className="font-mono text-slate-900">{used} / {limit}</span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-200 mt-2 overflow-hidden">
+                  <div
+                    className={`h-full ${used >= limit ? 'bg-red-500' : 'bg-blue-600'}`}
+                    style={{ width: `${Math.min(100, limit > 0 ? (used / limit) * 100 : 0)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          {subscriptionInvoices.length > 0 && (
+            <div className="mt-4">
+              <div className="text-xs font-semibold text-slate-700 mb-2">ประวัติใบแจ้งหนี้ / ใบเสร็จ</div>
+              <div className="space-y-1.5">
+                {subscriptionInvoices.slice(0, 5).map((invoice) => (
+                  <div key={invoice.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                    <span className="font-mono text-slate-600">{invoice.id}</span>
+                    <span className="text-slate-500">{invoice.status} · ฿{invoice.amount.toLocaleString('th-TH')}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {notice && (
         <div
