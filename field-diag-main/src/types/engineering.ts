@@ -472,8 +472,6 @@ export type NavSection =
   | 'calculator'
   | 'diagram-generator'
   | 'spare-parts'
-  | 'shop'
-  | 'marketplace'
   | 'maintenance-reports'
   | 'admin'
   | 'settings';

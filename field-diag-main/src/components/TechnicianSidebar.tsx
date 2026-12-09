@@ -74,7 +74,6 @@ const EXTRA_MODULES: Array<{
   { id: 'maintenance-reports', label: 'รายงานซ่อมบำรุง A4', icon: FileSpreadsheet },
   { id: 'knowledge-base', label: 'คู่มือเอกสาร RAG', icon: BookOpen },
   { id: 'spare-parts', label: 'ตรวจรุ่นอะไหล่', icon: PackageSearch },
-  { id: 'marketplace', label: 'สถานะ Marketplace API', icon: Store },
   { id: 'settings', label: 'ความจำ AI & ตั้งค่า', icon: Settings },
 ];
 

@@ -49,6 +49,7 @@ import {
   saveLocalFieldDraft,
   type LocalFieldDraft,
 } from '../utils/fieldDraftQueue';
+import { buildSparePartStoreUrl } from '../utils/sparePartStore';
 import { MermaidRenderer } from './MermaidRenderer';
 import { ImageCropModal } from './ImageCropModal';
 import { ImageTriageCard } from './ImageTriageCard';
@@ -1857,20 +1858,14 @@ export function ImageAnalysisView({
                               {part.key_spec}
                             </p>
                           </div>
-                          {onSearchInShop && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onSearchInShop(
-                                  part.search_keyword || part.part_name,
-                                  resolvedResultDiscipline
-                                )
-                              }
-                              className="min-h-[36px] px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-lg whitespace-nowrap shrink-0"
-                            >
-                              ดูอะไหล่
-                            </button>
-                          )}
+                          <a
+                            href={buildSparePartStoreUrl(part.search_keyword || part.part_name)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[36px] inline-flex items-center px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-lg whitespace-nowrap shrink-0"
+                          >
+                            ค้นหาและสั่งซื้ออะไหล่ที่ศูนย์รวมหน้าร้าน
+                          </a>
                         </div>
                       ))}
                     </div>

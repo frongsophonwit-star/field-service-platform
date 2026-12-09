@@ -10,15 +10,12 @@ import {
   Calculator,
   GitBranch,
   PackageSearch,
-  ShoppingBag,
-  Store,
   FileSpreadsheet,
   Settings,
   Menu,
   Wrench,
   CheckCircle2,
   AlertCircle,
-  ArrowLeft,
   RefreshCw,
 } from 'lucide-react';
 import { ADMIN_EMAIL, AuthProvider, useAuth } from './context/AuthContext';
@@ -35,7 +32,6 @@ import {
   listKnowledgeDocs,
   listVerifiedKnowledge,
   listUserJobs,
-  subscribePublicActiveProducts,
   subscribeWorkspaceProducts,
   subscribeAdSettings,
   subscribeVisionHubConfig,
@@ -45,6 +41,7 @@ import {
 } from './services/firestoreService';
 import { loadVisionHubCache, saveVisionHubCache } from './utils/fieldDraftQueue';
 import { apiClient, type SystemHealthResponse } from './services/apiClient';
+import { buildSparePartStoreUrl } from './utils/sparePartStore';
 import { TechnicianSidebar } from './components/TechnicianSidebar';
 import type { InternalToolTarget } from './components/SpecialToolSlotCard';
 import type { AdminTab } from './components/AdminConsoleView';
@@ -88,12 +85,6 @@ const DiagramGeneratorView = lazy(() =>
 const SparePartsView = lazy(() =>
   import('./components/SparePartsView').then((m) => ({ default: m.SparePartsView }))
 );
-const ShopPageView = lazy(() =>
-  import('./components/ShopPageView').then((m) => ({ default: m.ShopPageView }))
-);
-const MarketplaceView = lazy(() =>
-  import('./components/MarketplaceView').then((m) => ({ default: m.MarketplaceView }))
-);
 const MaintenanceReportsView = lazy(() =>
   import('./components/MaintenanceReportsView').then((m) => ({ default: m.MaintenanceReportsView }))
 );
@@ -113,14 +104,12 @@ const NAV_ITEMS: Array<{
   { id: 'dashboard', label: 'ภาพรวมระบบ', enLabel: 'Dashboard', icon: LayoutDashboard },
   { id: 'image-analysis', label: 'วิเคราะห์ภาพ 5 สาขา', enLabel: 'Field Vision', icon: ScanEye },
   { id: 'verified-knowledge', label: 'คลังความรู้จริง', enLabel: 'Verified KB', icon: ShieldCheck },
-  { id: 'shop', label: 'หน้าร้านอะไหล่ /shop', enLabel: 'Shop', icon: ShoppingBag },
   { id: 'engineering-ai', label: 'ผู้ช่วยวิศวกรรม AI', enLabel: 'Engineering AI', icon: Cpu },
   { id: 'technical-diagnosis', label: 'วิเคราะห์อาการเสีย', enLabel: 'Diagnosis RCA', icon: Stethoscope },
   { id: 'knowledge-base', label: 'คู่มือเอกสาร RAG', enLabel: 'Manuals RAG', icon: BookOpen },
   { id: 'calculator', label: 'คำนวณวิศวกรรม', enLabel: 'Calculator', icon: Calculator },
   { id: 'diagram-generator', label: 'สร้างไดอะแกรม', enLabel: 'Diagram Studio', icon: GitBranch },
   { id: 'spare-parts', label: 'ตรวจรุ่นอะไหล่', enLabel: 'Spare Parts', icon: PackageSearch },
-  { id: 'marketplace', label: 'สถานะ Marketplace API', enLabel: 'Marketplace API', icon: Store },
   { id: 'maintenance-reports', label: 'รายงานซ่อมบำรุง', enLabel: 'Maintenance', icon: FileSpreadsheet },
   { id: 'settings', label: 'ความจำ AI & ตั้งค่า', enLabel: 'AI Memory & Settings', icon: Settings },
 ];
@@ -140,26 +129,20 @@ const ADMIN_NAV_ITEM: {
 function getInitialNavFromLocation(): NavSection {
   if (typeof window === 'undefined') return 'image-analysis';
   const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
-  if (path === '/shop') return 'shop';
+  if (path === '/shop' || path === '/marketplace') {
+    try {
+      window.history.replaceState({}, '', '/');
+    } catch {
+      // ignore restricted history environments
+    }
+  }
   if (path === '/admin') return 'admin';
   return 'image-analysis';
 }
 
-function getInitialShopQueryFromLocation(): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    const params = new URLSearchParams(window.location.search);
-    return (params.get('q') || '').trim();
-  } catch {
-    return '';
-  }
-}
-
 function LoginScreen({
-  onOpenPublicShop,
   adminGateNotice = false,
 }: {
-  onOpenPublicShop: () => void;
   adminGateNotice?: boolean;
 }) {
   const {
@@ -230,10 +213,10 @@ function LoginScreen({
               </span>
               <div>
                 <p className="text-sm font-medium text-white">
-                  ไดอะแกรม คำนวณวิศวกรรม &amp; ตรวจรุ่นอะไหล่ /shop
+                  ไดอะแกรม คำนวณวิศวกรรม &amp; ตรวจรุ่นอะไหล่
                 </p>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  สร้างผังวงจร Mermaid ซูมดูชัด คำนวณไฟฟ้า/HVAC และเทียบอะไหล่ Shopee / Lazada
+                  สร้างผังวงจร Mermaid ซูมดูชัด คำนวณไฟฟ้า/HVAC และตรวจรุ่นอะไหล่
                 </p>
               </div>
             </li>
@@ -333,15 +316,6 @@ function LoginScreen({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={onOpenPublicShop}
-              className="w-full min-h-[46px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-medium transition-colors flex items-center justify-center gap-2"
-            >
-              <ShoppingBag className="w-4 h-4 text-slate-600" />
-              <span>เข้าดูหน้าร้านอะไหล่ /shop โดยไม่ต้องล็อกอิน</span>
-            </button>
-
             <PWAInstallButton variant="login" />
           </div>
 
@@ -388,14 +362,6 @@ function EngineeringWorkspace() {
   const [health, setHealth] = useState<SystemHealthResponse | null>(null);
   const [loadingData, setLoadingData] = useState(false);
 
-  const [shopSearchDraft, setShopSearchDraft] = useState<{
-    query: string;
-    discipline: EngineeringDiscipline | 'ALL';
-  }>(() => ({
-    query: getInitialShopQueryFromLocation(),
-    discipline: 'ALL',
-  }));
-
   const [reportDraft, setReportDraft] = useState<{
     equipmentName: string;
     reportedSymptom: string;
@@ -421,18 +387,11 @@ function EngineeringWorkspace() {
     }, 4500);
   }, []);
 
-  // Sync browser URL with /shop and /admin routes (pushState & back/forward popstate)
-  const syncUrlForNav = useCallback((next: NavSection, shopQuery?: string) => {
+  // Sync browser URL with /admin route (pushState & back/forward popstate)
+  const syncUrlForNav = useCallback((next: NavSection) => {
     if (typeof window === 'undefined') return;
     try {
-      const targetPath =
-        next === 'shop'
-          ? shopQuery
-            ? `/shop?q=${encodeURIComponent(shopQuery)}`
-            : '/shop'
-          : next === 'admin'
-            ? '/admin'
-            : '/';
+      const targetPath = next === 'admin' ? '/admin' : '/';
       const currentFull = `${window.location.pathname}${window.location.search}`;
       if (currentFull !== targetPath) {
         window.history.pushState({ nav: next }, '', targetPath);
@@ -446,31 +405,21 @@ function EngineeringWorkspace() {
     const onPopState = () => {
       const nav = getInitialNavFromLocation();
       setActiveNav(nav);
-      if (nav === 'shop') {
-        const q = getInitialShopQueryFromLocation();
-        if (q) setShopSearchDraft({ query: q, discipline: 'ALL' });
-      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const handleNavigate = useCallback(
-    (next: NavSection, options?: { shopQuery?: string; shopDiscipline?: EngineeringDiscipline }) => {
-      if (next === 'shop' && (options?.shopQuery || options?.shopDiscipline)) {
-        setShopSearchDraft({
-          query: options.shopQuery || '',
-          discipline: options.shopDiscipline || 'ALL',
-        });
-      }
+    (next: NavSection) => {
       setActiveNav(next);
       setMobileMenuOpen(false);
-      syncUrlForNav(next, options?.shopQuery);
+      syncUrlForNav(next);
     },
     [syncUrlForNav]
   );
 
-  // Load server health even on public /shop view
+  // Load server health for dashboard and settings
   useEffect(() => {
     let active = true;
     apiClient
@@ -519,43 +468,29 @@ function EngineeringWorkspace() {
     }
   }, [authReady, uid, refreshAllData]);
 
-  // Real-time Firestore listener for products:
-  // - Authenticated: all workspace products (supports /shop and /admin)
-  // - Public / Guest: active storefront products only (supports Landing promoted items & public /shop)
+  // Real-time Firestore listener for authenticated workspace products
   useEffect(() => {
-    if (!authReady) return;
-    if (uid) {
-      const unsubscribe = subscribeWorkspaceProducts(
-        (liveItems) => {
-          setProducts(liveItems);
-        },
-        (err) => {
-          notify(
-            err instanceof Error ? err.message : 'ไม่สามารถเชื่อมต่อข้อมูลสินค้าแบบเรียลไทม์ได้',
-            'error'
-          );
-        }
-      );
-      return () => {
-        unsubscribe();
-      };
+    if (!authReady || !uid) {
+      setProducts([]);
+      return;
     }
-
-    const unsubscribePublic = subscribePublicActiveProducts(
+    const unsubscribe = subscribeWorkspaceProducts(
       (liveItems) => {
         setProducts(liveItems);
       },
-      () => {
-        // Non-blocking fallback when unauthenticated read is unavailable
-        setProducts([]);
+      (err) => {
+        notify(
+          err instanceof Error ? err.message : 'ไม่สามารถเชื่อมต่อข้อมูลสินค้าแบบเรียลไทม์ได้',
+          'error'
+        );
       }
     );
     return () => {
-      unsubscribePublic();
+      unsubscribe();
     };
   }, [authReady, uid, notify]);
 
-  // Real-time Firestore listener for /shop Ad Banner Slot settings (site_settings/ads)
+  // Real-time Firestore listener for admin ad settings
   useEffect(() => {
     if (!authReady) {
       setAdSettings(DEFAULT_AD_BANNER_SETTINGS);
@@ -592,7 +527,11 @@ function EngineeringWorkspace() {
   const handleOpenInternalTool = useCallback(
     (target: InternalToolTarget, query?: string) => {
       if (target === 'shop') {
-        handleNavigate('shop', { shopQuery: query || '' });
+        void window.open(
+          buildSparePartStoreUrl(query || ''),
+          '_blank',
+          'noopener,noreferrer'
+        );
         return;
       }
       handleNavigate(target);
@@ -653,68 +592,11 @@ function EngineeringWorkspace() {
     );
   }
 
-  // Unauthenticated flows: Public /shop or LoginScreen
+  // Unauthenticated flows: LoginScreen
   if (!user || !profile) {
-    if (activeNav === 'shop') {
-      return (
-        <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
-          <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 lg:px-8 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => handleNavigate('dashboard')}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 min-h-[40px]"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                กลับหน้าเข้าสู่ระบบ
-              </button>
-              <span className="text-slate-300">|</span>
-              <span className="text-sm font-semibold text-slate-900 truncate">EngHelper /shop</span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <PWAInstallButton variant="header" />
-              <button
-                type="button"
-                onClick={() => void signInWithGoogle()}
-                className="px-3.5 py-1.5 text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-lg whitespace-nowrap min-h-[38px]"
-              >
-                เข้าสู่ระบบด้วย Google
-              </button>
-            </div>
-          </header>
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
-            <Suspense
-              fallback={
-                <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-xs text-slate-500">
-                  กำลังเปิดหน้าร้านอะไหล่ /shop...
-                </div>
-              }
-            >
-              <ShopPageView
-                uid={null}
-                isStrictAdmin={false}
-                products={products}
-                loading={false}
-                health={health}
-                adSettings={adSettings}
-                initialQuery={shopSearchDraft.query}
-                initialDiscipline={shopSearchDraft.discipline}
-                onClearInitialFilter={() => setShopSearchDraft({ query: '', discipline: 'ALL' })}
-                onSignInRequested={() => void signInWithGoogle()}
-              />
-            </Suspense>
-          </main>
-          <PWAInstallBanner />
-        </div>
-      );
-    }
-
     return (
       <>
-        <LoginScreen
-          adminGateNotice={activeNav === 'admin'}
-          onOpenPublicShop={() => handleNavigate('shop')}
-        />
+        <LoginScreen adminGateNotice={activeNav === 'admin'} />
         <PWAInstallBanner />
       </>
     );
@@ -722,7 +604,6 @@ function EngineeringWorkspace() {
 
   const visibleNavItems = isStrictAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS;
   const currentNavObj = visibleNavItems.find((n) => n.id === activeNav) || visibleNavItems[1];
-  const activeProductCount = products.filter((p) => p.isActive).length;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
@@ -748,7 +629,7 @@ function EngineeringWorkspace() {
         onLogout={() => void handleLogout()}
       />
 
-      {/* Clean Gemini-Style Top Header Bar (Left: ☰ + EngHelper | Right: Compact Pill Tab "สินค้า / อะไหล่") */}
+      {/* Clean Gemini-Style Top Header Bar */}
       <header className="no-print sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 sm:px-6 flex items-center justify-between gap-4">
         {/* Left: Hamburger Menu + Brand Wordmark */}
         <div className="flex items-center gap-2 min-w-0">
@@ -776,33 +657,6 @@ function EngineeringWorkspace() {
           </button>
         </div>
 
-        {/* Right: Compact Pill Tab "สินค้า / อะไหล่" (Zero clutter, zero ads in AI workspace) */}
-        <div className="flex items-center gap-2 shrink-0">
-          {activeNav === 'shop' ? (
-            <button
-              type="button"
-              onClick={() => handleNavigate('image-analysis')}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full bg-slate-900 hover:bg-slate-800 text-white transition-colors whitespace-nowrap shrink-0"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              กลับหน้าวิเคราะห์ภาพ
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleNavigate('shop')}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full border border-slate-300 bg-white hover:bg-slate-900 hover:text-white hover:border-slate-900 text-slate-900 transition-colors whitespace-nowrap shrink-0"
-            >
-              <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-              <span>สินค้า / อะไหล่</span>
-              {activeProductCount > 0 && (
-                <span className="text-[11px] font-mono tabular-nums opacity-70">
-                  ({activeProductCount})
-                </span>
-              )}
-            </button>
-          )}
-        </div>
       </header>
 
       {/* Global Toast Feedback */}
@@ -915,8 +769,12 @@ function EngineeringWorkspace() {
                 setDiagramDraft(draft);
                 handleNavigate('diagram-generator');
               }}
-              onSearchInShop={(keyword, discipline) => {
-                handleNavigate('shop', { shopQuery: keyword, shopDiscipline: discipline });
+              onSearchInShop={(keyword) => {
+                void window.open(
+                  buildSparePartStoreUrl(keyword),
+                  '_blank',
+                  'noopener,noreferrer'
+                );
               }}
               onCreateReport={(draft) => {
                 setReportDraft(draft);
@@ -964,29 +822,6 @@ function EngineeringWorkspace() {
               loading={loadingData}
               onRefresh={() => void refreshAllData()}
               onNotify={notify}
-            />
-          )}
-
-          {activeNav === 'shop' && (
-            <ShopPageView
-              uid={user.uid}
-              isStrictAdmin={isStrictAdmin}
-              products={products}
-              loading={loadingData}
-              health={health}
-              adSettings={adSettings}
-              initialQuery={shopSearchDraft.query}
-              initialDiscipline={shopSearchDraft.discipline}
-              onClearInitialFilter={() => setShopSearchDraft({ query: '', discipline: 'ALL' })}
-              onOpenAdminProducts={handleOpenAdminProducts}
-              onNotify={notify}
-            />
-          )}
-
-          {activeNav === 'marketplace' && (
-            <MarketplaceView
-              products={products}
-              onGoToSpareParts={() => handleNavigate('shop')}
             />
           )}
 

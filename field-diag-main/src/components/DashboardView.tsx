@@ -7,11 +7,9 @@ import {
   Calculator,
   GitBranch,
   PackageSearch,
-  Store,
   FileSpreadsheet,
   ArrowRight,
   ShieldCheck,
-  ShoppingBag,
   Brain,
   ChevronDown,
   ChevronUp,
@@ -61,14 +59,6 @@ const QUICK_ACCESS_TOOLS: Array<{
     accentBg: 'bg-sky-600 text-white',
     accentText: 'text-sky-700',
     icon: ScanEye,
-  },
-  {
-    id: 'shop',
-    title: 'หน้าร้านอะไหล่ /shop',
-    subtitle: 'Shopee · Lazada · ของส่วนตัว',
-    accentBg: 'bg-slate-900 text-white',
-    accentText: 'text-slate-700',
-    icon: ShoppingBag,
   },
   {
     id: 'verified-knowledge',
@@ -129,12 +119,6 @@ const EXTRA_ENGINEERING_TOOLS: Array<{
     title: 'ตรวจความเข้ากันได้อะไหล่',
     subtitle: 'เทียบ Part Number, OEM และสเปกรุ่นตรง vs รุ่นเทียบ',
     icon: PackageSearch,
-  },
-  {
-    id: 'marketplace',
-    title: 'Marketplace Health',
-    subtitle: 'สถานะเชื่อมต่อ Shopee & Lazada API และ Fault Isolation',
-    icon: Store,
   },
 ];
 
@@ -202,7 +186,7 @@ export function DashboardView({
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-slate-400">อะไหล่ในหน้าร้าน /shop</p>
+            <p className="text-[11px] text-slate-400">รายการอะไหล่ใน Catalog</p>
             <p className="mt-0.5 text-xl sm:text-2xl font-semibold font-mono tabular-nums text-white">
               {loadingData ? '—' : products.length}
             </p>
@@ -287,7 +271,7 @@ export function DashboardView({
                 เครื่องมือวิศวกรรมเพิ่มเติม ({EXTRA_ENGINEERING_TOOLS.length} เครื่องมือ)
               </h2>
               <p className="text-xs text-slate-500 truncate mt-0.5">
-                Engineering AI · RCA · คู่มือ RAG · เครื่องคิดเลข · Mermaid · ตรวจความเข้ากันได้อะไหล่ · Marketplace Health
+                Engineering AI · RCA · คู่มือ RAG · เครื่องคิดเลข · Mermaid · ตรวจความเข้ากันได้อะไหล่
               </p>
             </div>
           </div>
@@ -453,7 +437,7 @@ export function DashboardView({
             {health ? `อัปเดตล่าสุด ${formatThaiDateTime(health.timestamp)}` : 'กำลังตรวจสอบ...'}
           </span>
         </div>
-        <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div className="mt-3 grid grid-cols-1 gap-3 text-xs">
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
             <span className="font-medium text-slate-900">Gemini Engineering AI</span>
             <span
@@ -462,30 +446,6 @@ export function DashboardView({
               }`}
             >
               {health ? (health.geminiConfigured ? 'CONNECTED' : 'NOT CONNECTED') : 'CHECKING'}
-            </span>
-          </div>
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-            <span className="font-medium text-slate-900">Shopee Thailand</span>
-            <span
-              className={`font-mono font-medium ${
-                health?.marketplaces.shopee.status === 'CONNECTED'
-                  ? 'text-emerald-700'
-                  : 'text-amber-700'
-              }`}
-            >
-              {health?.marketplaces.shopee.status === 'CONNECTED' ? 'CONNECTED' : 'FALLBACK READY'}
-            </span>
-          </div>
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-            <span className="font-medium text-slate-900">Lazada Thailand</span>
-            <span
-              className={`font-mono font-medium ${
-                health?.marketplaces.lazada.status === 'CONNECTED'
-                  ? 'text-emerald-700'
-                  : 'text-amber-700'
-              }`}
-            >
-              {health?.marketplaces.lazada.status === 'CONNECTED' ? 'CONNECTED' : 'FALLBACK READY'}
             </span>
           </div>
         </div>

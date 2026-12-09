@@ -11,6 +11,7 @@ import {
   parseProductsCsv,
   rankMarketplaceProducts,
 } from '../utils/marketplaceMatcher';
+import { buildSparePartStoreUrl } from '../utils/sparePartStore';
 import { ConfirmDialog } from './ConfirmDialog';
 import type {
   CompatibilityStatus,
@@ -479,29 +480,19 @@ export function SparePartsView({
           const fallbackQuery = [queryBrand.trim(), queryPart.trim() || queryOem.trim(), queryModel.trim()]
             .filter(Boolean)
             .join(' ') || querySpecs.trim();
-          const encoded = encodeURIComponent(fallbackQuery);
           return (
             <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
               <span className="text-slate-600">
-                ค้นหาอะไหล่สำรองภายนอกทันทีสำหรับ <span className="font-mono font-semibold text-slate-900">&ldquo;{fallbackQuery}&rdquo;</span> (ใช้งานได้แม้ยังไม่มี Affiliate API):
+                ค้นหาและสั่งซื้ออะไหล่สำหรับ <span className="font-mono font-semibold text-slate-900">&ldquo;{fallbackQuery}&rdquo;</span> ที่ศูนย์รวมหน้าร้าน:
               </span>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <a
-                  href={`https://shopee.co.th/search?keyword=${encoded}`}
+                  href={buildSparePartStoreUrl(fallbackQuery)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 font-medium border border-slate-300 text-slate-800 bg-white hover:bg-slate-50 rounded-md whitespace-nowrap"
                 >
-                  Shopee Thailand
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-                <a
-                  href={`https://www.lazada.co.th/catalog/?q=${encoded}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 font-medium border border-slate-300 text-slate-800 bg-white hover:bg-slate-50 rounded-md whitespace-nowrap"
-                >
-                  Lazada Thailand
+                  ค้นหาและสั่งซื้ออะไหล่ที่ศูนย์รวมหน้าร้าน
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
