@@ -1,12 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Stethoscope, ShieldAlert, Save, FilePlus2, AlertCircle } from 'lucide-react';
 import { apiClient } from '../services/apiClient';
 import { saveAnalysisRecord } from '../services/firestoreService';
 import type {
   KnowledgeDoc,
+  IndustryContext,
   TechnicalDiagnosisResponse,
   UserMemoryProfile,
   VerifiedKnowledgeEntry,
+} from '../types/engineering';
+import {
+  buildIndustryAwarePayload,
+  getIndustryPack,
 } from '../types/engineering';
 
 interface TechnicalDiagnosisViewProps {
@@ -14,6 +19,7 @@ interface TechnicalDiagnosisViewProps {
   userMemory?: UserMemoryProfile | null;
   verifiedKnowledge?: VerifiedKnowledgeEntry[];
   knowledgeDocs: KnowledgeDoc[];
+  industryContext: IndustryContext;
   onAnalysisSaved: () => void;
   onCreateReportFromDiagnosis: (draft: {
     equipmentName: string;
@@ -42,10 +48,18 @@ export function TechnicalDiagnosisView({
   userMemory,
   verifiedKnowledge = [],
   knowledgeDocs,
+  industryContext,
   onAnalysisSaved,
   onCreateReportFromDiagnosis,
   onNotify,
 }: TechnicalDiagnosisViewProps) {
+  const industryPack = getIndustryPack(industryContext.industryType);
+  const industryDocs = knowledgeDocs.filter((doc) =>
+    industryPack.knowledgeCategories.includes(doc.category)
+  );
+  const industryVerified = verifiedKnowledge.filter((entry) =>
+    industryPack.disciplines.includes(entry.discipline)
+  );
   const [domain, setDomain] = useState(DOMAINS[0]);
   const [equipmentName, setEquipmentName] = useState('');
   const [symptom, setSymptom] = useState('');
@@ -55,6 +69,10 @@ export function TechnicalDiagnosisView({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TechnicalDiagnosisResponse | null>(null);
+
+  useEffect(() => {
+    setDomain(industryPack.defaultDomain);
+  }, [industryContext.industryType]);
 
   const handleDiagnose = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,7 +84,7 @@ export function TechnicalDiagnosisView({
         .toLowerCase()
         .split(/[\s,.;:/()-]+/)
         .filter((t) => t.length >= 2);
-      const matchedVerified = [...verifiedKnowledge]
+      const matchedVerified = [...industryVerified]
         .map((v) => {
           const hay = `${v.title} ${v.discipline} ${v.systemOrBuilding} ${v.content} ${v.keySpecs}`.toLowerCase();
           const score = tokens.reduce((acc, tok) => (hay.includes(tok) ? acc + 1 : acc), 0);
@@ -85,7 +103,7 @@ export function TechnicalDiagnosisView({
           verifiedDate: v.verifiedDate,
         }));
 
-      const kbContext = knowledgeDocs.slice(0, 3).map((d) => ({
+      const kbContext = industryDocs.slice(0, 3).map((d) => ({
         title: d.title,
         docType: d.docType,
         category: d.category,
@@ -95,7 +113,12 @@ export function TechnicalDiagnosisView({
       const res = await apiClient.runDiagnosis({
         domain,
         equipmentName: equipmentName.trim(),
-        symptom: symptom.trim(),
+        symptom: [
+          industryPack.promptContext,
+          industryPack.safetyGate,
+          `ชุดเช็กลิสต์: ${industryPack.checklist.join(' | ')}`,
+          symptom.trim(),
+        ].join('\n'),
         measurements: measurements.trim() || undefined,
         history: history.trim() || undefined,
         knowledgeDocs: kbContext,
@@ -128,7 +151,10 @@ export function TechnicalDiagnosisView({
         category: result.domain || domain,
         title: `RCA: ${equipmentName.trim()} — ${symptom.trim().slice(0, 80)}`,
         inputSummary: `${symptom} | Measurements: ${measurements || '-'}`,
-        resultPayload: result as unknown as Record<string, unknown>,
+        resultPayload: buildIndustryAwarePayload(
+          result as unknown as Record<string, unknown>,
+          industryContext
+        ),
       });
       onAnalysisSaved();
       onNotify('บันทึกผลวิเคราะห์ RCA ลงฐานข้อมูลแล้ว', 'success');

@@ -36,6 +36,7 @@ import { ProfileData } from '../data/portfolioData';
 import {
   DEFAULT_SITE_CONFIG,
   ProfileOverrides,
+  resolveStaffAppUrl,
   SiteConfig,
   validateSiteConfig,
 } from '../utils/portfolioLogic';
@@ -142,14 +143,10 @@ import {
 import { OwnerCampaignLinkBuilderTab } from './OwnerCampaignLinkBuilderTab';
 
 export type OwnerWorkspaceTabId =
-  | 'surplus'
+  | 'sales'
   | 'repairs'
-  | 'motorcycles'
-  | 'consignment'
-  | 'subscriptions'
-  | 'billing'
-  | 'clients'
-  | 'settings';
+  | 'vehicles'
+  | 'cms';
 
 interface OwnerSaasControlSectionProps {
   profile: ProfileData;
@@ -543,22 +540,23 @@ export function OwnerSaasControlSection({
     try {
       const saved = window.sessionStorage.getItem('owner_workspace_active_tab_v1');
       if (
-        saved === 'surplus' ||
+        saved === 'sales' ||
         saved === 'repairs' ||
-        saved === 'motorcycles' ||
-        saved === 'consignment' ||
-        saved === 'subscriptions' ||
-        saved === 'billing' ||
-        saved === 'clients' ||
-        saved === 'settings'
+        saved === 'vehicles' ||
+        saved === 'cms'
       ) {
         return saved;
       }
     } catch {
       // Ignore storage access errors
     }
-    return 'surplus';
+    return 'sales';
   });
+  const [salesSection, setSalesSection] = useState<'surplus' | 'consignment'>('surplus');
+  const [vehicleSection, setVehicleSection] = useState<'motorcycles' | 'subscriptions'>(
+    'motorcycles'
+  );
+  const [cmsSection, setCmsSection] = useState<'billing' | 'clients' | 'settings'>('billing');
   const [billingSection, setBillingSection] = useState<'quotations' | 'invoices' | 'finance'>(
     'quotations'
   );
@@ -626,6 +624,7 @@ export function OwnerSaasControlSection({
 
   const [repairAddressDraft, setRepairAddressDraft] = useState(siteConfig.repairShopAddress);
   const [repairAddressNotice, setRepairAddressNotice] = useState<string | null>(null);
+  const [staffAppUrlDraft, setStaffAppUrlDraft] = useState(siteConfig.staffAppUrl);
 
   useEffect(() => {
     setBookingDepositInput(extras.paymentProfile.motoBookingDepositThb);
@@ -638,6 +637,10 @@ export function OwnerSaasControlSection({
   useEffect(() => {
     setRepairAddressDraft(siteConfig.repairShopAddress);
   }, [siteConfig.repairShopAddress]);
+
+  useEffect(() => {
+    setStaffAppUrlDraft(siteConfig.staffAppUrl);
+  }, [siteConfig.staffAppUrl]);
 
   useEffect(() => {
     setCommerceUrlInput(commerceApiUrl || '');
@@ -684,7 +687,8 @@ export function OwnerSaasControlSection({
   const collectedTotal = computeBillingCollectedTotal(extras.billingHistory);
 
   const openAddForm = () => {
-    setActiveTab('clients');
+    setActiveTab('cms');
+    setCmsSection('clients');
     setClientsSection('projects');
     setEditingId(null);
     setDraft(makeEmptyDraft(dealFilter === 'MONTHLY_SAAS' ? 'MONTHLY_SAAS' : 'ONE_TIME'));
@@ -693,7 +697,8 @@ export function OwnerSaasControlSection({
   };
 
   const openEditForm = (app: SaasAppItem) => {
-    setActiveTab('clients');
+    setActiveTab('cms');
+    setCmsSection('clients');
     setClientsSection('projects');
     setEditingId(app.id);
     setDraft({
@@ -917,29 +922,25 @@ export function OwnerSaasControlSection({
     icon: typeof FolderKanban;
     badgeCount?: number;
   }> = [
-    { id: 'surplus', label: '1. คลังอะไหล่', icon: ShoppingBag, badgeCount: pendingSurplusCount },
+    {
+      id: 'sales',
+      label: '1. ขาย & ออเดอร์',
+      icon: ShoppingBag,
+      badgeCount: pendingSurplusCount + pendingConsignmentsCount,
+    },
     { id: 'repairs', label: '2. งานซ่อมพัสดุ', icon: Wrench, badgeCount: pendingRepairsCount },
-    { id: 'motorcycles', label: '3. รถมือ 2 & ผ่อน', icon: Bike, badgeCount: pendingMotoCount },
     {
-      id: 'consignment',
-      label: '4. รับฝากขาย & ค่าคอมฯ',
-      icon: Handshake,
-      badgeCount: pendingConsignmentsCount,
+      id: 'vehicles',
+      label: '3. รถ & สมาชิก',
+      icon: Bike,
+      badgeCount: pendingMotoCount + pendingSubscriptionsCount,
     },
     {
-      id: 'subscriptions',
-      label: '5. เช่าโค้ด & สมาชิก',
-      icon: CalendarClock,
-      badgeCount: pendingSubscriptionsCount,
-    },
-    {
-      id: 'billing',
-      label: '6. ออกบิล & เอกสาร',
-      icon: ReceiptText,
+      id: 'cms',
+      label: '4. แก้ไขเว็บ & ตั้งค่า',
+      icon: Settings,
       badgeCount: pendingLeadQuotationsCount,
     },
-    { id: 'clients', label: '7. ลูกค้า & ระบบ', icon: FolderKanban },
-    { id: 'settings', label: '8. ตั้งค่า & Code.gs', icon: Settings },
   ];
 
   return (
@@ -1001,6 +1002,44 @@ export function OwnerSaasControlSection({
               <span className="sm:hidden">ออก</span>
             </button>
           </div>
+          {activeTab === 'sales' && (
+            <div className="flex gap-2 text-xs">
+              <button type="button" onClick={() => setSalesSection('surplus')}
+                className={salesSection === 'surplus' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
+                รอตรวจสลิป / คลังสินค้า
+              </button>
+              <button type="button" onClick={() => setSalesSection('consignment')}
+                className={salesSection === 'consignment' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
+                รับฝากขาย
+              </button>
+            </div>
+          )}
+          {activeTab === 'vehicles' && (
+            <div className="flex gap-2 text-xs">
+              <button type="button" onClick={() => setVehicleSection('motorcycles')}
+                className={vehicleSection === 'motorcycles' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
+                รถ & ผ่อน
+              </button>
+              <button type="button" onClick={() => setVehicleSection('subscriptions')}
+                className={vehicleSection === 'subscriptions' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
+                เช่าโค้ด & สมาชิก
+              </button>
+            </div>
+          )}
+          {activeTab === 'cms' && (
+            <div className="flex flex-wrap gap-2 text-xs">
+              {([
+                ['billing', 'ออกบิล & เอกสาร'],
+                ['clients', 'ลูกค้า & ระบบ'],
+                ['settings', 'ตั้งค่า & Code.gs'],
+              ] as const).map(([id, label]) => (
+                <button key={id} type="button" onClick={() => setCmsSection(id)}
+                  className={cmsSection === id ? 'font-semibold text-navy-900' : 'text-slate-500'}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </header>
 
@@ -1186,7 +1225,7 @@ export function OwnerSaasControlSection({
         {/* ================================================================
             TAB 7: ลูกค้า & ระบบ (แยกเมนูย่อย 4 ส่วนชัดเจน)
             ================================================================ */}
-        {activeTab === 'clients' && (
+        {activeTab === 'cms' && cmsSection === 'clients' && (
           <div data-testid="owner-tab-clients" className="space-y-6">
             {/* Clean 4-item Sub-menu Bar */}
             <div
@@ -1886,7 +1925,7 @@ export function OwnerSaasControlSection({
         {/* ================================================================
             TAB 1: คลังอะไหล่ & ออเดอร์ (จัดการสต็อก + รหัสลับ S/N + ตรวจสลิป + เลขพัสดุ)
             ================================================================ */}
-        {activeTab === 'surplus' && (
+        {activeTab === 'sales' && salesSection === 'surplus' && (
           <OwnerSurplusTab
             products={surplusProducts}
             orders={surplusOrders}
@@ -1918,7 +1957,7 @@ export function OwnerSaasControlSection({
         {/* ================================================================
             TAB 3: โชว์รูมรถมือ 2 & สัญญาผ่อน (เพิ่ม/แก้ไขรถ + ถ่ายรูป + เช็กสลิป + ซิงก์ Google Sheets)
             ================================================================ */}
-        {activeTab === 'motorcycles' && (
+        {activeTab === 'vehicles' && vehicleSection === 'motorcycles' && (
           <div data-testid="owner-tab-motorcycles-hub">
             <OwnerMotorcyclesTab
               motorcycles={motorcycles}
@@ -1953,7 +1992,7 @@ export function OwnerSaasControlSection({
         {/* ================================================================
             TAB 4: รับฝากขาย (ตรวจรับคำขอ + ตั้งค่า % มาตรฐาน + ขึ้นขายหน้าร้านทันที)
             ================================================================ */}
-        {activeTab === 'consignment' && (
+        {activeTab === 'sales' && salesSection === 'consignment' && (
           <OwnerConsignmentTab
             consignments={consignments}
             rates={consignmentRates}
@@ -1974,7 +2013,7 @@ export function OwnerSaasControlSection({
         {/* ================================================================
             TAB 5: เช่าโค้ด & สมาชิก (ตรวจสลิป + อนุมัติ +30/+365 วัน + สลับรายเดือน/รายปี)
             ================================================================ */}
-        {activeTab === 'subscriptions' &&
+        {activeTab === 'vehicles' && vehicleSection === 'subscriptions' &&
           onApproveSubscription &&
           onExtendSubscription &&
           onSwitchSubscriptionCycle &&
@@ -1995,7 +2034,7 @@ export function OwnerSaasControlSection({
         {/* ================================================================
             TAB 6: ออกบิล & เอกสาร (ใบเสนอราคา · งวดชำระ/ใบแจ้งหนี้ · พร้อมเพย์/บัญชี)
             ================================================================ */}
-        {activeTab === 'billing' && (
+        {activeTab === 'cms' && cmsSection === 'billing' && (
           <div data-testid="owner-tab-billing-hub" className="space-y-6">
             <div
               role="tablist"
@@ -2093,7 +2132,7 @@ export function OwnerSaasControlSection({
         {/* ================================================================
             TAB 8: ตั้งค่า & Code.gs (จัดระเบียบเป็น 4 เมนูย่อยชัดเจน ใช้งานง่าย)
             ================================================================ */}
-        {activeTab === 'settings' && (
+        {activeTab === 'cms' && cmsSection === 'settings' && (
           <div data-testid="owner-tab-settings-hub" className="space-y-6">
             {/* Sub-Menu Navigation for Settings & Code.gs */}
             <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
@@ -2333,6 +2372,54 @@ export function OwnerSaasControlSection({
                       className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 whitespace-nowrap"
                     >
                       บันทึกประกาศ
+                    </button>
+                  </div>
+                </div>
+
+                {/* Galaxy STAFF external demo URL */}
+                <div className="pt-4 border-t border-slate-100 space-y-2.5">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-700">
+                      URL สำหรับปุ่มเดโมภายนอก Galaxy STAFF
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      หากว่าง ระบบจะใช้ VITE_STAFF_APP_URL และเปิด Modal ตัวอย่างในเว็บเมื่อไม่มีค่า
+                    </p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="url"
+                      data-testid="site-staff-app-url-input"
+                      value={staffAppUrlDraft}
+                      onChange={(e) => setStaffAppUrlDraft(e.target.value)}
+                      placeholder="https://staff.example.com"
+                      className="flex-1 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                    />
+                    <button
+                      type="button"
+                      data-testid="save-site-staff-app-url-btn"
+                      onClick={() => {
+                        const cleanUrl = staffAppUrlDraft.trim();
+                        if (cleanUrl && !resolveStaffAppUrl(cleanUrl)) {
+                          setSiteControlNotice(
+                            'กรุณากรอก URL Galaxy STAFF ที่ขึ้นต้นด้วย https://'
+                          );
+                          return;
+                        }
+
+                        onUpdateSiteConfig({
+                          ...siteConfig,
+                          staffAppUrl: cleanUrl,
+                        });
+                        setSiteControlNotice(
+                          cleanUrl
+                            ? 'บันทึก URL Galaxy STAFF เรียบร้อยแล้ว'
+                            : 'ล้าง URL Galaxy STAFF แล้ว (จะใช้ค่า Environment หรือ Modal ตัวอย่าง)'
+                        );
+                      }}
+                      className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 whitespace-nowrap"
+                    >
+                      บันทึก URL Galaxy STAFF
                     </button>
                   </div>
                 </div>
@@ -2994,7 +3081,20 @@ export function OwnerSaasControlSection({
               subscriptions={subscriptions}
               consignments={consignments}
               appsRegistry={appsRegistry}
-              onSwitchOwnerTab={(tab) => setActiveTab(tab)}
+              onSwitchOwnerTab={(tab) => {
+                if (tab === 'clients') {
+                  setActiveTab('cms');
+                  setCmsSection('clients');
+                } else if (tab === 'motorcycles') {
+                  setActiveTab('vehicles');
+                  setVehicleSection('motorcycles');
+                } else if (tab === 'surplus') {
+                  setActiveTab('sales');
+                  setSalesSection('surplus');
+                } else {
+                  setActiveTab('repairs');
+                }
+              }}
             />
 
                 {/* Section Label 3 */}

@@ -203,6 +203,7 @@ export function repairJobToCustomerOrderRecord(
   includePrivate = false
 ): CustomerOrderRecord {
   const statusMap: Record<RepairJob['status'], CustomerOrderRecord['status']> = {
+    WAITING_PARCEL: 'รอตรวจสอบยอด',
     PENDING_QUOTE: 'รอตรวจสอบยอด',
     QUOTED_WAIT_SHIP: 'ยืนยันยอดแล้ว',
     RECEIVED_REPAIRING: 'กำลังจัดส่ง/ซ่อม',

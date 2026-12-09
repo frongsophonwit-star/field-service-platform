@@ -30,6 +30,7 @@ export type SurplusFilter = 'ALL' | SurplusCategory | SurplusProductStatus;
 export type SurplusOrderStatus = 'PENDING_SLIP' | 'PACKING' | 'SHIPPED' | 'CANCELLED';
 
 export type RepairJobStatus =
+  | 'WAITING_PARCEL'
   | 'PENDING_QUOTE'
   | 'QUOTED_WAIT_SHIP'
   | 'RECEIVED_REPAIRING'
@@ -43,8 +44,7 @@ export const MIN_REPAIR_FAULT_PHOTOS = 1;
 export const MAX_REPAIR_FAULT_PHOTOS = 7;
 
 export const REPAIR_PROGRESS_STEPS: RepairJobStatus[] = [
-  'PENDING_QUOTE',
-  'QUOTED_WAIT_SHIP',
+  'WAITING_PARCEL',
   'RECEIVED_REPAIRING',
   'REPAIRED_UNPAID',
   'SHIPPED_BACK',
@@ -243,6 +243,7 @@ export const ORDER_STATUS_LABELS: Record<SurplusOrderStatus, string> = {
 };
 
 export const REPAIR_STATUS_LABELS: Record<RepairJobStatus, string> = {
+  WAITING_PARCEL: 'รอรับพัสดุ / รอประเมิน',
   PENDING_QUOTE: 'รอประเมินราคา',
   QUOTED_WAIT_SHIP: 'แจ้งราคาแล้ว / รอส่งพัสดุ',
   RECEIVED_REPAIRING: 'ได้รับพัสดุ / กำลังซ่อม',
@@ -253,11 +254,13 @@ export const REPAIR_STATUS_LABELS: Record<RepairJobStatus, string> = {
 
 export function normalizeRepairJobStatus(raw?: string): RepairJobStatus {
   switch (String(raw || '').trim()) {
+    case 'WAITING_PARCEL':
+      return 'WAITING_PARCEL';
     case 'PENDING_QUOTE':
-      return 'PENDING_QUOTE';
+      return 'WAITING_PARCEL';
     case 'QUOTED_WAIT_SHIP':
     case 'INSPECTING_QUOTED':
-      return 'QUOTED_WAIT_SHIP';
+      return 'WAITING_PARCEL';
     case 'RECEIVED_REPAIRING':
     case 'RECEIVED':
       return 'RECEIVED_REPAIRING';
@@ -268,13 +271,15 @@ export function normalizeRepairJobStatus(raw?: string): RepairJobStatus {
     case 'CANCELLED':
       return 'CANCELLED';
     default:
-      return 'PENDING_QUOTE';
+      return 'WAITING_PARCEL';
   }
 }
 
 export function countPendingRepairNotifications(jobs: RepairJob[]): number {
   return jobs.filter(
-    (j) => j.status === 'PENDING_QUOTE' || (Boolean(j.paymentSubmittedAt) && !j.isPaid)
+    (j) =>
+      (j.status === 'WAITING_PARCEL' && j.repairFeeThb === 0) ||
+      (Boolean(j.paymentSubmittedAt) && !j.isPaid)
   ).length;
 }
 
@@ -1066,7 +1071,7 @@ export function createCustomerRepairRequest(
     customerQuoteDecision: 'PENDING',
     repairFeeThb: 0,
     returnShippingFeeThb: 60,
-    status: 'PENDING_QUOTE',
+    status: 'WAITING_PARCEL',
     isPaid: false,
     createdAt: today,
     updatedAt: today,
@@ -1775,7 +1780,7 @@ function doPost(e) {
           repairDetail: '',
           repairFeeThb: 0,
           returnShippingFeeThb: 60,
-          status: 'PENDING_QUOTE',
+          status: 'WAITING_PARCEL',
           testMediaUrl: '',
           slipDriveUrl: '',
           slipFileName: '',

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Send,
   BookOpen,
@@ -20,10 +20,15 @@ import {
 import type {
   EngineeringAIResponse,
   EngineeringDiscipline,
+  IndustryContext,
   KnowledgeDoc,
   AnalysisRecord,
   UserMemoryProfile,
   VerifiedKnowledgeEntry,
+} from '../types/engineering';
+import {
+  buildIndustryAwarePayload,
+  getIndustryPack,
 } from '../types/engineering';
 
 interface EngineeringAIViewProps {
@@ -34,6 +39,7 @@ interface EngineeringAIViewProps {
   verifiedKnowledge: VerifiedKnowledgeEntry[];
   knowledgeDocs: KnowledgeDoc[];
   analyses: AnalysisRecord[];
+  industryContext: IndustryContext;
   onAnalysisSaved: () => void;
   onVerifiedSaved: () => void;
   onNotify: (msg: string, type?: 'success' | 'error') => void;
@@ -59,10 +65,18 @@ export function EngineeringAIView({
   verifiedKnowledge,
   knowledgeDocs,
   analyses,
+  industryContext,
   onAnalysisSaved,
   onVerifiedSaved,
   onNotify,
 }: EngineeringAIViewProps) {
+  const industryPack = getIndustryPack(industryContext.industryType);
+  const industryDocs = knowledgeDocs.filter((doc) =>
+    industryPack.knowledgeCategories.includes(doc.category)
+  );
+  const industryVerified = verifiedKnowledge.filter((entry) =>
+    industryPack.disciplines.includes(entry.discipline)
+  );
   const [category, setCategory] = useState('Auto-detect');
   const [prompt, setPrompt] = useState('');
   const [useRag, setUseRag] = useState(true);
@@ -73,6 +87,10 @@ export function EngineeringAIView({
   const [showRawJson, setShowRawJson] = useState(false);
   const [saving, setSaving] = useState(false);
   const [verifying, setVerifying] = useState(false);
+
+  useEffect(() => {
+    setCategory(industryPack.defaultCategory);
+  }, [industryContext.industryType]);
 
   const toggleDoc = (id: string) => {
     setSelectedDocIds((prev) =>
@@ -95,9 +113,9 @@ export function EngineeringAIView({
         sections?: string[];
       }> = [];
 
-      if (useRag && knowledgeDocs.length > 0) {
+      if (useRag && industryDocs.length > 0) {
         if (selectedDocIds.length > 0) {
-          contextDocs = knowledgeDocs
+          contextDocs = industryDocs
             .filter((d) => selectedDocIds.includes(d.id))
             .map((d) => ({
               title: d.title,
@@ -110,7 +128,7 @@ export function EngineeringAIView({
           // Automatic RAG retrieval via semantic search endpoint
           const searchRes = await apiClient.semanticSearch({
             query: prompt,
-            docs: knowledgeDocs.slice(0, 30).map((d) => ({
+            docs: industryDocs.slice(0, 30).map((d) => ({
               id: d.id,
               title: d.title,
               summary: d.summary,
@@ -122,7 +140,7 @@ export function EngineeringAIView({
             .filter((r) => r.score >= 0.25)
             .slice(0, 3)
             .map((r) => r.id);
-          contextDocs = knowledgeDocs
+          contextDocs = industryDocs
             .filter((d) => topIds.includes(d.id))
             .map((d) => ({
               title: d.title,
@@ -136,7 +154,7 @@ export function EngineeringAIView({
 
       // Priority 1: pull relevant verified_knowledge entries first
       const qLower = prompt.toLowerCase();
-      const matchedVerified = verifiedKnowledge
+      const matchedVerified = industryVerified
         .map((v) => {
           const hay = `${v.title} ${v.systemOrBuilding} ${v.discipline} ${v.keySpecs} ${v.content} ${v.tags.join(' ')}`.toLowerCase();
           const words = qLower.split(/\s+/).filter((w) => w.length >= 2);
@@ -161,8 +179,15 @@ export function EngineeringAIView({
           verifiedDate: v.verifiedDate,
         }));
 
+      const industryPrompt = [
+        industryPack.promptContext,
+        industryPack.safetyGate,
+        `ชุดเช็กลิสต์: ${industryPack.checklist.join(' | ')}`,
+        `คำถาม/เคสงาน: ${prompt.trim()}`,
+      ].join('\n');
+
       const res = await apiClient.analyzeEngineering({
-        prompt: prompt.trim(),
+        prompt: industryPrompt,
         category,
         userMemory: userMemory
           ? {
@@ -194,7 +219,10 @@ export function EngineeringAIView({
         category: result.category || category,
         title: prompt.trim().slice(0, 140),
         inputSummary: prompt.trim().slice(0, 2000),
-        resultPayload: result as unknown as Record<string, unknown>,
+        resultPayload: buildIndustryAwarePayload(
+          result as unknown as Record<string, unknown>,
+          industryContext
+        ),
       });
       onAnalysisSaved();
       onNotify('บันทึกผลวิเคราะห์ลงประวัติฐานข้อมูลแล้ว', 'success');
@@ -293,18 +321,18 @@ export function EngineeringAIView({
                   onChange={(e) => setUseRag(e.target.checked)}
                   className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-600"
                 />
-                <span>ค้นหาและอ้างอิงจาก Knowledge Base ({knowledgeDocs.length} เอกสาร)</span>
+                <span>ค้นหาและอ้างอิงจาก Knowledge Base ({industryDocs.length} เอกสาร)</span>
               </label>
             </div>
           </div>
 
-          {useRag && knowledgeDocs.length > 0 && (
+          {useRag && industryDocs.length > 0 && (
             <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200/80">
               <p className="text-xs font-medium text-slate-700 mb-2">
                 เลือกเอกสารเฉพาะเจาะจง (ไม่เลือก = ค้นหาอัตโนมัติด้วย Semantic Search สูงสุด 3 เอกสาร)
               </p>
               <div className="flex flex-wrap gap-2">
-                {knowledgeDocs.slice(0, 12).map((doc) => {
+                {industryDocs.slice(0, 12).map((doc) => {
                   const active = selectedDocIds.includes(doc.id);
                   return (
                     <button

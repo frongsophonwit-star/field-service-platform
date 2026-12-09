@@ -12,42 +12,47 @@ import { ProfileData } from '../data/portfolioData';
 import { PortfolioLang } from '../data/portfolioI18n';
 import { CustomerRepairRequestDraft, RepairJob } from '../utils/commerceHubLogic';
 import { MailInRepairModal } from './MailInRepairModal';
+import { DEFAULT_SITE_CONTENT, SiteContent } from '../utils/siteContent';
 
 interface ElectronicsRepairSectionProps {
   profile: ProfileData;
   lang: PortfolioLang;
+  repairShopAddress: string;
+  requestModalOpen?: boolean;
+  onRequestModalOpenChange?: (open: boolean) => void;
   onOpenCustomerTracking: (phone?: string) => void;
   onSubmitRepairRequest: (
     draft: CustomerRepairRequestDraft
   ) => Promise<{ ok: boolean; createdJob?: RepairJob; error?: string }>;
+  content?: SiteContent;
 }
 
 const REPAIR_STEPS = [
   {
     step: '01',
     icon: Camera,
-    titleTh: 'กรอกอาการเสีย & แนบรูปบอร์ดในเว็บ (ประเมินราคาฟรี)',
-    titleEn: 'Submit Symptoms & Board Photos In-App (Free Estimate)',
+    titleTh: 'ลงทะเบียนอาการเสียรับรหัส REP-XXXX',
+    titleEn: 'Register the Fault and Receive REP-XXXX',
     descTh:
-      'ระบุรุ่นเครื่อง อาการเสีย และแนบรูปบอร์ด 1–7 รูปในหน้าเว็บ รับรหัสใบแจ้งซ่อม (REP-XXXX) ทันทีเพื่อรอช่างแจ้งราคา',
+      'กรอกชื่อผู้ส่ง เบอร์โทร รุ่น/ชนิดบอร์ด และอาการเสีย แนบรูปจุดเสีย แล้วรับรหัสใบซ่อมทันที',
     descEn:
       'Enter device model, fault details, and attach 1–7 PCB photos directly on the site to receive an instant REP-XXXX ticket.',
   },
   {
     step: '02',
     icon: Package,
-    titleTh: 'แพ็กส่งพัสดุมาซ่อม & กรอกเลขพัสดุขาเข้าในหน้าเช็กสถานะ',
-    titleEn: 'Ship Parcel & Submit Inbound Tracking in Portal',
+    titleTh: 'แพ็กส่งพัสดุมาที่ร้าน',
+    titleEn: 'Pack and Ship the Parcel to the Shop',
     descTh:
-      'เมื่อเห็นราคาประเมินและที่อยู่จัดส่งในหน้าเช็กสถานะ กดตกลงส่งซ่อมแล้วกรอกเลขพัสดุขาเข้า (รองรับทุกขนส่งทั่วประเทศ)',
+      'คัดลอกที่อยู่ + รหัสใบซ่อมจากหน้าสำเร็จ แนบไว้ในกล่อง แล้วกรอกเลขพัสดุขาเข้าในพอร์ทัล',
     descEn:
       'Review the quoted estimate and shop address in the tracking portal, confirm repair, and enter your inbound parcel tracking number.',
   },
   {
     step: '03',
     icon: Video,
-    titleTh: 'ช่างตรวจเช็ก/ซ่อม พร้อมอัปโหลดคลิป/รูปเทสต์และแจ้งยอดซ่อมในระบบ',
-    titleEn: 'Bench Repair, Test Proof & Final Billing In-System',
+    titleTh: 'ช่างซ่อมและส่งคลิปเทสต์ให้ดูก่อนโอน',
+    titleEn: 'Repair and Send Test Proof Before Dispatch',
     descTh:
       'ตรวจซ่อมระดับวงจรด้วยอะไหล่เกรดอุตสาหกรรม ทดสอบโหลดจริงบนโต๊ะช่าง พร้อมแนบคลิป/รูปทดสอบให้ตรวจสอบก่อนโอน',
     descEn:
@@ -56,8 +61,8 @@ const REPAIR_STEPS = [
   {
     step: '04',
     icon: QrCode,
-    titleTh: 'สแกนจ่าย QR PromptPay + แนบสลิปในเว็บ และรับเลขพัสดุส่งกลับ',
-    titleEn: 'Scan PromptPay QR, Upload Slip & Get Return Tracking',
+    titleTh: 'สแกนจ่าย QR PromptPay และรอรับของกลับ',
+    titleEn: 'Scan PromptPay QR and Await Return Delivery',
     descTh:
       'สแกนจ่ายผ่าน QR PromptPay และอัปโหลดสลิปในหน้าเช็กสถานะได้ทันที พร้อมรับเลขพัสดุส่งกลับ (Tracking No.) ในระบบ',
     descEn:
@@ -74,11 +79,17 @@ const SUPPORTED_REPAIR_TYPES = [
 
 export function ElectronicsRepairSection({
   lang,
+  repairShopAddress,
+  requestModalOpen,
+  onRequestModalOpenChange,
   onOpenCustomerTracking,
   onSubmitRepairRequest,
+  content = DEFAULT_SITE_CONTENT,
 }: ElectronicsRepairSectionProps) {
   const isEn = lang === 'en';
-  const [requestModalOpen, setRequestModalOpen] = useState(false);
+  const [internalRequestModalOpen, setInternalRequestModalOpen] = useState(false);
+  const modalOpen = requestModalOpen ?? internalRequestModalOpen;
+  const setModalOpen = onRequestModalOpenChange ?? setInternalRequestModalOpen;
 
   return (
     <section
@@ -115,7 +126,7 @@ export function ElectronicsRepairSection({
             <button
               type="button"
               data-testid="repair-open-request-btn"
-              onClick={() => setRequestModalOpen(true)}
+              onClick={() => setModalOpen(true)}
               className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
             >
               <Wrench className="w-4 h-4" aria-hidden="true" />
@@ -141,7 +152,7 @@ export function ElectronicsRepairSection({
           data-testid="electronics-repair-steps"
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
         >
-          {REPAIR_STEPS.map((item) => {
+          {REPAIR_STEPS.map((item, index) => {
             const Icon = item.icon;
             return (
               <div
@@ -156,7 +167,7 @@ export function ElectronicsRepairSection({
                     <Icon className="w-4 h-4 text-navy-900" aria-hidden="true" />
                   </div>
                   <h3 className="font-display text-sm font-bold text-navy-900 leading-snug">
-                    {isEn ? item.titleEn : item.titleTh}
+                    {isEn ? item.titleEn : content.repairSteps[index]}
                   </h3>
                   <p className="text-xs text-slate-600 leading-relaxed">
                     {isEn ? item.descEn : item.descTh}
@@ -167,41 +178,46 @@ export function ElectronicsRepairSection({
           })}
         </div>
 
-        {/* Supported Hardware Summary Strip */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-4">
           <div>
-            <p className="text-xs font-semibold text-navy-900 mb-2">
-              {isEn ? 'Common Supported Boards & Devices' : 'รายการอุปกรณ์และบอร์ดที่รับตรวจซ่อมบ่อย'}
+            <p className="text-xs font-semibold text-navy-900">
+              ตารางราคาประเมินเบื้องต้น
             </p>
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-xs text-slate-700">
-              {SUPPORTED_REPAIR_TYPES.map((label) => (
-                <li key={label} className="flex items-center gap-2">
-                  <span className="text-blue-700 font-bold" aria-hidden="true">
-                    ·
-                  </span>
-                  <span>{label}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="md:text-right shrink-0">
-            <p className="text-[11px] font-medium text-slate-500">
-              {isEn ? 'Diagnostic & Repair Fee' : 'ค่าบริการตรวจซ่อมเริ่มต้น'}
-            </p>
-            <p className="font-mono text-lg font-bold text-navy-900 tabular-nums">
-              ฿500 – 1,500
-            </p>
-            <p className="text-[11px] text-slate-500">
-              {isEn ? 'Quoted clearly before repair' : 'แจ้งราคาก่อนซ่อมทุกงาน ไม่ซ่อมไม่คิดค่าแรง'}
+            <p className="text-[11px] text-slate-500 mt-1">
+              ตรวจเช็กฟรีเมื่อตกลงซ่อม · ราคาจริงขึ้นอยู่กับความเสียหายและอะไหล่
             </p>
           </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="text-left text-slate-500 border-b border-slate-200">
+                  <th className="py-2 pr-4">ประเภทงาน</th>
+                  <th className="py-2">ราคาเริ่มต้น</th>
+                </tr>
+              </thead>
+              <tbody className="text-slate-700">
+                {content.repairPrices.map((row, index) => (
+                  <tr key={`${row.label}-${index}`} className="border-b border-slate-100 last:border-0">
+                    <td className="py-2.5 pr-4">{row.label}</td>
+                    <td className="py-2.5 font-mono font-semibold text-navy-900">{row.price}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-[11px] text-slate-600">
+            {SUPPORTED_REPAIR_TYPES.map((label) => (
+              <li key={label}>{label}</li>
+            ))}
+          </ul>
         </div>
       </div>
 
-      {requestModalOpen && (
+      {modalOpen && (
         <MailInRepairModal
           lang={lang}
-          onClose={() => setRequestModalOpen(false)}
+          repairShopAddress={repairShopAddress}
+          onClose={() => setModalOpen(false)}
           onSubmitRepairRequest={onSubmitRepairRequest}
           onOpenCustomerTracking={onOpenCustomerTracking}
         />

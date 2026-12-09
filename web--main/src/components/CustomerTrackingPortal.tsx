@@ -132,6 +132,9 @@ export function CustomerTrackingPortal({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [activePortalTab, setActivePortalTab] = useState<'ORDERS' | 'REPAIRS' | 'RENTALS'>(
+    'ORDERS'
+  );
 
   const [remoteResults, setRemoteResults] = useState<{
     orders: Array<Omit<SurplusOrder, 'shippingAddress'> & { maskedAddress: string }>;
@@ -229,6 +232,35 @@ export function CustomerTrackingPortal({
   const displayedSubscriptions = searchedPhone
     ? lookupSubscriptionsByPhone(subscriptions, searchedPhone)
     : [];
+
+  useEffect(() => {
+    if (
+      displayedOrders.length > 0 &&
+      displayedRepairs.length === 0 &&
+      displayedMotoBookings.length === 0 &&
+      displayedSubscriptions.length === 0
+    ) {
+      setActivePortalTab('ORDERS');
+    } else if (
+      displayedRepairs.length > 0 &&
+      displayedOrders.length === 0 &&
+      displayedMotoBookings.length === 0 &&
+      displayedSubscriptions.length === 0
+    ) {
+      setActivePortalTab('REPAIRS');
+    } else if (
+      displayedOrders.length === 0 &&
+      displayedRepairs.length === 0 &&
+      (displayedMotoBookings.length > 0 || displayedSubscriptions.length > 0)
+    ) {
+      setActivePortalTab('RENTALS');
+    }
+  }, [
+    displayedOrders.length,
+    displayedRepairs.length,
+    displayedMotoBookings.length,
+    displayedSubscriptions.length,
+  ]);
 
   const handleCopyTracking = async (id: string, trackingNo: string) => {
     await copyTextSafe(trackingNo);
@@ -443,7 +475,7 @@ export function CustomerTrackingPortal({
             ) : (
               <>
                 {/* 0A. Code Rental Subscriptions (Expiry & Active Status) */}
-                {displayedSubscriptions.length > 0 && (
+                {activePortalTab === 'RENTALS' && displayedSubscriptions.length > 0 && (
                   <section data-testid="tracking-subscriptions-list" className="space-y-3">
                     <div className="flex items-center gap-2">
                       <CalendarClock className="w-4 h-4 text-blue-800" aria-hidden="true" />
@@ -545,7 +577,7 @@ export function CustomerTrackingPortal({
                 )}
 
                 {/* 0. Motorcycle Bookings (MOTO_BOOKING) */}
-                {displayedMotoBookings.length > 0 && (
+                {activePortalTab === 'RENTALS' && displayedMotoBookings.length > 0 && (
                   <section data-testid="tracking-moto-bookings-list" className="space-y-3">
                     <div className="flex items-center gap-2">
                       <Bike className="w-4 h-4 text-blue-800" aria-hidden="true" />
@@ -592,8 +624,54 @@ export function CustomerTrackingPortal({
                   </section>
                 )}
 
+                <div
+                  role="tablist"
+                  aria-label="รายการสั่งซื้อและงานซ่อม"
+                  className="grid grid-cols-3 gap-2 bg-white border border-slate-200 rounded-xl p-1.5"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activePortalTab === 'ORDERS'}
+                    onClick={() => setActivePortalTab('ORDERS')}
+                    className={`px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                      activePortalTab === 'ORDERS'
+                        ? 'bg-navy-900 text-white'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    รายการสั่งซื้ออะไหล่ ({displayedOrders.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activePortalTab === 'REPAIRS'}
+                    onClick={() => setActivePortalTab('REPAIRS')}
+                    className={`px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                      activePortalTab === 'REPAIRS'
+                        ? 'bg-navy-900 text-white'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    รายการส่งซ่อมบอร์ด ({displayedRepairs.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activePortalTab === 'RENTALS'}
+                    onClick={() => setActivePortalTab('RENTALS')}
+                    className={`px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                      activePortalTab === 'RENTALS'
+                        ? 'bg-navy-900 text-white'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    เช่าระบบ / ผ่อนรถ ({displayedMotoBookings.length + displayedSubscriptions.length})
+                  </button>
+                </div>
+
                 {/* 1. Surplus Orders */}
-                {displayedOrders.length > 0 && (
+                {activePortalTab === 'ORDERS' && displayedOrders.length > 0 && (
                   <section data-testid="tracking-orders-list" className="space-y-3">
                     <div className="flex items-center gap-2">
                       <Package className="w-4 h-4 text-blue-800" aria-hidden="true" />
@@ -699,7 +777,7 @@ export function CustomerTrackingPortal({
                 )}
 
                 {/* 2. Mail-in Repair Jobs */}
-                {displayedRepairs.length > 0 && (
+                {activePortalTab === 'REPAIRS' && displayedRepairs.length > 0 && (
                   <section data-testid="tracking-repairs-list" className="space-y-3">
                     <div className="flex items-center gap-2">
                       <Wrench className="w-4 h-4 text-blue-800" aria-hidden="true" />
@@ -712,7 +790,7 @@ export function CustomerTrackingPortal({
                       const activeStepIdx = REPAIR_PROGRESS_STEPS.indexOf(job.status);
                       const totalRepairDue = job.repairFeeThb + job.returnShippingFeeThb;
                       const isQuotedOrLater =
-                        job.status !== 'PENDING_QUOTE' && job.status !== 'CANCELLED';
+                        job.status !== 'WAITING_PARCEL' && job.status !== 'CANCELLED';
                       const isImageMedia =
                         job.testMediaUrl &&
                         (/\.(jpg|jpeg|png|webp)$/i.test(job.testMediaUrl) ||
@@ -758,7 +836,7 @@ export function CustomerTrackingPortal({
                             </div>
 
                             <div className="text-right shrink-0">
-                              {job.status === 'PENDING_QUOTE' && job.repairFeeThb === 0 ? (
+                              {job.status === 'WAITING_PARCEL' && job.repairFeeThb === 0 ? (
                                 <p className="text-sm font-bold text-amber-800">รอประเมินราคา</p>
                               ) : (
                                 <>
@@ -849,14 +927,14 @@ export function CustomerTrackingPortal({
                           )}
 
                           {/* Pending Quote Info */}
-                          {job.status === 'PENDING_QUOTE' && (
+                          {job.status === 'WAITING_PARCEL' && (
                             <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-600">
                               ช่างได้รับรูปอาการเสียแล้ว กำลังตรวจสอบเพื่อแจ้งราคาประเมินและที่อยู่สำหรับส่งพัสดุในหน้านี้ (ประเมินฟรี ไม่มีค่าใช้จ่าย)
                             </div>
                           )}
 
                           {/* Auto-Displayed Shop Mail-in Address + Quote Decision + Inbound Tracking */}
-                          {job.status === 'QUOTED_WAIT_SHIP' && (
+                          {job.status === 'WAITING_PARCEL' && (
                             <div
                               data-testid={`repair-quote-action-panel-${job.id}`}
                               className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3.5"
@@ -1045,7 +1123,7 @@ export function CustomerTrackingPortal({
 
                           {/* Show Inbound Tracking Reference for Later Stages */}
                           {isQuotedOrLater &&
-                            job.status !== 'QUOTED_WAIT_SHIP' &&
+                            job.status !== 'WAITING_PARCEL' &&
                             job.inboundTrackingNo && (
                               <p className="text-xs text-slate-600 flex items-center gap-1.5">
                                 <Truck className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-hidden="true" />

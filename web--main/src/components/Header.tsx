@@ -13,6 +13,10 @@ interface HeaderProps {
   onGoContact: () => void;
   onOpenCustomerPortal: () => void;
   onChangeLang: (lang: PortfolioLang) => void;
+  isOwnerMode?: boolean;
+  liveEditEnabled?: boolean;
+  onToggleLiveEdit?: (enabled: boolean) => void;
+  onOpenCms?: () => void;
 }
 
 const CATEGORY_TABS: Array<{
@@ -32,9 +36,9 @@ const CATEGORY_TABS: Array<{
   {
     id: 'mep',
     num: '02',
-    labelTh: '02. งานช่างอาคาร PM & รับซ่อมอิเล็กทรอนิกส์',
-    shortTh: '02. งานช่าง & ซ่อม',
-    labelEn: '02. MEP & Repair',
+    labelTh: '02. รับซ่อมบอร์ดอิเล็กทรอนิกส์ทางพัสดุ',
+    shortTh: '02. รับซ่อมบอร์ดทางพัสดุ',
+    labelEn: '02. Mail-in Board Repair',
   },
   {
     id: 'showroom',
@@ -67,6 +71,10 @@ export function Header({
   onGoContact,
   onOpenCustomerPortal,
   onChangeLang,
+  isOwnerMode = false,
+  liveEditEnabled = false,
+  onToggleLiveEdit,
+  onOpenCms,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const t = HEADER_I18N[lang];
@@ -160,9 +168,9 @@ export function Header({
             type="button"
             data-testid="header-customer-portal-btn"
             onClick={onOpenCustomerPortal}
-            className="hidden md:inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-navy-900 bg-slate-100 border border-slate-200 rounded-lg hover:bg-slate-200 transition-colors duration-150 whitespace-nowrap shrink-0"
+            className="hidden sm:inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-800 border border-blue-800 rounded-lg hover:bg-blue-900 transition-colors duration-150 whitespace-nowrap shrink-0"
           >
-            <PackageSearch className="w-3.5 h-3.5 text-blue-800" aria-hidden="true" />
+            <PackageSearch className="w-3.5 h-3.5 text-white" aria-hidden="true" />
             <span>{lang === 'en' ? 'Customer Portal' : 'เช็กสถานะลูกค้า'}</span>
           </button>
 
@@ -184,33 +192,6 @@ export function Header({
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
-        </div>
-      </div>
-
-      {/* Mobile / Tablet Quick Horizontal Category Switcher Bar (Always 1-tap on mobile!) */}
-      <div
-        aria-label={isEnLabel(lang)}
-        className="lg:hidden border-t border-slate-100 bg-slate-50/80 overflow-x-auto"
-      >
-        <div className="px-4 flex items-center gap-4 text-xs font-medium">
-          {visibleTabs.map((tab) => {
-            const active = activeCategory === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                data-testid={`mobile-bar-cat-${tab.id}`}
-                onClick={() => onSelectCategory(tab.id)}
-                className={`py-2.5 border-b-2 whitespace-nowrap shrink-0 transition-colors ${
-                  active
-                    ? 'border-navy-900 text-navy-900 font-semibold'
-                    : 'border-transparent text-slate-600'
-                }`}
-              >
-                {lang === 'en' ? tab.labelEn : tab.shortTh}
-              </button>
-            );
-          })}
         </div>
       </div>
 
@@ -250,6 +231,28 @@ export function Header({
             <ShareAppButton lang={lang} />
           </div>
           <div className="pt-2 space-y-2">
+            {isOwnerMode && (
+              <label className="w-full flex items-center justify-between gap-3 px-3 py-2 text-sm rounded-lg bg-slate-50">
+                <span>เปิดโหมดแก้ไขหน้าเว็บสด</span>
+                <input
+                  type="checkbox"
+                  checked={liveEditEnabled}
+                  onChange={(event) => onToggleLiveEdit?.(event.target.checked)}
+                />
+              </label>
+            )}
+            {isOwnerMode && liveEditEnabled && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenCms?.();
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full px-3 py-2 text-sm font-semibold text-blue-800 bg-blue-50 rounded-lg"
+              >
+                ✏️ แก้ไขเนื้อหาเว็บ
+              </button>
+            )}
             <button
               type="button"
               data-testid="mobile-customer-portal-btn"

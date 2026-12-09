@@ -33,11 +33,13 @@ import { PWAInstallButton } from './PWAInstallPrompt';
 import type { InternalToolTarget } from './SpecialToolSlotCard';
 import type {
   EngineeringDiscipline,
+  IndustryType,
   NavSection,
   TriageDisciplineCode,
   UserJobRecord,
   VisionHubConfig,
 } from '../types/engineering';
+import { INDUSTRY_PACKS } from '../types/engineering';
 
 interface TechnicianSidebarProps {
   open: boolean;
@@ -50,8 +52,12 @@ interface TechnicianSidebarProps {
   isStrictAdmin: boolean;
   displayName: string;
   jobTitle: string;
+  industryType: IndustryType;
+  templateId: string | null;
+  isStandalone: boolean;
   onStartNewCase: () => void;
   onSelectDiscipline: (discipline: EngineeringDiscipline) => void;
+  onSelectIndustry: (industryType: IndustryType) => void;
   onSelectHistoryJob: (job: UserJobRecord) => void;
   onOpenInternalTool: (target: InternalToolTarget, query?: string) => void;
   onOpenAdminBlocks: () => void;
@@ -88,8 +94,12 @@ export function TechnicianSidebar({
   isStrictAdmin,
   displayName,
   jobTitle,
+  industryType,
+  templateId,
+  isStandalone,
   onStartNewCase,
   onSelectDiscipline,
+  onSelectIndustry,
   onSelectHistoryJob,
   onOpenInternalTool,
   onOpenAdminBlocks,
@@ -148,6 +158,34 @@ export function TechnicianSidebar({
           <Plus className="w-4 h-4" />
           เริ่มเคสใหม่ / ถ่ายภาพใหม่
         </button>
+
+        {isStandalone && (
+          <div className="space-y-1.5 p-3 rounded-xl bg-sky-50 border border-sky-100">
+            <label htmlFor="standalone-industry" className="block text-[11px] font-semibold text-sky-950">
+              สายอุตสาหกรรม (Standalone)
+            </label>
+            <select
+              id="standalone-industry"
+              value={industryType}
+              onChange={(e) => {
+                onSelectIndustry(e.target.value as IndustryType);
+                onClose();
+              }}
+              className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-sky-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600"
+            >
+              {(Object.keys(INDUSTRY_PACKS) as IndustryType[]).map((type) => (
+                <option key={type} value={type}>
+                  {INDUSTRY_PACKS[type].labelTh}
+                </option>
+              ))}
+            </select>
+            {templateId && (
+              <p className="text-[10px] text-sky-800 font-mono truncate">
+                Template: {templateId}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Section 1: 5 Disciplines Switcher */}
         <div className="space-y-1.5">

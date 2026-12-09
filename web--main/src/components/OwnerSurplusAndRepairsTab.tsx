@@ -1111,7 +1111,7 @@ interface OwnerRepairsTabProps {
   onDeleteRepairJob: (jobId: string) => void;
 }
 
-type OwnerRepairFilter = 'ALL' | 'PENDING_QUOTE' | 'PENDING_SLIP' | 'ACTIVE' | 'DONE';
+type OwnerRepairFilter = 'ALL' | 'WAITING_PARCEL' | 'PENDING_SLIP' | 'ACTIVE' | 'DONE';
 
 export function OwnerRepairsTab({
   repairJobs,
@@ -1139,17 +1139,17 @@ export function OwnerRepairsTab({
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const nextAutoRepairNo = generateNextRepairNo(repairJobs.map((j) => j.jobNo));
-  const pendingQuoteCount = repairJobs.filter((j) => j.status === 'PENDING_QUOTE').length;
+  const pendingQuoteCount = repairJobs.filter((j) => j.status === 'WAITING_PARCEL').length;
   const pendingSlipCount = repairJobs.filter(
     (j) => Boolean(j.paymentSubmittedAt) && !j.isPaid
   ).length;
 
   const filteredJobs = repairJobs.filter((job) => {
-    if (filter === 'PENDING_QUOTE') return job.status === 'PENDING_QUOTE';
+    if (filter === 'WAITING_PARCEL') return job.status === 'WAITING_PARCEL';
     if (filter === 'PENDING_SLIP') return Boolean(job.paymentSubmittedAt) && !job.isPaid;
     if (filter === 'ACTIVE') {
       return (
-        job.status === 'QUOTED_WAIT_SHIP' ||
+        job.status === 'WAITING_PARCEL' ||
         job.status === 'RECEIVED_REPAIRING' ||
         job.status === 'REPAIRED_UNPAID'
       );
@@ -1222,7 +1222,7 @@ export function OwnerRepairsTab({
           [
             { id: 'ALL', label: `ทั้งหมด (${repairJobs.length})` },
             {
-              id: 'PENDING_QUOTE',
+              id: 'WAITING_PARCEL',
               label: `รอประเมินราคา (${pendingQuoteCount})`,
               highlight: pendingQuoteCount > 0,
             },
@@ -1468,7 +1468,7 @@ export function OwnerRepairsTab({
                       </span>
                       <span
                         className={`px-2 py-0.5 text-[11px] font-semibold rounded border ${
-                          job.status === 'PENDING_QUOTE'
+                          job.status === 'WAITING_PARCEL'
                             ? 'bg-red-50 text-red-700 border-red-200'
                             : job.status === 'CANCELLED'
                               ? 'bg-slate-100 text-slate-600 border-slate-200'
@@ -1661,7 +1661,7 @@ export function OwnerRepairsTab({
                           returnShippingFeeThb: shipVal,
                           quoteNote: quoteNoteVal,
                           repairDetail: detailVal,
-                          status: 'QUOTED_WAIT_SHIP',
+                          status: 'WAITING_PARCEL',
                         });
                         setNotice(
                           `ส่งราคาประเมิน ${formatThb(total)} ให้ลูกค้าใบงาน ${job.jobNo} แล้ว (ที่อยู่รับพัสดุจะแสดงให้ลูกค้าเห็นอัตโนมัติ)`

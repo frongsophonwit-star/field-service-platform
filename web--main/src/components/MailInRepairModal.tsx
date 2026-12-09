@@ -22,6 +22,7 @@ import {
 
 interface MailInRepairModalProps {
   lang: PortfolioLang;
+  repairShopAddress: string;
   onClose: () => void;
   onSubmitRepairRequest: (
     draft: CustomerRepairRequestDraft
@@ -53,6 +54,7 @@ async function copyTextSafe(text: string): Promise<void> {
 
 export function MailInRepairModal({
   lang,
+  repairShopAddress,
   onClose,
   onSubmitRepairRequest,
   onOpenCustomerTracking,
@@ -69,6 +71,7 @@ export function MailInRepairModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [createdJob, setCreatedJob] = useState<RepairJob | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedAddress, setCopiedAddress] = useState(false);
 
   const remainingSlots = Math.max(0, MAX_REPAIR_FAULT_PHOTOS - faultPhotos.length);
 
@@ -96,7 +99,7 @@ export function MailInRepairModal({
     let firstErr: string | null = null;
 
     for (const file of toProcess) {
-      const res = await compressImageFileToDataUrl(file, 960, 0.72);
+      const res = await compressImageFileToDataUrl(file, 1200, 0.72);
       if (res.ok && res.dataUrl) {
         added.push(res.dataUrl);
       } else if (!firstErr && res.error) {
@@ -189,6 +192,15 @@ export function MailInRepairModal({
     window.setTimeout(() => setCopiedCode(false), 2000);
   };
 
+  const handleCopyAddressAndCode = async () => {
+    if (!createdJob) return;
+    await copyTextSafe(
+      `${createdJob.jobNo}\nที่อยู่จัดส่งพัสดุ:\n${repairShopAddress}`
+    );
+    setCopiedAddress(true);
+    window.setTimeout(() => setCopiedAddress(false), 2000);
+  };
+
   return (
     <div
       role="dialog"
@@ -267,6 +279,34 @@ export function MailInRepairModal({
                     >
                       {createdJob.jobNo}
                     </p>
+                  </div>
+
+                  <div
+                    data-testid="repair-success-shop-address"
+                    className="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-3"
+                  >
+                    <p className="text-xs font-semibold text-navy-900">
+                      ที่อยู่จัดส่งพัสดุของร้าน · แนบรหัสใบซ่อมไว้ในกล่อง
+                    </p>
+                    <p className="text-xs text-slate-700 whitespace-pre-line leading-relaxed">
+                      {repairShopAddress}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleCopyAddressAndCode}
+                      className="inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-semibold text-white bg-blue-800 rounded-lg hover:bg-blue-900"
+                    >
+                      {copiedAddress ? (
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      <span>
+                        {copiedAddress
+                          ? 'คัดลอกที่อยู่ + รหัสแล้ว'
+                          : 'คัดลอกที่อยู่จัดส่ง + รหัสใบซ่อม'}
+                      </span>
+                    </button>
                   </div>
                   <button
                     type="button"

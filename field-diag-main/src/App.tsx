@@ -51,6 +51,8 @@ import type {
   DiagramType,
   EngineeringDiagram,
   EngineeringDiscipline,
+  IndustryContext,
+  IndustryType,
   KnowledgeDoc,
   MaintenanceReport,
   NavSection,
@@ -59,6 +61,7 @@ import type {
   VerifiedKnowledgeEntry,
   VisionHubConfig,
 } from './types/engineering';
+import { parseIndustryContext } from './types/engineering';
 
 // Code-split heavy views (mermaid, xlsx, jspdf, etc.) for instant initial load & fast startup
 const EngineeringAIView = lazy(() =>
@@ -135,9 +138,19 @@ function getInitialNavFromLocation(): NavSection {
     } catch {
       // ignore restricted history environments
     }
+
   }
   if (path === '/admin') return 'admin';
   return 'image-analysis';
+}
+
+function isStandaloneMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(display-mode: standalone)')?.matches ||
+    window.matchMedia?.('(display-mode: fullscreen)')?.matches ||
+    Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone)
+  );
 }
 
 function LoginScreen({
@@ -345,6 +358,10 @@ function EngineeringWorkspace() {
 
   const [activeNav, setActiveNav] = useState<NavSection>(getInitialNavFromLocation);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [industryContext, setIndustryContext] = useState<IndustryContext>(() =>
+    parseIndustryContext(typeof window === 'undefined' ? '' : window.location.search)
+  );
+  const [standaloneMode] = useState(isStandaloneMode);
 
   const [verifiedKnowledge, setVerifiedKnowledge] = useState<VerifiedKnowledgeEntry[]>([]);
   const [userJobs, setUserJobs] = useState<UserJobRecord[]>([]);
@@ -393,13 +410,22 @@ function EngineeringWorkspace() {
     try {
       const targetPath = next === 'admin' ? '/admin' : '/';
       const currentFull = `${window.location.pathname}${window.location.search}`;
-      if (currentFull !== targetPath) {
-        window.history.pushState({ nav: next }, '', targetPath);
+      let targetFull = targetPath;
+      if (next !== 'admin') {
+        const params = new URLSearchParams();
+        params.set('industry_type', industryContext.industryType);
+        if (industryContext.templateId) {
+          params.set('template_id', industryContext.templateId);
+        }
+        targetFull = `/?${params.toString()}`;
+      }
+      if (currentFull !== targetFull) {
+        window.history.pushState({ nav: next }, '', targetFull);
       }
     } catch {
       // ignore restricted history environments
     }
-  }, []);
+  }, [industryContext]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -563,6 +589,10 @@ function EngineeringWorkspace() {
     [handleNavigate]
   );
 
+  const handleSelectIndustry = useCallback((industryType: IndustryType) => {
+    setIndustryContext({ industryType, templateId: null });
+  }, []);
+
   const handleSelectHistoryJob = useCallback(
     (job: UserJobRecord) => {
       setSelectedHistoryJob(job);
@@ -619,8 +649,12 @@ function EngineeringWorkspace() {
         isStrictAdmin={isStrictAdmin}
         displayName={memoryProfile?.displayName || profile.displayName}
         jobTitle={memoryProfile?.jobTitle || profile.role}
+        industryType={industryContext.industryType}
+        templateId={industryContext.templateId}
+        isStandalone={standaloneMode}
         onStartNewCase={handleStartNewCase}
         onSelectDiscipline={handleSelectSidebarDiscipline}
+        onSelectIndustry={handleSelectIndustry}
         onSelectHistoryJob={handleSelectHistoryJob}
         onOpenInternalTool={handleOpenInternalTool}
         onOpenAdminBlocks={handleOpenAdminVisionBlocks}
@@ -718,6 +752,7 @@ function EngineeringWorkspace() {
               verifiedKnowledge={verifiedKnowledge}
               knowledgeDocs={knowledgeDocs}
               analyses={analyses}
+              industryContext={industryContext}
               onAnalysisSaved={() => void refreshAllData()}
               onVerifiedSaved={() => void refreshAllData()}
               onNotify={notify}
@@ -741,6 +776,7 @@ function EngineeringWorkspace() {
               uid={user.uid}
               docs={knowledgeDocs}
               loading={loadingData}
+              industryContext={industryContext}
               onRefresh={() => void refreshAllData()}
               onNotify={notify}
             />
@@ -792,6 +828,7 @@ function EngineeringWorkspace() {
               userMemory={memoryProfile}
               verifiedKnowledge={verifiedKnowledge}
               knowledgeDocs={knowledgeDocs}
+              industryContext={industryContext}
               onAnalysisSaved={() => void refreshAllData()}
               onCreateReportFromDiagnosis={(draft) => {
                 setReportDraft(draft);

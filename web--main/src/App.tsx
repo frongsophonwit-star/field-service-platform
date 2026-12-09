@@ -17,6 +17,7 @@ import {
   CertificationDraft,
   changeOwnerPassword,
   DEFAULT_SITE_CONFIG,
+  resolveStaffAppUrl,
   getDefaultStoredState,
   parseStoredState,
   ProfileOverrides,
@@ -176,6 +177,7 @@ import {
   CategoryShortcutCards,
   PublicCategoryId,
 } from './components/CategoryShortcutCards';
+import { SiteCmsModal } from './components/SiteCmsModal';
 import { ElectronicsRepairSection } from './components/ElectronicsRepairSection';
 import { SurplusStoreSection } from './components/SurplusStoreSection';
 import { MotorcycleShowroomSection } from './components/MotorcycleShowroomSection';
@@ -236,6 +238,7 @@ import {
   updateSurplusProduct,
   validateOwnerSecretKeyInput,
 } from './utils/commerceHubLogic';
+import { loadSiteContent, saveSiteContent, SiteContent } from './utils/siteContent';
 import {
   CustomerInstallmentPortal,
   CustomerSlipSubmitPayload,
@@ -392,6 +395,9 @@ export default function App() {
     return null;
   });
   const [lang, setLang] = useState<PortfolioLang>('th');
+  const [siteContent, setSiteContent] = useState<SiteContent>(loadSiteContent);
+  const [liveEditEnabled, setLiveEditEnabled] = useState(false);
+  const [cmsModalOpen, setCmsModalOpen] = useState(false);
   const [isOwnerMode, setIsOwnerMode] = useState(false);
   const [ownerSurface, setOwnerSurface] = useState<'workspace' | 'portfolio'>('workspace');
   const [pinModalMode, setPinModalMode] = useState<'unlock' | 'change' | null>(null);
@@ -407,6 +413,7 @@ export default function App() {
   const [campaignBannerDismissed, setCampaignBannerDismissed] = useState(false);
 
   const [pmSampleOpen, setPmSampleOpen] = useState(false);
+  const [repairRequestOpen, setRepairRequestOpen] = useState(false);
   const [appDemoOpen, setAppDemoOpen] = useState(false);
   const [activeDemoDomain, setActiveDemoDomain] = useState<DemoSystemSlug | null>(
     () => initialCampaignRoute.autoOpenDemoSlug
@@ -636,7 +643,20 @@ export default function App() {
   }, [isOwnerMode]);
 
   const profile = buildProfileWithResume(INITIAL_PROFILE, state);
-  const siteConfig: SiteConfig = state.siteConfig ?? DEFAULT_SITE_CONFIG;
+  const siteConfig: SiteConfig = {
+    ...(state.siteConfig ?? DEFAULT_SITE_CONFIG),
+    showMep: siteContent.showCategories.repair,
+    showSoftware: siteContent.showCategories.software,
+    showStore: siteContent.showCategories.store,
+    showShowroom: siteContent.showCategories.showroom,
+    announcementEnabled: siteContent.announcementEnabled,
+    announcementText: siteContent.announcementText,
+    repairShopAddress: siteContent.repairShopAddress,
+  };
+  const staffAppUrl = resolveStaffAppUrl(
+    siteConfig.staffAppUrl,
+    import.meta.env.VITE_STAFF_APP_URL
+  );
   const resolvedCategory: PublicCategoryId =
     (activeCategory === 'mep' && !siteConfig.showMep) ||
     (activeCategory === 'software' && !siteConfig.showSoftware) ||
@@ -685,6 +705,7 @@ export default function App() {
 
   const handleOpenElectronicsRepair = () => {
     setActiveCategory('mep');
+    setRepairRequestOpen(true);
     window.setTimeout(() => {
       const el = document.getElementById('electronics-repair');
       if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -762,6 +783,11 @@ export default function App() {
     }));
     setAnnouncementDismissed(false);
     bumpUnsavedChanges();
+  };
+
+  const handleUpdateSiteContent = (next: SiteContent) => {
+    setSiteContent(next);
+    saveSiteContent(next);
   };
 
   const handleRenewMaAndOpenInvoice = (app: SaasAppItem, renewalFeeThb: number) => {
@@ -2882,6 +2908,10 @@ export default function App() {
             onGoContact={handleGoContact}
             onChangeLang={setLang}
             onOpenCustomerPortal={() => handleOpenCustomerTracking('')}
+            isOwnerMode={isOwnerMode}
+            liveEditEnabled={liveEditEnabled}
+            onToggleLiveEdit={setLiveEditEnabled}
+            onOpenCms={() => setCmsModalOpen(true)}
           />
 
           {siteConfig.announcementEnabled &&
@@ -2924,6 +2954,35 @@ export default function App() {
                       .getElementById('landing-3zones')
                       ?.scrollIntoView({ behavior: 'smooth' });
                   }}
+                  onOpenStore={() => {
+                    document
+                      .getElementById('surplus-store')
+                      ?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  onOpenRepair={handleOpenElectronicsRepair}
+                  onOpenCustomerPortal={() => handleOpenCustomerTracking('')}
+                />
+
+                <SurplusStoreSection
+                  products={commerceHub.products}
+                  profile={profile}
+                  paymentProfile={ownerExtras.paymentProfile}
+                  lang={lang}
+                  surplusCommissionPct={commerceHub.consignmentRates.surplusCommissionPct}
+                  onPlaceOrder={handlePlaceSurplusOrder}
+                  onOpenCustomerTracking={handleOpenCustomerTracking}
+                  onOpenConsignment={() => setConsignmentModalType('SURPLUS_ITEM')}
+                />
+
+                <ElectronicsRepairSection
+                  profile={profile}
+                  lang={lang}
+                  repairShopAddress={siteConfig.repairShopAddress}
+                  requestModalOpen={repairRequestOpen}
+                  onRequestModalOpenChange={setRepairRequestOpen}
+                  onOpenCustomerTracking={handleOpenCustomerTracking}
+                  onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
+                  content={siteContent}
                 />
 
                 {initialCampaignRoute.hasCampaignParams && !campaignBannerDismissed && (
@@ -3009,34 +3068,6 @@ export default function App() {
                   onOpenBudgetEstimator={handleOpenBudgetEstimator}
                 />
 
-                <CategoryShortcutCards
-                  lang={lang}
-                  activeCategory={resolvedCategory}
-                  availableProductsCount={
-                    commerceHub.products.filter(
-                      (p) => p.status === 'AVAILABLE' && p.quantity > 0
-                    ).length
-                  }
-                  availableBikesCount={
-                    motoWorkspace.motorcycles.filter((m) => m.status === 'AVAILABLE').length
-                  }
-                  siteConfig={siteConfig}
-                  onSelectCategory={handleSelectCategory}
-                  onOpenElectronicsRepair={handleOpenElectronicsRepair}
-                  onOpenCustomerPortal={handleOpenCustomerPortal}
-                  onOpenCustomerTracking={() => handleOpenCustomerTracking('')}
-                />
-
-                <SurplusStoreSection
-                  products={commerceHub.products}
-                  profile={profile}
-                  paymentProfile={ownerExtras.paymentProfile}
-                  lang={lang}
-                  surplusCommissionPct={commerceHub.consignmentRates.surplusCommissionPct}
-                  onPlaceOrder={handlePlaceSurplusOrder}
-                  onOpenCustomerTracking={handleOpenCustomerTracking}
-                  onOpenConsignment={() => setConsignmentModalType('SURPLUS_ITEM')}
-                />
               </>
             )}
 
@@ -3052,8 +3083,12 @@ export default function App() {
                 <ElectronicsRepairSection
                   profile={profile}
                   lang={lang}
+                  repairShopAddress={siteConfig.repairShopAddress}
+                  requestModalOpen={repairRequestOpen}
+                  onRequestModalOpenChange={setRepairRequestOpen}
                   onOpenCustomerTracking={handleOpenCustomerTracking}
                   onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
+                  content={siteContent}
                 />
 
                 <CertificationsSection
@@ -3105,6 +3140,7 @@ export default function App() {
               <ServicesAndAppsSection
                 services={state.serviceCatalog}
                 appsRegistry={appsRegistry}
+                staffAppUrl={staffAppUrl}
                 lang={lang}
                 isOwnerMode={showPortfolioEditSurface}
                 profile={profile}
@@ -3169,6 +3205,25 @@ export default function App() {
                     >
                       {showPortfolioEditSurface ? 'ออกจากโหมดเจ้าของระบบ' : 'สำหรับเจ้าของระบบ'}
                     </button>
+                    {isOwnerMode && (
+                      <label className="inline-flex items-center gap-2 text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={liveEditEnabled}
+                          onChange={(event) => setLiveEditEnabled(event.target.checked)}
+                        />
+                        เปิดโหมดแก้ไขหน้าเว็บสด
+                      </label>
+                    )}
+                    {isOwnerMode && liveEditEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => setCmsModalOpen(true)}
+                        className="text-blue-300 hover:text-white"
+                      >
+                        ✏️ แก้ไขเนื้อหาเว็บ
+                      </button>
+                    )}
                   </div>
                 </div>
               </footer>
@@ -3207,6 +3262,14 @@ export default function App() {
           onClose={() => setPinModalMode(null)}
           onUnlock={handleUnlockOwner}
           onChangePassword={handleChangePassword}
+        />
+      )}
+
+      {cmsModalOpen && (
+        <SiteCmsModal
+          content={siteContent}
+          onChange={handleUpdateSiteContent}
+          onClose={() => setCmsModalOpen(false)}
         />
       )}
 

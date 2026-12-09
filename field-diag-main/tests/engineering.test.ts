@@ -48,7 +48,60 @@ import {
   specialToolsByDiscipline,
 } from '../src/utils/specialToolRegistry';
 import { filterUserJobs } from '../src/utils/fieldDraftQueue';
+import {
+  buildIndustryAwarePayload,
+  getIndustryPack,
+  parseIndustryContext,
+  sanitizeTemplateId,
+} from '../src/types/engineering';
 import type { ProductCatalogItem, UserJobRecord } from '../src/types/engineering';
+
+describe('Multi-Industry Pack Input Sanitization & Checklist Selection', () => {
+  it('parses only allowlisted industry types and sanitizes template IDs', () => {
+    expect(parseIndustryContext('?industry_type=auto_fleet&template_id=auto_fleet_standard_v1')).toEqual({
+      industryType: 'auto_fleet',
+      templateId: 'auto_fleet_standard_v1',
+    });
+
+    expect(parseIndustryContext('?industry_type=building_mep&template_id=%3Cscript%3Ealert(1)%3C%2Fscript%3E')).toEqual({
+      industryType: 'building_mep',
+      templateId: 'scriptalert1script',
+    });
+
+    expect(parseIndustryContext('?industry_type=javascript%3Aalert(1)&template_id=bad%20id')).toEqual({
+      industryType: 'general_service',
+      templateId: 'badid',
+    });
+    expect(sanitizeTemplateId('safe_template-01')).toBe('safe_template-01');
+    expect(sanitizeTemplateId('')).toBeNull();
+  });
+
+  it('selects a distinct checklist and knowledge filter for each industry pack', () => {
+    const building = getIndustryPack('building_mep');
+    const general = getIndustryPack('general_service');
+    const auto = getIndustryPack('auto_fleet');
+
+    expect(building.checklist).toContain('ยืนยันแผนผังไฟฟ้า/ระบบและจุดแยกวงจร');
+    expect(general.checklist).toContain('ยืนยันอาการและเงื่อนไขที่เกิดขึ้นจริง');
+    expect(auto.checklist).toContain('บันทึก DTC, Freeze Frame และอาการที่เกิดขึ้น');
+    expect(building.knowledgeCategories).toContain('HVAC');
+    expect(general.knowledgeCategories).not.toContain('HVAC');
+    expect(auto.knowledgeCategories).toContain('Automotive');
+    expect(building.checklist).not.toEqual(auto.checklist);
+  });
+
+  it('adds sanitized industry metadata to shared analysis payloads', () => {
+    const payload = buildIndustryAwarePayload(
+      { summary: 'ตรวจสอบระบบแล้ว' },
+      { industryType: 'auto_fleet', templateId: 'auto_fleet_standard_v1' }
+    );
+    expect(payload).toEqual({
+      summary: 'ตรวจสอบระบบแล้ว',
+      industry_type: 'auto_fleet',
+      template_id: 'auto_fleet_standard_v1',
+    });
+  });
+});
 
 describe('Engineering Calculator Engine (Unit Tests)', () => {
   it('computes Ohm Law and guards division by zero', () => {

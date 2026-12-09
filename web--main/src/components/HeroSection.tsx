@@ -1,8 +1,16 @@
 import { useState } from 'react';
-import { ArrowDownRight, MessageSquare, Wrench } from 'lucide-react';
+import {
+  ArrowDownRight,
+  PackageSearch,
+  ShieldCheck,
+  ShoppingBag,
+  Truck,
+  Wrench,
+} from 'lucide-react';
 import { ProfileData } from '../data/portfolioData';
 import { HERO_I18N, PortfolioLang } from '../data/portfolioI18n';
 import { PortfolioWorkStats } from '../utils/clientToolsLogic';
+import { DEFAULT_SITE_CONTENT, SiteContent } from '../utils/siteContent';
 
 interface HeroSectionProps {
   profile: ProfileData;
@@ -11,6 +19,10 @@ interface HeroSectionProps {
   workStats: PortfolioWorkStats;
   onGoContact?: () => void;
   onExploreWork?: () => void;
+  onOpenStore?: () => void;
+  onOpenRepair?: () => void;
+  onOpenCustomerPortal?: () => void;
+  content?: SiteContent;
 }
 
 export function HeroSection({
@@ -20,6 +32,10 @@ export function HeroSection({
   workStats,
   onGoContact,
   onExploreWork,
+  onOpenStore,
+  onOpenRepair,
+  onOpenCustomerPortal,
+  content = DEFAULT_SITE_CONTENT,
 }: HeroSectionProps) {
   const [imageError, setImageError] = useState(false);
   const t = HERO_I18N[lang];
@@ -43,58 +59,79 @@ export function HeroSection({
           {/* Left Typographic Hierarchy */}
           <div className="lg:col-span-7 flex flex-col justify-center">
             <p className="text-xs sm:text-sm font-semibold text-blue-800 tracking-tight mb-4">
-              {t.kicker}
+              {lang === 'en'
+                ? '2 high-intent services · Ready to order in 1 tap'
+                : '2 บริการทำเงินหลัก · เลือกหรือส่งซ่อมได้ทันที'}
             </p>
 
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-navy-900 tracking-tight leading-[1.18] text-balance">
-              {lang === 'en' ? t.fullName : profile.fullName}
+              {lang === 'en'
+                ? 'Technician-Tested Parts & Mail-in Electronics Repair'
+                : content.heroTitle}
             </h1>
 
-            <p className="mt-4 text-sm sm:text-base font-medium text-slate-700 leading-relaxed">
-              {t.roles.map((role, index) => (
-                <span key={role}>
-                  {index > 0 && (
-                    <span className="mx-2 text-slate-400" aria-hidden="true">
-                      ·
-                    </span>
-                  )}
-                  <span>{role}</span>
-                </span>
-              ))}
-            </p>
-
             <p className="mt-5 text-sm sm:text-base text-slate-600 leading-[1.75] max-w-2xl">
-              {lang === 'en' ? t.pitch : profile.headlinePitch}
+              {lang === 'en'
+                ? 'Buy bench-tested surplus parts and workshop gear, or ship an inverter, appliance or control board for expert component-level repair.'
+                : content.heroSubtitle}
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
-              {onExploreWork ? (
-                <button
-                  type="button"
-                  onClick={onExploreWork}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-                >
-                  <span>{t.ctaCases}</span>
-                  <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              ) : (
-                <a
-                  href="#case-studies"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-                >
-                  <span>{t.ctaCases}</span>
-                  <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
-                </a>
-              )}
+              <button
+                type="button"
+                data-testid="hero-open-store-cta"
+                onClick={onOpenStore}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              >
+                <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {lang === 'en'
+                    ? 'Shop Ready-to-Ship Parts & Tools'
+                    : content.storeCta}
+                </span>
+              </button>
 
               <button
                 type="button"
-                data-testid="hero-contact-cta"
-                onClick={handleContactClick}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                data-testid="hero-open-repair-cta"
+                onClick={onOpenRepair}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-navy-900 bg-white border border-blue-300 rounded-lg hover:bg-blue-50 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
               >
-                <MessageSquare className="w-4 h-4 text-blue-800" aria-hidden="true" />
-                <span>{t.ctaContact}</span>
+                <Wrench className="w-4 h-4 text-blue-800" aria-hidden="true" />
+                <span>
+                  {lang === 'en'
+                    ? 'Send a Board / Appliance for Repair'
+                    : content.repairCta}
+                </span>
+              </button>
+            </div>
+
+            <div
+              data-testid="hero-trust-bar"
+              className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-3"
+            >
+              <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <ShieldCheck className="w-4 h-4 text-emerald-700 mt-0.5 shrink-0" />
+                <p className="text-xs font-medium text-slate-700">
+                  {content.trustItems[0]}
+                </p>
+              </div>
+              <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <Truck className="w-4 h-4 text-blue-800 mt-0.5 shrink-0" />
+                <p className="text-xs font-medium text-slate-700">
+                  {content.trustItems[1]}
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="hero-trust-portal-btn"
+                onClick={onOpenCustomerPortal}
+                className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-left hover:bg-blue-100 transition-colors"
+              >
+                <PackageSearch className="w-4 h-4 text-blue-800 mt-0.5 shrink-0" />
+                <span className="text-xs font-semibold text-navy-900">
+                  {content.trustItems[2]}
+                </span>
               </button>
             </div>
           </div>

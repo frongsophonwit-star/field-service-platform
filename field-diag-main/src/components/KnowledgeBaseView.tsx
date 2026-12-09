@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Upload, Search, Trash2, Edit3, Eye, Plus, FileText, X } from 'lucide-react';
 import { apiClient } from '../services/apiClient';
 import {
@@ -8,12 +8,19 @@ import {
   formatThaiDateTime,
 } from '../services/firestoreService';
 import { ConfirmDialog } from './ConfirmDialog';
-import type { KnowledgeCategory, KnowledgeDoc, KnowledgeDocType } from '../types/engineering';
+import type {
+  IndustryContext,
+  KnowledgeCategory,
+  KnowledgeDoc,
+  KnowledgeDocType,
+} from '../types/engineering';
+import { getIndustryPack } from '../types/engineering';
 
 interface KnowledgeBaseViewProps {
   uid: string;
   docs: KnowledgeDoc[];
   loading: boolean;
+  industryContext: IndustryContext;
   onRefresh: () => void;
   onNotify: (msg: string, type?: 'success' | 'error') => void;
 }
@@ -49,9 +56,14 @@ export function KnowledgeBaseView({
   uid,
   docs,
   loading,
+  industryContext,
   onRefresh,
   onNotify,
 }: KnowledgeBaseViewProps) {
+  const industryPack = getIndustryPack(industryContext.industryType);
+  const industryDocs = docs.filter((doc) =>
+    industryPack.knowledgeCategories.includes(doc.category)
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [semanticResults, setSemanticResults] = useState<
@@ -83,11 +95,19 @@ export function KnowledgeBaseView({
   const [page, setPage] = useState(1);
   const pageSize = 8;
 
+  useEffect(() => {
+    setCategory(industryPack.knowledgeCategories[0]);
+    setCategoryFilter('ALL');
+    setSemanticResults(null);
+    setSemanticMethod(null);
+    setPage(1);
+  }, [industryContext.industryType]);
+
   const resetForm = () => {
     setEditingDoc(null);
     setTitle('');
     setDocType('Service Manual');
-    setCategory('Electrical');
+    setCategory(industryPack.knowledgeCategories[0]);
     setFileName('');
     setMimeType('text/plain');
     setPageCount(1);
@@ -239,7 +259,7 @@ export function KnowledgeBaseView({
       setSemanticMethod(null);
       return;
     }
-    if (docs.length === 0) {
+    if (industryDocs.length === 0) {
       setSemanticResults([]);
       return;
     }
@@ -247,7 +267,7 @@ export function KnowledgeBaseView({
     try {
       const res = await apiClient.semanticSearch({
         query: searchQuery.trim(),
-        docs: docs.slice(0, 50).map((d) => ({
+        docs: industryDocs.slice(0, 50).map((d) => ({
           id: d.id,
           title: d.title,
           summary: d.summary,
@@ -280,7 +300,7 @@ export function KnowledgeBaseView({
 
   // Filtered & sorted list
   const filteredDocs = (() => {
-    let list = docs;
+    let list = industryDocs;
     if (categoryFilter !== 'ALL') {
       list = list.filter((d) => d.category === categoryFilter);
     }
@@ -418,7 +438,7 @@ export function KnowledgeBaseView({
                 onChange={(e) => setCategory(e.target.value as KnowledgeCategory)}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
               >
-                {CATEGORIES.map((c) => (
+                {industryPack.knowledgeCategories.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -537,7 +557,7 @@ export function KnowledgeBaseView({
             className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
           >
             <option value="ALL">ทุกหมวดหมู่</option>
-            {CATEGORIES.map((c) => (
+            {industryPack.knowledgeCategories.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
@@ -580,7 +600,7 @@ export function KnowledgeBaseView({
           <div className="p-12 text-center">
             <FileText className="w-8 h-8 text-slate-300 mx-auto" />
             <p className="mt-3 text-sm font-medium text-slate-900">
-              {docs.length === 0 ? 'ยังไม่มีเอกสารใน Knowledge Base' : 'ไม่พบเอกสารที่ตรงกับเงื่อนไขการค้นหาในฐานข้อมูล'}
+              {industryDocs.length === 0 ? 'ยังไม่มีเอกสารใน Knowledge Base' : 'ไม่พบเอกสารที่ตรงกับเงื่อนไขการค้นหาในฐานข้อมูล'}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               อัปโหลด Service Manual, Datasheet หรือ Wiring Diagram เพื่อให้ Engineering AI ใช้อ้างอิงคำตอบพร้อมเลขหน้า

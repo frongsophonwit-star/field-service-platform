@@ -53,7 +53,7 @@ export const INITIAL_APPS_REGISTRY: AppRegistryItem[] = [
     Category: 'ระบบองค์กร',
     Description:
       'เว็บแอปจัดการใบแจ้งซ่อมอาคาร แผน PM รายเดือน คลังอะไหล่ตัดสต็อก และแจ้งเตือนงานด่วนผ่าน LINE OA พร้อมใช้งานบนมือถือและคอมพิวเตอร์',
-    Live_URL: 'https://galaxy-staff.pages.dev',
+    Live_URL: '',
     Pricing_Model: 'เช่ารายเดือน-รายปี',
     Monthly_Price: 1500,
     Yearly_Price: 14900,
@@ -68,7 +68,7 @@ export const INITIAL_APPS_REGISTRY: AppRegistryItem[] = [
     Category: 'เครื่องมือช่าง',
     Description:
       'คู่มือวิเคราะห์โค้ดไฟ MIL / OBD2 รถจักรยานยนต์ บันทึกประวัติซ่อมตามทะเบียน และออกใบเสร็จพร้อม QR พร้อมเพย์แบบออฟไลน์ได้',
-    Live_URL: 'https://motodiag-ecu.pages.dev',
+    Live_URL: 'https://obd2-staging.pages.dev',
     Pricing_Model: 'เช่ารายเดือน-รายปี',
     Monthly_Price: 890,
     Yearly_Price: 8900,
@@ -83,7 +83,7 @@ export const INITIAL_APPS_REGISTRY: AppRegistryItem[] = [
     Category: 'AI & Code',
     Description:
       'ชุดต้นแบบเว็บขายของ + โชว์รูม + รับฝากขาย + พอร์ทัลลูกค้า พร้อมสคริปต์ Google Apps Script 8 ชีตไร้ค่าเซิร์ฟเวอร์',
-    Live_URL: 'https://web-main-hub.pages.dev',
+    Live_URL: 'https://web-staging-del-7ke.pages.dev',
     Pricing_Model: 'ซื้อขาด',
     Monthly_Price: 1200,
     Yearly_Price: 11900,

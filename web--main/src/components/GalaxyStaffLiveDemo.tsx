@@ -373,7 +373,7 @@ export function GalaxyStaffLiveDemo({
     const origin =
       typeof window !== 'undefined' && window.location.origin
         ? window.location.origin
-        : 'https://web-main-hub.pages.dev';
+        : 'https://web-staging-del-7ke.pages.dev';
     const pathname =
       typeof window !== 'undefined' && window.location.pathname
         ? window.location.pathname

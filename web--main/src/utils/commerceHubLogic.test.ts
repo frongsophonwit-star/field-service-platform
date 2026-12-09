@@ -203,7 +203,7 @@ test('In-app Mail-in Repair Request validates 1-7 photos, creates REP-XXXX, supp
   });
   assert.equal(eightPhotos.ok, false);
 
-  // Accepts 6 photos (recommended 5-7) -> creates REP-XXXX with PENDING_QUOTE
+  // Accepts 6 photos (recommended 5-7) -> creates REP-XXXX with WAITING_PARCEL
   const created = createCustomerRepairRequest([], {
     customerName: 'คุณวิชัย ช่างแอร์',
     customerPhone: '081-222-3344',
@@ -214,18 +214,18 @@ test('In-app Mail-in Repair Request validates 1-7 photos, creates REP-XXXX, supp
   assert.equal(created.ok, true);
   assert.ok(created.created);
   assert.match(created.created!.jobNo, /^REP-\d{4}$/);
-  assert.equal(created.created!.status, 'PENDING_QUOTE');
+  assert.equal(created.created!.status, 'WAITING_PARCEL');
   assert.equal(created.created!.faultPhotos?.length, 6);
   assert.equal(countPendingRepairNotifications(created.value!), 1);
 
-  // Owner sends quote -> status transitions to QUOTED_WAIT_SHIP and clears pending quote alert
+  // Owner sends quote -> status remains WAITING_PARCEL and clears pending quote alert
   const quoted = updateRepairJob(created.value!, created.created!.id, {
     repairFeeThb: 950,
     returnShippingFeeThb: 60,
     quoteNote: 'คาดว่าไอซีสวิตชิ่งและฟิวส์ขาด ซ่อมประมาณ 2 วัน',
-    status: 'QUOTED_WAIT_SHIP',
+    status: 'WAITING_PARCEL',
   });
-  assert.equal(quoted[0].status, 'QUOTED_WAIT_SHIP');
+  assert.equal(quoted[0].status, 'WAITING_PARCEL');
   assert.equal(quoted[0].repairFeeThb, 950);
   assert.equal(quoted[0].quoteNote, 'คาดว่าไอซีสวิตชิ่งและฟิวส์ขาด ซ่อมประมาณ 2 วัน');
   assert.equal(countPendingRepairNotifications(quoted), 0);
@@ -278,8 +278,8 @@ test('In-app Mail-in Repair Request validates 1-7 photos, creates REP-XXXX, supp
 
   // Legacy status normalization preserves backward compatibility
   assert.equal(normalizeRepairJobStatus('RECEIVED'), 'RECEIVED_REPAIRING');
-  assert.equal(normalizeRepairJobStatus('INSPECTING_QUOTED'), 'QUOTED_WAIT_SHIP');
-  assert.equal(normalizeRepairJobStatus('UNKNOWN_OLD'), 'PENDING_QUOTE');
+  assert.equal(normalizeRepairJobStatus('INSPECTING_QUOTED'), 'WAITING_PARCEL');
+  assert.equal(normalizeRepairJobStatus('UNKNOWN_OLD'), 'WAITING_PARCEL');
 
   // SiteConfig.repairShopAddress validation & fallback
   const customCfg = validateSiteConfig({

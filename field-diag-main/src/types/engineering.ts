@@ -1,5 +1,122 @@
 export type UserRole = 'Administrator' | 'Engineer' | 'Technician' | 'User';
 
+export type IndustryType = 'building_mep' | 'general_service' | 'auto_fleet';
+
+export interface IndustryContext {
+  industryType: IndustryType;
+  templateId: string | null;
+}
+
+export interface IndustryPack {
+  labelTh: string;
+  defaultCategory: string;
+  defaultDomain: string;
+  knowledgeCategories: KnowledgeCategory[];
+  disciplines: EngineeringDiscipline[];
+  promptContext: string;
+  safetyGate: string;
+  checklist: string[];
+}
+
+export const INDUSTRY_PACKS: Record<IndustryType, IndustryPack> = {
+  building_mep: {
+    labelTh: 'อาคาร / MEP',
+    defaultCategory: 'HVAC & Chiller',
+    defaultDomain: 'Building Maintenance',
+    knowledgeCategories: ['Electrical', 'HVAC', 'Motor', 'Pump', 'Mechanical', 'Plumbing', 'Industrial', 'General'],
+    disciplines: ['MEP', 'Mechanical/Piping'],
+    promptContext:
+      'บริบทอาคาร/MEP: เน้นระบบไฟฟ้าอาคาร, HVAC, ปั๊ม, ท่อ, ควบคุมและระบบสาธารณูปโภคของอาคาร',
+    safetyGate:
+      'Safety Gate อาคาร/MEP: ตัดวงจรและแยกแหล่งพลังงานทุกจุด, LOTO, วัดแรงดัน 0V และตรวจพลังงานสะสมก่อนแตะ',
+    checklist: [
+      'ยืนยันแผนผังไฟฟ้า/ระบบและจุดแยกวงจร',
+      'วัดแรงดันและกระแสที่จุดตรวจโดยใช้เครื่องมือที่เหมาะสม',
+      'ตรวจความร้อน, การสั่นสะเทือน และสภาพฉนวน',
+      'ตรวจการทำงานของเซ็นเซอร์, คอนโทรลและลำดับการสตาร์ต',
+    ],
+  },
+  general_service: {
+    labelTh: 'ช่างทั่วไป',
+    defaultCategory: 'Building Maintenance',
+    defaultDomain: 'Building Maintenance',
+    knowledgeCategories: ['Electrical', 'Mechanical', 'Plumbing', 'Industrial', 'General'],
+    disciplines: ['MEP', 'Mechanical/Piping', 'Civil/Network', 'PCB'],
+    promptContext:
+      'บริบทช่างทั่วไป: เน้นงานซ่อมบำรุงทั่วไป, เครื่องกล, ไฟฟ้าและประปาแบบใช้หลักฐานหน้างาน',
+    safetyGate:
+      'Safety Gate ช่างทั่วไป: ระบุแหล่งพลังงาน, ตัด/ล็อก/แท็ก, วัดค่าคงเหลือ 0 และใช้ PPE ที่เหมาะสม',
+    checklist: [
+      'ยืนยันอาการและเงื่อนไขที่เกิดขึ้นจริง',
+      'ตรวจสภาพร่างกาย, การเชื่อมต่อและความปลอดภัยก่อนวัด',
+      'วัดค่าที่อ้างอิงได้และเปรียบเทียบกับค่าปกติ',
+      'ทดสอบการทำงานหลังซ่อมและตรวจการรั่วไหลหรือความผิดปกติ',
+    ],
+  },
+  auto_fleet: {
+    labelTh: 'ยานยนต์ / ฟลีต',
+    defaultCategory: 'Automotive & Motorcycle',
+    defaultDomain: 'Automotive Troubleshooting',
+    knowledgeCategories: ['Automotive', 'Motorcycle', 'Mechanical', 'Electrical', 'General'],
+    disciplines: ['EV/Auto', 'Mechanical/Piping'],
+    promptContext:
+      'บริบทยานยนต์/ฟลีต: เน้น ECU/DTC, ระบบจุดระเบิด, เชื้อเพลิง, ชาร์จ, การขับขี่และการทดสอบหลังซ่อม',
+    safetyGate:
+      'Safety Gate ยานยนต์/ฟลีต: หยุดเครื่องและดึงคีย์, รองรับรถให้มั่นคง, ป้องกันขั้วแบตเตอรี่ และระวังระบบแรงดันสูง/ไฮบริด',
+    checklist: [
+      'บันทึก DTC, Freeze Frame และอาการที่เกิดขึ้น',
+      'ตรวจแบตเตอรี่, สายกราวด์, คอนเนกเตอร์และสายไฟก่อนแทนที่ชิ้นส่วน',
+      'วัดแรงดัน/กระแสและทดสอบสัญญาณตามสเปกผู้ผลิต',
+      'ล้าง DTC หลังซ่อมและทดสอบขับขี่/รอบเครื่องเพื่อยืนยัน',
+    ],
+  },
+};
+
+export function normalizeIndustryType(value?: string | null): IndustryType {
+  return value === 'building_mep' || value === 'general_service' || value === 'auto_fleet'
+    ? value
+    : 'general_service';
+}
+
+export function getIndustryPack(industryType?: string | null): IndustryPack {
+  return INDUSTRY_PACKS[normalizeIndustryType(industryType)];
+}
+
+export function sanitizeTemplateId(value?: string | null): string | null {
+  if (!value) return null;
+  const cleaned = value.replace(/[^A-Za-z0-9_-]+/g, '').slice(0, 80);
+  return cleaned || null;
+}
+
+export function parseIndustryContext(searchOrParams?: string | URLSearchParams): IndustryContext {
+  let params: URLSearchParams;
+  if (searchOrParams instanceof URLSearchParams) {
+    params = searchOrParams;
+  } else {
+    try {
+      params = new URLSearchParams(searchOrParams || '');
+    } catch {
+      params = new URLSearchParams();
+    }
+  }
+
+  return {
+    industryType: normalizeIndustryType(params.get('industry_type')),
+    templateId: sanitizeTemplateId(params.get('template_id')),
+  };
+}
+
+export function buildIndustryAwarePayload(
+  payload: object,
+  context: IndustryContext
+): Record<string, unknown> {
+  return {
+    ...payload,
+    industry_type: context.industryType,
+    ...(context.templateId ? { template_id: context.templateId } : {}),
+  };
+}
+
 export type EngineeringDiscipline =
   | 'MEP'
   | 'EV/Auto'

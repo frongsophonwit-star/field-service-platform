@@ -31,6 +31,7 @@ export interface SiteConfig {
   announcementEnabled: boolean;
   announcementText: string;
   repairShopAddress: string;
+  staffAppUrl: string;
 }
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
@@ -42,6 +43,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   announcementText: '',
   repairShopAddress:
     'โสภณวิชญ์ สุขสวัสดิ์ (แผนกรับซ่อมบอร์ดอิเล็กทรอนิกส์)\nโทร. 080-384-8064 · กรุณาเขียนรหัสใบซ่อม (REP-XXXX) และเบอร์โทรแนบไว้ในกล่องพัสดุ',
+  staffAppUrl: '',
 };
 
 export function validateSiteConfig(raw?: Partial<SiteConfig> | null): SiteConfig {
@@ -62,7 +64,30 @@ export function validateSiteConfig(raw?: Partial<SiteConfig> | null): SiteConfig
       typeof raw.repairShopAddress === 'string' && raw.repairShopAddress.trim().length > 0
         ? raw.repairShopAddress.trim().slice(0, 400)
         : DEFAULT_SITE_CONFIG.repairShopAddress,
+    staffAppUrl:
+      typeof raw.staffAppUrl === 'string' ? raw.staffAppUrl.trim().slice(0, 500) : '',
   };
+}
+
+export function resolveStaffAppUrl(
+  siteConfigUrl?: string,
+  environmentUrl?: string
+): string {
+  for (const rawUrl of [siteConfigUrl, environmentUrl]) {
+    const trimmed = String(rawUrl || '').trim();
+    if (!trimmed) continue;
+
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' && parsed.hostname) {
+        return parsed.toString();
+      }
+    } catch {
+      // Ignore invalid values and continue to the next configured source.
+    }
+  }
+
+  return '';
 }
 
 export interface StoredPortfolioState {

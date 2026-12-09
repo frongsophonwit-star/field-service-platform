@@ -307,10 +307,10 @@ export function UnifiedSheetsHubPage({
       Quote_Price: r.repairFeeThb + r.returnShippingFeeThb,
       Tracking_No: r.trackingNo || '-',
       Status:
-        r.status === 'PENDING_QUOTE'
-          ? 'รอประเมินราคา'
-          : r.status === 'QUOTED_WAIT_SHIP'
-            ? 'แจ้งราคาแล้ว / รอส่งพัสดุ'
+        r.status === 'WAITING_PARCEL'
+          ? 'รอรับพัสดุ / รอประเมิน'
+          : r.status === 'PENDING_QUOTE' || r.status === 'QUOTED_WAIT_SHIP'
+            ? 'รอรับพัสดุ / รอประเมิน'
             : r.status === 'RECEIVED_REPAIRING'
               ? 'ได้รับพัสดุ / กำลังซ่อม'
               : r.status === 'REPAIRED_UNPAID'

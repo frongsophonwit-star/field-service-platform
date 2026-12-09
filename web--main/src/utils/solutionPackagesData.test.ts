@@ -83,7 +83,7 @@ test('Quotation context builders produce A4 modal payloads for tiers and separat
 });
 
 test('Zero Trust URL check rejects javascript: and unsafe schemes', () => {
-  assert.equal(isSafePublicHttpUrl('https://galaxy-staff.pages.dev'), true);
+  assert.equal(isSafePublicHttpUrl('https://web-staging-del-7ke.pages.dev'), true);
   assert.equal(isSafePublicHttpUrl('http://localhost:3000'), true);
   assert.equal(isSafePublicHttpUrl('javascript:alert(1)'), false);
   assert.equal(isSafePublicHttpUrl('data:text/html,<script>alert(1)</script>'), false);
