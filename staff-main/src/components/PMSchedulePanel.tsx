@@ -22,9 +22,16 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import type { AssetRecord, Employee, PMSchedule, PMStatus } from '../types';
+import type {
+  AssetRecord,
+  Employee,
+  IndustryProfileConfig,
+  IndustryType,
+  PMSchedule,
+  PMStatus,
+} from '../types';
 import { compressImageFile, formatFileSizeLabel } from '../utils/imageCompressor';
-import { getTodayBangkokDateKey, REPAIR_DEPARTMENTS, REPAIR_ISSUE_GROUPS } from '../utils/repairLogic';
+import { getTodayBangkokDateKey, REPAIR_DEPARTMENTS } from '../utils/repairLogic';
 import {
   mapSheetToPmSchedulePreview,
   parseGoogleSheetsCsv,
@@ -38,12 +45,17 @@ import {
   type PmMonthCellState,
 } from '../utils/utilityPmLogic';
 import { UploadProgressBanner, type UploadProgressState } from './UploadProgressBanner';
+import {
+  resolveIndustryTemplate,
+  validateIndustryCustomFields,
+} from '../utils/industryPacks';
 
 interface PMSchedulePanelProps {
   pmSchedules: PMSchedule[];
   assets: AssetRecord[];
   employees: Employee[];
   departmentOptions?: string[];
+  industryProfile?: IndustryProfileConfig;
   isAdmin: boolean;
   isOnline?: boolean;
   authToken?: string | null;
@@ -58,6 +70,9 @@ interface PMSchedulePanelProps {
     scheduledDaysOfMonth?: number[];
     assignedTechnician?: string;
     checklistNote?: string;
+    industryType?: IndustryType;
+    templateId?: string;
+    customFields?: Record<string, string>;
   }) => Promise<boolean>;
   onUpdatePm: (
     id: string,
@@ -73,6 +88,9 @@ interface PMSchedulePanelProps {
       assignedTechnician: string;
       checklistNote: string;
       status: PMStatus;
+      industryType: IndustryType;
+      templateId: string;
+      customFields: Record<string, string>;
     }>
   ) => Promise<boolean>;
   onDeletePm?: (id: string) => Promise<boolean>;
@@ -194,6 +212,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
   assets,
   employees,
   departmentOptions,
+  industryProfile,
   isAdmin,
   isOnline = true,
   authToken,
@@ -208,6 +227,13 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
   const effectiveDepartments =
     departmentOptions && departmentOptions.length > 0 ? departmentOptions : REPAIR_DEPARTMENTS;
   const todayKey = useMemo(() => getTodayBangkokDateKey(), []);
+  const enabledPacks = industryProfile?.enabledPacks || ['general_service'];
+  const [industryType, setIndustryType] = useState<IndustryType>(enabledPacks[0]);
+  const selectedTemplate = resolveIndustryTemplate(
+    industryProfile || { enabledPacks, templateOverrides: {} },
+    industryType
+  );
+  const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
   const currentYear = Number(todayKey.slice(0, 4)) || new Date().getFullYear();
   const currentMonth1 = Number(todayKey.slice(5, 7)) || new Date().getMonth() + 1;
 
@@ -228,7 +254,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
   const [assetId, setAssetId] = useState('');
   const [department, setDepartment] = useState(effectiveDepartments[0] || 'ฝ่ายอาคาร');
   const [branch, setBranch] = useState('');
-  const [issueGroup, setIssueGroup] = useState(REPAIR_ISSUE_GROUPS[1] || REPAIR_ISSUE_GROUPS[0]);
+  const [issueGroup, setIssueGroup] = useState(selectedTemplate.issueGroups[0] || '');
   const [frequencyDays, setFrequencyDays] = useState<number>(30);
   const [nextDueDate, setNextDueDate] = useState<string>(todayKey);
   const [assignedTechnician, setAssignedTechnician] = useState('');
@@ -347,7 +373,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
     setAssetId('');
     setDepartment(effectiveDepartments[0] || 'ฝ่ายอาคาร');
     setBranch('');
-    setIssueGroup(REPAIR_ISSUE_GROUPS[1] || REPAIR_ISSUE_GROUPS[0]);
+    setIssueGroup(selectedTemplate.issueGroups[0] || '');
     setFrequencyDays(30);
     setNextDueDate(todayKey);
     setAssignedTechnician('');
@@ -395,6 +421,8 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
   const handleSaveForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !department.trim() || !nextDueDate) return;
+    const fieldCheck = validateIndustryCustomFields(selectedTemplate, customFieldValues);
+    if (!fieldCheck.valid) return;
     setSubmitting(true);
     try {
       const ok = editingPm
@@ -408,6 +436,9 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
             nextDueDate,
             assignedTechnician: assignedTechnician || '',
             checklistNote: checklistNote.trim(),
+            industryType,
+            templateId: selectedTemplate.templateId,
+            customFields: customFieldValues,
           })
         : await onCreatePm({
             title: title.trim(),
@@ -419,6 +450,9 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
             nextDueDate,
             assignedTechnician: assignedTechnician || undefined,
             checklistNote: checklistNote.trim() || undefined,
+            industryType,
+            templateId: selectedTemplate.templateId,
+            customFields: customFieldValues,
           });
       if (ok) {
         setTitle('');
@@ -427,6 +461,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
         setChecklistNote('');
         setEditingPm(null);
         setShowCreate(false);
+        setCustomFieldValues({});
       }
     } finally {
       setSubmitting(false);
@@ -731,6 +766,29 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
             </button>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {enabledPacks.length > 1 && (
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-slate-700">สายธุรกิจ *</label>
+                <select
+                  value={industryType}
+                  onChange={(e) => {
+                    setIndustryType(e.target.value as IndustryType);
+                    setCustomFieldValues({});
+                    setIssueGroup('');
+                  }}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                >
+                  {enabledPacks.map((type) => (
+                    <option key={type} value={type}>
+                      {resolveIndustryTemplate(
+                        industryProfile || { enabledPacks, templateOverrides: {} },
+                        type
+                      ).label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold text-slate-700">ชื่องานบำรุงรักษา *</label>
               <input
@@ -800,13 +858,29 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                 onChange={(e) => setIssueGroup(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
               >
-                {REPAIR_ISSUE_GROUPS.map((g) => (
+                {selectedTemplate.issueGroups.map((g) => (
                   <option key={g} value={g}>
                     {g}
                   </option>
                 ))}
               </select>
             </div>
+
+            {selectedTemplate.customFields.map((field) => (
+              <div key={field.key}>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  {field.label}{field.required ? ' *' : ''}
+                </label>
+                <input
+                  type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
+                  value={customFieldValues[field.key] || ''}
+                  onChange={(e) =>
+                    setCustomFieldValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                />
+              </div>
+            ))}
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">ช่างผู้รับผิดชอบประจำ</label>

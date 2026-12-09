@@ -8,7 +8,13 @@ import {
   Send,
   Trash2,
 } from 'lucide-react';
-import type { AssetRecord, Quotation, RepairPriority } from '../types';
+import type {
+  AssetRecord,
+  IndustryProfileConfig,
+  IndustryType,
+  Quotation,
+  RepairPriority,
+} from '../types';
 import {
   REPAIR_DEPARTMENTS,
   REPAIR_ISSUE_GROUPS,
@@ -17,6 +23,10 @@ import {
 import { ImagePreviewModal } from './ImagePreviewModal';
 import { UploadProgressBanner, type UploadProgressState } from './UploadProgressBanner';
 import { compressImageFilesBatch, formatFileSizeLabel } from '../utils/imageCompressor';
+import {
+  resolveIndustryTemplate,
+  validateIndustryCustomFields,
+} from '../utils/industryPacks';
 
 export interface RepairFormSubmitPayload {
   name: string;
@@ -31,6 +41,9 @@ export interface RepairFormSubmitPayload {
   scheduledTime?: string;
   note?: string;
   priority?: RepairPriority;
+  industryType?: IndustryType;
+  templateId?: string;
+  customFields?: Record<string, string>;
 }
 
 interface RepairFormViewProps {
@@ -42,6 +55,7 @@ interface RepairFormViewProps {
   assets?: AssetRecord[];
   quotations?: Quotation[];
   departmentOptions?: string[];
+  industryProfile?: IndustryProfileConfig;
   onSubmitRepair: (input: RepairFormSubmitPayload) => Promise<void>;
   onCancel: () => void;
 }
@@ -55,12 +69,20 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
   assets = [],
   quotations = [],
   departmentOptions,
+  industryProfile,
   onSubmitRepair,
   onCancel,
 }) => {
   const effectiveDepartments =
     departmentOptions && departmentOptions.length > 0 ? departmentOptions : REPAIR_DEPARTMENTS;
   // 4 Core Fields (Always visible)
+  const enabledPacks = industryProfile?.enabledPacks || ['general_service'];
+  const [industryType, setIndustryType] = useState<IndustryType>(enabledPacks[0]);
+  const selectedTemplate = resolveIndustryTemplate(
+    industryProfile || { enabledPacks, templateOverrides: {} },
+    industryType
+  );
+  const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
   const [department, setDepartment] = useState('');
   const [customDepartment, setCustomDepartment] = useState('');
   const [issueGroup, setIssueGroup] = useState('');
@@ -156,6 +178,11 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
           : ''
         : department;
 
+    const fieldCheck = validateIndustryCustomFields(selectedTemplate, customFieldValues);
+    if (!fieldCheck.valid) {
+      setError(fieldCheck.errors[0]);
+      return;
+    }
     const check = validateRepairInput({
       name: finalName,
       department: finalDepartment,
@@ -199,6 +226,9 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
         scheduledTime: scheduledTime || undefined,
         note: noteParts.join(' ') || undefined,
         priority,
+        industryType,
+        templateId: selectedTemplate.templateId,
+        customFields: customFieldValues,
       });
       setDepartment('');
       setCustomDepartment('');
@@ -211,6 +241,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
       setNote('');
       setQuotationRef('');
       setPriority('ปกติ');
+      setCustomFieldValues({});
       setShowMore(false);
       setUploadProgress(null);
       setSuccessMsg(
@@ -259,6 +290,29 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {enabledPacks.length > 1 && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700">สายธุรกิจ *</label>
+              <select
+                value={industryType}
+                onChange={(e) => {
+                  setIndustryType(e.target.value as IndustryType);
+                  setCustomFieldValues({});
+                  setIssueGroup('');
+                }}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm"
+              >
+                {enabledPacks.map((type) => (
+                  <option key={type} value={type}>
+                    {resolveIndustryTemplate(
+                      industryProfile || { enabledPacks, templateOverrides: {} },
+                      type
+                    ).label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           {/* 1. สถานที่ / จุดติดตั้ง */}
           <div>
             <label htmlFor="repair-dept" className="block text-xs font-bold text-slate-700">
@@ -300,13 +354,30 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
               className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
             >
               <option value="">-- เลือกหมวดระบบงานซ่อม --</option>
-              {REPAIR_ISSUE_GROUPS.map((grp) => (
+              {selectedTemplate.issueGroups.map((grp) => (
                 <option key={grp} value={grp}>
                   {grp}
                 </option>
               ))}
             </select>
           </div>
+
+          {selectedTemplate.customFields.map((field) => (
+            <div key={field.key}>
+              <label className="block text-xs font-bold text-slate-700">
+                {field.label}{field.required ? ' *' : ''}
+              </label>
+              <input
+                type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
+                value={customFieldValues[field.key] || ''}
+                placeholder={field.placeholder}
+                onChange={(e) =>
+                  setCustomFieldValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                }
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
+              />
+            </div>
+          ))}
 
           {/* 3. รายละเอียดอาการเสีย */}
           <div>

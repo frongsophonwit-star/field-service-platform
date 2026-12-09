@@ -41,6 +41,7 @@ import {
   type DataIntegrityAuditResult,
   type DepartmentConfig,
   type Employee,
+  type IndustryProfileConfig,
   type LineDeliveryMode,
   type LineNotificationLog,
   type LoadTestResult,
@@ -53,6 +54,11 @@ import {
   type WorkShift,
 } from '../types';
 import { DEFAULT_WORK_SHIFTS } from '../utils/shiftOtLogic';
+import {
+  INDUSTRY_TYPES,
+  normalizeIndustryProfileConfig,
+  resolveIndustryTemplate,
+} from '../utils/industryPacks';
 import { ADDON_PACKAGE_FLAGS, PACKAGE_TIER_META } from '../utils/addonBridge';
 import type { PackageTier } from '../types';
 import { isBiometricSupported } from '../services/webauthnClient';
@@ -163,6 +169,8 @@ interface SettingsCloudViewProps {
   onResetStandardDepartments?: () => Promise<void>;
   auditLogs?: AuditLogEntry[];
   onRefreshAuditLogs?: () => Promise<void>;
+  industryProfile?: IndustryProfileConfig;
+  onSaveIndustryProfile?: (profile: IndustryProfileConfig) => Promise<void>;
   pushPref?: PushNotificationPrefs | null;
   onSavePushPref?: (pref: PushNotificationPrefs) => Promise<void>;
   mobileNotifications?: MobileNotificationItem[];
@@ -221,6 +229,8 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
   onResetStandardDepartments,
   auditLogs = [],
   onRefreshAuditLogs,
+  industryProfile,
+  onSaveIndustryProfile,
   pushPref,
   onSavePushPref,
   mobileNotifications = [],
@@ -235,6 +245,14 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
   const [localPushPref, setLocalPushPref] = useState<PushNotificationPrefs>(() =>
     normalizePushPrefs(pushPref)
   );
+  const [industryDraft, setIndustryDraft] = useState<IndustryProfileConfig>(
+    normalizeIndustryProfileConfig(industryProfile)
+  );
+  const [industrySaving, setIndustrySaving] = useState(false);
+  const [industryMessage, setIndustryMessage] = useState<string | null>(null);
+  useEffect(() => {
+    setIndustryDraft(normalizeIndustryProfileConfig(industryProfile));
+  }, [industryProfile]);
   useEffect(() => {
     if (pushPref) {
       setLocalPushPref(normalizePushPrefs(pushPref));
@@ -309,6 +327,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
   type SettingsSectionKey =
     | 'security'
     | 'branding'
+    | 'industry'
     | 'departments'
     | 'audit_logs'
     | 'owner_console'
@@ -327,6 +346,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
     [
       'security',
       'branding',
+      'industry',
       'departments',
       'audit_logs',
       'owner_console',
@@ -766,6 +786,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
   const SECTION_TITLES: Record<SettingsSectionKey, string> = {
     security: 'ความปลอดภัยบัญชี & รหัส PIN',
     branding: 'ข้อมูลแบรนด์ โลโก้ & สีธีม (White-Label)',
+    industry: 'Industry Profile & Template Engine',
     departments: 'แผนก & สิทธิ์อัตโนมัติ (Auto Sync)',
     audit_logs: 'ประวัติการตรวจสอบระบบ (Audit Logs)',
     owner_console: 'คอนโซลเจ้าของระบบ (SaaS Multi-Tenant)',
@@ -776,6 +797,50 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
     reset: 'เริ่มนับ 1 ใหม่ & ส่งมอบลูกค้าใหม่',
     pwa: 'ติดตั้งแอปลงมือถือ & Push Notifications (PWA)',
     qr: 'QR Code ฟอร์มแจ้งซ่อมลูกค้า',
+  };
+
+  const toggleIndustryPack = (type: (typeof INDUSTRY_TYPES)[number]) => {
+    setIndustryDraft((prev) => ({
+      ...prev,
+      enabledPacks: prev.enabledPacks.includes(type)
+        ? prev.enabledPacks.filter((item) => item !== type)
+        : [...prev.enabledPacks, type],
+    }));
+  };
+
+  const updateIndustryOverride = (
+    type: (typeof INDUSTRY_TYPES)[number],
+    field: 'issueGroups' | 'defaultParts' | 'checklistItems',
+    raw: string
+  ) => {
+    const values = raw
+      .split('\n')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    setIndustryDraft((prev) => ({
+      ...prev,
+      templateOverrides: {
+        ...prev.templateOverrides,
+        [type]: {
+          ...prev.templateOverrides[type],
+          [field]: values,
+        },
+      },
+    }));
+  };
+
+  const handleSaveIndustryProfile = async () => {
+    if (!onSaveIndustryProfile) return;
+    setIndustrySaving(true);
+    setIndustryMessage(null);
+    try {
+      await onSaveIndustryProfile(industryDraft);
+      setIndustryMessage('บันทึก Industry Profile เรียบร้อยแล้ว');
+    } catch (err) {
+      setIndustryMessage(err instanceof Error ? err.message : 'บันทึก Industry Profile ไม่สำเร็จ');
+    } finally {
+      setIndustrySaving(false);
+    }
   };
 
   return (
@@ -853,6 +918,27 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
             </button>
+
+            {isAdmin && onSaveIndustryProfile && (
+              <button
+                type="button"
+                onClick={() => selectSection('industry')}
+                className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
+                  activeSection === 'industry' ? 'bg-blue-50/80 text-[#0B3D91]' : 'hover:bg-slate-50'
+                }`}
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
+                  <Building2 className="h-4.5 w-4.5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-slate-900">Industry Packs</span>
+                  <span className="block truncate text-[11px] text-slate-500">
+                    เปิดสายธุรกิจและปรับเทมเพลตองค์กร
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+              </button>
+            )}
 
             <button
               type="button"
@@ -1160,6 +1246,82 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
 
         {activeSection === 'audit_logs' && canViewAuditLogs && (
           <AuditLogsPanel logs={auditLogs} onRefresh={onRefreshAuditLogs} />
+        )}
+
+        {activeSection === 'industry' && isAdmin && onSaveIndustryProfile && (
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 space-y-5">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Industry Profile & Template Engine</h2>
+              <p className="text-xs text-slate-500 mt-1">
+                เปิดใช้งานสายธุรกิจพร้อมกันได้มากกว่า 1 แพ็ก และปรับเทมเพลตขององค์กร
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {INDUSTRY_TYPES.map((type) => {
+                const enabled = industryDraft.enabledPacks.includes(type);
+                const template = resolveIndustryTemplate(industryDraft, type);
+                return (
+                  <label
+                    key={type}
+                    className={`rounded-2xl border p-4 cursor-pointer ${
+                      enabled ? 'border-blue-300 bg-blue-50/60' : 'border-slate-200 bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={enabled}
+                        onChange={() => toggleIndustryPack(type)}
+                      />
+                      <span className="text-sm font-bold text-slate-900">{template.label}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-2">{template.templateId}</p>
+                  </label>
+                );
+              })}
+            </div>
+
+            {industryDraft.enabledPacks.map((type) => {
+              const template = resolveIndustryTemplate(industryDraft, type);
+              const override = industryDraft.templateOverrides[type];
+              return (
+                <div key={type} className="rounded-2xl border border-slate-200 p-4 space-y-3">
+                  <div className="font-bold text-sm text-slate-900">{template.label}</div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {([
+                      ['issueGroups', 'หมวดหมู่อาการเสีย'],
+                      ['defaultParts', 'อะไหล่ตั้งต้น'],
+                      ['checklistItems', 'เช็กลิสต์ PM / Repair'],
+                    ] as const).map(([field, label]) => (
+                      <label key={field} className="text-xs font-semibold text-slate-700">
+                        {label}
+                        <textarea
+                          rows={5}
+                          value={(override?.[field] || template[field]).join('\n')}
+                          onChange={(e) => updateIndustryOverride(type, field, e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-normal"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+
+            {industryMessage && (
+              <p className="text-xs font-medium text-slate-700">{industryMessage}</p>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={industrySaving || industryDraft.enabledPacks.length === 0}
+                onClick={() => void handleSaveIndustryProfile()}
+                className="rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+              >
+                {industrySaving ? 'กำลังบันทึก...' : 'บันทึก Industry Profile'}
+              </button>
+            </div>
+          </section>
         )}
 
         {/* 0b. White-Label Organization Branding */}

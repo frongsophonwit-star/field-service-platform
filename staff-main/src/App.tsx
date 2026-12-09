@@ -43,6 +43,8 @@ import {
   type DataIntegrityAuditResult,
   type Employee,
   type ImpactBaselineConfig,
+  type IndustryProfileConfig,
+  type IndustryType,
   type InvoiceDocumentType,
   type InvoiceRecord,
   type JobExpense,
@@ -154,6 +156,10 @@ import { DashboardView } from './components/DashboardView';
 import { QuickGuideDrawer } from './components/QuickGuideDrawer';
 import type { QuickGuideTopicId } from './utils/quickGuides';
 import { DEFAULT_IMPACT_BASELINE } from './utils/impactAnalytics';
+import {
+  DEFAULT_INDUSTRY_PROFILE_CONFIG,
+  normalizeIndustryProfileConfig,
+} from './utils/industryPacks';
 import type {
   EmployeeUnifiedCreatePayload,
   EmployeeUnifiedUpdatePayload,
@@ -374,9 +380,30 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [branding, setBranding] = useState<CompanyBranding>(DEFAULT_COMPANY_BRANDING);
   const [impactBaseline, setImpactBaseline] = useState<ImpactBaselineConfig>(DEFAULT_IMPACT_BASELINE);
+  const [industryProfile, setIndustryProfile] = useState<IndustryProfileConfig>(
+    DEFAULT_INDUSTRY_PROFILE_CONFIG
+  );
   const [systemSuspended, setSystemSuspended] = useState<{ message: string } | null>(null);
   const [checkingSuspended, setCheckingSuspended] = useState(false);
   const [confirmBackupOpen, setConfirmBackupOpen] = useState(false);
+
+  useEffect(() => {
+    if (!authToken || authToken === 'offline-verified') return;
+    let active = true;
+    void fetch('/api/industry-profile', { headers: authHeaders(authToken) })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          industryProfile?: IndustryProfileConfig;
+        };
+        if (active && res.ok && data.industryProfile) {
+          setIndustryProfile(normalizeIndustryProfileConfig(data.industryProfile));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [authToken]);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
@@ -2013,6 +2040,9 @@ export default function App() {
         department: input.department,
         branch: input.branch,
         issueGroup: input.issueGroup,
+        industryType: input.industryType,
+        templateId: input.templateId,
+        customFields: input.customFields,
         status: 'รอดำเนินการ',
         technician: '',
         note: input.note || '',
@@ -2082,6 +2112,9 @@ export default function App() {
           department: input.department,
           branch: input.branch,
           issueGroup: input.issueGroup,
+          industryType: input.industryType,
+          templateId: input.templateId,
+          customFields: input.customFields,
           status: 'รอดำเนินการ',
           technician: '',
           note: input.note || '',
@@ -2877,6 +2910,29 @@ export default function App() {
       gasSynced: data.gasSynced,
       gasError: data.gasError,
     };
+  };
+
+  const handleSaveIndustryProfile = async (nextProfile: IndustryProfileConfig) => {
+    if (!authToken || authToken === 'offline-verified') {
+      throw new Error('กรุณาเชื่อมต่อออนไลน์เพื่อบันทึก Industry Pack');
+    }
+    const normalized = normalizeIndustryProfileConfig(nextProfile);
+    const res = await fetch('/api/industry-profile', {
+      method: 'PUT',
+      headers: authHeaders(authToken),
+      body: JSON.stringify(normalized),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      industryProfile?: IndustryProfileConfig;
+      error?: string;
+      forceLogout?: boolean;
+    };
+    if (!res.ok || !data.industryProfile) {
+      if (data.forceLogout) handleLogout(data.error);
+      throw new Error(data.error || 'บันทึก Industry Pack ไม่สำเร็จ');
+    }
+    setIndustryProfile(normalizeIndustryProfileConfig(data.industryProfile));
+    showToast('บันทึก Industry Profile และเทมเพลตองค์กรเรียบร้อยแล้ว');
   };
 
   const handleSaveImpactBaseline = async (nextBaseline: ImpactBaselineConfig) => {
@@ -4328,6 +4384,9 @@ export default function App() {
     scheduledDaysOfMonth?: number[];
     assignedTechnician?: string;
     checklistNote?: string;
+    industryType?: IndustryType;
+    templateId?: string;
+    customFields?: Record<string, string>;
   }): Promise<boolean> => {
     if (!authToken || authToken === 'offline-verified') {
       showToast('กรุณาเชื่อมต่อออนไลน์เพื่อสร้างแผนบำรุงรักษา (PM)');
@@ -4414,6 +4473,9 @@ export default function App() {
       assignedTechnician: string;
       checklistNote: string;
       status: PMStatus;
+      industryType: IndustryType;
+      templateId: string;
+      customFields: Record<string, string>;
     }>
   ): Promise<boolean> => {
     if (!authToken || authToken === 'offline-verified') {
@@ -6223,6 +6285,7 @@ export default function App() {
                       quotations={quotations}
                       departmentOptions={mergedDepartmentOptions}
                       branchOptions={branchOptions}
+                      industryProfile={industryProfile}
                       onSubmitRepair={handleSubmitRepair}
                       onCancel={() => navigateTo(getFirstAllowedView(currentUser))}
                     />
@@ -6315,6 +6378,7 @@ export default function App() {
                         currentUserName={loggedInDisplayName}
                         companyName={branding.companyName}
                         departmentOptions={mergedDepartmentOptions}
+                        industryProfile={industryProfile}
                         onBatchImportPm={handleBatchImportPm}
                         onClaimJob={handleClaimJob}
                         onRequestBackup={handleRequestBackup}
@@ -6473,6 +6537,8 @@ export default function App() {
                         onResetStandardDepartments={isAdmin ? handleResetStandardDepartments : undefined}
                         auditLogs={auditLogs}
                         onRefreshAuditLogs={handleRefreshAuditLogs}
+                        industryProfile={industryProfile}
+                        onSaveIndustryProfile={isAdmin ? handleSaveIndustryProfile : undefined}
                         pushPref={pushPref}
                         onSavePushPref={handleSavePushPref}
                         mobileNotifications={mobileNotifications}

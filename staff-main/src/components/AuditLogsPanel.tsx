@@ -18,6 +18,7 @@ const ENTITY_OPTIONS: Array<{ value: AuditEntityType | 'ALL'; label: string }> =
   { value: 'EMPLOYEE', label: 'พนักงาน/RBAC' },
   { value: 'DEPARTMENT', label: 'แผนก' },
   { value: 'BRANDING', label: 'ตั้งค่าแบรนด์' },
+  { value: 'SETTINGS', label: 'ตั้งค่าองค์กร / Industry Pack' },
 ];
 
 export const AuditLogsPanel: React.FC<AuditLogsPanelProps> = ({ logs, onRefresh }) => {

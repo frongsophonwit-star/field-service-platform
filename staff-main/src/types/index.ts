@@ -78,6 +78,9 @@ export interface RepairTicket {
   department: string;
   branch?: string;
   issueGroup: string;
+  industryType?: IndustryType;
+  templateId?: string;
+  customFields?: Record<string, string>;
   status: RepairStatus;
   technician: string;
   claimedByUserId?: string;
@@ -124,6 +127,9 @@ export interface PMSchedule {
   department: string;
   branch?: string;
   issueGroup: string;
+  industryType?: IndustryType;
+  templateId?: string;
+  customFields?: Record<string, string>;
   frequencyDays: number;
   nextDueDate: string; // YYYY-MM-DD
   scheduledDaysOfMonth?: number[];
@@ -220,6 +226,41 @@ export type EmployeeRole =
   | (string & {});
 
 export type EmployeeDutyStatus = 'พร้อมปฏิบัติงาน' | 'กำลังออกหน้างาน' | 'ลางาน / พัก';
+
+export type IndustryType = 'building_mep' | 'general_service' | 'auto_fleet';
+
+export type IndustryCustomFieldType = 'text' | 'number' | 'date' | 'select';
+
+export interface IndustryCustomFieldDefinition {
+  key: string;
+  label: string;
+  type: IndustryCustomFieldType;
+  required?: boolean;
+  placeholder?: string;
+  options?: string[];
+}
+
+export interface IndustryTemplate {
+  templateId: string;
+  label: string;
+  issueGroups: string[];
+  defaultParts: string[];
+  checklistItems: string[];
+  customFields: IndustryCustomFieldDefinition[];
+}
+
+export interface IndustryTemplateOverride {
+  issueGroups?: string[];
+  defaultParts?: string[];
+  checklistItems?: string[];
+}
+
+export interface IndustryProfileConfig {
+  enabledPacks: IndustryType[];
+  templateOverrides: Partial<Record<IndustryType, IndustryTemplateOverride>>;
+  updatedAt?: string;
+  updatedBy?: string;
+}
 
 export type SectionLockKey = 'employees' | 'stock';
 
@@ -1295,6 +1336,8 @@ export interface AddonDiagnosticPayload {
   recommendedParts?: string[];
   timestamp: string;
   reportUrl?: string;
+  industryType?: IndustryType;
+  templateId?: string;
 }
 
 export interface ImpactBaselineConfig {

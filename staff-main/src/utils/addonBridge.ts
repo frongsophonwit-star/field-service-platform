@@ -2,6 +2,7 @@ import type {
   AddonDiagnosticPayload,
   AddonSourceApp,
   GranularPermissions,
+  IndustryType,
   PackageTier,
   UserAccessRole,
 } from '../types';
@@ -31,6 +32,8 @@ export interface AddonDeepLinkParams {
   category?: string;
   returnUrl?: string;
   baseUrl?: string;
+  industryType?: IndustryType;
+  templateId?: string;
 }
 
 export type AddonJsonParseResult =
@@ -64,6 +67,10 @@ const ADDON_QUERY_KEYS = [
   'timestamp',
   'report_url',
   'reportUrl',
+  'industry_type',
+  'industryType',
+  'template_id',
+  'templateId',
 ] as const;
 
 const VALID_TIERS: ReadonlySet<string> = new Set(['starter', 'pro', 'enterprise']);
@@ -263,6 +270,15 @@ export function buildAddonDeepLink(
     url.searchParams.set('category', category);
   }
 
+  const industryType = (params.industryType || '').trim();
+  if (industryType) {
+    url.searchParams.set('industry_type', industryType);
+  }
+  const templateId = (params.templateId || '').trim().slice(0, 80);
+  if (templateId) {
+    url.searchParams.set('template_id', templateId);
+  }
+
   const safeReturnUrl = sanitizeHttpUrl(params.returnUrl ?? getDefaultReturnUrl());
   if (safeReturnUrl) {
     url.searchParams.set('return_url', safeReturnUrl);
@@ -336,6 +352,8 @@ function normalizePayloadRecord(
 
   const rawTimestamp = String(record.timestamp ?? '').trim().slice(0, 64);
   const timestamp = rawTimestamp || new Date().toISOString();
+  const industryType = String(record.industryType ?? record.industry_type ?? '').trim();
+  const templateId = String(record.templateId ?? record.template_id ?? '').trim().slice(0, 80);
 
   const payload: AddonDiagnosticPayload = {
     jobId: rawJobId,
@@ -345,6 +363,8 @@ function normalizePayloadRecord(
     ...(dtcCodes ? { dtcCodes } : {}),
     ...(recommendedParts ? { recommendedParts } : {}),
     ...(reportUrl ? { reportUrl } : {}),
+    ...(industryType ? { industryType: industryType as IndustryType } : {}),
+    ...(templateId ? { templateId } : {}),
   };
 
   return { ok: true, payload };
@@ -443,6 +463,8 @@ export function parseAddonPayloadFromQuery(searchOrUrl: string): AddonDiagnostic
     recommendedParts: params.get('recommended_parts') || params.get('recommendedParts') || undefined,
     timestamp: params.get('timestamp') || undefined,
     reportUrl: params.get('report_url') || params.get('reportUrl') || undefined,
+    industryType: params.get('industry_type') || params.get('industryType') || undefined,
+    templateId: params.get('template_id') || params.get('templateId') || undefined,
   });
 
   return result.ok ? result.payload : null;

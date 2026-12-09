@@ -44,6 +44,17 @@ test('buildAddonDeepLink attaches job_id, asset_name, category, and safe return_
   assert.equal(parsed.searchParams.get('return_url'), 'https://staff.example.com/#staff');
 });
 
+test('buildAddonDeepLink attaches industry_type and template_id', () => {
+  const link = buildAddonDeepLink('obd2', {
+    jobId: 'REP-AUTO-1',
+    industryType: 'auto_fleet',
+    templateId: 'auto_fleet_standard_v1',
+  });
+  const parsed = new URL(link);
+  assert.equal(parsed.searchParams.get('industry_type'), 'auto_fleet');
+  assert.equal(parsed.searchParams.get('template_id'), 'auto_fleet_standard_v1');
+});
+
 test('buildAddonDeepLink ignores unsafe javascript: baseUrl and returnUrl', () => {
   const link = buildAddonDeepLink('enghelper', {
     jobId: 'REP-002',

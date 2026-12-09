@@ -14,6 +14,7 @@ import type {
   DepartmentConfig,
   GranularPermissions,
   ImpactBaselineConfig,
+  IndustryProfileConfig,
   MobileNotificationItem,
   PurchaseRequest,
   PurchaseRequestItem,
@@ -56,6 +57,10 @@ import {
   normalizeBaselineOrDefault,
   validateAndNormalizeBaseline,
 } from './src/utils/impactAnalytics.ts';
+import {
+  normalizeIndustryProfileConfig,
+  resolveIndustryTemplate,
+} from './src/utils/industryPacks.ts';
 
 const dotenvResult = dotenv.config();
 if (dotenvResult.parsed) {
@@ -856,6 +861,9 @@ interface RepairTicket {
   department: string;
   branch?: string;
   issueGroup: string;
+  industryType?: IndustryProfileConfig['enabledPacks'][number];
+  templateId?: string;
+  customFields?: Record<string, string>;
   status: RepairStatus;
   technician: string;
   claimedByUserId?: string;
@@ -943,6 +951,9 @@ interface PMSchedule {
   department: string;
   branch?: string;
   issueGroup: string;
+  industryType?: IndustryProfileConfig['enabledPacks'][number];
+  templateId?: string;
+  customFields?: Record<string, string>;
   frequencyDays: number;
   nextDueDate: string;
   scheduledDaysOfMonth?: number[];
@@ -1215,6 +1226,37 @@ function normalizePermissions(raw: unknown, role: UserAccessRole): AppPermission
     if (APP_PERMISSION_SET.has(key)) {
       seen.add(key as AppPermissionKey);
     }
+
+    function sanitizeIndustryCustomFields(input: unknown): Record<string, string> | undefined {
+      if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined;
+      const result: Record<string, string> = {};
+      for (const [rawKey, rawValue] of Object.entries(input)) {
+        const key = rawKey.trim().slice(0, 60);
+        if (!key || typeof rawValue !== 'string') continue;
+        result[key] = rawValue.trim().slice(0, 300);
+        if (Object.keys(result).length >= 30) break;
+      }
+      return Object.keys(result).length ? result : undefined;
+    }
+
+    function resolveIndustryContext(
+      profile: IndustryProfileConfig,
+      rawIndustryType: unknown,
+      rawTemplateId?: unknown
+    ): { industryType?: IndustryProfileConfig['enabledPacks'][number]; templateId?: string } {
+      const industryType =
+        typeof rawIndustryType === 'string' &&
+        profile.enabledPacks.includes(rawIndustryType as IndustryProfileConfig['enabledPacks'][number])
+          ? (rawIndustryType as IndustryProfileConfig['enabledPacks'][number])
+          : undefined;
+      if (!industryType) return {};
+      const template = resolveIndustryTemplate(profile, industryType);
+      const templateId =
+        typeof rawTemplateId === 'string' && rawTemplateId.trim() === template.templateId
+          ? template.templateId
+          : template.templateId;
+      return { industryType, templateId };
+    }
   }
   return Array.from(seen);
 }
@@ -1385,6 +1427,7 @@ interface AppStore {
   purchaseRequests?: PurchaseRequest[];
   auditLogs?: AuditLogEntry[];
   impactBaseline?: ImpactBaselineConfig;
+  industryProfile?: IndustryProfileConfig;
   pushSubscriptions?: Array<{
     userId: string;
     userName: string;
@@ -2267,6 +2310,7 @@ function createInitialStore(): AppStore {
     auditLogs: [],
     pushSubscriptions: [],
     systemVersionLogs: [],
+    industryProfile: normalizeIndustryProfileConfig(),
   };
 }
 
@@ -5946,6 +5990,42 @@ async function startServer() {
     next();
   });
 
+  app.get('/api/industry-profile', requireAuth, (req: AuthenticatedRequest, res) => {
+    const store = loadStore();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      industryProfile: normalizeIndustryProfileConfig(store.industryProfile),
+    });
+  });
+
+  app.put(
+    '/api/industry-profile',
+    requireAuth,
+    requireAdmin,
+    (req: AuthenticatedRequest, res) => {
+      const store = loadStore();
+      const current = normalizeIndustryProfileConfig(store.industryProfile);
+      const next = normalizeIndustryProfileConfig({
+        ...(req.body && typeof req.body === 'object' ? req.body : {}),
+        updatedAt: new Date().toISOString(),
+        updatedBy: req.authUser?.name || 'Admin',
+      });
+      store.industryProfile = next;
+      appendAuditLog(store, req.authUser, {
+        action: 'UPDATE_INDUSTRY_PROFILE',
+        entityType: 'SETTINGS',
+        entityId: 'INDUSTRY_PROFILE',
+        summary: `อัปเดต Industry Packs (${next.enabledPacks.join(', ')})`,
+        before: current,
+        after: next,
+      });
+      saveStore(store);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ ok: true, industryProfile: next });
+    }
+  );
+
   // Admin-only White-Label Branding Update (persists locally + Google Sheets Settings tab)
   app.put('/api/branding', requireAuth, requireAdmin, async (req: AuthenticatedRequest, res) => {
     const store = loadStore();
@@ -7089,6 +7169,13 @@ async function startServer() {
     }
 
     const store = loadStore();
+    const industryProfile = normalizeIndustryProfileConfig(store.industryProfile);
+    const industryContext = resolveIndustryContext(
+      industryProfile,
+      req.body?.industryType,
+      req.body?.templateId
+    );
+    const customFields = sanitizeIndustryCustomFields(req.body?.customFields);
     const matchedAsset = assetId ? (store.assets || []).find((a) => a.id === assetId) : undefined;
     const assetName =
       matchedAsset?.name ||
@@ -7116,6 +7203,8 @@ async function startServer() {
       department,
       branch: branch || matchedAsset?.branch || undefined,
       issueGroup,
+      ...industryContext,
+      customFields,
       status: 'รอดำเนินการ',
       technician: '',
       note: initialNote,
@@ -13492,6 +13581,13 @@ async function startServer() {
     }
 
     const store = loadStore();
+    const industryProfile = normalizeIndustryProfileConfig(store.industryProfile);
+    const industryContext = resolveIndustryContext(
+      industryProfile,
+      req.body?.industryType,
+      req.body?.templateId
+    );
+    const customFields = sanitizeIndustryCustomFields(req.body?.customFields);
     const list = store.pmSchedules || [];
     const matchedAsset = assetId ? (store.assets || []).find((a) => a.id === assetId) : undefined;
     const nowIso = new Date().toISOString();
@@ -13513,6 +13609,8 @@ async function startServer() {
       department,
       branch: branch || matchedAsset?.branch || undefined,
       issueGroup,
+      ...industryContext,
+      customFields,
       frequencyDays,
       nextDueDate,
       scheduledDaysOfMonth: scheduledDaysOfMonth && scheduledDaysOfMonth.length > 0 ? scheduledDaysOfMonth : undefined,
@@ -13593,6 +13691,16 @@ async function startServer() {
             ).sort((a, b) => a - b)
           : undefined
         : existing.scheduledDaysOfMonth;
+    const industryProfile = normalizeIndustryProfileConfig(store.industryProfile);
+    const industryContext = resolveIndustryContext(
+      industryProfile,
+      req.body?.industryType ?? existing.industryType,
+      req.body?.templateId ?? existing.templateId
+    );
+    const customFields =
+      req.body && Object.prototype.hasOwnProperty.call(req.body, 'customFields')
+        ? sanitizeIndustryCustomFields(req.body.customFields)
+        : existing.customFields;
 
     const updated: PMSchedule = {
       ...existing,
@@ -13600,6 +13708,8 @@ async function startServer() {
       department,
       branch,
       issueGroup,
+      ...industryContext,
+      customFields,
       frequencyDays,
       nextDueDate,
       scheduledDaysOfMonth: scheduledDaysOfMonth && scheduledDaysOfMonth.length > 0 ? scheduledDaysOfMonth : undefined,
@@ -13671,6 +13781,9 @@ async function startServer() {
       priority: 'ปกติ',
       department: pm.department,
       issueGroup: pm.issueGroup,
+      industryType: pm.industryType,
+      templateId: pm.templateId,
+      customFields: pm.customFields,
       status: 'รอดำเนินการ',
       technician: pm.assignedTechnician || '',
       note: pm.checklistNote || '',

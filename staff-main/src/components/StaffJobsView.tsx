@@ -42,6 +42,7 @@ import type {
   AssetRecord,
   AssetStatus,
   Employee,
+  IndustryProfileConfig,
   MAContract,
   PackageTier,
   PMSchedule,
@@ -132,6 +133,7 @@ interface StaffJobsViewProps {
   currentUserName?: string;
   companyName?: string;
   departmentOptions?: string[];
+  industryProfile?: IndustryProfileConfig;
   onBatchImportPm?: (
     items: PmImportRow[]
   ) => Promise<{ ok: boolean; createdCount?: number; updatedCount?: number; error?: string }>;
@@ -326,6 +328,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   currentUserName = '',
   companyName,
   departmentOptions,
+  industryProfile,
   onBatchImportPm,
   onClaimJob,
   onRequestBackup,
@@ -1426,6 +1429,8 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                       jobId: job.id,
                       assetName: job.assetName || job.department,
                       category: job.issueGroup,
+                      industryType: job.industryType,
+                      templateId: job.templateId,
                     })
                   : null;
                 const obd2Url = addonFlags.obd2
@@ -1433,6 +1438,8 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                       jobId: job.id,
                       assetName: job.assetName || job.department,
                       category: job.issueGroup,
+                      industryType: job.industryType,
+                      templateId: job.templateId,
                     })
                   : null;
                 const pendingAddon = addonPreviewByJobId[job.id];
@@ -1466,7 +1473,11 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                           className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#1565C0] transition hover:bg-sky-50 whitespace-nowrap"
                         >
                           <Gauge className="h-3.5 w-3.5 shrink-0" />
-                          <span>เปิดเช็ก OBD2</span>
+                          <span>
+                            {job.industryType === 'auto_fleet'
+                              ? 'เปิด OBD2 สำหรับสายยานยนต์'
+                              : 'เปิดเช็ก OBD2'}
+                          </span>
                           <ExternalLink className="h-3 w-3 opacity-70" />
                         </a>
                       )}
@@ -2721,6 +2732,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
           assets={assets}
           employees={employees}
           departmentOptions={departmentOptions}
+          industryProfile={industryProfile}
           isAdmin={isAdmin}
           isOnline={isOnline}
           authToken={authToken}
