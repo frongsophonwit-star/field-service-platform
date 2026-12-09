@@ -1,4 +1,12 @@
 import { normalizePhoneDigitsHub } from './commerceHubLogic';
+import type {
+  SubscriptionAddOnDefinition,
+  SubscriptionAddOnId,
+  SubscriptionPaymentMethod,
+  SubscriptionPlanDefinition,
+  SubscriptionPlanId,
+  SubscriptionUpgradeIntent,
+} from '../types/commerceHub';
 
 export const SUBSCRIPTIONS_STORAGE_KEY = 'sophonwit_code_subscriptions_v1';
 
@@ -15,6 +23,13 @@ export interface CodeRentalProduct {
   yearlyPriceThb: number;
   features: string[];
   badge?: string;
+  planId?: SubscriptionPlanId;
+  quota?: {
+    activeSeats: number;
+    aiCallsPerMonth: number;
+    obd2Enabled: boolean;
+    storageGb: number;
+  };
 }
 
 export interface CodeSubscriptionItem {
@@ -32,6 +47,10 @@ export interface CodeSubscriptionItem {
   slipDataUrl?: string;
   slipFileName?: string;
   status: SubscriptionStatus;
+  tenantId?: string;
+  planId?: SubscriptionPlanId;
+  addOnIds?: SubscriptionAddOnId[];
+  paymentMethod?: SubscriptionPaymentMethod;
   startDate?: string;
   expiryDate?: string;
   createdAt: string;
@@ -49,6 +68,10 @@ export interface CodeSubscriptionDraft {
   note?: string;
   slipDataUrl: string;
   slipFileName?: string;
+  tenantId?: string;
+  planId?: SubscriptionPlanId;
+  addOnIds?: SubscriptionAddOnId[];
+  paymentMethod?: SubscriptionPaymentMethod;
 }
 
 export interface ManualCodeSubscriptionDraft {
@@ -123,6 +146,132 @@ export const CODE_RENTAL_CATALOG: CodeRentalProduct[] = [
     ],
   },
 ];
+
+export const SUBSCRIPTION_PLAN_CATALOG: SubscriptionPlanDefinition[] = [
+  {
+    id: 'starter',
+    name: 'Starter',
+    shortName: 'Starter',
+    category: 'Core staff-main',
+    tagline: 'ระบบหลักสำหรับทีมช่างขนาดเล็ก',
+    monthly: {
+      priceThb: 990,
+      quota: { activeSeats: 3, aiCallsPerMonth: 100, obd2Enabled: false, storageGb: 5 },
+    },
+    yearly: {
+      priceThb: 9900,
+      quota: { activeSeats: 3, aiCallsPerMonth: 100, obd2Enabled: false, storageGb: 5 },
+    },
+    features: ['ระบบหลัก staff-main', 'โควตาช่าง 3 คน', 'วิเคราะห์หน้างาน 100 ครั้ง/เดือน'],
+  },
+  {
+    id: 'pro',
+    name: 'Pro',
+    shortName: 'Pro',
+    category: 'Core + Field Diagnostic',
+    tagline: 'เพิ่มโควตาทีมและการวิเคราะห์หน้างาน',
+    monthly: {
+      priceThb: 2490,
+      quota: { activeSeats: 10, aiCallsPerMonth: 1000, obd2Enabled: false, storageGb: 50 },
+    },
+    yearly: {
+      priceThb: 24900,
+      quota: { activeSeats: 10, aiCallsPerMonth: 1000, obd2Enabled: false, storageGb: 50 },
+    },
+    features: ['ระบบหลัก staff-main', 'โควตาช่าง 10 คน', 'วิเคราะห์หน้างาน 1,000 ครั้ง/เดือน'],
+    badge: 'ยอดนิยม',
+  },
+  {
+    id: 'enterprise',
+    name: 'Field & Auto / Enterprise',
+    shortName: 'Field & Auto',
+    category: 'Core + Field + OBD2',
+    tagline: 'สำหรับศูนย์บริการและองค์กรหลายสาขา',
+    monthly: {
+      priceThb: 6990,
+      quota: { activeSeats: 50, aiCallsPerMonth: 5000, obd2Enabled: true, storageGb: 500 },
+    },
+    yearly: {
+      priceThb: 69900,
+      quota: { activeSeats: 50, aiCallsPerMonth: 5000, obd2Enabled: true, storageGb: 500 },
+    },
+    features: ['ระบบหลัก staff-main', 'โควตาช่าง 50 คน', 'วิเคราะห์หน้างาน 5,000 ครั้ง/เดือน', 'OBD2'],
+    badge: 'คุ้มค่าที่สุด',
+  },
+];
+
+export const SUBSCRIPTION_PLAN_DEFINITIONS: Record<
+  SubscriptionPlanId,
+  SubscriptionPlanDefinition
+> = {
+  starter: SUBSCRIPTION_PLAN_CATALOG[0],
+  pro: SUBSCRIPTION_PLAN_CATALOG[1],
+  enterprise: SUBSCRIPTION_PLAN_CATALOG[2],
+};
+
+export const SUBSCRIPTION_ADDON_CATALOG: SubscriptionAddOnDefinition[] = [
+  {
+    id: 'extra-seats',
+    name: 'เพิ่มจำนวนช่าง',
+    description: 'เพิ่มโควตาช่าง 1 คนต่อหน่วย',
+    unitLabel: '+1 ช่าง',
+    quotaKind: 'activeSeats',
+    quotaAmount: 1,
+    monthlyPriceThb: 290,
+    yearlyPriceThb: 2900,
+  },
+  {
+    id: 'ai-credits',
+    name: 'โควตาวิเคราะห์หน้างาน',
+    description: 'เพิ่มโควตาวิเคราะห์หน้างาน 100 ครั้งต่อเดือน',
+    unitLabel: '+100 ครั้ง/เดือน',
+    quotaKind: 'aiCallsPerMonth',
+    quotaAmount: 100,
+    monthlyPriceThb: 490,
+    yearlyPriceThb: 4900,
+  },
+];
+
+export const SUBSCRIPTION_ADDON_DEFINITIONS: Record<
+  SubscriptionAddOnId,
+  SubscriptionAddOnDefinition
+> = {
+  'extra-seats': SUBSCRIPTION_ADDON_CATALOG[0],
+  'ai-credits': SUBSCRIPTION_ADDON_CATALOG[1],
+};
+
+export function parseSubscriptionUpgradeIntent(
+  search: string
+): SubscriptionUpgradeIntent | null {
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const rawPlan = params.get('upgrade');
+  const rawAddon = params.get('addon');
+  const rawTenant = params.get('tenant_id');
+
+  const hasUpgradeParam = rawPlan !== null;
+  if (
+    hasUpgradeParam &&
+    rawPlan !== 'pro' &&
+    rawPlan !== 'enterprise'
+  ) {
+    return null;
+  }
+  const planId =
+    rawPlan === 'pro' || rawPlan === 'enterprise'
+      ? rawPlan
+      : !hasUpgradeParam && rawAddon
+        ? 'starter'
+        : undefined;
+  const addOnId =
+    rawAddon === 'extra-seats' || rawAddon === 'ai-credits'
+      ? rawAddon
+      : undefined;
+  const tenantId =
+    rawTenant && /^[A-Za-z0-9_-]{1,80}$/.test(rawTenant) ? rawTenant : undefined;
+
+  if (!planId && !addOnId) return null;
+  return { planId, addOnId, tenantId };
+}
 
 export function getTodayIsoDateSub(): string {
   return new Date().toISOString().slice(0, 10);
@@ -263,6 +412,19 @@ export function sanitizeCodeSubscriptions(raw: unknown): CodeSubscriptionItem[] 
           : undefined,
       slipFileName: obj.slipFileName ? String(obj.slipFileName).trim() : undefined,
       status,
+      tenantId: obj.tenantId ? String(obj.tenantId).trim() : undefined,
+      planId:
+        obj.planId === 'starter' || obj.planId === 'pro' || obj.planId === 'enterprise'
+          ? obj.planId
+          : undefined,
+      addOnIds: Array.isArray(obj.addOnIds)
+        ? obj.addOnIds.filter(
+            (id): id is SubscriptionAddOnId =>
+              id === 'extra-seats' || id === 'ai-credits'
+          )
+        : undefined,
+      paymentMethod:
+        obj.paymentMethod === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PROMPTPAY_QR',
       startDate: obj.startDate ? String(obj.startDate).trim() : undefined,
       expiryDate: obj.expiryDate ? String(obj.expiryDate).trim() : undefined,
       createdAt: String(obj.createdAt || getTodayIsoDateSub()).trim(),
@@ -309,6 +471,8 @@ export function createCodeSubscriptionRequest(
   const customerPhone = draft.customerPhone.trim();
   const productName = draft.productName.trim();
   const customerOrgOrDomain = draft.customerOrgOrDomain.trim();
+  const paymentMethod: SubscriptionPaymentMethod =
+    draft.paymentMethod === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PROMPTPAY_QR';
 
   if (customerName.length < 2) {
     return { ok: false, error: 'กรุณาระบุชื่อ-นามสกุล หรือชื่อผู้ติดต่อ' };
@@ -319,7 +483,10 @@ export function createCodeSubscriptionRequest(
   if (!productName) {
     return { ok: false, error: 'กรุณาเลือกระบบที่ต้องการเช่าใช้งาน' };
   }
-  if (!draft.slipDataUrl || !draft.slipDataUrl.startsWith('data:image/')) {
+  if (
+    paymentMethod === 'PROMPTPAY_QR' &&
+    (!draft.slipDataUrl || !draft.slipDataUrl.startsWith('data:image/'))
+  ) {
     return { ok: false, error: 'กรุณาแนบรูปสลิปโอนเงิน PromptPay ก่อนกดยืนยันสมัครเช่า' };
   }
 
@@ -342,6 +509,16 @@ export function createCodeSubscriptionRequest(
     slipDataUrl: draft.slipDataUrl,
     slipFileName: draft.slipFileName?.trim() || undefined,
     status: 'PENDING',
+    tenantId: draft.tenantId?.trim() || undefined,
+    planId:
+      draft.planId === 'starter' || draft.planId === 'pro' || draft.planId === 'enterprise'
+        ? draft.planId
+        : undefined,
+    addOnIds: draft.addOnIds?.filter(
+      (id): id is SubscriptionAddOnId =>
+        id === 'extra-seats' || id === 'ai-credits'
+    ),
+    paymentMethod,
     createdAt: todayIso,
     updatedAt: todayIso,
   };
@@ -538,6 +715,10 @@ export async function submitSubscriptionRemote(
           orgOrDomain: item.customerOrgOrDomain,
           note: item.note || '',
           slipFileName: item.slipFileName || '',
+          tenant_id: item.tenantId || '',
+          planId: item.planId || '',
+          addOnIds: item.addOnIds || [],
+          paymentMethod: item.paymentMethod || 'PROMPTPAY_QR',
         },
       }),
     });

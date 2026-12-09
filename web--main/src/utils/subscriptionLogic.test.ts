@@ -11,10 +11,57 @@ import {
   extendSubscriptionDays,
   INITIAL_CODE_SUBSCRIPTIONS,
   lookupSubscriptionsByPhone,
+  parseSubscriptionUpgradeIntent,
   resolveEffectiveSubscriptionStatus,
+  SUBSCRIPTION_ADDON_DEFINITIONS,
+  SUBSCRIPTION_PLAN_DEFINITIONS,
   switchSubscriptionBillingCycle,
   toggleSubscriptionSuspend,
 } from './subscriptionLogic';
+
+test('subscription plan and add-on definitions match staff-main quota engine', () => {
+  assert.deepEqual(SUBSCRIPTION_PLAN_DEFINITIONS.starter.monthly.quota, {
+    activeSeats: 3,
+    aiCallsPerMonth: 100,
+    obd2Enabled: false,
+    storageGb: 5,
+  });
+  assert.deepEqual(SUBSCRIPTION_PLAN_DEFINITIONS.pro.yearly.quota, {
+    activeSeats: 10,
+    aiCallsPerMonth: 1000,
+    obd2Enabled: false,
+    storageGb: 50,
+  });
+  assert.deepEqual(SUBSCRIPTION_PLAN_DEFINITIONS.enterprise.monthly.quota, {
+    activeSeats: 50,
+    aiCallsPerMonth: 5000,
+    obd2Enabled: true,
+    storageGb: 500,
+  });
+  assert.equal(SUBSCRIPTION_ADDON_DEFINITIONS['extra-seats'].quotaAmount, 1);
+  assert.equal(SUBSCRIPTION_ADDON_DEFINITIONS['ai-credits'].quotaAmount, 100);
+});
+
+test('subscription upgrade intent uses allowlist sanitization', () => {
+  assert.deepEqual(
+    parseSubscriptionUpgradeIntent(
+      '?upgrade=pro&addon=ai-credits&tenant_id=tenant-01'
+    ),
+    { planId: 'pro', addOnId: 'ai-credits', tenantId: 'tenant-01' }
+  );
+  assert.equal(
+    parseSubscriptionUpgradeIntent('?upgrade=other&tenant_id=tenant-01'),
+    null
+  );
+  assert.equal(
+    parseSubscriptionUpgradeIntent('?upgrade=other&addon=ai-credits'),
+    null
+  );
+  assert.deepEqual(
+    parseSubscriptionUpgradeIntent('?upgrade=enterprise&tenant_id=bad tenant'),
+    { planId: 'enterprise', addOnId: undefined, tenantId: undefined }
+  );
+});
 
 test('createCodeSubscriptionRequest validates slip and creates PENDING subscription with SUB-XXXX', () => {
   const missingSlip = createCodeSubscriptionRequest(INITIAL_CODE_SUBSCRIPTIONS, {

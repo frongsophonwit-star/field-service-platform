@@ -193,6 +193,7 @@ import {
   extendSubscriptionDays,
   INITIAL_CODE_SUBSCRIPTIONS,
   ManualCodeSubscriptionDraft,
+  parseSubscriptionUpgradeIntent,
   parseStoredSubscriptions,
   submitSubscriptionRemote,
   SubscriptionBillingCycle,
@@ -318,6 +319,7 @@ export default function App() {
 
   const [activeCategory, setActiveCategory] = useState<PublicCategoryId>(() => {
     const params = new URLSearchParams(window.location.search);
+    if (parseSubscriptionUpgradeIntent(window.location.search)) return 'software';
     const cat = params.get('tab') || params.get('view');
     if (cat === 'store' || cat === 'surplus' || cat === 'parts') return 'store';
     if (cat === 'mep' || cat === 'repair') return 'mep';

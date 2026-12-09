@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
   CalendarClock,
   Check,
@@ -16,13 +16,19 @@ import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPay';
 import {
   BILLING_CYCLE_LABELS,
-  CODE_RENTAL_CATALOG,
   CodeRentalProduct,
   CodeSubscriptionDraft,
   CodeSubscriptionItem,
   computeYearlySavings,
+  parseSubscriptionUpgradeIntent,
   SubscriptionBillingCycle,
+  SUBSCRIPTION_ADDON_CATALOG,
+  SUBSCRIPTION_PLAN_CATALOG,
 } from '../utils/subscriptionLogic';
+import {
+  SubscriptionAddOnId,
+  SubscriptionPaymentMethod,
+} from '../types/commerceHub';
 import { QrCodeSvg } from './QrCodeSvg';
 
 interface CodeRentalSectionProps {
@@ -37,6 +43,22 @@ interface CodeRentalSectionProps {
 function formatThb(amount: number): string {
   return `฿${amount.toLocaleString('th-TH')}`;
 }
+
+const SUBSCRIPTION_PRODUCTS: CodeRentalProduct[] = SUBSCRIPTION_PLAN_CATALOG.map(
+  (plan) => ({
+    id: `subscription-${plan.id}`,
+    planId: plan.id,
+    name: plan.name,
+    shortName: plan.shortName,
+    category: plan.category,
+    tagline: plan.tagline,
+    monthlyPriceThb: plan.monthly.priceThb,
+    yearlyPriceThb: plan.yearly.priceThb,
+    features: plan.features,
+    badge: plan.badge,
+    quota: plan.monthly.quota,
+  })
+);
 
 export function CodeRentalSection({
   lang,
@@ -56,6 +78,10 @@ export function CodeRentalSection({
   const [note, setNote] = useState('');
   const [slipDataUrl, setSlipDataUrl] = useState('');
   const [slipFileName, setSlipFileName] = useState('');
+  const [tenantId, setTenantId] = useState('');
+  const [selectedAddOnIds, setSelectedAddOnIds] = useState<SubscriptionAddOnId[]>([]);
+  const [paymentMethod, setPaymentMethod] =
+    useState<SubscriptionPaymentMethod>('PROMPTPAY_QR');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [completedSub, setCompletedSub] = useState<CodeSubscriptionItem | null>(null);
@@ -69,9 +95,25 @@ export function CodeRentalSection({
     setNote('');
     setSlipDataUrl('');
     setSlipFileName('');
+    setTenantId('');
+    setSelectedAddOnIds([]);
+    setPaymentMethod('PROMPTPAY_QR');
     setFormError(null);
     setCompletedSub(null);
   };
+
+  useEffect(() => {
+    const intent = parseSubscriptionUpgradeIntent(window.location.search);
+    if (!intent) return;
+    const target = SUBSCRIPTION_PRODUCTS.find(
+      (product) => product.planId === intent.planId
+    );
+    if (!target) return;
+    setSelectedProduct(target);
+    setModalCycle('YEARLY');
+    setSelectedAddOnIds(intent.addOnId ? [intent.addOnId] : []);
+    setTenantId(intent.tenantId || '');
+  }, []);
 
   const handleSlipFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -87,14 +129,45 @@ export function CodeRentalSection({
     setFormError(null);
   };
 
-  const activePrice = selectedProduct
-    ? modalCycle === 'YEARLY'
-      ? selectedProduct.yearlyPriceThb
-      : selectedProduct.monthlyPriceThb
-    : 0;
+  const activePrice =
+    (selectedProduct
+      ? modalCycle === 'YEARLY'
+        ? selectedProduct.yearlyPriceThb
+        : selectedProduct.monthlyPriceThb
+      : 0) +
+    SUBSCRIPTION_ADDON_CATALOG.filter((addon) =>
+      selectedAddOnIds.includes(addon.id)
+    ).reduce(
+      (sum, addon) =>
+        sum +
+        (modalCycle === 'YEARLY'
+          ? addon.yearlyPriceThb
+          : addon.monthlyPriceThb),
+      0
+    );
+
+  const activeQuota = selectedProduct?.quota
+    ? {
+        ...selectedProduct.quota,
+        activeSeats:
+          selectedProduct.quota.activeSeats +
+          SUBSCRIPTION_ADDON_CATALOG.filter(
+            (addon) =>
+              selectedAddOnIds.includes(addon.id) &&
+              addon.quotaKind === 'activeSeats'
+          ).reduce((sum, addon) => sum + addon.quotaAmount, 0),
+        aiCallsPerMonth:
+          selectedProduct.quota.aiCallsPerMonth +
+          SUBSCRIPTION_ADDON_CATALOG.filter(
+            (addon) =>
+              selectedAddOnIds.includes(addon.id) &&
+              addon.quotaKind === 'aiCallsPerMonth'
+          ).reduce((sum, addon) => sum + addon.quotaAmount, 0),
+      }
+    : null;
 
   const promptPayPayload =
-    (selectedProduct
+    (paymentMethod === 'PROMPTPAY_QR' && selectedProduct
       ? buildPromptPayPayload(paymentProfile.promptPayId, activePrice)
       : '') || '';
 
@@ -114,6 +187,10 @@ export function CodeRentalSection({
       note,
       slipDataUrl,
       slipFileName,
+      tenantId,
+      planId: selectedProduct.planId,
+      addOnIds: selectedAddOnIds,
+      paymentMethod,
     });
     setSubmitting(false);
     if (!res.ok || !res.created) {
@@ -192,7 +269,7 @@ export function CodeRentalSection({
 
       {/* 3 Rental System Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {CODE_RENTAL_CATALOG.map((product) => {
+        {SUBSCRIPTION_PRODUCTS.map((product) => {
           const isYearly = billingCycle === 'YEARLY';
           const price = isYearly ? product.yearlyPriceThb : product.monthlyPriceThb;
           const savings = computeYearlySavings(product);
@@ -351,13 +428,32 @@ export function CodeRentalSection({
                       รหัสเช่าระบบ: {completedSub.subNo}
                     </p>
                     <h4 className="font-display text-lg font-bold text-navy-900">
-                      ส่งคำขอเช่าระบบและแนบสลิปเรียบร้อยแล้ว
+                      ส่งคำขอสมัครใช้งานเรียบร้อยแล้ว
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-                      สถานะปัจจุบันคือ <strong className="text-amber-800">รอตรวจสอบสลิป (PENDING)</strong> ·
-                      เมื่อเจ้าของระบบตรวจสอบยอดเรียบร้อย ระบบจะเปิดสิทธิ์และนับวันใช้งานให้อัตโนมัติ{' '}
+                      สถานะปัจจุบันคือ <strong className="text-amber-800">รอตรวจสอบการชำระ (PENDING)</strong> ·
+                      เมื่อยืนยันยอดเรียบร้อย ระบบจะเปิดสิทธิ์และนับวันใช้งานให้อัตโนมัติ{' '}
                       <strong className="font-mono">{completedSub.durationDays} วัน</strong>
                     </p>
+                  </div>
+
+                  {activeQuota && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-left text-xs max-w-md mx-auto">
+                      <p className="font-semibold text-navy-900">โควตาที่ได้รับหลังเปิดสิทธิ์</p>
+                      <p className="text-slate-700 mt-1">
+                        {activeQuota.activeSeats} ช่าง ·{' '}
+                        {activeQuota.aiCallsPerMonth.toLocaleString('th-TH')} วิเคราะห์/เดือน ·{' '}
+                        {activeQuota.storageGb} GB ·{' '}
+                        {activeQuota.obd2Enabled ? 'OBD2 เปิดใช้' : 'OBD2 ไม่รวม'}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-left text-xs max-w-md mx-auto space-y-1">
+                    <p className="font-semibold text-navy-900">ขั้นตอนเปิดสิทธิ์อัตโนมัติ</p>
+                    <p>1. ยืนยันยอดผ่าน PromptPay QR หรือบัตรเครดิต</p>
+                    <p>2. ระบบตรวจสอบและบันทึก payment_succeeded</p>
+                    <p>3. เปิดแพ็กเกจ/เพิ่มโควตาและนับระยะเวลาใช้งาน</p>
                   </div>
 
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-left text-xs space-y-1.5 max-w-md mx-auto">
@@ -450,30 +546,116 @@ export function CodeRentalSection({
                     </button>
                   </div>
 
-                  {/* PromptPay QR Box */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4">
-                    <div className="bg-white p-2.5 rounded-xl border border-slate-200 shrink-0">
-                      <QrCodeSvg
-                        value={promptPayPayload}
-                        size={136}
-                        label={`PromptPay QR ${selectedProduct.shortName} ${formatThb(activePrice)}`}
-                      />
+                  {activeQuota && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-xs">
+                      <p className="font-semibold text-navy-900">โควตาที่จะได้รับ</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+                        <span>{activeQuota.activeSeats} ช่าง</span>
+                        <span>
+                          {activeQuota.aiCallsPerMonth.toLocaleString('th-TH')} วิเคราะห์/เดือน
+                        </span>
+                        <span>{activeQuota.storageGb} GB</span>
+                        <span>{activeQuota.obd2Enabled ? 'OBD2 เปิดใช้' : 'OBD2 ไม่รวม'}</span>
+                      </div>
                     </div>
-                    <div className="text-xs space-y-1.5 text-center sm:text-left">
-                      <p className="font-semibold text-blue-800">
-                        สแกนจ่าย PromptPay QR ยอดตรงอัตโนมัติ
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {SUBSCRIPTION_ADDON_CATALOG.map((addon) => {
+                      const checked = selectedAddOnIds.includes(addon.id);
+                      return (
+                        <button
+                          type="button"
+                          key={addon.id}
+                          onClick={() =>
+                            setSelectedAddOnIds((prev) =>
+                              checked
+                                ? prev.filter((id) => id !== addon.id)
+                                : [...prev, addon.id]
+                            )
+                          }
+                          className={`p-3 rounded-xl border text-left ${
+                            checked ? 'border-blue-700 bg-blue-50' : 'border-slate-200'
+                          }`}
+                        >
+                          <p className="font-semibold text-navy-900">{addon.name}</p>
+                          <p className="text-[11px] text-slate-600 mt-1">
+                            {addon.description}
+                          </p>
+                          <p className="font-mono text-xs font-bold text-blue-800 mt-1">
+                            {formatThb(
+                              modalCycle === 'YEARLY'
+                                ? addon.yearlyPriceThb
+                                : addon.monthlyPriceThb
+                            )}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    {(['PROMPTPAY_QR', 'CREDIT_CARD'] as SubscriptionPaymentMethod[]).map(
+                      (method) => (
+                        <button
+                          type="button"
+                          key={method}
+                          onClick={() => setPaymentMethod(method)}
+                          className={`p-3 rounded-xl border text-left ${
+                            paymentMethod === method
+                              ? 'border-navy-900 bg-slate-50'
+                              : 'border-slate-200'
+                          }`}
+                        >
+                          <p className="text-xs font-semibold text-navy-900">
+                            {method === 'PROMPTPAY_QR' ? 'PromptPay QR' : 'บัตรเครดิต'}
+                          </p>
+                          <p className="text-[11px] text-slate-600 mt-1">
+                            {method === 'PROMPTPAY_QR'
+                              ? 'สแกนจ่ายและแนบสลิป'
+                              : 'ขอรับลิงก์ชำระผ่านช่องทางที่กำหนด'}
+                          </p>
+                        </button>
+                      )
+                    )}
+                  </div>
+
+                  {paymentMethod === 'PROMPTPAY_QR' ? (
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4">
+                      <div className="bg-white p-2.5 rounded-xl border border-slate-200 shrink-0">
+                        <QrCodeSvg
+                          value={promptPayPayload}
+                          size={136}
+                          label={`PromptPay QR ${selectedProduct.shortName} ${formatThb(activePrice)}`}
+                        />
+                      </div>
+                      <div className="text-xs space-y-1.5 text-center sm:text-left">
+                        <p className="font-semibold text-blue-800">
+                          สแกนจ่าย PromptPay QR ยอดตรงอัตโนมัติ
+                        </p>
+                        <p className="font-mono text-xl font-bold text-navy-900 tabular-nums">
+                          {formatThb(activePrice)}
+                        </p>
+                        <p className="text-slate-700">
+                          บัญชีรับโอน: <strong>{paymentProfile.accountName}</strong>
+                        </p>
+                        <p className="font-mono text-slate-600">
+                          พร้อมเพย์: {formatPromptPayDisplay(paymentProfile.promptPayId)}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs">
+                      <p className="font-semibold text-navy-900">ชำระด้วยบัตรเครดิต</p>
+                      <p className="text-slate-600 mt-1">
+                        ระบบจะสร้างคำขอและส่งลิงก์ชำระผ่านช่องทางที่กำหนด
+                        โดยไม่เก็บข้อมูลบัตรบนหน้าเว็บ
                       </p>
-                      <p className="font-mono text-xl font-bold text-navy-900 tabular-nums">
+                      <p className="font-mono text-xl font-bold text-navy-900 mt-2">
                         {formatThb(activePrice)}
                       </p>
-                      <p className="text-slate-700">
-                        บัญชีรับโอน: <strong>{paymentProfile.accountName}</strong>
-                      </p>
-                      <p className="font-mono text-slate-600">
-                        พร้อมเพย์: {formatPromptPayDisplay(paymentProfile.promptPayId)}
-                      </p>
                     </div>
-                  </div>
+                  )}
 
                   {/* Customer Info Fields */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
@@ -552,6 +734,7 @@ export function CodeRentalSection({
                   </div>
 
                   {/* Slip Upload */}
+                  {paymentMethod === 'PROMPTPAY_QR' && (
                   <div className="space-y-2 text-xs">
                     <label className="block font-semibold text-slate-700">
                       แนบรูปสลิปการโอนเงิน *
@@ -583,6 +766,7 @@ export function CodeRentalSection({
                       </div>
                     )}
                   </div>
+                  )}
 
                   {formError && (
                     <p

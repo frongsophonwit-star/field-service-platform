@@ -67,3 +67,48 @@ export interface CustomerOrderRecord {
     | 'ยกเลิก/คืนสต็อก';
   createdAt: string;
 }
+
+export type SubscriptionPlanId = 'starter' | 'pro' | 'enterprise';
+export type SubscriptionAddOnId = 'extra-seats' | 'ai-credits';
+export type SubscriptionPaymentMethod = 'PROMPTPAY_QR' | 'CREDIT_CARD';
+
+export interface SubscriptionPlanQuota {
+  activeSeats: number;
+  aiCallsPerMonth: number;
+  obd2Enabled: boolean;
+  storageGb: number;
+}
+
+export interface SubscriptionPlanBillingDefinition {
+  priceThb: number;
+  quota: SubscriptionPlanQuota;
+}
+
+export interface SubscriptionPlanDefinition {
+  id: SubscriptionPlanId;
+  name: string;
+  shortName: string;
+  category: string;
+  tagline: string;
+  monthly: SubscriptionPlanBillingDefinition;
+  yearly: SubscriptionPlanBillingDefinition;
+  features: string[];
+  badge?: string;
+}
+
+export interface SubscriptionAddOnDefinition {
+  id: SubscriptionAddOnId;
+  name: string;
+  description: string;
+  unitLabel: string;
+  quotaKind: 'activeSeats' | 'aiCallsPerMonth';
+  quotaAmount: number;
+  monthlyPriceThb: number;
+  yearlyPriceThb: number;
+}
+
+export interface SubscriptionUpgradeIntent {
+  planId?: SubscriptionPlanId;
+  addOnId?: SubscriptionAddOnId;
+  tenantId?: string;
+}
