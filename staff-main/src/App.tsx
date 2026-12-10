@@ -2,19 +2,15 @@ import React, { Suspense, lazy, startTransition, useCallback, useEffect, useMemo
 import { registerSW } from 'virtual:pwa-register';
 import {
   AlertTriangle,
-  Activity,
   BarChart3,
   Bell,
   ClipboardList,
-  ClipboardCheck,
   Cloud,
   Download,
-  Gauge,
   FileText,
   HelpCircle,
   History,
   Home,
-  BrainCircuit,
   LogOut,
   Package,
   Plus,
@@ -23,13 +19,11 @@ import {
   ShieldAlert,
   ShieldCheck,
   UserPlus,
-  UserRoundCog,
   Users,
   WifiOff,
   Wrench,
   X,
 } from 'lucide-react';
-import type { TechnicianOsNavSection } from '@field-service/contracts';
 import {
   ALL_APP_PERMISSIONS,
   DEFAULT_COMPANY_BRANDING,
@@ -153,7 +147,6 @@ import {
   getOfflineSyncQueue,
   calculateExponentialBackoffMs,
   removeOfflineSyncItem,
-  resolveOfflineTenantId,
   subscribeOfflineSyncQueue,
   updateOfflineSyncItem,
   type OfflineSyncItem,
@@ -162,7 +155,6 @@ import { registerDeviceBiometric } from './services/webauthnClient';
 import { AppLockScreen } from './components/AppLockScreen';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { DashboardView } from './components/DashboardView';
-import { TechnicianOSView } from './components/TechnicianOSView';
 import { QuickGuideDrawer } from './components/QuickGuideDrawer';
 import type { QuickGuideTopicId } from './utils/quickGuides';
 import { DEFAULT_IMPACT_BASELINE } from './utils/impactAnalytics';
@@ -226,24 +218,16 @@ const ViewLoadingFallback: React.FC = () => (
   </div>
 );
 
-const NAV_ITEMS: Array<{
-  id: AppView;
-  section: TechnicianOsNavSection;
-  label: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: 'home', section: 'DASHBOARD', label: 'Dashboard', Icon: Activity },
-  { id: 'staff', section: 'WORK_ORDERS', label: 'Work Orders', Icon: ClipboardCheck },
-  { id: 'technician_os', section: 'DIAGNOSTICS', label: 'Diagnostics', Icon: Gauge },
-  { id: 'strack', section: 'INVENTORY', label: 'Inventory', Icon: Package },
-  { id: 'technician_os', section: 'MAINTENANCE', label: 'Maintenance', Icon: Wrench },
-  { id: 'technician_os', section: 'KNOWLEDGE_AI', label: 'Knowledge AI', Icon: BrainCircuit },
-  { id: 'employees', section: 'TECHNICIAN', label: 'Technician', Icon: UserRoundCog },
+const NAV_ITEMS: Array<{ id: AppPermissionKey; label: string; Icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'home', label: 'หน้าหลัก', Icon: Home },
+  { id: 'staff', label: 'งานช่าง', Icon: ClipboardList },
+  { id: 'portal', label: 'ติดตาม', Icon: History },
+  { id: 'strack', label: 'คลัง', Icon: Package },
+  { id: 'summary', label: 'สรุป', Icon: BarChart3 },
 ];
 
 const VIEW_TITLES: Record<AppView, string> = {
   home: 'แดชบอร์ดภาพรวม',
-  technician_os: 'Technician OS',
   form: 'แจ้งซ่อมอุปกรณ์ (เจ้าหน้าที่)',
   customer: 'แบบฟอร์มแจ้งซ่อมสำหรับลูกค้า',
   staff: 'จัดการงานช่าง',
@@ -260,9 +244,6 @@ function canAccessView(user: AppUser | null, view: AppView): boolean {
   if (!user) return false;
   if (view === 'users') return user.accessRole === 'Admin';
   if (user.accessRole === 'Admin') return true;
-  if (view === 'technician_os') {
-    return user.permissions.includes('technician_os') || user.permissions.includes('staff');
-  }
   return Array.isArray(user.permissions) && user.permissions.includes(view);
 }
 
@@ -271,7 +252,6 @@ function getFirstAllowedView(user: AppUser | null): AppView {
   if (user.accessRole === 'Admin') return 'home';
   const order: AppPermissionKey[] = [
     'home',
-    'technician_os',
     'staff',
     'portal',
     'strack',
@@ -331,8 +311,6 @@ export default function App() {
   const [activeView, setActiveView] = useState<AppView>(() => {
     return parseViewFromLocation() || 'home';
   });
-  const [technicianOsSection, setTechnicianOsSection] =
-    useState<TechnicianOsNavSection>('DASHBOARD');
   const [repairs, setRepairs] = useState<RepairTicket[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [activeEmployeeId, setActiveEmployeeId] = useState<string>('');
@@ -5752,21 +5730,14 @@ export default function App() {
 
             <nav aria-label="เมนูหลัก" className="space-y-1">
               {NAV_ITEMS.filter((item) => canAccessView(currentUser, item.id)).map(
-                ({ id, section, label, Icon }) => {
-                  const isActive =
-                    activeView === id &&
-                    (id !== 'technician_os' || technicianOsSection === section);
-                  const showUrgentBadge =
-                    id === 'staff' && section === 'WORK_ORDERS' &&
-                    urgentJobsSummary.urgentJobsCount > 0;
+                ({ id, label, Icon }) => {
+                  const isActive = activeView === id;
+                  const showUrgentBadge = id === 'staff' && urgentJobsSummary.urgentJobsCount > 0;
                   return (
                     <button
-                      key={`${id}-${section}`}
+                      key={id}
                       type="button"
-                      onClick={() => {
-                        setTechnicianOsSection(section);
-                        navigateTo(id);
-                      }}
+                      onClick={() => navigateTo(id)}
                       style={isActive ? { backgroundColor: branding.primaryColor || '#0B3D91' } : undefined}
                       className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold transition ${
                         isActive
@@ -6338,32 +6309,6 @@ export default function App() {
                 )}
 
                 <Suspense fallback={<ViewLoadingFallback />}>
-                  {activeView === 'technician_os' &&
-                    canAccessView(currentUser, 'technician_os') && (
-                      <TechnicianOSView
-                        section={technicianOsSection}
-                        repairs={repairs}
-                        assets={assets}
-                        products={products}
-                        pmSchedules={pmSchedules}
-                        employees={employees}
-                        tenantId={resolveOfflineTenantId()}
-                        technicianId={
-                          currentEmployeeRecord?.id || currentUser?.id || 'unknown-technician'
-                        }
-                        onQueueAction={async (kind, payload) => {
-                          await enqueueOfflineSync({
-                            id: `technician-os-${Date.now()}`,
-                            kind,
-                            label: `Technician OS: ${String(payload.record_type || kind)}`,
-                            payload,
-                            tenant_id: resolveOfflineTenantId(),
-                            createdAt: new Date().toISOString(),
-                          });
-                        }}
-                      />
-                    )}
-
                   {activeView === 'form' && canAccessView(currentUser, 'form') && (
                     <RepairFormView
                       isOnline={isOnline}
@@ -7080,19 +7025,14 @@ export default function App() {
           className="no-print fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-md pb-safe lg:hidden"
         >
           <div className="flex h-[60px] items-center justify-around px-1.5">
-            {visibleBottomNav.slice(0, 2).map(({ id, section, label, Icon }) => {
-              const isActive =
-                activeView === id &&
-                (id !== 'technician_os' || technicianOsSection === section);
+            {visibleBottomNav.slice(0, 2).map(({ id, label, Icon }) => {
+              const isActive = activeView === id;
               const showUrgentBadge = id === 'staff' && urgentJobsSummary.urgentJobsCount > 0;
               return (
                 <button
-                  key={`${id}-${section}`}
+                  key={id}
                   type="button"
-                  onClick={() => {
-                    setTechnicianOsSection(section);
-                    navigateTo(id);
-                  }}
+                  onClick={() => navigateTo(id)}
                   className={`relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] transition active:scale-95 ${
                     isActive ? 'font-bold text-[#0B3D91]' : 'font-medium text-slate-500'
                   }`}
@@ -7122,19 +7062,14 @@ export default function App() {
               <Plus className="h-5 w-5" />
             </button>
 
-            {visibleBottomNav.slice(2, 4).map(({ id, section, label, Icon }) => {
-              const isActive =
-                activeView === id &&
-                (id !== 'technician_os' || technicianOsSection === section);
+            {visibleBottomNav.slice(2, 4).map(({ id, label, Icon }) => {
+              const isActive = activeView === id;
               const showUrgentBadge = id === 'staff' && urgentJobsSummary.urgentJobsCount > 0;
               return (
                 <button
-                  key={`${id}-${section}`}
+                  key={id}
                   type="button"
-                  onClick={() => {
-                    setTechnicianOsSection(section);
-                    navigateTo(id);
-                  }}
+                  onClick={() => navigateTo(id)}
                   className={`relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] transition active:scale-95 ${
                     isActive ? 'font-bold text-[#0B3D91]' : 'font-medium text-slate-500'
                   }`}

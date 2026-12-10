@@ -909,7 +909,6 @@ export type UserAccessRole = 'Admin' | 'Dept Head' | 'Staff';
 
 export type AppPermissionKey =
   | 'home'
-  | 'technician_os'
   | 'form'
   | 'customer'
   | 'staff'
@@ -922,7 +921,6 @@ export type AppPermissionKey =
 
 export const ALL_APP_PERMISSIONS: AppPermissionKey[] = [
   'home',
-  'technician_os',
   'form',
   'customer',
   'staff',
@@ -940,11 +938,6 @@ export const PERMISSION_OPTIONS: Array<{
   description: string;
 }> = [
   { key: 'home', label: 'หน้าหลัก (แดชบอร์ด)', description: 'ดูภาพรวมงานซ่อมและสถิติหน้าแรก' },
-  {
-    key: 'technician_os',
-    label: 'Technician OS — 7 โมดูล',
-    description: 'เข้าถึง Dashboard, Work Orders, Diagnostics, Inventory, Maintenance, Knowledge AI และ Technician',
-  },
   { key: 'staff', label: 'จัดการงานซ่อม (งานช่าง)', description: 'รับงาน อัปเดตสถานะ และบันทึกผลซ่อม' },
   { key: 'form', label: 'แจ้งซ่อม (เจ้าหน้าที่)', description: 'เปิดใบแจ้งซ่อมใหม่ในระบบ' },
   { key: 'customer', label: 'ฟอร์มแจ้งซ่อมลูกค้า', description: 'เข้าดูและใช้งานหน้าฟอร์มลูกค้า' },

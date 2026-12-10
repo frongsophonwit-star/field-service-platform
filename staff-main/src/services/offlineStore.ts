@@ -28,8 +28,7 @@ export type OfflineSyncKind =
   | 'request_backup'
   | 'utility_reading'
   | 'complete_pm'
-  | 'stock_tx'
-  | 'technician_os_record';
+  | 'stock_tx';
 
 export interface OfflineSyncItem {
   id: string;

@@ -15,7 +15,6 @@ export type KnowledgeSourceType =
   | 'FIELD_CASE';
 
 export * from './phase6';
-export * from './technician-os';
 
 export interface StandardRepairKnowledgeRecord {
   id: string;

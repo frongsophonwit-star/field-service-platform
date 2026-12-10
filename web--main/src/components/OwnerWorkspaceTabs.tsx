@@ -161,54 +161,54 @@ function detectAffiliatePlatform(rawUrl: string): AffiliatePlatform | null {
   } catch {
     return null;
   }
-  return null;
-}
 
-function parseBulkAffiliatePaste(
-  raw: string,
-  existingItems: AffiliateShowcaseItem[]
-): { items: AffiliateShowcaseItem[]; skipped: number } {
-  const seen = new Set(
-    existingItems.map((item) => item.affiliateUrl.trim().toLowerCase())
-  );
-  const imported: AffiliateShowcaseItem[] = [];
-  let skipped = 0;
+  function parseBulkAffiliatePaste(
+    raw: string,
+    existingItems: AffiliateShowcaseItem[]
+  ): { items: AffiliateShowcaseItem[]; skipped: number } {
+    const seen = new Set(
+      existingItems.map((item) => item.affiliateUrl.trim().toLowerCase())
+    );
+    const imported: AffiliateShowcaseItem[] = [];
+    let skipped = 0;
 
-  raw.split(/\r?\n/).forEach((line) => {
-    const cells = line.split(/\t|\|/).map((cell) => cell.trim());
-    const url = (cells.length > 1 ? cells[1] : cells[0]).trim();
-    if (!url) return;
-    const platform = detectAffiliatePlatform(url);
-    if (!platform) {
-      skipped += 1;
-      return;
-    }
-    const normalizedUrl = url.toLowerCase();
-    if (seen.has(normalizedUrl)) {
-      skipped += 1;
-      return;
-    }
-    seen.add(normalizedUrl);
-    const host = new URL(url).hostname.replace(/^www[.]/, '');
-    const title = cells.length > 1 && cells[0]
-      ? cells[0]
-      : `สินค้าแนะนำ ${platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}`;
-    imported.push({
-      id: `affiliate-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      title,
-      shopName: host,
-      platform,
-      category: cells[3] || 'สินค้าแนะนำ',
-      specNote: '',
-      priceHint: cells[2] || '',
-      imageUrl: '',
-      affiliateUrl: url,
-      status: 'ACTIVE',
-      isVisible: true,
+    raw.split(/\r?\n/).forEach((line) => {
+      const cells = line.split(/\t|\|/).map((cell) => cell.trim());
+      const url = (cells.length > 1 ? cells[1] : cells[0]).trim();
+      if (!url) return;
+      const platform = detectAffiliatePlatform(url);
+      if (!platform) {
+        skipped += 1;
+        return;
+      }
+      const normalizedUrl = url.toLowerCase();
+      if (seen.has(normalizedUrl)) {
+        skipped += 1;
+        return;
+      }
+      seen.add(normalizedUrl);
+      const host = new URL(url).hostname.replace(/^www[.]/, '');
+      const title = cells.length > 1 && cells[0]
+        ? cells[0]
+        : `สินค้าแนะนำ ${platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}`;
+      imported.push({
+        id: `affiliate-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        title,
+        shopName: host,
+        platform,
+        category: cells[3] || 'สินค้าแนะนำ',
+        specNote: '',
+        priceHint: cells[2] || '',
+        imageUrl: '',
+        affiliateUrl: url,
+        status: 'ACTIVE',
+        isVisible: true,
+      });
     });
-  });
 
-  return { items: [...existingItems, ...imported], skipped };
+    return { items: [...existingItems, ...imported], skipped };
+  }
+  return null;
 }
 
 export function AffiliateManagerTab({
@@ -344,12 +344,6 @@ export function AffiliateManagerTab({
   const handleBulkImport = async () => {
     setBulkError(null);
     setBulkNotice(null);
-    if (/docs\.google\.com\/spreadsheets/i.test(bulkPaste)) {
-      setBulkError(
-        "ลิงก์นี้เป็นไฟล์ Google Sheets กรุณานำไปวางในช่อง 'ดึงข้อมูลจาก Google Sheets' ในหน้าต่างนำเข้า CSV แทน"
-      );
-      return;
-    }
     const parsed = parseBulkAffiliatePaste(bulkPaste, items);
     if (!parsed.items.length || parsed.items.length === items.length) {
       setBulkError('ไม่พบลิงก์ใหม่ที่ปลอดภัย กรุณาตรวจสอบโดเมนและรายการซ้ำ');

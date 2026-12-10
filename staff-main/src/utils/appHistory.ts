@@ -19,7 +19,6 @@ export const SESSION_STORAGE_KEYS = {
 
 const VALID_VIEWS: ReadonlySet<AppView> = new Set<AppView>([
   'home',
-  'technician_os',
   'form',
   'customer',
   'staff',
@@ -39,7 +38,7 @@ export function isValidAppView(value: unknown): value is AppView {
 export function parseViewFromLocation(): AppView | null {
   if (typeof window === 'undefined') return null;
   const rawHash = window.location.hash || '';
-  const match = rawHash.match(/^#view=([a-z_]+)/i);
+  const match = rawHash.match(/^#view=([a-z]+)/i);
   if (match && isValidAppView(match[1])) {
     return match[1];
   }
