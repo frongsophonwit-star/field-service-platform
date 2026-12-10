@@ -64,6 +64,34 @@ interface UtilityMetersPanelProps {
   onOpenExecutiveReport?: () => void;
 }
 
+const METER_OCR_ENDPOINT_STORAGE_KEY = 'meter_ocr_endpoint_url';
+
+function resolveMeterOcrEndpoint(): string {
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = window.localStorage.getItem(METER_OCR_ENDPOINT_STORAGE_KEY);
+      if (stored?.trim()) return stored.trim();
+    } catch {
+      // localStorage may be unavailable in privacy mode
+    }
+    const config = (
+      window as unknown as {
+        __STAFF_CONFIG__?: { meterOcrEndpointUrl?: string; METER_OCR_ENDPOINT?: string };
+      }
+    ).__STAFF_CONFIG__;
+    const configured = config?.meterOcrEndpointUrl || config?.METER_OCR_ENDPOINT;
+    if (configured?.trim()) return configured.trim();
+  }
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+  return env?.VITE_METER_OCR_ENDPOINT?.trim() || '';
+}
+
+function extractOcrNumber(rawText: string): string {
+  const normalized = rawText.replace(/,/g, '');
+  const match = normalized.match(/\d+(?:\.\d+)?/);
+  return match?.[0] || '';
+}
+
 export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
   meters,
   readings,
@@ -111,6 +139,8 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
   const [savingReading, setSavingReading] = useState(false);
   const [readingError, setReadingError] = useState('');
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [ocrRawText, setOcrRawText] = useState('');
+  const [ocrStatus, setOcrStatus] = useState('');
 
   // Monthly KPI summary
   const monthSummary = useMemo(() => {
@@ -220,6 +250,8 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
     setReadingPhoto('');
     setUploadBanner(null);
     setReadingError('');
+    setOcrRawText('');
+    setOcrStatus('');
   };
 
   const handleMeterSubmit = async (e: React.FormEvent) => {
@@ -269,6 +301,43 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
           setUploadBanner({ stage: 'compressing', percent: p.percent, label: p.label }),
       });
       setReadingPhoto(res.dataUrl);
+      setOcrRawText('');
+      setOcrStatus('กำลังเรียก OCR...');
+      const endpoint = resolveMeterOcrEndpoint();
+      if (!endpoint) {
+        setOcrStatus('ยังไม่ได้ตั้ง OCR Endpoint: กรอกเลขมิเตอร์ด้วยมือได้');
+      } else {
+        try {
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              image_base64: res.dataUrl,
+              meter_code: recordingMeter?.code || '',
+              meter_type: recordingMeter?.type || 'ELECTRIC',
+            }),
+          });
+          if (!response.ok) throw new Error(`OCR API error (${response.status})`);
+          const data = (await response.json()) as Record<string, unknown>;
+          const rawValue = data.text ?? data.reading ?? data.value ?? data.meter_reading ?? data.raw_text;
+          const rawText =
+            typeof rawValue === 'string' || typeof rawValue === 'number'
+              ? String(rawValue)
+              : JSON.stringify(rawValue || data);
+          setOcrRawText(rawText);
+          const parsed = extractOcrNumber(rawText);
+          if (!parsed) {
+            setOcrStatus('OCR อ่านไม่ชัด กรุณาตรวจสอบและกรอกเลขเอง');
+          } else {
+            setReadingValue(parsed);
+            setOcrStatus('OCR เติมตัวเลขแล้ว กรุณาตรวจสอบและแก้ได้');
+          }
+        } catch (error) {
+          setOcrStatus(
+            `OCR ไม่สำเร็จ: ${error instanceof Error ? error.message : 'กรุณากรอกเลขเอง'}`
+          );
+        }
+      }
       setUploadBanner({
         stage: 'done',
         percent: 100,
@@ -1006,6 +1075,14 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                     placeholder={`กรอกตัวเลข ≥ ${recordingMeter.lastReading}`}
                     className="w-full rounded-xl border-2 border-[#0B3D91]/30 bg-white px-4 py-3 font-mono text-xl font-bold text-slate-900 tabular-nums focus:border-[#0B3D91] focus:outline-none"
                   />
+                  {ocrStatus && (
+                    <p className="mt-1 text-[11px] text-slate-600">{ocrStatus}</p>
+                  )}
+                  {ocrRawText && (
+                    <p className="mt-1 break-all text-[10px] text-slate-500">
+                      OCR ดิบ: {ocrRawText}
+                    </p>
+                  )}
                 </div>
 
                 <div>
