@@ -1243,38 +1243,39 @@ function normalizePermissions(raw: unknown, role: UserAccessRole): AppPermission
       seen.add(key as AppPermissionKey);
     }
 
-    function sanitizeIndustryCustomFields(input: unknown): Record<string, string> | undefined {
-      if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined;
-      const result: Record<string, string> = {};
-      for (const [rawKey, rawValue] of Object.entries(input)) {
-        const key = rawKey.trim().slice(0, 60);
-        if (!key || typeof rawValue !== 'string') continue;
-        result[key] = rawValue.trim().slice(0, 300);
-        if (Object.keys(result).length >= 30) break;
-      }
-      return Object.keys(result).length ? result : undefined;
-    }
-
-    function resolveIndustryContext(
-      profile: IndustryProfileConfig,
-      rawIndustryType: unknown,
-      rawTemplateId?: unknown
-    ): { industryType?: IndustryProfileConfig['enabledPacks'][number]; templateId?: string } {
-      const industryType =
-        typeof rawIndustryType === 'string' &&
-        profile.enabledPacks.includes(rawIndustryType as IndustryProfileConfig['enabledPacks'][number])
-          ? (rawIndustryType as IndustryProfileConfig['enabledPacks'][number])
-          : undefined;
-      if (!industryType) return {};
-      const template = resolveIndustryTemplate(profile, industryType);
-      const templateId =
-        typeof rawTemplateId === 'string' && rawTemplateId.trim() === template.templateId
-          ? template.templateId
-          : template.templateId;
-      return { industryType, templateId };
-    }
   }
   return Array.from(seen);
+}
+
+function sanitizeIndustryCustomFields(input: unknown): Record<string, string> | undefined {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined;
+  const result: Record<string, string> = {};
+  for (const [rawKey, rawValue] of Object.entries(input)) {
+    const key = rawKey.trim().slice(0, 60);
+    if (!key || typeof rawValue !== 'string') continue;
+    result[key] = rawValue.trim().slice(0, 300);
+    if (Object.keys(result).length >= 30) break;
+  }
+  return Object.keys(result).length ? result : undefined;
+}
+
+function resolveIndustryContext(
+  profile: IndustryProfileConfig,
+  rawIndustryType: unknown,
+  rawTemplateId?: unknown
+): { industryType?: IndustryProfileConfig['enabledPacks'][number]; templateId?: string } {
+  const industryType =
+    typeof rawIndustryType === 'string' &&
+    profile.enabledPacks.includes(rawIndustryType as IndustryProfileConfig['enabledPacks'][number])
+      ? (rawIndustryType as IndustryProfileConfig['enabledPacks'][number])
+      : undefined;
+  if (!industryType) return {};
+  const template = resolveIndustryTemplate(profile, industryType);
+  const templateId =
+    typeof rawTemplateId === 'string' && rawTemplateId.trim() === template.templateId
+      ? template.templateId
+      : template.templateId;
+  return { industryType, templateId };
 }
 
 function sanitizeAppUser(user: StoredAppUser): PublicAppUser {

@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  BarChart3,
   CalendarDays,
   CheckCircle2,
   ClipboardCheck,
   Cloud,
+  Download,
+  LayoutDashboard,
   MapPin,
   RefreshCw,
   ShieldCheck,
@@ -23,6 +26,11 @@ import {
 } from '@field-service/contracts/technician-os-phase52';
 import type { OutboxSyncItem } from '@field-service/contracts/offline-sync-engine';
 import { compressImageFile } from '../utils/imageCompressor';
+import {
+  buildTechnicianDashboard,
+  buildTechnicianDashboardCsv,
+  type TechnicianDashboardRange,
+} from '../utils/technicianOsDashboard';
 
 interface TechnicianOSViewProps {
   syncState: OutboxSyncItem['state'];
@@ -33,9 +41,10 @@ interface TechnicianOSViewProps {
 
 type DiagnosticRecord = DiagnosticInput & {
   result: 'NORMAL' | 'WARNING' | 'CRITICAL';
+  recordedAt: string;
 };
 
-type TechnicianTab = 'work' | 'shift' | 'pm';
+type TechnicianTab = 'dashboard' | 'work' | 'shift' | 'pm';
 type ShiftCode = 'M' | 'A' | 'A1' | 'B' | 'B1' | 'O' | 'HD' | 'PL' | 'SL';
 type ClockType = 'in' | 'out';
 type PmFrequency = 'Y' | 'M' | 'Q' | 'S' | 'A';
@@ -117,12 +126,74 @@ const DEFAULT_PM_PLAN: PmPlanItem[] = [
   },
 ];
 
-function readStorage<T>(key: string, fallback: T): T {
+function readStorage<T>(
+  key: string,
+  fallback: T,
+  validate?: (value: unknown) => value is T
+): T {
   try {
     const stored = localStorage.getItem(key);
-    return stored ? (JSON.parse(stored) as T) : fallback;
-  } catch {
+    if (!stored) return fallback;
+    const parsed: unknown = JSON.parse(stored);
+    if (validate && !validate(parsed)) {
+      throw new Error('Stored data has an invalid shape');
+    }
+    return parsed as T;
+  } catch (error) {
+    console.error(`Unable to read ${key}`, error);
     return fallback;
+  }
+}
+
+function isShiftEntryArray(value: unknown): value is ShiftEntry[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (entry) =>
+        typeof entry === 'object' &&
+        entry !== null &&
+        typeof (entry as ShiftEntry).date === 'string' &&
+        SHIFT_CODES.includes((entry as ShiftEntry).code)
+    )
+  );
+}
+
+function isShiftAuditArray(value: unknown): value is ShiftAudit[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (audit) =>
+        typeof audit === 'object' &&
+        audit !== null &&
+        typeof (audit as ShiftAudit).id === 'string' &&
+        typeof (audit as ShiftAudit).reason === 'string'
+    )
+  );
+}
+
+function isPmPlanArray(value: unknown): value is PmPlanItem[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as PmPlanItem).id === 'string' &&
+        typeof (item as PmPlanItem).equipment === 'string' &&
+        PM_FREQUENCIES.includes((item as PmPlanItem).frequency) &&
+        typeof (item as PmPlanItem).days === 'object' &&
+        (item as PmPlanItem).days !== null
+    )
+  );
+}
+
+function writeStorage(key: string, value: unknown): boolean {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (error) {
+    console.error(`Unable to write ${key}`, error);
+    return false;
   }
 }
 
@@ -188,6 +259,54 @@ const INITIAL_DIAGNOSTIC: DiagnosticInput = {
   normal_max: 0,
 };
 
+const DIAGNOSTIC_PRESETS: Array<{
+  label: string;
+  value: DiagnosticInput;
+}> = [
+  {
+    label: 'แรงดันไฟฟ้า 220V',
+    value: {
+      parameter_name: 'แรงดันไฟฟ้า',
+      measured_value: 220,
+      unit: 'V',
+      instrument_used: 'มัลติมิเตอร์',
+      test_point: 'จุดจ่ายไฟหลัก',
+      normal_min: 210,
+      normal_max: 230,
+    },
+  },
+  {
+    label: 'แรงดันลม 7 Bar',
+    value: {
+      parameter_name: 'แรงดันลม',
+      measured_value: 7,
+      unit: 'Bar',
+      instrument_used: 'เกจแรงดัน',
+      test_point: 'ท่อจ่ายหลัก',
+      normal_min: 6,
+      normal_max: 8,
+    },
+  },
+  {
+    label: 'อุณหภูมิ 25C',
+    value: {
+      parameter_name: 'อุณหภูมิ',
+      measured_value: 25,
+      unit: 'C',
+      instrument_used: 'เทอร์โมมิเตอร์',
+      test_point: 'จุดตรวจวัด',
+      normal_min: 20,
+      normal_max: 30,
+    },
+  },
+];
+
+const ROOT_CAUSE_TEMPLATES = [
+  'สาเหตุจากชิ้นส่วนสึกหรอและต้องเปลี่ยนชิ้นส่วน',
+  'สาเหตุจากการติดตั้งไม่ถูกต้อง จึงปรับตั้งใหม่',
+  'สาเหตุจากสิ่งสกปรกสะสม จึงทำความสะอาดและทดสอบ',
+];
+
 export function TechnicianOSView({
   syncState,
   workOrderCode,
@@ -215,12 +334,13 @@ export function TechnicianOSView({
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportSummary, setReportSummary] = useState<DigitalServiceReportPayload | null>(null);
   const [activeTab, setActiveTab] = useState<TechnicianTab>('work');
+  const [dashboardRange, setDashboardRange] = useState<TechnicianDashboardRange>('today');
   const [shiftDates] = useState(buildShiftDates);
   const [shiftEntries, setShiftEntries] = useState<ShiftEntry[]>(() =>
-    readStorage<ShiftEntry[]>(SHIFT_STORAGE_KEY, [])
+    readStorage<ShiftEntry[]>(SHIFT_STORAGE_KEY, [], isShiftEntryArray)
   );
   const [shiftAudits, setShiftAudits] = useState<ShiftAudit[]>(() =>
-    readStorage<ShiftAudit[]>(SHIFT_AUDIT_STORAGE_KEY, [])
+    readStorage<ShiftAudit[]>(SHIFT_AUDIT_STORAGE_KEY, [], isShiftAuditArray)
   );
   const [adminMode, setAdminMode] = useState(false);
   const [adminReason, setAdminReason] = useState('');
@@ -230,8 +350,9 @@ export function TechnicianOSView({
     gps: GpsSnapshot;
   } | null>(null);
   const clockPhotoInputRef = useRef<HTMLInputElement>(null);
+  const clockRequestInFlightRef = useRef(false);
   const [pmPlan, setPmPlan] = useState<PmPlanItem[]>(() =>
-    readStorage<PmPlanItem[]>(PM_STORAGE_KEY, DEFAULT_PM_PLAN)
+    readStorage<PmPlanItem[]>(PM_STORAGE_KEY, DEFAULT_PM_PLAN, isPmPlanArray)
   );
 
   useEffect(() => {
@@ -240,15 +361,21 @@ export function TechnicianOSView({
   }, [workOrderCode, assetCode]);
 
   useEffect(() => {
-    localStorage.setItem(SHIFT_STORAGE_KEY, JSON.stringify(shiftEntries));
+    if (!writeStorage(SHIFT_STORAGE_KEY, shiftEntries)) {
+      onNotify?.('บันทึกข้อมูลกะลงเครื่องไม่สำเร็จ', 'error');
+    }
   }, [shiftEntries]);
 
   useEffect(() => {
-    localStorage.setItem(SHIFT_AUDIT_STORAGE_KEY, JSON.stringify(shiftAudits));
+    if (!writeStorage(SHIFT_AUDIT_STORAGE_KEY, shiftAudits)) {
+      onNotify?.('บันทึกประวัติแก้ไขลงเครื่องไม่สำเร็จ', 'error');
+    }
   }, [shiftAudits]);
 
   useEffect(() => {
-    localStorage.setItem(PM_STORAGE_KEY, JSON.stringify(pmPlan));
+    if (!writeStorage(PM_STORAGE_KEY, pmPlan)) {
+      onNotify?.('บันทึกแผน PM ลงเครื่องไม่สำเร็จ', 'error');
+    }
   }, [pmPlan]);
 
   const gateResult = useMemo(() => canStartWorkOrder(gate), [gate]);
@@ -259,6 +386,61 @@ export function TechnicianOSView({
   );
   const syncStatus = SYNC_STATUS[syncState];
   const SyncIcon = syncStatus.Icon;
+  const dashboardEvents = useMemo(
+    () =>
+      [
+        ...diagnostics.map((item) => ({
+          occurredAt: item.recordedAt,
+          kind: 'diagnostic' as const,
+          status: item.result,
+        })),
+        ...(reportSummary
+          ? [
+              {
+                occurredAt: reportSummary.closed_at,
+                kind: 'report' as const,
+                status: 'CLOSED' as const,
+              },
+            ]
+          : []),
+        ...shiftEntries.flatMap((entry) =>
+          [entry.checkInAt, entry.checkOutAt]
+            .filter((value): value is string => Boolean(value))
+            .map((occurredAt) => ({
+              occurredAt,
+              kind: 'shift' as const,
+              status: 'CLOCKED' as const,
+            }))
+        ),
+      ],
+    [diagnostics, reportSummary, shiftEntries]
+  );
+  const dashboardMetrics = useMemo(
+    () => buildTechnicianDashboard(dashboardEvents, dashboardRange),
+    [dashboardEvents, dashboardRange]
+  );
+  const pmCompletedCount = useMemo(
+    () =>
+      pmPlan.reduce(
+        (total, item) =>
+          total + Object.values(item.days).filter((status) => Boolean(status)).length,
+        0
+      ),
+    [pmPlan]
+  );
+  const dashboardStatusGradient = useMemo(() => {
+    const total = Object.values(dashboardMetrics.statusCounts).reduce(
+      (sum, count) => sum + count,
+      0
+    );
+    if (total === 0) return '#e2e8f0 0 100%';
+    const normalEnd = (dashboardMetrics.statusCounts.NORMAL / total) * 100;
+    const warningEnd =
+      normalEnd + (dashboardMetrics.statusCounts.WARNING / total) * 100;
+    const criticalEnd =
+      warningEnd + (dashboardMetrics.statusCounts.CRITICAL / total) * 100;
+    return `#10b981 0 ${normalEnd}%, #f59e0b ${normalEnd}% ${warningEnd}%, #e11d48 ${warningEnd}% ${criticalEnd}%, #2563eb ${criticalEnd}% 100%`;
+  }, [dashboardMetrics.statusCounts]);
 
   const updateGate = (field: keyof LotoSafetyGate, value: boolean | string) => {
     setGate((current) => ({ ...current, [field]: value }));
@@ -279,7 +461,10 @@ export function TechnicianOSView({
     setDiagnosticError(null);
     try {
       const result = evaluateDiagnostic(diagnostic);
-      setDiagnostics((current) => [...current, { ...diagnostic, result }]);
+      setDiagnostics((current) => [
+        ...current,
+        { ...diagnostic, result, recordedAt: new Date().toISOString() },
+      ]);
       setDiagnostic(INITIAL_DIAGNOSTIC);
       onNotify?.(`บันทึกค่าตรวจวัดแล้ว: ${result}`, 'success');
     } catch (error) {
@@ -313,6 +498,10 @@ export function TechnicianOSView({
     shiftEntries.find((entry) => entry.date === date) || { date, code: 'M' };
 
   const handleClockStart = (date: string, type: ClockType) => {
+    if (clockRequestInFlightRef.current) {
+      onNotify?.('กำลังรอบันทึกเวลา กรุณารอสักครู่', 'error');
+      return;
+    }
     const entry = getShiftEntry(date);
     if (type === 'in' && entry.checkInAt) {
       onNotify?.('บันทึกเวลาเข้าแล้ว ห้ามบันทึกซ้ำ', 'error');
@@ -330,6 +519,7 @@ export function TechnicianOSView({
       onNotify?.('อุปกรณ์นี้ไม่รองรับ GPS', 'error');
       return;
     }
+    clockRequestInFlightRef.current = true;
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setPendingClock({
@@ -343,7 +533,10 @@ export function TechnicianOSView({
         });
         clockPhotoInputRef.current?.click();
       },
-      (error) => onNotify?.(`ไม่สามารถอ่าน GPS: ${error.message}`, 'error'),
+      (error) => {
+        clockRequestInFlightRef.current = false;
+        onNotify?.(`ไม่สามารถอ่าน GPS: ${error.message}`, 'error');
+      },
       { enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 }
     );
   };
@@ -351,7 +544,10 @@ export function TechnicianOSView({
   const handleClockPhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || !pendingClock) return;
+    if (!file || !pendingClock) {
+      clockRequestInFlightRef.current = false;
+      return;
+    }
     try {
       const compressed = await compressImageFile(file, {
         maxWidth: 1280,
@@ -386,6 +582,7 @@ export function TechnicianOSView({
       onNotify?.(error instanceof Error ? error.message : 'ไม่สามารถประมวลผลรูปถ่าย', 'error');
     } finally {
       setPendingClock(null);
+      clockRequestInFlightRef.current = false;
     }
   };
 
@@ -405,12 +602,18 @@ export function TechnicianOSView({
       checkInAt: existing.checkInAt,
       checkOutAt: existing.checkOutAt,
     };
-    const normalizedValue =
-      field === 'code'
-        ? (value as ShiftCode)
-        : value
-          ? new Date(value).toISOString()
-          : undefined;
+    let normalizedValue: ShiftCode | string | undefined;
+    try {
+      normalizedValue =
+        field === 'code'
+          ? (value as ShiftCode)
+          : value
+            ? new Date(value).toISOString()
+            : undefined;
+    } catch {
+      onNotify?.('รูปแบบวันที่หรือเวลาไม่ถูกต้อง', 'error');
+      return;
+    }
     const updated: ShiftEntry = { ...existing, [field]: normalizedValue };
     const after = {
       date: updated.date,
@@ -453,10 +656,35 @@ export function TechnicianOSView({
     );
   };
 
+  const handleApplyDiagnosticPreset = (presetLabel: string) => {
+    const preset = DIAGNOSTIC_PRESETS.find((item) => item.label === presetLabel);
+    if (preset) setDiagnostic({ ...preset.value });
+  };
+
+  const handleExportDashboard = () => {
+    try {
+      const csv = buildTechnicianDashboardCsv(dashboardMetrics);
+      const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `technician-dashboard-${dashboardRange}.csv`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      onNotify?.('ส่งออกสรุปรายงานแล้ว', 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'ส่งออกสรุปรายงานไม่สำเร็จ';
+      onNotify?.(message, 'error');
+    }
+  };
+
   return (
     <section className="space-y-4" aria-label="Technician OS">
       <div className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2">
         {([
+          ['dashboard', 'Dashboard'],
           ['work', 'งานปัจจุบัน'],
           ['shift', 'ตารางกะ 15-15'],
           ['pm', 'แผน PM รายเดือน'],
@@ -475,6 +703,126 @@ export function TechnicianOSView({
           </button>
         ))}
       </div>
+
+      {activeTab === 'dashboard' && (
+        <div className="space-y-4">
+          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <LayoutDashboard className="h-5 w-5 text-[#0B3D91]" />
+                <h2 className="text-base font-bold text-slate-900">Executive Summary</h2>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  ['today', 'วันนี้'],
+                  ['7d', '7 วัน'],
+                  ['month', 'เดือนนี้'],
+                ] as Array<[TechnicianDashboardRange, string]>).map(([range, label]) => (
+                  <button
+                    key={range}
+                    type="button"
+                    onClick={() => setDashboardRange(range)}
+                    className={`min-h-[44px] rounded-xl px-4 text-sm font-bold ${
+                      dashboardRange === range
+                        ? 'bg-[#0B3D91] text-white'
+                        : 'border border-slate-300 text-slate-700'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={handleExportDashboard}
+                  className="min-h-[44px] rounded-xl border border-slate-300 px-4 text-sm font-bold text-slate-700"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Download className="h-4 w-4" />
+                    Export
+                  </span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ['เหตุการณ์ทั้งหมด', dashboardMetrics.totalEvents, 'bg-blue-50 text-blue-900'],
+              ['ค่าตรวจวัด', dashboardMetrics.diagnostics, 'bg-violet-50 text-violet-900'],
+              ['รายงานปิดงาน', dashboardMetrics.reportsClosed, 'bg-emerald-50 text-emerald-900'],
+              ['Critical', dashboardMetrics.criticalAlerts, 'bg-rose-50 text-rose-900'],
+            ].map(([label, value, style]) => (
+              <article key={String(label)} className={`rounded-2xl p-4 ${style}`}>
+                <p className="text-xs font-semibold">{label}</p>
+                <p className="mt-2 text-3xl font-black">{value}</p>
+              </article>
+            ))}
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-[#0B3D91]" />
+                <h3 className="text-sm font-bold text-slate-900">แนวโน้มเหตุการณ์รายวัน</h3>
+              </div>
+              <div className="mt-4 flex h-48 items-end gap-2" aria-label="กราฟแนวโน้มเหตุการณ์">
+                {dashboardMetrics.trend.map((item) => {
+                  const max = Math.max(1, ...dashboardMetrics.trend.map((entry) => entry.count));
+                  return (
+                    <div key={item.date} className="flex h-full flex-1 flex-col justify-end">
+                      <div
+                        className="min-h-[4px] rounded-t bg-[#0B3D91]"
+                        style={{ height: `${Math.max(4, (item.count / max) * 100)}%` }}
+                        title={`${item.date}: ${item.count}`}
+                      />
+                      <span className="mt-1 text-center text-[10px] text-slate-500">
+                        {item.date.slice(-2)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </article>
+
+            <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <h3 className="text-sm font-bold text-slate-900">สัดส่วนสถานะงาน</h3>
+              <div className="mt-4 flex flex-wrap items-center gap-6">
+                <div
+                  className="h-36 w-36 rounded-full"
+                  style={{
+                    background: `conic-gradient(${dashboardStatusGradient})`,
+                  }}
+                  aria-label="กราฟวงกลมสถานะงาน"
+                />
+                <div className="space-y-2 text-sm text-slate-700">
+                  <p>Normal: <b>{dashboardMetrics.statusCounts.NORMAL}</b></p>
+                  <p>Warning: <b>{dashboardMetrics.statusCounts.WARNING}</b></p>
+                  <p>Critical: <b>{dashboardMetrics.statusCounts.CRITICAL}</b></p>
+                  <p>ปิดงาน: <b>{dashboardMetrics.statusCounts.CLOSED}</b></p>
+                  <p>บันทึกกะ: <b>{dashboardMetrics.statusCounts.CLOCKED}</b></p>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <article className="rounded-2xl border border-slate-200 bg-white p-4">
+              <p className="text-xs text-slate-500">สถานะงานปัจจุบัน</p>
+              <p className="mt-2 font-black text-slate-900">
+                {reportSummary ? 'ปิดงานแล้ว' : workStarted ? 'กำลังดำเนินการ' : 'รอเริ่มงาน'}
+              </p>
+            </article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-4">
+              <p className="text-xs text-slate-500">บันทึกกะ</p>
+              <p className="mt-2 text-2xl font-black text-slate-900">{dashboardMetrics.shiftRecords}</p>
+            </article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-4">
+              <p className="text-xs text-slate-500">ช่อง PM ที่บันทึก</p>
+              <p className="mt-2 text-2xl font-black text-slate-900">{pmCompletedCount}</p>
+            </article>
+          </div>
+        </div>
+      )}
 
       {activeTab === 'work' && (
         <>
@@ -579,6 +927,19 @@ export function TechnicianOSView({
           <h2 className="text-base font-bold text-slate-900">บันทึกค่าตรวจวัด</h2>
         </div>
         <form onSubmit={handleAddDiagnostic} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-xs font-semibold text-slate-600 sm:col-span-2 lg:col-span-4">
+            เลือก Template ด่วน
+            <select
+              defaultValue=""
+              onChange={(event) => handleApplyDiagnosticPreset(event.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            >
+              <option value="" disabled>เลือกค่ามาตรฐานเพื่อกรอกอัตโนมัติ</option>
+              {DIAGNOSTIC_PRESETS.map((preset) => (
+                <option key={preset.label} value={preset.label}>{preset.label}</option>
+              ))}
+            </select>
+          </label>
           <label className="text-xs font-semibold text-slate-600">
             ชื่อพารามิเตอร์
             <input required value={diagnostic.parameter_name} onChange={(event) => setDiagnostic((current) => ({ ...current, parameter_name: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
@@ -649,6 +1010,18 @@ export function TechnicianOSView({
             สรุปสาเหตุ
             <textarea required value={rootCause} onChange={(event) => setRootCause(event.target.value)} rows={3} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
           </label>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            {ROOT_CAUSE_TEMPLATES.map((template) => (
+              <button
+                key={template}
+                type="button"
+                onClick={() => setRootCause(template)}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-700"
+              >
+                {template}
+              </button>
+            ))}
+          </div>
           <label className="text-xs font-semibold text-slate-600 sm:col-span-2">
             ข้อมูลลายเซ็นลูกค้า
             <input required value={customerSignature} onChange={(event) => setCustomerSignature(event.target.value)} placeholder="ข้อมูลลายเซ็นหรือรหัสยืนยัน" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />

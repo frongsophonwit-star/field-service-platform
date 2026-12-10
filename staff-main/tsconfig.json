@@ -12,6 +12,17 @@
     ],
     "skipLibCheck": true,
     "moduleResolution": "bundler",
+    "paths": {
+      "@field-service/contracts": [
+        "./.vendor-packages/contracts/src/index.ts"
+      ],
+      "@field-service/contracts/*": [
+        "./.vendor-packages/contracts/src/*"
+      ],
+      "@field-service/offline-sync": [
+        "./.vendor-packages/offline-sync/src/index.ts"
+      ]
+    },
     "isolatedModules": true,
     "moduleDetection": "force",
     "allowJs": true,
