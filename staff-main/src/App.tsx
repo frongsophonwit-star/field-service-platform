@@ -1837,10 +1837,44 @@ export default function App() {
     if (!authToken || authToken === 'offline-verified' || !isOnline) return;
     let cancelled = false;
     let reconnectTimer: number | null = null;
+    let fallbackTimer: number | null = null;
     let controller: AbortController | null = null;
+    let consecutiveFailures = 0;
+    let usingFallback = false;
+
+    const pollNotificationsFallback = async () => {
+      if (cancelled || !usingFallback) return;
+      try {
+        const res = await fetch('/api/bootstrap', {
+          headers: authHeaders(authToken),
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { mobileNotifications?: MobileNotificationItem[] };
+        if (Array.isArray(data.mobileNotifications)) {
+          setMobileNotifications((prev) => {
+            const merged = new Map(prev.map((item) => [item.id, item]));
+            for (const item of data.mobileNotifications || []) merged.set(item.id, item);
+            return Array.from(merged.values()).slice(0, 80);
+          });
+        }
+      } catch {
+        // Polling fallback remains quiet until the next interval.
+      }
+    };
+
+    const startFallback = () => {
+      if (cancelled || usingFallback) return;
+      usingFallback = true;
+      controller?.abort();
+      void pollNotificationsFallback();
+      fallbackTimer = window.setInterval(() => {
+        void pollNotificationsFallback();
+      }, 30_000);
+    };
 
     const connectStream = async () => {
-      if (cancelled) return;
+      if (cancelled || usingFallback) return;
       controller = new AbortController();
       try {
         const res = await fetch('/api/notifications/stream', {
@@ -1853,6 +1887,7 @@ export default function App() {
         if (!res.ok || !res.body) {
           throw new Error(`SSE HTTP ${res.status}`);
         }
+        consecutiveFailures = 0;
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
@@ -1915,12 +1950,17 @@ export default function App() {
           }
         }
       } catch {
-        // Reconnect gracefully after transient network drops
+        consecutiveFailures += 1;
       }
-      if (!cancelled) {
-        reconnectTimer = window.setTimeout(() => {
-          void connectStream();
-        }, 4000);
+      if (!cancelled && !usingFallback) {
+        if (consecutiveFailures >= 3) {
+          startFallback();
+        } else {
+          const delayMs = Math.min(60_000, 10_000 * 2 ** (consecutiveFailures - 1));
+          reconnectTimer = window.setTimeout(() => {
+            void connectStream();
+          }, delayMs);
+        }
       }
     };
 
@@ -1929,6 +1969,7 @@ export default function App() {
     return () => {
       cancelled = true;
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       controller?.abort();
     };
   }, [authToken, isOnline]);
@@ -6486,6 +6527,8 @@ export default function App() {
                           syncState={offlineSyncState}
                           workOrderCode={activeRepair?.id || ''}
                           assetCode={activeRepair?.assetId || ''}
+                          employees={employees}
+                          isAdmin={isAdmin}
                           onNotify={showToast}
                         />
                         <MeterOcrScanner />

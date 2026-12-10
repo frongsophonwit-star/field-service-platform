@@ -123,7 +123,6 @@ import { HeroSection } from './components/HeroSection';
 import { SkillsMatrixSection } from './components/SkillsMatrixSection';
 import { ServicesAndAppsSection } from './components/ServicesAndAppsSection';
 import { CertificationsSection } from './components/CertificationsSection';
-import { CaseStudiesSection } from './components/CaseStudiesSection';
 import { ExperienceAndContactSection } from './components/ExperienceAndContactSection';
 import { OwnerSaasControlSection } from './components/OwnerSaasControlSection';
 import { FacilityAppDemoModal } from './components/FacilityAppDemoModal';
@@ -271,7 +270,6 @@ import {
 } from './utils/consignmentLogic';
 import { ConsignmentSubmitModal } from './components/ConsignmentSubmitModal';
 import { LandingThreeZoneShowcase } from './components/LandingThreeZoneShowcase';
-import { BeforeAfterCaseStudySection } from './components/BeforeAfterCaseStudySection';
 import { SolutionPricingComparisonSection } from './components/SolutionPricingComparisonSection';
 import {
   buildSolutionTierQuotationContext,
@@ -3184,20 +3182,6 @@ export default function App() {
                   onRequestQuotation={(ctx) => setActiveLandingPrelimPkg(ctx)}
                 />
 
-                <BeforeAfterCaseStudySection
-                  lang={lang}
-                  sectionId="before-after-cases"
-                  initialTrack={initialCampaignRoute.caseStudyTrack}
-                  onSelectTierInPricing={(tierId) => {
-                    setHighlightedTierId(tierId);
-                    document
-                      .getElementById('solution-pricing')
-                      ?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  onRequestQuotation={(ctx) => setActiveLandingPrelimPkg(ctx)}
-                  onOpenDemoDomain={handleOpenDemoDomain}
-                />
-
                 <SolutionPricingComparisonSection
                   profile={profile}
                   lang={lang}
@@ -3247,14 +3231,6 @@ export default function App() {
                   onOpenLightbox={(src, caption) => setLightbox({ src, caption })}
                 />
 
-                <CaseStudiesSection
-                  caseStudies={state.caseStudies}
-                  isOwnerMode={showPortfolioEditSurface}
-                  lang={lang}
-                  onUpdateImage={handleUpdateCaseImage}
-                  onOpenLightbox={(src, caption) => setLightbox({ src, caption })}
-                  onOpenAppDemo={() => setAppDemoOpen(true)}
-                />
               </>
             )}
 

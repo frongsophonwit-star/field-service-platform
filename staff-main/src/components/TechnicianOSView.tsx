@@ -7,13 +7,16 @@ import {
   ClipboardCheck,
   Cloud,
   Download,
+  FileSpreadsheet,
+  Filter,
   LayoutDashboard,
-  MapPin,
   RefreshCw,
   ShieldCheck,
   Stethoscope,
   TableProperties,
+  Upload,
   WifiOff,
+  X,
 } from 'lucide-react';
 import {
   calculateAssetHealth,
@@ -25,7 +28,9 @@ import {
   type LotoSafetyGate,
 } from '@field-service/contracts/technician-os-phase52';
 import type { OutboxSyncItem } from '@field-service/contracts/offline-sync-engine';
+import type { Employee } from '../types';
 import { compressImageFile } from '../utils/imageCompressor';
+import { parseSpreadsheetFile } from '../utils/spreadsheetImport';
 import {
   buildTechnicianDashboard,
   buildTechnicianDashboardCsv,
@@ -36,6 +41,8 @@ interface TechnicianOSViewProps {
   syncState: OutboxSyncItem['state'];
   workOrderCode: string;
   assetCode: string;
+  employees?: Employee[];
+  isAdmin?: boolean;
   onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
@@ -49,29 +56,29 @@ type ShiftCode = 'M' | 'A' | 'A1' | 'B' | 'B1' | 'O' | 'HD' | 'PL' | 'SL';
 type ClockType = 'in' | 'out';
 type PmFrequency = 'Y' | 'M' | 'Q' | 'S' | 'A';
 
-interface GpsSnapshot {
-  latitude: number;
-  longitude: number;
-  accuracy: number;
-}
-
 interface ShiftEntry {
   date: string;
   code: ShiftCode;
   checkInAt?: string;
   checkOutAt?: string;
-  checkInGps?: GpsSnapshot;
-  checkOutGps?: GpsSnapshot;
   checkInPhoto?: string;
   checkOutPhoto?: string;
+  checkInPhotoHash?: string;
+  checkOutPhotoHash?: string;
+  checkInDeviceId?: string;
+  checkOutDeviceId?: string;
+  checkInSessionId?: string;
+  checkOutSessionId?: string;
+  checkInIdempotencyKey?: string;
+  checkOutIdempotencyKey?: string;
 }
 
 interface ShiftAudit {
   id: string;
   editedAt: string;
   reason: string;
-  before: Pick<ShiftEntry, 'date' | 'code' | 'checkInAt' | 'checkOutAt'>;
-  after: Pick<ShiftEntry, 'date' | 'code' | 'checkInAt' | 'checkOutAt'>;
+  before: Pick<ShiftEntry, 'date' | 'checkInAt' | 'checkOutAt'> & { code: string };
+  after: Pick<ShiftEntry, 'date' | 'checkInAt' | 'checkOutAt'> & { code: string };
 }
 
 interface PmPlanItem {
@@ -85,9 +92,27 @@ interface PmPlanItem {
   days: Record<number, PmFrequency | ''>;
 }
 
+type AttendanceStatus = 'WORKING' | 'COMPLETED' | 'ABSENT' | 'LEAVE';
+
+interface AttendanceCalendarEntry {
+  id: string;
+  date: string;
+  employeeId: string;
+  employeeName: string;
+  shiftCode: string;
+  status: AttendanceStatus;
+  checkInAt?: string;
+  checkOutAt?: string;
+  idempotencyKey?: string;
+}
+
 const SHIFT_STORAGE_KEY = 'technician_os_shift_entries_v1';
 const SHIFT_AUDIT_STORAGE_KEY = 'technician_os_shift_audit_v1';
 const PM_STORAGE_KEY = 'technician_os_pm_plan_v1';
+const ATTENDANCE_STORAGE_KEY = 'technician_os_attendance_calendar_v1';
+const DEVICE_ID_KEY = 'technician_os_device_id_v1';
+const SESSION_ID_KEY = 'technician_os_session_id_v1';
+const MAX_ATTENDANCE_PER_DAY = 50;
 const SHIFT_CODES: ShiftCode[] = ['M', 'A', 'A1', 'B', 'B1', 'O', 'HD', 'PL', 'SL'];
 const PM_FREQUENCIES: PmFrequency[] = ['Y', 'M', 'Q', 'S', 'A'];
 const PM_DAY_STATUSES: Array<PmFrequency | ''> = ['', 'Y', 'M', 'Q', 'S', 'A'];
@@ -187,6 +212,20 @@ function isPmPlanArray(value: unknown): value is PmPlanItem[] {
   );
 }
 
+function isAttendanceCalendarArray(value: unknown): value is AttendanceCalendarEntry[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (entry) =>
+        typeof entry === 'object' &&
+        entry !== null &&
+        typeof (entry as AttendanceCalendarEntry).id === 'string' &&
+        typeof (entry as AttendanceCalendarEntry).date === 'string' &&
+        typeof (entry as AttendanceCalendarEntry).employeeName === 'string'
+    )
+  );
+}
+
 function writeStorage(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(value));
@@ -202,6 +241,161 @@ function dateKey(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function createStableId(prefix: string): string {
+  const random = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `${prefix}-${random}`;
+}
+
+function getOrCreateStorageId(storageKey: string, sessionOnly = false): string {
+  const storage = sessionOnly ? sessionStorage : localStorage;
+  try {
+    const existing = storage.getItem(storageKey);
+    if (existing) return existing;
+    const created = createStableId(sessionOnly ? 'session' : 'device');
+    storage.setItem(storageKey, created);
+    return created;
+  } catch (error) {
+    console.error(`Unable to initialize ${storageKey}`, error);
+    return createStableId(sessionOnly ? 'session' : 'device');
+  }
+}
+
+async function hashPhotoDataUrl(dataUrl: string): Promise<string> {
+  if (!globalThis.crypto?.subtle) {
+    throw new Error('อุปกรณ์นี้ไม่รองรับการสร้าง Photo Hash');
+  }
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(dataUrl));
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function escapeCsvCell(value: string): string {
+  if (!/[",\n]/.test(value)) return value;
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function normalizeHeader(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9ก-๙]/g, '');
+}
+
+function normalizeAttendanceStatus(value: string): AttendanceStatus {
+  const normalized = value.trim().toUpperCase();
+  if (normalized === 'WORKING' || normalized === 'เข้างาน') return 'WORKING';
+  if (normalized === 'COMPLETED' || normalized === 'เสร็จสิ้น') return 'COMPLETED';
+  if (normalized === 'LEAVE' || normalized === 'ลา') return 'LEAVE';
+  return 'ABSENT';
+}
+
+function normalizeAttendanceDate(value: string, fallback: string): string {
+  const trimmed = value.trim();
+  const match = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (match) {
+    return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+  }
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? fallback : dateKey(parsed);
+}
+
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildXlsxBlob(rows: string[][]): Blob {
+  const encoder = new TextEncoder();
+  const sheetRows = rows
+    .map(
+      (row, rowIndex) =>
+        `<row r="${rowIndex + 1}">${row
+          .map(
+            (cell, colIndex) =>
+              `<c r="${String.fromCharCode(65 + colIndex)}${rowIndex + 1}" t="inlineStr"><is><t>${escapeXml(cell)}</t></is></c>`
+          )
+          .join('')}</row>`
+    )
+    .join('');
+  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows}</sheetData></worksheet>`;
+  const workbookXml =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Attendance" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  const workbookRels =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
+  const rootRels =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const contentTypes =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>';
+  const entries = [
+    ['[Content_Types].xml', contentTypes],
+    ['_rels/.rels', rootRels],
+    ['xl/workbook.xml', workbookXml],
+    ['xl/_rels/workbook.xml.rels', workbookRels],
+    ['xl/worksheets/sheet1.xml', sheetXml],
+  ];
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  let offset = 0;
+  for (const [name, text] of entries) {
+    const nameBytes = encoder.encode(name);
+    const data = encoder.encode(text);
+    const checksum = crc32(data);
+    const local = new Uint8Array(30 + nameBytes.length + data.length);
+    const localView = new DataView(local.buffer);
+    localView.setUint32(0, 0x04034b50, true);
+    localView.setUint16(4, 20, true);
+    localView.setUint16(6, 0, true);
+    localView.setUint16(8, 0, true);
+    localView.setUint32(14, checksum, true);
+    localView.setUint32(18, data.length, true);
+    localView.setUint32(22, data.length, true);
+    localView.setUint16(26, nameBytes.length, true);
+    local.set(nameBytes, 30);
+    local.set(data, 30 + nameBytes.length);
+    localParts.push(local);
+
+    const central = new Uint8Array(46 + nameBytes.length);
+    const centralView = new DataView(central.buffer);
+    centralView.setUint32(0, 0x02014b50, true);
+    centralView.setUint16(4, 20, true);
+    centralView.setUint16(6, 20, true);
+    centralView.setUint16(8, 0, true);
+    centralView.setUint16(10, 0, true);
+    centralView.setUint32(16, checksum, true);
+    centralView.setUint32(20, data.length, true);
+    centralView.setUint32(24, data.length, true);
+    centralView.setUint16(28, nameBytes.length, true);
+    centralView.setUint32(42, offset, true);
+    central.set(nameBytes, 46);
+    centralParts.push(central);
+    offset += local.length;
+  }
+  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  endView.setUint32(0, 0x06054b50, true);
+  endView.setUint16(8, entries.length, true);
+  endView.setUint16(10, entries.length, true);
+  endView.setUint32(12, centralSize, true);
+  endView.setUint32(16, offset, true);
+  return new Blob([...localParts, ...centralParts, end], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
 }
 
 function buildShiftDates(): string[] {
@@ -311,6 +505,8 @@ export function TechnicianOSView({
   syncState,
   workOrderCode,
   assetCode,
+  employees = [],
+  isAdmin = true,
   onNotify,
 }: TechnicianOSViewProps) {
   const [gate, setGate] = useState<LotoSafetyGate>({
@@ -347,13 +543,28 @@ export function TechnicianOSView({
   const [pendingClock, setPendingClock] = useState<{
     date: string;
     type: ClockType;
-    gps: GpsSnapshot;
   } | null>(null);
   const clockPhotoInputRef = useRef<HTMLInputElement>(null);
   const clockRequestInFlightRef = useRef(false);
   const [pmPlan, setPmPlan] = useState<PmPlanItem[]>(() =>
     readStorage<PmPlanItem[]>(PM_STORAGE_KEY, DEFAULT_PM_PLAN, isPmPlanArray)
   );
+  const [attendanceRows, setAttendanceRows] = useState<AttendanceCalendarEntry[]>(() =>
+    readStorage<AttendanceCalendarEntry[]>(
+      ATTENDANCE_STORAGE_KEY,
+      [],
+      isAttendanceCalendarArray
+    )
+  );
+  const [attendanceDate, setAttendanceDate] = useState(() => dateKey(new Date()));
+  const [attendanceNameFilter, setAttendanceNameFilter] = useState('');
+  const [attendanceShiftFilter, setAttendanceShiftFilter] = useState('');
+  const [attendanceStatusFilter, setAttendanceStatusFilter] = useState('');
+  const [attendanceImportBusy, setAttendanceImportBusy] = useState(false);
+  const [attendanceImportError, setAttendanceImportError] = useState<string | null>(null);
+  const attendanceFileInputRef = useRef<HTMLInputElement>(null);
+  const [deviceId] = useState(() => getOrCreateStorageId(DEVICE_ID_KEY));
+  const [sessionId] = useState(() => getOrCreateStorageId(SESSION_ID_KEY, true));
 
   useEffect(() => {
     setReportWorkOrderCode(workOrderCode);
@@ -377,6 +588,12 @@ export function TechnicianOSView({
       onNotify?.('บันทึกแผน PM ลงเครื่องไม่สำเร็จ', 'error');
     }
   }, [pmPlan]);
+
+  useEffect(() => {
+    if (!writeStorage(ATTENDANCE_STORAGE_KEY, attendanceRows)) {
+      onNotify?.('บันทึกปฏิทินเข้า-ออกลงเครื่องไม่สำเร็จ', 'error');
+    }
+  }, [attendanceRows]);
 
   const gateResult = useMemo(() => canStartWorkOrder(gate), [gate]);
   const assetHealth = calculateAssetHealth(
@@ -427,6 +644,54 @@ export function TechnicianOSView({
         0
       ),
     [pmPlan]
+  );
+  const pmItemsByDate = useMemo(() => {
+    const map = new Map<string, PmPlanItem[]>();
+    for (const date of shiftDates) {
+      const day = Number(date.slice(-2));
+      map.set(
+        date,
+        pmPlan.filter((item) => Boolean(item.days[day]))
+      );
+    }
+    return map;
+  }, [pmPlan, shiftDates]);
+  const attendanceRowsForDate = useMemo(() => {
+    const existing = attendanceRows.filter((row) => row.date === attendanceDate);
+    const byEmployee = new Map(existing.map((row) => [row.employeeId, row]));
+    const employeeRows = employees.slice(0, MAX_ATTENDANCE_PER_DAY).map((employee) => {
+      const found = byEmployee.get(employee.id);
+      return (
+        found || {
+          id: createStableId('attendance'),
+          date: attendanceDate,
+          employeeId: employee.id,
+          employeeName: employee.name,
+          shiftCode: '',
+          status: 'ABSENT' as AttendanceStatus,
+        }
+      );
+    });
+    const employeeIds = new Set(employeeRows.map((row) => row.employeeId));
+    const importedRows = existing.filter((row) => !employeeIds.has(row.employeeId));
+    return [...employeeRows, ...importedRows].slice(0, MAX_ATTENDANCE_PER_DAY);
+  }, [attendanceDate, attendanceRows, employees]);
+  const filteredAttendanceRows = useMemo(
+    () =>
+      attendanceRowsForDate.filter(
+        (row) =>
+          (!attendanceNameFilter ||
+            row.employeeName.toLowerCase().includes(attendanceNameFilter.trim().toLowerCase())) &&
+          (!attendanceShiftFilter ||
+            row.shiftCode.toLowerCase().includes(attendanceShiftFilter.trim().toLowerCase())) &&
+          (!attendanceStatusFilter || row.status === attendanceStatusFilter)
+      ),
+    [
+      attendanceNameFilter,
+      attendanceRowsForDate,
+      attendanceShiftFilter,
+      attendanceStatusFilter,
+    ]
   );
   const dashboardStatusGradient = useMemo(() => {
     const total = Object.values(dashboardMetrics.statusCounts).reduce(
@@ -515,30 +780,9 @@ export function TechnicianOSView({
       onNotify?.('ต้องบันทึกเวลาเข้าก่อนจึงจะบันทึกเวลาออกได้', 'error');
       return;
     }
-    if (!navigator.geolocation) {
-      onNotify?.('อุปกรณ์นี้ไม่รองรับ GPS', 'error');
-      return;
-    }
     clockRequestInFlightRef.current = true;
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setPendingClock({
-          date,
-          type,
-          gps: {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy,
-          },
-        });
-        clockPhotoInputRef.current?.click();
-      },
-      (error) => {
-        clockRequestInFlightRef.current = false;
-        onNotify?.(`ไม่สามารถอ่าน GPS: ${error.message}`, 'error');
-      },
-      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 }
-    );
+    setPendingClock({ date, type });
+    clockPhotoInputRef.current?.click();
   };
 
   const handleClockPhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -554,7 +798,9 @@ export function TechnicianOSView({
         maxHeight: 1280,
         maxSizeKB: 500,
       });
+      const photoHash = await hashPhotoDataUrl(compressed.dataUrl);
       const now = new Date().toISOString();
+      const idempotencyKey = `${deviceId}:${sessionId}:${pendingClock.date}:${pendingClock.type}`;
       setShiftEntries((current) => {
         const existing = current.find((entry) => entry.date === pendingClock.date);
         const base = existing || { date: pendingClock.date, code: 'M' as ShiftCode };
@@ -563,19 +809,27 @@ export function TechnicianOSView({
             ? {
                 ...base,
                 checkInAt: now,
-                checkInGps: pendingClock.gps,
                 checkInPhoto: compressed.dataUrl,
+                checkInPhotoHash: photoHash,
+                checkInDeviceId: deviceId,
+                checkInSessionId: sessionId,
+                checkInIdempotencyKey: idempotencyKey,
               }
             : {
                 ...base,
                 checkOutAt: now,
-                checkOutGps: pendingClock.gps,
                 checkOutPhoto: compressed.dataUrl,
+                checkOutPhotoHash: photoHash,
+                checkOutDeviceId: deviceId,
+                checkOutSessionId: sessionId,
+                checkOutIdempotencyKey: idempotencyKey,
               };
         return [...current.filter((entry) => entry.date !== pendingClock.date), updated];
       });
       onNotify?.(
-        pendingClock.type === 'in' ? 'บันทึกเวลาเข้าพร้อม GPS/รูปแล้ว' : 'บันทึกเวลาออกพร้อม GPS/รูปแล้ว',
+        pendingClock.type === 'in'
+          ? 'บันทึกเวลาเข้าพร้อม Selfie Hash/Session แล้ว'
+          : 'บันทึกเวลาออกพร้อม Selfie Hash/Session แล้ว',
         'success'
       );
     } catch (error) {
@@ -654,6 +908,157 @@ export function TechnicianOSView({
     setPmPlan((current) =>
       current.map((item) => (item.id === id ? { ...item, frequency } : item))
     );
+  };
+
+  const handleAttendanceUpdate = (
+    row: AttendanceCalendarEntry,
+    patch: Partial<AttendanceCalendarEntry>
+  ) => {
+    if (!adminReason.trim()) {
+      onNotify?.('โหมด Admin ต้องกรอกเหตุผลก่อนแก้ไขเวลา/กะ', 'error');
+      return;
+    }
+    const before = {
+      date: row.date,
+      code: row.shiftCode,
+      checkInAt: row.checkInAt,
+      checkOutAt: row.checkOutAt,
+    };
+    setAttendanceRows((current) => {
+      const nextRow = { ...row, ...patch };
+      const existing = current.some(
+        (item) => item.date === row.date && item.employeeId === row.employeeId
+      );
+      return existing
+        ? current.map((item) =>
+            item.date === row.date && item.employeeId === row.employeeId ? nextRow : item
+          )
+        : [...current, nextRow];
+    });
+    const afterRow = { ...row, ...patch };
+    setShiftAudits((current) => [
+      {
+        id: createStableId('audit'),
+        editedAt: new Date().toISOString(),
+        reason: adminReason.trim(),
+        before,
+        after: {
+          date: afterRow.date,
+          code: afterRow.shiftCode,
+          checkInAt: afterRow.checkInAt,
+          checkOutAt: afterRow.checkOutAt,
+        },
+      },
+      ...current,
+    ]);
+    setAdminReason('');
+  };
+
+  const handleAttendanceImport = async (file: File | null) => {
+    if (!file) return;
+    setAttendanceImportBusy(true);
+    setAttendanceImportError(null);
+    try {
+      const parsed = await parseSpreadsheetFile(file);
+      const headers = parsed.headers.map(normalizeHeader);
+      const findIndex = (aliases: string[]) =>
+        headers.findIndex((header) => aliases.includes(header));
+      const nameIndex = findIndex([
+        'name',
+        'employee',
+        'employeename',
+        'ชื่อ',
+        'ชื่อนาม',
+        'ชื่อพนักงาน',
+      ]);
+      const dateIndex = findIndex(['date', 'workdate', 'วันที่', 'วัน']);
+      const shiftIndex = findIndex(['shift', 'shiftcode', 'กะ', 'รหัสกะ']);
+      const statusIndex = findIndex(['status', 'สถานะ']);
+      const checkInIndex = findIndex(['checkin', 'checkinat', 'เวลาเข้า', 'เข้างาน']);
+      const checkOutIndex = findIndex(['checkout', 'checkoutat', 'เวลาออก', 'ออกงาน']);
+      if (nameIndex < 0) throw new Error('ไม่พบคอลัมน์ชื่อพนักงาน');
+
+      const imported: AttendanceCalendarEntry[] = [];
+      for (const row of parsed.rows) {
+        const employeeName = (row[nameIndex] || '').trim();
+        if (!employeeName) continue;
+        const date = normalizeAttendanceDate(
+          dateIndex >= 0 ? row[dateIndex] || '' : '',
+          attendanceDate
+        );
+        imported.push({
+          id: createStableId('attendance'),
+          date,
+          employeeId: createStableId('employee'),
+          employeeName,
+          shiftCode: shiftIndex >= 0 ? (row[shiftIndex] || '').trim().toUpperCase() : '',
+          status:
+            statusIndex >= 0
+              ? normalizeAttendanceStatus(row[statusIndex] || '')
+              : 'ABSENT',
+          checkInAt: checkInIndex >= 0 ? row[checkInIndex]?.trim() || undefined : undefined,
+          checkOutAt: checkOutIndex >= 0 ? row[checkOutIndex]?.trim() || undefined : undefined,
+          idempotencyKey: createStableId('idem'),
+        });
+      }
+      if (imported.length === 0) throw new Error('ไม่พบข้อมูลเข้า-ออกที่นำเข้าได้');
+      const byDate = new Map<string, AttendanceCalendarEntry[]>();
+      for (const row of imported) {
+        const list = byDate.get(row.date) || [];
+        if (list.length < MAX_ATTENDANCE_PER_DAY) list.push(row);
+        byDate.set(row.date, list);
+      }
+      setAttendanceRows((current) => {
+        const importedDates = new Set(byDate.keys());
+        return [
+          ...current.filter((row) => !importedDates.has(row.date)),
+          ...Array.from(byDate.values()).flat(),
+        ];
+      });
+      onNotify?.(`นำเข้าปฏิทินเข้า-ออกสำเร็จ ${imported.length} รายการ`, 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'นำเข้าไฟล์ไม่สำเร็จ';
+      setAttendanceImportError(message);
+      onNotify?.(message, 'error');
+    } finally {
+      setAttendanceImportBusy(false);
+      if (attendanceFileInputRef.current) attendanceFileInputRef.current.value = '';
+    }
+  };
+
+  const handleAttendanceExport = (format: 'csv' | 'xlsx') => {
+    try {
+      const rows = [
+        ['date', 'employeeName', 'shiftCode', 'status', 'checkInAt', 'checkOutAt', 'idempotencyKey'],
+        ...filteredAttendanceRows.map((row) => [
+          row.date,
+          row.employeeName,
+          row.shiftCode,
+          row.status,
+          row.checkInAt || '',
+          row.checkOutAt || '',
+          row.idempotencyKey || '',
+        ]),
+      ];
+      const blob =
+        format === 'csv'
+          ? new Blob(['\uFEFF', rows.map((row) => row.map(escapeCsvCell).join(',')).join('\n')], {
+              type: 'text/csv;charset=utf-8',
+            })
+          : buildXlsxBlob(rows);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `attendance-${attendanceDate}.${format}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      onNotify?.(`ส่งออกปฏิทินเข้า-ออก .${format} แล้ว`, 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'ส่งออกปฏิทินเข้า-ออกไม่สำเร็จ';
+      onNotify?.(message, 'error');
+    }
   };
 
   const handleApplyDiagnosticPreset = (presetLabel: string) => {
@@ -1052,9 +1457,10 @@ export function TechnicianOSView({
             <button
               type="button"
               onClick={() => setAdminMode((current) => !current)}
+              disabled={!isAdmin}
               className={`min-h-[44px] rounded-xl px-4 text-sm font-bold ${
                 adminMode ? 'bg-rose-600 text-white' : 'border border-slate-300 text-slate-700'
-              }`}
+              } disabled:cursor-not-allowed disabled:opacity-50`}
             >
               {adminMode ? 'ออกโหมด Admin' : 'โหมด Admin'}
             </button>
@@ -1088,8 +1494,8 @@ export function TechnicianOSView({
                   <th>กะ</th>
                   <th>เวลาเข้า</th>
                   <th>เวลาออก</th>
-                  <th>GPS / รูป</th>
-                  <th>บันทึกกันโกง</th>
+                  <th>หลักฐานกันโกง</th>
+                  <th>บันทึกเวลา</th>
                 </tr>
               </thead>
               <tbody>
@@ -1138,11 +1544,13 @@ export function TechnicianOSView({
                         )}
                       </td>
                       <td>
-                        {(entry.checkInGps || entry.checkOutGps) && (
-                          <span className="inline-flex items-center gap-1 text-emerald-700">
-                            <MapPin className="h-3.5 w-3.5" />
-                            {entry.checkInGps ? 'เข้า' : ''}{entry.checkOutGps ? ' · ออก' : ''}
+                        {(entry.checkInPhotoHash || entry.checkOutPhotoHash) ? (
+                          <span className="text-[10px] text-emerald-700">
+                            {entry.checkInPhotoHash ? 'Selfie เข้า' : ''}
+                            {entry.checkOutPhotoHash ? ' · Selfie ออก' : ''}
                           </span>
+                        ) : (
+                          '-'
                         )}
                       </td>
                       <td>
@@ -1172,6 +1580,25 @@ export function TechnicianOSView({
             </table>
           </div>
 
+          <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/60 p-3">
+            <h3 className="text-sm font-bold text-[#0B3D91]">รายการ PM ประจำวัน (ดึงจากปฏิทินรายเดือน)</h3>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {shiftDates.map((date) => {
+                const items = pmItemsByDate.get(date) || [];
+                return (
+                  <div key={date} className="rounded-lg bg-white px-3 py-2 text-xs">
+                    <b>{date}</b>
+                    <p className="mt-1 text-slate-600">
+                      {items.length > 0
+                        ? items.map((item) => item.equipment).join(', ')
+                        : 'ไม่มี PM ในวันนี้'}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           <input
             ref={clockPhotoInputRef}
             type="file"
@@ -1180,6 +1607,191 @@ export function TechnicianOSView({
             className="hidden"
             onChange={(event) => void handleClockPhoto(event)}
           />
+
+          <div className="mt-6 rounded-xl border border-slate-200 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">ปฏิทินเข้า-ออกกะ (สูงสุด 50 คน/วัน)</h3>
+                <p className="text-[11px] text-slate-500">กรองชื่อ/กะ/สถานะ และนำเข้า-ส่งออก CSV/XLSX</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => attendanceFileInputRef.current?.click()}
+                  disabled={attendanceImportBusy}
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700 disabled:opacity-50"
+                >
+                  <Upload className="h-4 w-4" /> Import
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAttendanceExport('csv')}
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700"
+                >
+                  <Download className="h-4 w-4" /> CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAttendanceExport('xlsx')}
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700"
+                >
+                  <FileSpreadsheet className="h-4 w-4" /> XLSX
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="text-[11px] font-bold text-slate-600">
+                วันที่
+                <input
+                  type="date"
+                  value={attendanceDate}
+                  onChange={(event) => setAttendanceDate(event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                />
+              </label>
+              <label className="text-[11px] font-bold text-slate-600">
+                ชื่อ
+                <input
+                  value={attendanceNameFilter}
+                  onChange={(event) => setAttendanceNameFilter(event.target.value)}
+                  placeholder="กรองชื่อ"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                />
+              </label>
+              <label className="text-[11px] font-bold text-slate-600">
+                กะ
+                <input
+                  value={attendanceShiftFilter}
+                  onChange={(event) => setAttendanceShiftFilter(event.target.value)}
+                  placeholder="M / A1 / B1"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                />
+              </label>
+              <label className="text-[11px] font-bold text-slate-600">
+                สถานะ
+                <select
+                  value={attendanceStatusFilter}
+                  onChange={(event) => setAttendanceStatusFilter(event.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                >
+                  <option value="">ทั้งหมด</option>
+                  <option value="WORKING">กำลังทำงาน</option>
+                  <option value="COMPLETED">เสร็จสิ้น</option>
+                  <option value="ABSENT">ขาดงาน</option>
+                  <option value="LEAVE">ลา</option>
+                </select>
+              </label>
+            </div>
+
+            {attendanceImportError && (
+              <div className="mt-3 flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                <X className="h-4 w-4" /> {attendanceImportError}
+              </div>
+            )}
+            <input
+              ref={attendanceFileInputRef}
+              type="file"
+              accept=".csv,.xlsx"
+              className="hidden"
+              onChange={(event) => void handleAttendanceImport(event.target.files?.[0] || null)}
+            />
+
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-xs">
+                <thead>
+                  <tr className="border-b text-slate-500">
+                    <th className="py-2">ชื่อ</th>
+                    <th>กะ</th>
+                    <th>สถานะ</th>
+                    <th>เข้า</th>
+                    <th>ออก</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAttendanceRows.map((row) => (
+                    <tr key={`${row.date}-${row.employeeId}`} className="border-b border-slate-100">
+                      <td className="py-2 font-semibold">{row.employeeName}</td>
+                      <td>
+                        {adminMode ? (
+                          <input
+                            value={row.shiftCode}
+                            onChange={(event) =>
+                              handleAttendanceUpdate(row, { shiftCode: event.target.value.toUpperCase() })
+                            }
+                            className="w-20 rounded-lg border border-slate-300 px-2 py-1"
+                          />
+                        ) : (
+                          row.shiftCode || '-'
+                        )}
+                      </td>
+                      <td>
+                        {adminMode ? (
+                          <select
+                            value={row.status}
+                            onChange={(event) =>
+                              handleAttendanceUpdate(row, {
+                                status: event.target.value as AttendanceStatus,
+                              })
+                            }
+                            className="rounded-lg border border-slate-300 px-2 py-1"
+                          >
+                            <option value="WORKING">กำลังทำงาน</option>
+                            <option value="COMPLETED">เสร็จสิ้น</option>
+                            <option value="ABSENT">ขาดงาน</option>
+                            <option value="LEAVE">ลา</option>
+                          </select>
+                        ) : (
+                          row.status
+                        )}
+                      </td>
+                      <td>
+                        {adminMode ? (
+                          <input
+                            type="datetime-local"
+                            value={toDateTimeLocal(row.checkInAt)}
+                            onChange={(event) =>
+                              handleAttendanceUpdate(row, {
+                                checkInAt: event.target.value
+                                  ? new Date(event.target.value).toISOString()
+                                  : undefined,
+                              })
+                            }
+                            className="rounded-lg border border-slate-300 px-2 py-1"
+                          />
+                        ) : (
+                          row.checkInAt || '-'
+                        )}
+                      </td>
+                      <td>
+                        {adminMode ? (
+                          <input
+                            type="datetime-local"
+                            value={toDateTimeLocal(row.checkOutAt)}
+                            onChange={(event) =>
+                              handleAttendanceUpdate(row, {
+                                checkOutAt: event.target.value
+                                  ? new Date(event.target.value).toISOString()
+                                  : undefined,
+                              })
+                            }
+                            className="rounded-lg border border-slate-300 px-2 py-1"
+                          />
+                        ) : (
+                          row.checkOutAt || '-'
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {filteredAttendanceRows.length === 0 && (
+              <p className="py-5 text-center text-xs text-slate-500">
+                <Filter className="mr-1 inline h-4 w-4" /> ไม่พบข้อมูลตามตัวกรอง
+              </p>
+            )}
+          </div>
 
           {shiftAudits.length > 0 && (
             <div className="mt-5">
