@@ -739,7 +739,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
       <div className="hidden print:block mb-2">
         <div className="flex items-center justify-between border-b-2 border-[#0B3D91] pb-1.5">
           <div>
-            <div className="text-sm font-bold text-[#0B3D91]">{branding?.companyName || 'Galaxy STAFF Service'}</div>
+            <div className="text-sm font-bold text-[#0B3D91]">{branding?.companyName || 'TechFlow Service'}</div>
             <div className="text-[10px] text-slate-600">
               ตารางกะพนักงานรายเดือน · รอบ {cycleLabel}
               {selectedDept !== 'ALL' ? ` · แผนก: ${selectedDept}` : ''}

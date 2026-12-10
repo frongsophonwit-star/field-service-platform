@@ -47,8 +47,8 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Galaxy STAFF Service',
-          short_name: 'GalaxyStaff',
+          name: 'TechFlow Service',
+          short_name: 'TechFlow',
           description: 'ระบบแจ้งซ่อม ติดตามงานช่าง คลังอะไหล่ สำรองข้อมูลอัตโนมัติบน Google Sheets และแจ้งเตือนบนมือถือแบบเรียลไทม์',
           theme_color: '#0B3D91',
           background_color: '#F4F7FB',

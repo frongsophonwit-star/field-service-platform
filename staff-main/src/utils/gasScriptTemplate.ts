@@ -77,8 +77,8 @@ var AUDIT_LOGS_TAB_NAME = 'Audit_Logs';
 var SUSPENDED_ERROR_MESSAGE = 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์';
 
 var DEFAULT_COMPANY_BRANDING = {
-  company_name: 'Galaxy STAFF Service',
-  company_subtitle: 'ฝ่ายวิศวกรรมซ่อมบำรุง อาคาร และบริการลูกค้าองค์กร',
+  company_name: 'TechFlow Service',
+  company_subtitle: 'สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะงานซ่อม 24 ชม.',
   company_address: '',
   company_phone: '',
   company_tax_id: '',

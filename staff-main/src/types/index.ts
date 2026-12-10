@@ -983,8 +983,8 @@ export interface CompanyBranding {
 }
 
 export const DEFAULT_COMPANY_BRANDING: CompanyBranding = {
-  companyName: 'Galaxy STAFF Service',
-  companySubtitle: 'ฝ่ายวิศวกรรมซ่อมบำรุง อาคาร และบริการลูกค้าองค์กร',
+  companyName: 'TechFlow Service',
+  companySubtitle: 'สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะงานซ่อม 24 ชม.',
   companyAddress: '',
   companyPhone: '',
   companyTaxId: '',

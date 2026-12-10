@@ -221,8 +221,8 @@ interface CompanyBranding {
 }
 
 const DEFAULT_COMPANY_BRANDING_SERVER: CompanyBranding = {
-  companyName: 'Galaxy STAFF Service',
-  companySubtitle: 'ระบบแจ้งซ่อม คลังอะไหล่ และบริหารงานช่างมืออาชีพ',
+  companyName: 'TechFlow Service',
+  companySubtitle: 'สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะงานซ่อม 24 ชม.',
   companyAddress: '',
   companyPhone: '',
   companyTaxId: '',
@@ -16952,7 +16952,7 @@ async function startServer() {
         redirect: 'follow',
         signal: controller.signal,
         headers: {
-          'User-Agent': 'GalaxyStaffService-SheetImporter/1.0',
+          'User-Agent': 'TechFlowService-SheetImporter/1.0',
           Accept: 'text/csv,text/plain,*/*',
         },
       });
@@ -17210,7 +17210,7 @@ async function startServer() {
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Galaxy STAFF Service running on http://0.0.0.0:${PORT}`);
+    console.log(`TechFlow Service running on http://0.0.0.0:${PORT}`);
   });
 }
 

@@ -1,4 +1,4 @@
-/* Galaxy STAFF Service — Service Worker Background Sync & Native Phone Push Extension */
+/* TechFlow Service — Service Worker Background Sync & Native Phone Push Extension */
 
 self.addEventListener('sync', (event) => {
   if (event.tag === 'galaxy-offline-sync') {
@@ -17,7 +17,7 @@ self.addEventListener('sync', (event) => {
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'Galaxy STAFF Service',
+    title: 'TechFlow Service',
     body: 'มีการอัปเดตใหม่ในระบบ',
     url: '/',
     targetView: 'home',

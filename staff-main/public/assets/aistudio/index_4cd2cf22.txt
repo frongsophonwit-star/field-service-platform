@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Galaxy STAFF Service - Dashboard</title>
+  <title>TechFlow Service - Dashboard</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -121,7 +121,7 @@
       <div class="brand-box">
         <div class="brand-badge">⚙️</div>
         <div>
-          <div class="brand-title">Galaxy STAFF Service</div>
+          <div class="brand-title">TechFlow Service</div>
           <div class="brand-sub">Team Work • Faster • Stronger</div>
         </div>
       </div>

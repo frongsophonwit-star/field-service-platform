@@ -400,7 +400,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                 ศูนย์แจ้งซ่อมสำหรับลูกค้า
               </h2>
               <p className="text-xs text-slate-500">
-                {branding.companyName} · ส่งคำขอแจ้งซ่อมและติดตามสถานะได้ทันที
+                {branding.companyName} · สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะงานซ่อม 24 ชม.
               </p>
             </div>
           </div>

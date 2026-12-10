@@ -1,5 +1,5 @@
  /**
- * Galaxy STAFF Service
+ * TechFlow Service
  * Google Apps Script - Full Backend Code
  */
 
@@ -37,23 +37,23 @@ function doGet(e) {
     : 'home';
 
   let templateName = 'index';
-  let pageTitle = 'Galaxy STAFF Service';
+  let pageTitle = 'TechFlow Service';
 
   if (page === 'form') {
     templateName = 'form';
-    pageTitle = 'แจ้งซ่อม - Galaxy STAFF Service';
+    pageTitle = 'แจ้งซ่อม - TechFlow Service';
   } else if (page === 'staff') {
     templateName = 'staff';
-    pageTitle = 'จัดการงานช่าง - Galaxy STAFF Service';
+    pageTitle = 'จัดการงานช่าง - TechFlow Service';
   } else if (page === 'portal') {
     templateName = 'portal';
-    pageTitle = 'ติดตามสถานะ - Galaxy STAFF Service';
+    pageTitle = 'ติดตามสถานะ - TechFlow Service';
   } else if (page === 'strack') {
     templateName = 'strack';
-    pageTitle = 'คลังอะไหล่ - Galaxy STAFF Service';
+    pageTitle = 'คลังอะไหล่ - TechFlow Service';
   } else if (page === 'summary') {
     templateName = 'summary';
-    pageTitle = 'สรุปงานและรายงาน - Galaxy STAFF Service';
+    pageTitle = 'สรุปงานและรายงาน - TechFlow Service';
   }
 
   return HtmlService.createTemplateFromFile(templateName)
@@ -469,7 +469,7 @@ function sendLineRepairFlex(name, department, issueGroup, description, fileUrls)
     to: USER_ID,
     messages: [{
       type: "flex",
-      altText: "🚨 แจ้งซ่อมด่วน (Galaxy STAFF Service)",
+      altText: "🚨 แจ้งซ่อมด่วน (TechFlow Service)",
       contents: {
         type: "bubble",
         size: "giga",

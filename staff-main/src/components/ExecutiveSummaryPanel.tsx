@@ -122,7 +122,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
         <div className="flex items-start justify-between">
           <div>
             <div className="text-lg font-extrabold text-[#0B3D91]">
-              {branding?.companyName || 'Galaxy STAFF Service'}
+              {branding?.companyName || 'TechFlow Service'}
             </div>
             {branding?.companySubtitle && (
               <div className="text-xs text-slate-600">{branding.companySubtitle}</div>

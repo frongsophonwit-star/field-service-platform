@@ -553,7 +553,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               </h1>
               <p className="text-xs text-slate-500">
                 {isCustomerMode
-                  ? 'สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะงานซ่อม'
+                  ? 'สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะงานซ่อม 24 ชม.'
                   : 'เข้าสู่ระบบด้วยรหัส PIN 4 หลักประจำตัวพนักงาน'}
               </p>
             </div>
@@ -1355,7 +1355,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
             ) : (
               <>
                 <Wrench className="h-4 w-4" />
-                สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะ
+                สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะงานซ่อม 24 ชม.
               </>
             )}
           </button>

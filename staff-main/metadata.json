@@ -1,5 +1,5 @@
 {
-  "name": "Galaxy STAFF Service",
+  "name": "TechFlow Service",
   "description": "ระบบแจ้งซ่อม ติดตามงานช่าง คลังอะไหล่ สำรองข้อมูลอัตโนมัติบน Google Sheets แจ้งเตือน LINE API และติดตั้งเป็น PWA บนมือถือ",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
