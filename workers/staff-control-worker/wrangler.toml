@@ -8,4 +8,4 @@ PIN_RESET_TTL_SECONDS = "900"
 
 [[kv_namespaces]]
 binding = "CONTROL_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "d7cc0b5c431c4685b2d08c779f10f8f5"
