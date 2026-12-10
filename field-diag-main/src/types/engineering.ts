@@ -189,6 +189,8 @@ export interface VerifiedKnowledgeEntry {
 export interface UserJobRecord {
   jobId: string;
   ownerId: string;
+  assignedTo: string;
+  price?: number;
   discipline: EngineeringDiscipline;
   title: string;
   userQuestion: string;

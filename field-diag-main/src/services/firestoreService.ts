@@ -1,5 +1,6 @@
 import {
   collection,
+  collectionGroup,
   doc,
   getDoc,
   getDocs,
@@ -760,7 +761,7 @@ export async function listUserJobs(uid: string): Promise<UserJobRecord[]> {
   const path = `users/${uid}/jobs`;
   try {
     const snap = await getDocs(
-      query(collection(db, 'users', uid, 'jobs'), where('ownerId', '==', uid), limit(40))
+      query(collectionGroup(db, 'jobs'), where('assignedTo', '==', uid), limit(40))
     );
     return snap.docs
       .map((d) => d.data() as UserJobRecord)
@@ -772,7 +773,7 @@ export async function listUserJobs(uid: string): Promise<UserJobRecord[]> {
 
 export async function saveUserJob(
   uid: string,
-  input: Omit<UserJobRecord, 'jobId' | 'ownerId' | 'createdAt'>
+  input: Omit<UserJobRecord, 'jobId' | 'ownerId' | 'assignedTo' | 'createdAt'>
 ): Promise<UserJobRecord> {
   const jobId = makeSafeId('job');
   const path = `users/${uid}/jobs/${jobId}`;
@@ -785,6 +786,7 @@ export async function saveUserJob(
   const payload = {
     jobId,
     ownerId: uid,
+    assignedTo: uid,
     discipline: input.discipline,
     title: clampStr(input.title, 200) || 'งานวิเคราะห์ภาพหน้างาน',
     userQuestion: clampStr(input.userQuestion, 3000),

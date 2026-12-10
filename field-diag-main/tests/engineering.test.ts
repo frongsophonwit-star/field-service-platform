@@ -679,6 +679,7 @@ describe('Central Special Tool Registry & Private History OCR Filter (Unit Tests
       {
         jobId: 'job-1',
         ownerId: 'u1',
+        assignedTo: 'u1',
         discipline: 'MEP',
         title: 'ตู้คอนโทรลปั๊มน้ำอาคาร A',
         userQuestion: 'เบรกเกอร์ทริปตอนสตาร์ทปั๊ม',
@@ -694,6 +695,7 @@ describe('Central Special Tool Registry & Private History OCR Filter (Unit Tests
       {
         jobId: 'job-2',
         ownerId: 'u1',
+        assignedTo: 'u1',
         discipline: 'EV/Auto',
         title: 'มอเตอร์ไซค์หัวฉีดไฟเครื่องโชว์',
         userQuestion: 'โค้ด P0105 เซ็นเซอร์เรือนลิ้นเร่ง',

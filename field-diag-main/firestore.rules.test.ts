@@ -30,6 +30,11 @@ describe('Firestore Security Rules — Dirty Dozen & Blueprint Coverage', () => 
     expect(rules).toContain('request.auth.token.email_verified == true');
   });
 
+  it('defines explicit Admin and Technician role helpers', () => {
+    expect(rules).toContain("get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'Administrator']");
+    expect(rules).toContain("get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['technician', 'Technician']");
+  });
+
   it('prevents self-assigned role escalation on user profile creation and update', () => {
     expect(rules).toContain("incoming().role == 'User'");
     expect(rules).toContain("affectedKeys().hasOnly(['displayName', 'department', 'updatedAt'])");
@@ -76,7 +81,10 @@ describe('Firestore Security Rules — Dirty Dozen & Blueprint Coverage', () => 
     expect(profileBlock).toContain('isOwner(userId) || isAdmin()');
     expect(jobsBlock).toContain('exists(/databases/$(database)/documents/users/$(userId))');
     expect(jobsBlock).toContain('resource.data.ownerId == userId');
-    expect(jobsBlock).toContain('allow update: if false;');
+    expect(jobsBlock).toContain('isTechnician() && existing().assignedTo == request.auth.uid');
+    expect(jobsBlock).toContain('incoming().assignedTo == existing().assignedTo');
+    expect(jobsBlock).toContain('incoming().price == existing().price');
+    expect(jobsBlock).toContain('incoming().createdAt == existing().createdAt');
   });
 
   it('restricts verified_knowledge and products mutations strictly to verified Admin', () => {

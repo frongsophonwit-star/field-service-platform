@@ -36,7 +36,23 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isBootstrappedAdmin() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      return isBootstrappedAdmin()
+        || (
+          isVerifiedUser()
+          && (
+            exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+            || (
+              exists(/databases/$(database)/documents/users/$(request.auth.uid))
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'Administrator']
+            )
+          )
+        );
+    }
+
+    function isTechnician() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['technician', 'Technician'];
     }
 
     function isValidString(val, minLen, maxLen) {
@@ -92,17 +108,19 @@ service cloud.firestore {
 
     function isValidUserJobRecord(data, userId, jobId) {
       return data.keys().hasAll([
-          'jobId', 'ownerId', 'discipline', 'title', 'userQuestion',
+          'jobId', 'ownerId', 'assignedTo', 'discipline', 'title', 'userQuestion',
           'thumbnailDataUrl', 'operatingPrinciple', 'safetySummary', 'resultPayload', 'createdAt'
         ])
         && data.keys().hasOnly([
-          'jobId', 'ownerId', 'discipline', 'title', 'userQuestion',
+          'jobId', 'ownerId', 'assignedTo', 'price', 'discipline', 'title', 'userQuestion',
           'thumbnailDataUrl', 'operatingPrinciple', 'safetySummary', 'resultPayload', 'createdAt'
         ])
         && data.jobId == jobId
         && isValidId(data.jobId)
         && data.ownerId == userId
         && isValidId(data.ownerId)
+        && isValidId(data.assignedTo)
+        && (!('price' in data) || (data.price is number && data.price >= 0))
         && data.discipline in ['MEP', 'EV/Auto', 'PCB', 'Mechanical/Piping', 'Civil/Network']
         && isValidString(data.title, 1, 200)
         && isValidString(data.userQuestion, 0, 3000)
@@ -558,21 +576,51 @@ service cloud.firestore {
     // 1c. User Private Field Jobs History Subcollection (Master Gate + Strict Owner Isolation)
     match /users/{userId}/jobs/{jobId} {
       allow get: if isSignedIn() && isValidId(userId) && isValidId(jobId)
-        && (isOwner(userId) || isAdmin())
+        && (
+          (isOwner(userId) && !isTechnician())
+          || isAdmin()
+          || (isTechnician() && existing().assignedTo == request.auth.uid)
+        )
         && exists(/databases/$(database)/documents/users/$(userId));
       allow list: if isSignedIn() && isValidId(userId)
-        && (isOwner(userId) || isAdmin())
-        && resource.data.ownerId == userId;
+        && resource.data.ownerId == userId
+        && (
+          (isOwner(userId) && !isTechnician())
+          || isAdmin()
+          || (isTechnician() && resource.data.assignedTo == request.auth.uid)
+        );
       allow create: if isVerifiedUser()
         && isValidId(userId)
         && isValidId(jobId)
         && isValidUserJobRecord(incoming(), userId, jobId)
         && incoming().createdAt == request.time
         && isOwner(userId)
+        && incoming().assignedTo == request.auth.uid
         && exists(/databases/$(database)/documents/users/$(userId));
-      allow update: if false;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(jobId)
+        && isValidUserJobRecord(incoming(), userId, jobId)
+        && incoming().jobId == existing().jobId
+        && incoming().ownerId == existing().ownerId
+        && incoming().assignedTo == existing().assignedTo
+        && incoming().createdAt == existing().createdAt
+        && ('price' in incoming()) == ('price' in existing())
+        && (!('price' in incoming()) || incoming().price == existing().price)
+        && (
+          isAdmin()
+          || (
+            isTechnician()
+            && existing().assignedTo == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'discipline', 'title', 'userQuestion', 'thumbnailDataUrl',
+              'operatingPrinciple', 'safetySummary', 'resultPayload'
+            ])
+          )
+        )
+        && exists(/databases/$(database)/documents/users/$(userId));
       allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(jobId)
-        && (isOwner(userId) || isAdmin())
+        && ((isOwner(userId) && !isTechnician()) || isAdmin())
         && exists(/databases/$(database)/documents/users/$(userId));
     }
 

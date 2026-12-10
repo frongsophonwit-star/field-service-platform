@@ -12,6 +12,8 @@ build/
 !.env.example
 *.pem
 *.key
+serviceAccountKey.json
+**/serviceAccountKey.json
 service-account*.json
 firebase-adminsdk*.json
 
