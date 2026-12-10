@@ -970,6 +970,7 @@ export interface AppUser {
   hasPin: boolean;
   createdAt: string;
   updatedAt: string;
+  remotePolicyApplied?: boolean;
 }
 
 export interface CompanyBranding {

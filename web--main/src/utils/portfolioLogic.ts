@@ -45,7 +45,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   announcementEnabled: false,
   announcementText: '',
   repairShopAddress: DEFAULT_REPAIR_SHOP_ADDRESS,
-  staffAppUrl: '',
+  staffAppUrl: 'https://field-service-staging-production.up.railway.app',
 };
 
 export function validateSiteConfig(raw?: Partial<SiteConfig> | null): SiteConfig {

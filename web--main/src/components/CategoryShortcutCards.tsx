@@ -3,7 +3,6 @@ import {
   Bike,
   Code2,
   Cpu,
-  Globe,
   KeyRound,
   PackageSearch,
   ShoppingBag,
@@ -41,7 +40,7 @@ export function CategoryShortcutCards({
 
   return (
     <section
-      aria-label={isEn ? 'All-in-One 5 Core Categories' : 'หมวดหมู่บริการและโซลูชันทั้ง 5 หมวดหลัก'}
+      aria-label={isEn ? 'All-in-One 4 Core Categories' : 'หมวดหมู่บริการและโซลูชันทั้ง 4 หมวดหลัก'}
       data-testid="category-shortcut-cards"
       className="bg-white border-b border-slate-200 py-10 sm:py-12"
     >
@@ -50,11 +49,11 @@ export function CategoryShortcutCards({
           <div>
             <p className="text-xs font-semibold text-blue-800">
               {isEn
-                ? 'All-in-One Technical & Commerce Hub · 5 Main Sections'
-                : 'ศูนย์รวมโซลูชันครบวงจร · แบ่งชัดเจน 5 หมวดหลัก'}
+                ? 'All-in-One Technical & Commerce Hub · 4 Main Sections'
+                : 'ศูนย์รวมโซลูชันครบวงจร · แบ่งชัดเจน 4 หมวดหลัก'}
             </p>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-navy-900 mt-1">
-              {isEn ? 'Explore All 5 Solution Categories' : 'ทางลัดเข้าสู่ 5 หมวดบริการและโซลูชันหลัก'}
+              {isEn ? 'Explore All 4 Solution Categories' : 'ทางลัดเข้าสู่ 4 หมวดบริการและโซลูชันหลัก'}
             </h2>
           </div>
 
@@ -90,7 +89,7 @@ export function CategoryShortcutCards({
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* 01. คลังอะไหล่ & เครื่องมือช่างแบ่งปัน */}
           {siteConfig.showStore && (
             <article
@@ -250,38 +249,6 @@ export function CategoryShortcutCards({
             </article>
           )}
 
-          {/* 05. โปรไฟล์ ผลงาน & โชว์โดเมนระบบทั้งหมด */}
-          <article
-            data-testid="shortcut-card-profile"
-            className={`bg-white border rounded-xl p-5 flex flex-col justify-between gap-4 transition-all duration-150 hover:border-navy-900 hover:shadow-md ${
-              activeCategory === 'profile'
-                ? 'border-navy-900 ring-1 ring-navy-900/10'
-                : 'border-slate-200'
-            }`}
-          >
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-blue-800">05.</span>
-                <Globe className="w-4 h-4 text-slate-500" aria-hidden="true" />
-              </div>
-              <h3 className="font-display text-sm sm:text-base font-bold text-navy-900 leading-snug">
-                {isEn ? 'Profile & Live System Domains' : 'โปรไฟล์ ผลงาน & โชว์โดเมนระบบ'}
-              </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                {isEn
-                  ? '5-year track record (2021–Present), downloadable Resume PDF, live test domains & contact.'
-                  : 'รวมโดเมนระบบที่พัฒนา ประสบการณ์ 5 ปี (2564–ปัจจุบัน) ปุ่มดาวน์โหลด Resume และช่องทางติดต่อ'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onSelectCategory('profile')}
-              className="pt-2.5 border-t border-slate-100 inline-flex items-center justify-between text-xs font-semibold text-navy-900 hover:text-blue-800 transition-colors"
-            >
-              <span>{isEn ? 'Profile & Domains' : 'ดูโดเมน & โปรไฟล์'}</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </article>
         </div>
       </div>
     </section>

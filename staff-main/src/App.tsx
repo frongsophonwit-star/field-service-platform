@@ -181,6 +181,11 @@ import type { StockTransactionSubmitPayload } from './components/StockCenterView
 import type { UserFormPayload } from './components/UserManagementView';
 import type { WorkShiftDraftPayload } from './components/WorkShiftsPanel';
 import type { DepartmentDraftPayload } from './components/DepartmentSyncPanel';
+import {
+  applyRemotePolicyToUser,
+  loadRemotePolicy,
+  type RemotePolicy,
+} from './utils/remotePolicy';
 
 const CustomerRepairView = lazy(() =>
   import('./components/CustomerRepairView').then((m) => ({ default: m.CustomerRepairView }))
@@ -250,6 +255,7 @@ const VIEW_TITLES: Record<AppView, string> = {
 
 function canAccessView(user: AppUser | null, view: AppView): boolean {
   if (!user) return false;
+  if (user.remotePolicyApplied) return user.permissions.includes(view);
   if (view === 'users') return user.accessRole === 'Admin';
   if (user.accessRole === 'Admin') return true;
   return Array.isArray(user.permissions) && user.permissions.includes(view);
@@ -257,7 +263,7 @@ function canAccessView(user: AppUser | null, view: AppView): boolean {
 
 function getFirstAllowedView(user: AppUser | null): AppView {
   if (!user) return 'home';
-  if (user.accessRole === 'Admin') return 'home';
+  if (user.accessRole === 'Admin' && !user.remotePolicyApplied) return 'home';
   const order: AppPermissionKey[] = [
     'home',
     'staff',
@@ -326,11 +332,21 @@ export default function App() {
   const [appUsers, setAppUsers] = useState<AppUser[]>([]);
   const [sheetUsersSynced, setSheetUsersSynced] = useState(false);
   const [logoutNotice, setLogoutNotice] = useState<string | null>(null);
+  const [remotePolicy, setRemotePolicy] = useState<RemotePolicy | null>(null);
 
   // App Data State
   const [activeView, setActiveView] = useState<AppView>(() => {
     return parseViewFromLocation() || 'home';
   });
+
+  useEffect(() => {
+    void loadRemotePolicy().then(setRemotePolicy);
+  }, []);
+
+  useEffect(() => {
+    if (!remotePolicy || !currentUser) return;
+    setCurrentUser((user) => user ? applyRemotePolicyToUser(user, remotePolicy) : user);
+  }, [remotePolicy]);
   const [repairs, setRepairs] = useState<RepairTicket[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [activeEmployeeId, setActiveEmployeeId] = useState<string>('');
@@ -5705,9 +5721,10 @@ export default function App() {
           setLogoutNotice(null);
           setLockScreenInitialMode('customer');
           historySeededRef.current = false;
-          const initialView = user ? getFirstAllowedView(user) : 'home';
-          if (user) {
-            setCurrentUser(user);
+          const effectiveUser = user ? applyRemotePolicyToUser(user, remotePolicy) : undefined;
+          const initialView = effectiveUser ? getFirstAllowedView(effectiveUser) : 'home';
+          if (effectiveUser) {
+            setCurrentUser(effectiveUser);
             setActiveView(initialView);
           }
           setAuthToken(token);

@@ -51,6 +51,7 @@ import {
   mapPublicRepairsToTimeline,
 } from './AssetMaintenanceTimeline';
 import { compressImageFilesBatch, formatFileSizeLabel } from '../utils/imageCompressor';
+import { requestEmergencyPinReset } from '../utils/remotePolicy';
 
 export interface LoginAttendanceNotice {
   activeLog?: AttendanceLog | null;
@@ -100,6 +101,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(false);
+  const [recoveryLoading, setRecoveryLoading] = useState(false);
   const [platformBioReady, setPlatformBioReady] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -274,6 +276,23 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const handleStaffSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void submitPin(pin);
+  };
+
+  const handleEmergencyPinRecovery = async () => {
+    setError('');
+    setRecoveryLoading(true);
+    try {
+      const result = await requestEmergencyPinReset();
+      if (!result.ok || !result.temporaryPin) {
+        setError(result.error || 'กู้คืน PIN ไม่สำเร็จ');
+        return;
+      }
+      setPin(result.temporaryPin);
+      setError('ได้รับ PIN ชั่วคราว 4 หลักแล้ว กรุณากดเข้าสู่ระบบ');
+      window.setTimeout(() => inputRef.current?.focus(), 0);
+    } finally {
+      setRecoveryLoading(false);
+    }
   };
 
   const handleBiometricUnlock = async () => {
@@ -1314,6 +1333,16 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               className="min-h-[48px] w-full rounded-xl bg-[#0B3D91] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60"
             >
               {loading ? 'กำลังตรวจสอบสิทธิ์ผู้ใช้งาน...' : 'เข้าสู่ระบบ'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleEmergencyPinRecovery()}
+              disabled={loading || recoveryLoading}
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+            >
+              <KeyRound className="h-4 w-4" />
+              {recoveryLoading ? 'กำลังขอ PIN ชั่วคราว...' : 'กู้คืน PIN สำหรับ Admin'}
             </button>
 
             {authStatus.hasBiometric && isOnline && (

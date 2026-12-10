@@ -152,6 +152,7 @@ import {
   SubscriptionBillingCycle,
 } from '../utils/subscriptionLogic';
 import { OwnerCampaignLinkBuilderTab } from './OwnerCampaignLinkBuilderTab';
+import { StaffRemoteControlPanel } from './StaffRemoteControlPanel';
 
 export type OwnerWorkspaceTabId =
   | 'sales'
@@ -588,13 +589,14 @@ export function OwnerSaasControlSection({
     'projects' | 'apps_registry' | 'campaigns' | 'pipeline' | 'support' | 'ma'
   >('projects');
   const [settingsSection, setSettingsSection] = useState<
-    'sheets_codegs' | 'storefront' | 'backup_security' | 'profile_tools'
+    'sheets_codegs' | 'storefront' | 'staff_control' | 'backup_security' | 'profile_tools'
   >(() => {
     try {
       const saved = window.sessionStorage.getItem('owner_workspace_settings_sec_v1');
       if (
         saved === 'sheets_codegs' ||
         saved === 'storefront' ||
+        saved === 'staff_control' ||
         saved === 'backup_security' ||
         saved === 'profile_tools'
       ) {
@@ -2255,6 +2257,12 @@ export function OwnerSaasControlSection({
                       icon: ShieldCheck,
                     },
                     {
+                      id: 'staff_control',
+                      title: '3.1 สั่งการ staff-main',
+                      desc: 'กำหนด role, allowedTabs และ PIN ชั่วคราว',
+                      icon: KeyRound,
+                    },
+                    {
                       id: 'profile_tools',
                       title: '4. โปรไฟล์ & เครื่องมือเสริม',
                       desc: 'ข้อมูลหน้าเว็บ, App Launcher, เช็กลิสต์',
@@ -3269,6 +3277,10 @@ export function OwnerSaasControlSection({
             {/* ============================================================
                 SUB 8.4: โปรไฟล์ & เครื่องมือเสริม (Profile & Utilities)
                 ============================================================ */}
+            {settingsSection === 'staff_control' && (
+              <StaffRemoteControlPanel staffAppUrl={siteConfig.staffAppUrl} />
+            )}
+
             {settingsSection === 'profile_tools' && (
               <div data-testid="settings-panel-profile-tools" className="space-y-6">
                 <SystemSettingsTab

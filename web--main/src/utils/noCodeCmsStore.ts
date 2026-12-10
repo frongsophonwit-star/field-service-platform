@@ -28,16 +28,16 @@ export interface NoCodeSiteConfig {
 export const NO_CODE_CMS_STORAGE_KEY = 'galaxy_nocode_site_config_v1';
 
 export const DEFAULT_NO_CODE_CONFIG: NoCodeSiteConfig = {
-  brandName: 'Galaxy TechFlow Service',
+  brandName: 'โสภณวิชญ์ สุขสวัสดิ์',
   tagline: 'อะไหล่คัดเกรด • รับซ่อมบอร์ด • ระบบงานช่าง & AI หน้างาน',
   announcementBar: 'เปิดรับซ่อมบอร์ดทางพัสดุและทดลองใช้งานระบบช่างออนไลน์ฟรี',
   phone: '080-384-8064',
-  lineUrl: 'https://line.me/ti/p/~galaxyservice',
+  lineUrl: 'https://line.me/ti/p/~sophonwit007',
   heroTitle: 'ศูนย์รวมระบบช่าง อะไหล่คัดเกรด และเครื่องมือวิเคราะห์หน้างาน',
   heroSubtitle: 'ทดลองเล่นระบบจริงทุกโดเมนได้ทันทีจากหน้าหลัก และจัดการเนื้อหาทุกจุดได้ด้วยตัวเอง',
   googleSheetUrl: '',
   appsScriptWebhookUrl: '',
-  ocrApiEndpoint: '',
+  ocrApiEndpoint: 'https://meter-ocr-worker.sophonwit.workers.dev',
   demoDomains: [
     {
       id: 'demo-meter-ocr',
