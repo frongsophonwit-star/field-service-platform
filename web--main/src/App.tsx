@@ -184,6 +184,8 @@ import { SurplusStoreSection } from './components/SurplusStoreSection';
 import { MotorcycleShowroomSection } from './components/MotorcycleShowroomSection';
 import { CustomerTrackingPortal } from './components/CustomerTrackingPortal';
 import { LiveSystemsDomainsSection } from './components/LiveSystemsDomainsSection';
+import { LiveDemoHubSection } from './components/LiveDemoHubSection';
+import { NoCodeSiteEditorModal } from './components/NoCodeSiteEditorModal';
 import { SystemDemoPlaygroundModal } from './components/SystemDemoPlaygroundModal';
 import { DemoSystemSlug, parseDemoSlugFromSearch } from './utils/demoDomainsLogic';
 import {
@@ -240,6 +242,10 @@ import {
   validateOwnerSecretKeyInput,
 } from './utils/commerceHubLogic';
 import { loadSiteContent, saveSiteContent, SiteContent } from './utils/siteContent';
+import {
+  loadNoCodeConfig,
+  type NoCodeSiteConfig,
+} from './utils/noCodeCmsStore';
 import {
   CustomerInstallmentPortal,
   CustomerSlipSubmitPayload,
@@ -397,8 +403,12 @@ export default function App() {
   });
   const [lang, setLang] = useState<PortfolioLang>('th');
   const [siteContent, setSiteContent] = useState<SiteContent>(loadSiteContent);
+  const [noCodeConfig, setNoCodeConfig] = useState<NoCodeSiteConfig>(
+    loadNoCodeConfig
+  );
   const [liveEditEnabled, setLiveEditEnabled] = useState(false);
   const [cmsModalOpen, setCmsModalOpen] = useState(false);
+  const [noCodeEditorOpen, setNoCodeEditorOpen] = useState(false);
   const [isOwnerMode, setIsOwnerMode] = useState(false);
   const [ownerSurface, setOwnerSurface] = useState<'workspace' | 'portfolio'>('workspace');
   const [pinModalMode, setPinModalMode] = useState<'unlock' | 'change' | null>(null);
@@ -412,6 +422,20 @@ export default function App() {
       : loadCampaignAttributionFromSession()
   );
   const [campaignBannerDismissed, setCampaignBannerDismissed] = useState(false);
+
+  useEffect(() => {
+    const handleNoCodeConfigUpdated = (event: Event) => {
+      const customEvent = event as CustomEvent<NoCodeSiteConfig>;
+      setNoCodeConfig(customEvent.detail ?? loadNoCodeConfig());
+    };
+
+    window.addEventListener('nocode-config-updated', handleNoCodeConfigUpdated);
+    return () =>
+      window.removeEventListener(
+        'nocode-config-updated',
+        handleNoCodeConfigUpdated
+      );
+  }, []);
 
   const [pmSampleOpen, setPmSampleOpen] = useState(false);
   const [repairRequestOpen, setRepairRequestOpen] = useState(false);
@@ -643,7 +667,16 @@ export default function App() {
     return () => window.removeEventListener('keydown', onShortcut);
   }, [isOwnerMode]);
 
-  const profile = buildProfileWithResume(INITIAL_PROFILE, state);
+  const profile = {
+    ...buildProfileWithResume(INITIAL_PROFILE, state),
+    phoneDisplay: noCodeConfig.phone,
+    phoneHref: `tel:${noCodeConfig.phone.replace(/\D/g, '')}`,
+  };
+  const noCodeSiteContent: SiteContent = {
+    ...siteContent,
+    heroTitle: noCodeConfig.heroTitle,
+    heroSubtitle: noCodeConfig.heroSubtitle,
+  };
   const siteConfig: SiteConfig = {
     ...(state.siteConfig ?? DEFAULT_SITE_CONFIG),
     showMep: siteContent.showCategories.repair,
@@ -3041,6 +3074,32 @@ export default function App() {
                   }}
                   onOpenRepair={handleOpenElectronicsRepair}
                   onOpenCustomerPortal={() => handleOpenCustomerTracking('')}
+                  content={noCodeSiteContent}
+                />
+
+                <div
+                  data-testid="nocode-brand-strip"
+                  className="bg-white border-b border-slate-200"
+                >
+                  <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <div>
+                      <p className="font-bold text-navy-900">{noCodeConfig.brandName}</p>
+                      <p className="text-xs text-slate-600">{noCodeConfig.tagline}</p>
+                    </div>
+                    <a
+                      href={`tel:${noCodeConfig.phone.replace(/\D/g, '')}`}
+                      className="font-semibold text-sky-700 hover:text-sky-900"
+                    >
+                      {noCodeConfig.phone}
+                    </a>
+                  </div>
+                </div>
+
+                <LiveDemoHubSection
+                  isOwnerMode={isOwnerMode}
+                  onOpenNoCodeEditor={
+                    isOwnerMode ? () => setNoCodeEditorOpen(true) : undefined
+                  }
                 />
 
                 <SurplusStoreSection
@@ -3353,6 +3412,13 @@ export default function App() {
           content={siteContent}
           onChange={handleUpdateSiteContent}
           onClose={() => setCmsModalOpen(false)}
+        />
+      )}
+
+      {noCodeEditorOpen && isOwnerMode && (
+        <NoCodeSiteEditorModal
+          isOpen
+          onClose={() => setNoCodeEditorOpen(false)}
         />
       )}
 

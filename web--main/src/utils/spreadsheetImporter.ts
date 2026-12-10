@@ -617,8 +617,8 @@ export function buildGoogleSheetsCsvUrl(sourceUrl: string): string {
   const match = url.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
   if (!match) return url;
   const gidMatch = url.match(/[?#&]gid=([0-9]+)/);
-  const gid = gidMatch?.[1] || '0';
-  return `https://docs.google.com/spreadsheets/d/${match[1]}/export?format=csv&gid=${gid}`;
+  const gidQuery = gidMatch ? `&gid=${gidMatch[1]}` : '';
+  return `https://docs.google.com/spreadsheets/d/${match[1]}/export?format=csv${gidQuery}`;
 }
 
 export async function fetchGoogleSheetsCsv(sourceUrl: string): Promise<string> {
