@@ -1183,6 +1183,7 @@ function normalizeUserAccessRole(raw: unknown): UserAccessRole {
 
 type AppPermissionKey =
   | 'home'
+  | 'technician_os'
   | 'form'
   | 'customer'
   | 'staff'
@@ -1195,6 +1196,7 @@ type AppPermissionKey =
 
 const ALL_APP_PERMISSIONS: AppPermissionKey[] = [
   'home',
+  'technician_os',
   'form',
   'customer',
   'staff',
@@ -1439,6 +1441,7 @@ interface AppStore {
   utilityMeters?: UtilityMeter[];
   utilityReadings?: UtilityMeterReading[];
   contracts?: MAContract[];
+  technicianOsRecords?: Array<Record<string, unknown>>;
   warehouses?: WarehouseLocation[];
   purchaseRequests?: PurchaseRequest[];
   auditLogs?: AuditLogEntry[];
@@ -6256,6 +6259,12 @@ async function startServer() {
       } else if (kind === 'stock_tx') {
         store.transactions = store.transactions || [];
         store.transactions.unshift(payload as unknown as StockTransaction);
+      } else if (kind === 'technician_os_record') {
+        store.technicianOsRecords = store.technicianOsRecords || [];
+        store.technicianOsRecords.unshift({
+          ...payload,
+          received_at: new Date().toISOString(),
+        });
       }
 
       const acceptedVersion = action.force ? syncVersion : Math.max(serverVersion, syncVersion);

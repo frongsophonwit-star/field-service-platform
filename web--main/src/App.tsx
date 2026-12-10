@@ -265,6 +265,7 @@ import {
 } from './utils/consignmentLogic';
 import { ConsignmentSubmitModal } from './components/ConsignmentSubmitModal';
 import { LandingThreeZoneShowcase } from './components/LandingThreeZoneShowcase';
+import { PortfolioShowcaseSection } from './components/PortfolioShowcaseSection';
 import { BeforeAfterCaseStudySection } from './components/BeforeAfterCaseStudySection';
 import { SolutionPricingComparisonSection } from './components/SolutionPricingComparisonSection';
 import {
@@ -3124,6 +3125,8 @@ export default function App() {
                   onOpenDemoDomain={handleOpenDemoDomain}
                   onRequestQuotation={(ctx) => setActiveLandingPrelimPkg(ctx)}
                 />
+
+                <PortfolioShowcaseSection />
 
                 <BeforeAfterCaseStudySection
                   lang={lang}

@@ -161,11 +161,35 @@ const TARGET_SIGNATURES: Record<SpreadsheetImportTarget, string[]> = {
   ],
   affiliate: [
     'product_name',
+    'name',
+    'title',
+    'ชื่อสินค้า',
+    'สินค้า',
+    'item_name',
     'shop_name',
+    'shop',
+    'ร้านค้า',
+    'ชื่อร้าน',
     'platform',
+    'แพลตฟอร์ม',
+    'category',
+    'หมวดหมู่',
+    'ประเภท',
     'price_range',
+    'price',
+    'ราคา',
+    'ราคาสินค้า',
     'spec_note',
+    'specification',
+    'รายละเอียด',
+    'ข้อมูลสินค้า',
     'affiliate_url',
+    'affiliate_link',
+    'offer_link',
+    'short_link',
+    'ลิงก์แบบสั้น',
+    'ลิงก์สินค้า',
+    'url',
     'is_active',
   ],
   vehicleAffiliate: [
@@ -221,6 +245,32 @@ const MOTORCYCLE_ALIASES = {
   ],
   status: ['status', 'สถานะ'],
   payloadJson: ['payload_json', 'payload'],
+};
+
+const AFFILIATE_ALIASES = {
+  id: ['id', 'รหัส', 'รหัสสินค้า'],
+  productName: [
+    'product_name',
+    'name',
+    'title',
+    'ชื่อสินค้า',
+    'สินค้า',
+    'item_name',
+  ],
+  shopName: ['shop_name', 'shop', 'ร้านค้า', 'ชื่อร้าน'],
+  platform: ['platform', 'แพลตฟอร์ม'],
+  category: ['category', 'หมวดหมู่', 'ประเภท'],
+  priceRange: ['price_range', 'price', 'ราคา', 'ราคาสินค้า'],
+  specNote: ['spec_note', 'specification', 'รายละเอียด', 'ข้อมูลสินค้า'],
+  affiliateUrl: [
+    'affiliate_url',
+    'affiliate_link',
+    'offer_link',
+    'short_link',
+    'ลิงก์แบบสั้น',
+    'ลิงก์สินค้า',
+    'url',
+  ],
 };
 
 function normalizeHeader(value: string): string {
@@ -426,15 +476,19 @@ function mapSoftwareRow(row: RawRow): SoftwareCatalogItem {
 
 function mapAffiliateRow(row: RawRow): AffiliatePartnerItem {
   return {
-    id: toText(readRowValue(row, ['ID', 'id'])) || makeId('AFF'),
-    productName: toText(readRowValue(row, ['Product_Name', 'product_name'])),
-    shopName: toText(readRowValue(row, ['Shop_Name', 'shop_name'])),
-    platform: toText(readRowValue(row, ['Platform', 'platform'])),
-    category: toText(readRowValue(row, ['Category', 'category'])),
-    priceRange: toText(readRowValue(row, ['Price_Range', 'price_range'])),
-    specNote: toText(readRowValue(row, ['Spec_Note', 'spec_note'])),
-    affiliateUrl: toText(readRowValue(row, ['Affiliate_Url', 'affiliate_url'])),
-    isActive: toBoolean(readRowValue(row, ['Is_Active', 'is_active'])),
+    id: toText(readRowValue(row, AFFILIATE_ALIASES.id)) || makeId('AFF'),
+    productName: toText(
+      readRowValue(row, AFFILIATE_ALIASES.productName)
+    ),
+    shopName: toText(readRowValue(row, AFFILIATE_ALIASES.shopName)),
+    platform: toText(readRowValue(row, AFFILIATE_ALIASES.platform)),
+    category: toText(readRowValue(row, AFFILIATE_ALIASES.category)),
+    priceRange: toText(readRowValue(row, AFFILIATE_ALIASES.priceRange)),
+    specNote: toText(readRowValue(row, AFFILIATE_ALIASES.specNote)),
+    affiliateUrl: toText(
+      readRowValue(row, AFFILIATE_ALIASES.affiliateUrl)
+    ),
+    isActive: true,
   };
 }
 
