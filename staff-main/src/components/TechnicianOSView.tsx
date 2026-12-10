@@ -17,8 +17,8 @@ import {
   type DiagnosticInput,
   type DigitalServiceReportPayload,
   type LotoSafetyGate,
-} from '../../../packages/contracts/src/technician-os-phase52';
-import type { OutboxSyncItem } from '../../../packages/contracts/src/offline-sync-engine';
+} from '@field-service/contracts/technician-os-phase52';
+import type { OutboxSyncItem } from '@field-service/contracts/offline-sync-engine';
 
 interface TechnicianOSViewProps {
   syncState: OutboxSyncItem['state'];

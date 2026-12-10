@@ -6,17 +6,25 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
-  const sharedContractsPath = path.resolve(__dirname, '../packages/contracts/src/index.ts');
-  const sharedOfflineSyncPath = path.resolve(__dirname, '../packages/offline-sync/src/index.ts');
+  const vendorContractsPath = path.resolve(__dirname, '.vendor-packages/contracts/src');
+  const vendorOfflineSyncPath = path.resolve(__dirname, '.vendor-packages/offline-sync/src');
   const aliases: Record<string, string> = {
     '@': path.resolve(__dirname, '.'),
+    '@field-service/contracts/technician-os-phase52': path.join(
+      vendorContractsPath,
+      'technician-os-phase52.ts'
+    ),
+    '@field-service/contracts/offline-sync-engine': path.join(
+      vendorContractsPath,
+      'offline-sync-engine.ts'
+    ),
+    '@field-service/contracts/meter-ocr': path.join(
+      vendorContractsPath,
+      'meter-ocr.ts'
+    ),
+    '@field-service/contracts': path.join(vendorContractsPath, 'index.ts'),
+    '@field-service/offline-sync': path.join(vendorOfflineSyncPath, 'index.ts'),
   };
-  if (fs.existsSync(sharedContractsPath)) {
-    aliases['@field-service/contracts'] = sharedContractsPath;
-  }
-  if (fs.existsSync(sharedOfflineSyncPath)) {
-    aliases['@field-service/offline-sync'] = sharedOfflineSyncPath;
-  }
   return {
     plugins: [
       react(),
@@ -144,6 +152,23 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+        },
+      },
+      {
+        name: 'exclude-test-modules',
+        apply: 'build',
+        enforce: 'pre',
+        resolveId(id: string) {
+          if (/\.test\.(?:ts|tsx)(?:$|\?)/i.test(id)) {
+            return '\0excluded-test-module';
+          }
+          return undefined;
+        },
+        load(id: string) {
+          if (id === '\0excluded-test-module') {
+            return 'throw new Error("Test modules are excluded from production builds.");';
+          }
+          return undefined;
         },
       },
     ],

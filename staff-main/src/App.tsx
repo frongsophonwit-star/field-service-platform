@@ -120,7 +120,7 @@ import {
 import type {
   OfflineSyncState,
   OutboxSyncItem,
-} from '../../packages/contracts/src/offline-sync-engine';
+} from '@field-service/contracts/offline-sync-engine';
 import {
   buildViewHashUrl,
   isValidAppView,

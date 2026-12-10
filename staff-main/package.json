@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "workspaces": [
+    ".vendor-packages/*"
+  ],
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",

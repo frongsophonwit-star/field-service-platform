@@ -5,7 +5,7 @@ import {
   buildMeterReadingCsv,
   type MeterReadingRecord,
   type UtilityMeterType,
-} from '../../../packages/contracts/src/meter-ocr';
+} from '@field-service/contracts/meter-ocr';
 
 interface MeterOcrScannerProps {
   tenantId?: string;
