@@ -159,6 +159,7 @@ import { registerDeviceBiometric } from './services/webauthnClient';
 import { AppLockScreen } from './components/AppLockScreen';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { DashboardView } from './components/DashboardView';
+import { MeterOcrScanner } from './components/MeterOcrScanner';
 import { QuickGuideDrawer } from './components/QuickGuideDrawer';
 import type { QuickGuideTopicId } from './utils/quickGuides';
 import { DEFAULT_IMPACT_BASELINE } from './utils/impactAnalytics';
@@ -6470,6 +6471,7 @@ export default function App() {
                           assetCode={activeRepair?.assetId || ''}
                           onNotify={showToast}
                         />
+                        <MeterOcrScanner />
                         <StaffJobsView
                           repairs={repairs}
                           employees={employees}
