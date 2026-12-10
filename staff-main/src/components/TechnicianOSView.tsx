@@ -43,8 +43,20 @@ interface TechnicianOSViewProps {
   assetCode: string;
   employees?: Employee[];
   operationalRole?: string;
+  currentDepartment?: string;
   isAdmin?: boolean;
   onNotify?: (message: string, type?: 'success' | 'error') => void;
+}
+
+function readPmPlanStorage(currentDepartment: string): PmPlanItem[] {
+  const stored = readStorage<PmPlanItem[]>(
+    PM_STORAGE_KEY,
+    DEFAULT_PM_PLAN.map((item) => ({ ...item, department: currentDepartment })),
+    isPmPlanArray
+  );
+  return stored.map((item) =>
+    item.department ? item : { ...item, department: currentDepartment }
+  );
 }
 
 type DiagnosticRecord = DiagnosticInput & {
@@ -100,6 +112,7 @@ interface PmPlanItem {
   floor: string;
   frequency: PmFrequency;
   days: Record<number, PmFrequency | ''>;
+  department?: string;
 }
 
 type AttendanceStatus = 'WORKING' | 'COMPLETED' | 'ABSENT' | 'LEAVE';
@@ -111,6 +124,7 @@ interface AttendanceCalendarEntry {
   employeeName: string;
   shiftCode: string;
   status: AttendanceStatus;
+  department?: string;
   checkInAt?: string;
   checkOutAt?: string;
   idempotencyKey?: string;
@@ -623,6 +637,7 @@ export function TechnicianOSView({
   assetCode,
   employees = [],
   operationalRole,
+  currentDepartment = '',
   isAdmin = false,
   onNotify,
 }: TechnicianOSViewProps) {
@@ -664,7 +679,7 @@ export function TechnicianOSView({
   const clockPhotoInputRef = useRef<HTMLInputElement>(null);
   const clockRequestInFlightRef = useRef(false);
   const [pmPlan, setPmPlan] = useState<PmPlanItem[]>(() =>
-    readStorage<PmPlanItem[]>(PM_STORAGE_KEY, DEFAULT_PM_PLAN, isPmPlanArray)
+    readPmPlanStorage(currentDepartment)
   );
   const [attendanceRows, setAttendanceRows] = useState<AttendanceCalendarEntry[]>(() =>
     readStorage<AttendanceCalendarEntry[]>(
@@ -677,6 +692,7 @@ export function TechnicianOSView({
   const [attendanceNameFilter, setAttendanceNameFilter] = useState('');
   const [attendanceShiftFilter, setAttendanceShiftFilter] = useState('');
   const [attendanceStatusFilter, setAttendanceStatusFilter] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState(currentDepartment);
   const [attendanceImportBusy, setAttendanceImportBusy] = useState(false);
   const [attendanceImportError, setAttendanceImportError] = useState<string | null>(null);
   const attendanceFileInputRef = useRef<HTMLInputElement>(null);
@@ -693,6 +709,17 @@ export function TechnicianOSView({
   }, [operationalRole, isAdmin]);
   const rolePolicy = OPERATIONAL_ROLE_POLICIES[role];
   const allowedTabs = rolePolicy.tabs;
+  const departmentLocked = role === 'TECH' || role === 'CHIEF_ENG';
+  const departmentOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          currentDepartment,
+          ...employees.map((employee) => employee.department),
+        ])
+      ).filter(Boolean),
+    [currentDepartment, employees]
+  );
 
   useEffect(() => {
     setReportWorkOrderCode(workOrderCode);
@@ -710,6 +737,14 @@ export function TechnicianOSView({
       setAdminMode(false);
     }
   }, [rolePolicy.canEditShift]);
+
+  useEffect(() => {
+    if (departmentLocked) {
+      setDepartmentFilter(currentDepartment);
+    } else if (!departmentFilter && departmentOptions.length > 0) {
+      setDepartmentFilter(departmentOptions[0]);
+    }
+  }, [currentDepartment, departmentFilter, departmentLocked, departmentOptions]);
 
   useEffect(() => {
     if (!writeStorage(SHIFT_STORAGE_KEY, shiftEntries)) {
@@ -776,14 +811,21 @@ export function TechnicianOSView({
     () => buildTechnicianDashboard(dashboardEvents, dashboardRange),
     [dashboardEvents, dashboardRange]
   );
+  const departmentPmPlan = useMemo(
+    () =>
+      departmentFilter
+        ? pmPlan.filter((item) => item.department === departmentFilter)
+        : [],
+    [departmentFilter, pmPlan]
+  );
   const pmCompletedCount = useMemo(
     () =>
-      pmPlan.reduce(
+      departmentPmPlan.reduce(
         (total, item) =>
           total + Object.values(item.days).filter((status) => Boolean(status)).length,
         0
       ),
-    [pmPlan]
+    [departmentPmPlan]
   );
   const pmItemsByDate = useMemo(() => {
     const map = new Map<string, PmPlanItem[]>();
@@ -791,15 +833,29 @@ export function TechnicianOSView({
       const day = Number(date.slice(-2));
       map.set(
         date,
-        pmPlan.filter((item) => Boolean(item.days[day]))
+        departmentPmPlan.filter((item) => Boolean(item.days[day]))
       );
     }
     return map;
-  }, [pmPlan, shiftDates]);
+  }, [departmentPmPlan, shiftDates]);
+  const pmScheduledCount = useMemo(
+    () =>
+      departmentPmPlan.reduce(
+        (total, item) =>
+          total + Object.values(item.days).filter((status) => Boolean(status)).length,
+        0
+      ),
+    [departmentPmPlan]
+  );
   const attendanceRowsForDate = useMemo(() => {
-    const existing = attendanceRows.filter((row) => row.date === attendanceDate);
+    const existing = attendanceRows.filter(
+      (row) => row.date === attendanceDate && row.department === departmentFilter
+    );
     const byEmployee = new Map(existing.map((row) => [row.employeeId, row]));
-    const employeeRows = employees.slice(0, MAX_ATTENDANCE_PER_DAY).map((employee) => {
+    const employeeRows = employees
+      .filter((employee) => employee.department === departmentFilter)
+      .slice(0, MAX_ATTENDANCE_PER_DAY)
+      .map((employee) => {
       const found = byEmployee.get(employee.id);
       return (
         found || {
@@ -807,6 +863,7 @@ export function TechnicianOSView({
           date: attendanceDate,
           employeeId: employee.id,
           employeeName: employee.name,
+          department: departmentFilter,
           shiftCode: '',
           status: 'ABSENT' as AttendanceStatus,
         }
@@ -815,7 +872,18 @@ export function TechnicianOSView({
     const employeeIds = new Set(employeeRows.map((row) => row.employeeId));
     const importedRows = existing.filter((row) => !employeeIds.has(row.employeeId));
     return [...employeeRows, ...importedRows].slice(0, MAX_ATTENDANCE_PER_DAY);
-  }, [attendanceDate, attendanceRows, employees]);
+  }, [attendanceDate, attendanceRows, departmentFilter, employees]);
+  const attendanceStatusReport = useMemo(
+    () =>
+      attendanceRowsForDate.reduce(
+        (report, row) => {
+          report[row.status] += 1;
+          return report;
+        },
+        { WORKING: 0, COMPLETED: 0, ABSENT: 0, LEAVE: 0 }
+      ),
+    [attendanceRowsForDate]
+  );
   const filteredAttendanceRows = useMemo(
     () =>
       attendanceRowsForDate.filter(
@@ -1044,7 +1112,7 @@ export function TechnicianOSView({
     }
     setPmPlan((current) =>
       current.map((item) => {
-        if (item.id !== id) return item;
+        if (item.id !== id || item.department !== departmentFilter) return item;
         const currentStatus = item.days[day] || '';
         const nextIndex = (PM_DAY_STATUSES.indexOf(currentStatus) + 1) % PM_DAY_STATUSES.length;
         return { ...item, days: { ...item.days, [day]: PM_DAY_STATUSES[nextIndex] } };
@@ -1058,7 +1126,11 @@ export function TechnicianOSView({
       return;
     }
     setPmPlan((current) =>
-      current.map((item) => (item.id === id ? { ...item, frequency } : item))
+      current.map((item) =>
+        item.id === id && item.department === departmentFilter
+          ? { ...item, frequency }
+          : item
+      )
     );
   };
 
@@ -1147,6 +1219,7 @@ export function TechnicianOSView({
           date,
           employeeId: createStableId('employee'),
           employeeName,
+          department: departmentFilter,
           shiftCode: shiftIndex >= 0 ? (row[shiftIndex] || '').trim().toUpperCase() : '',
           status:
             statusIndex >= 0
@@ -1167,7 +1240,10 @@ export function TechnicianOSView({
       setAttendanceRows((current) => {
         const importedDates = new Set(byDate.keys());
         return [
-          ...current.filter((row) => !importedDates.has(row.date)),
+          ...current.filter(
+            (row) =>
+              !(row.department === departmentFilter && importedDates.has(row.date))
+          ),
           ...Array.from(byDate.values()).flat(),
         ];
       });
@@ -1185,9 +1261,10 @@ export function TechnicianOSView({
   const handleAttendanceExport = (format: 'csv' | 'xlsx') => {
     try {
       const rows = [
-        ['date', 'employeeName', 'shiftCode', 'status', 'checkInAt', 'checkOutAt', 'idempotencyKey'],
+        ['date', 'department', 'employeeName', 'shiftCode', 'status', 'checkInAt', 'checkOutAt', 'idempotencyKey'],
         ...filteredAttendanceRows.map((row) => [
           row.date,
+          row.department || departmentFilter,
           row.employeeName,
           row.shiftCode,
           row.status,
@@ -1632,6 +1709,26 @@ export function TechnicianOSView({
               <CalendarDays className="h-5 w-5 text-[#0B3D91]" />
               <h2 className="text-base font-bold text-slate-900">ตารางกะ 15-15</h2>
             </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3">
+              <span className="text-xs font-bold text-slate-600">แผนก:</span>
+              {departmentLocked ? (
+                <span className="rounded-full bg-[#0B3D91] px-3 py-1 text-xs font-bold text-white">
+                  {departmentFilter || 'ยังไม่ได้กำหนดแผนก'}
+                </span>
+              ) : (
+                <select
+                  value={departmentFilter}
+                  onChange={(event) => setDepartmentFilter(event.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold"
+                >
+                  {departmentOptions.map((department) => (
+                    <option key={department}>{department}</option>
+                  ))}
+                </select>
+              )}
+              <span className="text-[11px] text-slate-500">แสดงเฉพาะคนในแผนกนี้</span>
+            </div>
             <button
               type="button"
               onClick={() => setAdminMode((current) => !current)}
@@ -1791,6 +1888,20 @@ export function TechnicianOSView({
               <div>
                 <h3 className="text-sm font-bold text-slate-900">ปฏิทินเข้า-ออกกะ (สูงสุด 50 คน/วัน)</h3>
                 <p className="text-[11px] text-slate-500">กรองชื่อ/กะ/สถานะ และนำเข้า-ส่งออก CSV/XLSX</p>
+              </div>
+
+              <div className="mt-3 grid gap-2 sm:grid-cols-4">
+                {[
+                  ['กำลังทำงาน', attendanceStatusReport.WORKING, 'bg-blue-50 text-blue-800'],
+                  ['เสร็จสิ้น', attendanceStatusReport.COMPLETED, 'bg-emerald-50 text-emerald-800'],
+                  ['ขาดงาน', attendanceStatusReport.ABSENT, 'bg-rose-50 text-rose-800'],
+                  ['ลา', attendanceStatusReport.LEAVE, 'bg-amber-50 text-amber-800'],
+                ].map(([label, count, className]) => (
+                  <div key={String(label)} className={`rounded-xl px-3 py-2 ${className}`}>
+                    <p className="text-[11px] font-bold">{label}</p>
+                    <p className="text-xl font-black">{count}</p>
+                  </div>
+                ))}
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -1994,6 +2105,39 @@ export function TechnicianOSView({
             <TableProperties className="h-5 w-5 text-[#0B3D91]" />
             <h2 className="text-base font-bold text-slate-900">แผน PM รายเดือน</h2>
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3">
+            <span className="text-xs font-bold text-slate-600">แผนก:</span>
+            {departmentLocked ? (
+              <span className="rounded-full bg-[#0B3D91] px-3 py-1 text-xs font-bold text-white">
+                {departmentFilter || 'ยังไม่ได้กำหนดแผนก'}
+              </span>
+            ) : (
+              <select
+                value={departmentFilter}
+                onChange={(event) => setDepartmentFilter(event.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold"
+              >
+                {departmentOptions.map((department) => (
+                  <option key={department}>{department}</option>
+                ))}
+              </select>
+            )}
+            <span className="text-[11px] text-slate-500">แผน PM แยกตามแผนก</span>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            <div className="rounded-xl bg-blue-50 px-3 py-2 text-blue-900">
+              <p className="text-[11px] font-bold">รายการ PM</p>
+              <p className="text-xl font-black">{departmentPmPlan.length}</p>
+            </div>
+            <div className="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-900">
+              <p className="text-[11px] font-bold">ช่องที่บันทึกแล้ว</p>
+              <p className="text-xl font-black">{pmScheduledCount}</p>
+            </div>
+            <div className="rounded-xl bg-amber-50 px-3 py-2 text-amber-900">
+              <p className="text-[11px] font-bold">รอทำในเดือนนี้</p>
+              <p className="text-xl font-black">{Math.max(0, departmentPmPlan.length * 31 - pmScheduledCount)}</p>
+            </div>
+          </div>
           <div className="mt-4 overflow-x-auto">
             <table className="w-max min-w-full border-collapse text-xs">
               <thead>
@@ -2012,7 +2156,7 @@ export function TechnicianOSView({
                 </tr>
               </thead>
               <tbody>
-                {pmPlan.map((item) => (
+                {departmentPmPlan.map((item) => (
                   <tr key={item.id}>
                     <td className="sticky left-0 border border-slate-200 bg-white px-3 py-2">{item.item}</td>
                     <td className="border border-slate-200 px-3 py-2">{item.equipment}</td>
