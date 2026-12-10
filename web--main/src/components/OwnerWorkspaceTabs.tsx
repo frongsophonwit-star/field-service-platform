@@ -121,6 +121,7 @@ async function copyTextToClipboard(text: string): Promise<void> {
 interface AffiliateManagerTabProps {
   items: AffiliateShowcaseItem[];
   onUpdateItems: (items: AffiliateShowcaseItem[]) => void;
+  onSyncGoogleSheets?: () => Promise<{ ok: boolean; message: string }>;
 }
 
 type AffiliateFilter = 'ALL' | 'PENDING_LINK' | 'ACTIVE';
@@ -160,12 +161,60 @@ function detectAffiliatePlatform(rawUrl: string): AffiliatePlatform | null {
   } catch {
     return null;
   }
+
+  function parseBulkAffiliatePaste(
+    raw: string,
+    existingItems: AffiliateShowcaseItem[]
+  ): { items: AffiliateShowcaseItem[]; skipped: number } {
+    const seen = new Set(
+      existingItems.map((item) => item.affiliateUrl.trim().toLowerCase())
+    );
+    const imported: AffiliateShowcaseItem[] = [];
+    let skipped = 0;
+
+    raw.split(/\r?\n/).forEach((line) => {
+      const cells = line.split(/\t|\|/).map((cell) => cell.trim());
+      const url = (cells.length > 1 ? cells[1] : cells[0]).trim();
+      if (!url) return;
+      const platform = detectAffiliatePlatform(url);
+      if (!platform) {
+        skipped += 1;
+        return;
+      }
+      const normalizedUrl = url.toLowerCase();
+      if (seen.has(normalizedUrl)) {
+        skipped += 1;
+        return;
+      }
+      seen.add(normalizedUrl);
+      const host = new URL(url).hostname.replace(/^www[.]/, '');
+      const title = cells.length > 1 && cells[0]
+        ? cells[0]
+        : `สินค้าแนะนำ ${platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}`;
+      imported.push({
+        id: `affiliate-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        title,
+        shopName: host,
+        platform,
+        category: cells[3] || 'สินค้าแนะนำ',
+        specNote: '',
+        priceHint: cells[2] || '',
+        imageUrl: '',
+        affiliateUrl: url,
+        status: 'ACTIVE',
+        isVisible: true,
+      });
+    });
+
+    return { items: [...existingItems, ...imported], skipped };
+  }
   return null;
 }
 
 export function AffiliateManagerTab({
   items,
   onUpdateItems,
+  onSyncGoogleSheets,
 }: AffiliateManagerTabProps) {
   const [filter, setFilter] = useState<AffiliateFilter>('ALL');
   const [formOpen, setFormOpen] = useState(false);
@@ -176,6 +225,9 @@ export function AffiliateManagerTab({
   const [linkEditingId, setLinkEditingId] = useState<string | null>(null);
   const [linkDraft, setLinkDraft] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
+  const [bulkPaste, setBulkPaste] = useState('');
+  const [bulkError, setBulkError] = useState<string | null>(null);
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
 
   const visibleItems = items.filter((item) =>
     filter === 'ALL'
@@ -289,6 +341,23 @@ export function AffiliateManagerTab({
     );
   };
 
+  const handleBulkImport = async () => {
+    setBulkError(null);
+    setBulkNotice(null);
+    const parsed = parseBulkAffiliatePaste(bulkPaste, items);
+    if (!parsed.items.length || parsed.items.length === items.length) {
+      setBulkError('ไม่พบลิงก์ใหม่ที่ปลอดภัย กรุณาตรวจสอบโดเมนและรายการซ้ำ');
+      return;
+    }
+    onUpdateItems(parsed.items);
+    const importedCount = parsed.items.length - items.length;
+    const syncResult = onSyncGoogleSheets ? await onSyncGoogleSheets() : null;
+    setBulkNotice(
+      `เปิดขาย ${importedCount} รายการแล้ว${parsed.skipped ? ` · ข้าม ${parsed.skipped} รายการซ้ำ/ไม่ปลอดภัย` : ''}${syncResult ? ` · ${syncResult.ok ? 'ซิงก์ Google Sheets สำเร็จ' : syncResult.message}` : ''}`
+    );
+    setBulkPaste('');
+  };
+
   return (
     <div data-testid="owner-affiliate-manager" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -300,6 +369,32 @@ export function AffiliateManagerTab({
             วางลิงก์รับค่าคอมได้เฉพาะโดเมนที่รองรับ ระบบตรวจจับแพลตฟอร์มอัตโนมัติ
           </p>
         </div>
+
+        <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 space-y-3 text-white">
+          <div>
+            <h4 className="text-sm font-bold">⚡ วางลิงก์แบบกลุ่ม (Bulk Paste)</h4>
+            <p className="mt-1 text-xs text-slate-300">
+              รองรับ URL ล้วนหรือ <code>ชื่อ | URL | ราคา | หมวดหมู่</code> และ Tab จาก Excel
+            </p>
+          </div>
+          <textarea
+            value={bulkPaste}
+            onChange={(event) => setBulkPaste(event.target.value)}
+            rows={6}
+            placeholder={'https://shopee.co.th/...\\nชื่อสินค้า | https://lazada.co.th/... | ฿290 | เครื่องมือช่าง'}
+            className="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
+          />
+          {bulkError && <p className="text-xs text-red-300">{bulkError}</p>}
+          {bulkNotice && <p className="text-xs text-emerald-300">{bulkNotice}</p>}
+          <button
+            type="button"
+            onClick={() => void handleBulkImport()}
+            disabled={!bulkPaste.trim()}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg disabled:opacity-50"
+          >
+            ⚡ แปลงและเปิดขายทั้งหมดในคลิกเดียว
+          </button>
+        </section>
         <button
           type="button"
           data-testid="affiliate-add-btn"

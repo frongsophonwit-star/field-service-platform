@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { GearProductItem } from '../types/commerceHub';
 import type { MotorcycleItem } from '../utils/motorcycleLogic';
+import type { VehicleAffiliatePartnerItem } from '../utils/spreadsheetImporter';
 import {
   downloadCsvTemplate,
   downloadCsvTemplatesAll,
@@ -24,17 +25,25 @@ interface SpreadsheetImportModalProps {
   target: SpreadsheetImportTarget;
   onClose: () => void;
   onConfirm: (
-    items: GearProductItem[] | MotorcycleItem[]
+    items: GearProductItem[] | MotorcycleItem[] | VehicleAffiliatePartnerItem[]
   ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
   onMoveTarget: () => void;
 }
 
-function itemLabel(item: GearProductItem | MotorcycleItem): string {
-  return 'name' in item ? item.name : `${item.brand} ${item.model}`;
+function itemLabel(
+  item: GearProductItem | MotorcycleItem | VehicleAffiliatePartnerItem
+): string {
+  if ('name' in item) return item.name;
+  if ('vehicleTitle' in item) return item.vehicleTitle;
+  return `${item.brand} ${item.model}`;
 }
 
-function itemPrice(item: GearProductItem | MotorcycleItem): number {
-  return 'price' in item ? item.price : item.cashPriceThb;
+function itemPrice(
+  item: GearProductItem | MotorcycleItem | VehicleAffiliatePartnerItem
+): number | string {
+  if ('price' in item) return item.price;
+  if ('vehicleTitle' in item) return item.priceRange;
+  return item.cashPriceThb;
 }
 
 export function SpreadsheetImportModal({
@@ -53,7 +62,11 @@ export function SpreadsheetImportModal({
   const items =
     target === 'gear'
       ? analysis?.gearItems || []
-      : analysis?.motorcycleItems || [];
+      : target === 'motorcycle'
+        ? analysis?.motorcycleItems || []
+        : target === 'vehicleAffiliate'
+          ? analysis?.vehicleAffiliateItems || []
+          : [];
   const wrongTarget = Boolean(
     analysis?.target && analysis.target !== target
   );
@@ -258,6 +271,7 @@ export function SpreadsheetImportModal({
                     ['motorcycle', 'โชว์รูมรถ'],
                     ['software', 'โค้ด & เช่า'],
                     ['affiliate', 'ร้านพาร์ทเนอร์'],
+                    ['vehicleAffiliate', 'รถพาร์ทเนอร์'],
                     ['diagnostic', 'ฐานความรู้ซ่อม'],
                   ] as const
                 ).map(([key, label]) => (

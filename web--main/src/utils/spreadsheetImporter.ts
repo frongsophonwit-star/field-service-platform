@@ -7,6 +7,7 @@ export type SpreadsheetImportTarget =
   | 'motorcycle'
   | 'software'
   | 'affiliate'
+  | 'vehicleAffiliate'
   | 'diagnostic';
 
 export interface SoftwareCatalogItem {
@@ -33,6 +34,17 @@ export interface AffiliatePartnerItem {
   isActive: boolean;
 }
 
+export interface VehicleAffiliatePartnerItem {
+  id: string;
+  vehicleTitle: string;
+  platform: string;
+  category: string;
+  priceRange: string;
+  specNote: string;
+  affiliateUrl: string;
+  isActive: boolean;
+}
+
 export interface DiagnosticKnowledgeItem {
   id: string;
   sourceType: string;
@@ -51,6 +63,7 @@ export interface SpreadsheetImportAnalysis {
   motorcycleItems: MotorcycleItem[];
   softwareItems: SoftwareCatalogItem[];
   affiliateItems: AffiliatePartnerItem[];
+  vehicleAffiliateItems: VehicleAffiliatePartnerItem[];
   diagnosticItems: DiagnosticKnowledgeItem[];
   categoryCounts: Record<SpreadsheetImportTarget, number>;
   errors: string[];
@@ -105,6 +118,16 @@ const TARGET_HEADERS: Record<SpreadsheetImportTarget, string[]> = {
     'Affiliate_Url',
     'Is_Active',
   ],
+  vehicleAffiliate: [
+    'ID',
+    'Vehicle_Title',
+    'Platform',
+    'Category',
+    'Price_Range',
+    'Spec_Note',
+    'Affiliate_Url',
+    'Is_Active',
+  ],
   diagnostic: [
     'id',
     'source_type',
@@ -140,6 +163,15 @@ const TARGET_SIGNATURES: Record<SpreadsheetImportTarget, string[]> = {
     'product_name',
     'shop_name',
     'platform',
+    'price_range',
+    'spec_note',
+    'affiliate_url',
+    'is_active',
+  ],
+  vehicleAffiliate: [
+    'vehicle_title',
+    'platform',
+    'category',
     'price_range',
     'spec_note',
     'affiliate_url',
@@ -406,6 +438,25 @@ function mapAffiliateRow(row: RawRow): AffiliatePartnerItem {
   };
 }
 
+function mapVehicleAffiliateRow(row: RawRow): VehicleAffiliatePartnerItem {
+  return {
+    id: toText(readRowValue(row, ['ID', 'id'])) || makeId('VEH'),
+    vehicleTitle: toText(
+      readRowValue(row, ['Vehicle_Title', 'vehicle_title', 'Title', 'title'])
+    ),
+    platform: toText(readRowValue(row, ['Platform', 'platform'])),
+    category: toText(readRowValue(row, ['Category', 'category'])),
+    priceRange: toText(
+      readRowValue(row, ['Price_Range', 'price_range'])
+    ),
+    specNote: toText(readRowValue(row, ['Spec_Note', 'spec_note'])),
+    affiliateUrl: toText(
+      readRowValue(row, ['Affiliate_Url', 'affiliate_url'])
+    ),
+    isActive: toBoolean(readRowValue(row, ['Is_Active', 'is_active'])),
+  };
+}
+
 function mapDiagnosticRow(row: RawRow): DiagnosticKnowledgeItem {
   return {
     id: toText(readRowValue(row, ['id', 'ID'])) || makeId('DIAG'),
@@ -455,12 +506,14 @@ function emptyAnalysis(): SpreadsheetImportAnalysis {
     motorcycleItems: [],
     softwareItems: [],
     affiliateItems: [],
+    vehicleAffiliateItems: [],
     diagnosticItems: [],
     categoryCounts: {
       gear: 0,
       motorcycle: 0,
       software: 0,
       affiliate: 0,
+      vehicleAffiliate: 0,
       diagnostic: 0,
     },
     errors: [],
@@ -496,6 +549,8 @@ export function parseSpreadsheetRows(
     analysis.softwareItems = validRows.map(mapSoftwareRow);
   } else if (target === 'affiliate') {
     analysis.affiliateItems = validRows.map(mapAffiliateRow);
+  } else if (target === 'vehicleAffiliate') {
+    analysis.vehicleAffiliateItems = validRows.map(mapVehicleAffiliateRow);
   } else if (target === 'diagnostic') {
     analysis.diagnosticItems = validRows.map(mapDiagnosticRow);
   }
@@ -535,6 +590,7 @@ export async function parseSpreadsheetFiles(
     merged.motorcycleItems.push(...analysis.motorcycleItems);
     merged.softwareItems.push(...analysis.softwareItems);
     merged.affiliateItems.push(...analysis.affiliateItems);
+    merged.vehicleAffiliateItems.push(...analysis.vehicleAffiliateItems);
     merged.diagnosticItems.push(...analysis.diagnosticItems);
     for (const target of Object.keys(merged.categoryCounts) as SpreadsheetImportTarget[]) {
       merged.categoryCounts[target] += analysis.categoryCounts[target];
@@ -623,6 +679,16 @@ export function downloadCsvTemplate(target: SpreadsheetImportTarget): void {
       '฿290-฿450',
       'True-RMS',
       'https://example.com/affiliate',
+      'TRUE',
+    ],
+    vehicleAffiliate: [
+      'VEH-001',
+      'Honda PCX 160 2024',
+      'One2car',
+      'มอเตอร์ไซค์',
+      '฿45,000-฿65,000',
+      'มือสอง สภาพดี',
+      'https://www.one2car.com/',
       'TRUE',
     ],
     diagnostic: [

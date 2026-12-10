@@ -1401,6 +1401,7 @@ export default function App() {
         orders: commerceHub.orders,
         repairJobs: commerceHub.repairJobs,
         consignments: commerceHub.consignments,
+        affiliateItems: siteContent.affiliateItems,
       });
       if (!res.ok) {
         return { ok: false, message: res.error || 'ซิงก์ขึ้น Google Sheets ไม่สำเร็จ' };
@@ -2203,6 +2204,8 @@ export default function App() {
           bookings: motoWorkspace.bookings,
           contracts: motoWorkspace.contracts,
           maContracts: maContractsPayload,
+          vehicleAffiliatePartners: siteContent.vehicleAffiliatePartners,
+          vehicleStorefrontUrl: siteContent.vehicleStorefrontUrl,
         }
       );
       if (!res.ok) {
@@ -3210,6 +3213,8 @@ export default function App() {
                 onOpenCustomerPortal={handleOpenCustomerPortal}
                 onOpenConsignment={() => setConsignmentModalType('MOTORCYCLE')}
                 onSubmitBooking={handleSubmitMotoBooking}
+                vehicleAffiliatePartners={siteContent.vehicleAffiliatePartners}
+                vehicleStorefrontUrl={siteContent.vehicleStorefrontUrl}
               />
             )}
 

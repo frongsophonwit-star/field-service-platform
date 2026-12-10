@@ -46,6 +46,11 @@ import { isSafeImageDataUrl } from '../utils/portfolioLogic';
 import { compressImageFile } from '../utils/imageCompressor';
 import { RecordPaymentSlipModal } from './MotorcycleDocumentModals';
 import { SpreadsheetImportModal } from './SpreadsheetImportModal';
+import type {
+  VehicleAffiliatePartner,
+  VehicleAffiliateCategory,
+} from '../utils/siteContent';
+import type { VehicleAffiliatePartnerItem } from '../utils/spreadsheetImporter';
 
 async function copyTextToClipboard(text: string): Promise<void> {
   try {
@@ -105,6 +110,12 @@ interface OwnerMotorcyclesTabProps {
   onPullSyncGas: () => Promise<{ ok: boolean; message: string }>;
   onMoveToGear: () => void;
   onOpenCodeGsModal?: () => void;
+  vehicleAffiliatePartners?: VehicleAffiliatePartner[];
+  vehicleStorefrontUrl?: string;
+  onUpdateVehicleAffiliates?: (
+    items: VehicleAffiliatePartner[]
+  ) => void;
+  onUpdateVehicleStorefrontUrl?: (url: string) => void;
 }
 
 const DEFAULT_MOTO_DRAFT: MotorcycleDraft = {
@@ -152,6 +163,83 @@ function formatThb(n: number): string {
   return `฿${n.toLocaleString('th-TH')}`;
 }
 
+function detectVehiclePartnerPlatform(rawUrl: string): string | null {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www[.]/, '');
+    if (
+      host === 'one2car.com' ||
+      host.endsWith('.one2car.com')
+    ) return 'One2car';
+    if (host === 'kaidee.com' || host.endsWith('.kaidee.com')) return 'Kaidee';
+    if (
+      host === 'roddonjai.com' ||
+      host.endsWith('.roddonjai.com')
+    ) return 'Roddonjai';
+    if (
+      host === 'carpartner.com' ||
+      host === 'carpartner.co.th' ||
+      host.endsWith('.carpartner.com') ||
+      host.endsWith('.carpartner.co.th')
+    ) return 'CarPartner';
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function normalizeVehicleCategory(value: string): VehicleAffiliateCategory {
+  if (value.includes('มอเตอร์') || value.toLowerCase().includes('motor')) {
+    return 'มอเตอร์ไซค์';
+  }
+  if (value.includes('กระบะ') || value.includes('ตู้')) {
+    return 'รถกระบะ/ตู้';
+  }
+  return 'รถยนต์';
+}
+
+function vehiclePartnerImage(host: string): string {
+  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`;
+}
+
+function parseBulkVehiclePaste(
+  raw: string,
+  existing: VehicleAffiliatePartner[]
+): { items: VehicleAffiliatePartner[]; skipped: number } {
+  const seen = new Set(existing.map((item) => item.affiliateUrl.toLowerCase()));
+  const imported: VehicleAffiliatePartner[] = [];
+  let skipped = 0;
+  raw.split(/\r?\n/).forEach((line) => {
+    const cells = line.split(/\t|\|/).map((cell) => cell.trim());
+    const url = (cells.length > 1 ? cells[1] : cells[0]).trim();
+    if (!url) return;
+    const platform = detectVehiclePartnerPlatform(url);
+    if (!platform) {
+      skipped += 1;
+      return;
+    }
+    const normalizedUrl = url.toLowerCase();
+    if (seen.has(normalizedUrl)) {
+      skipped += 1;
+      return;
+    }
+    seen.add(normalizedUrl);
+    const host = new URL(url).hostname.replace(/^www[.]/, '');
+    imported.push({
+      id: `vehicle-aff-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      title: cells.length > 1 && cells[0] ? cells[0] : `รถแนะนำ ${platform}`,
+      yearCondition: '',
+      platform,
+      category: normalizeVehicleCategory(cells[3] || ''),
+      priceRange: cells[2] || '',
+      specNote: '',
+      affiliateUrl: url,
+      imageUrl: vehiclePartnerImage(host),
+      isActive: true,
+    });
+  });
+  return { items: [...existing, ...imported], skipped };
+}
+
 export function OwnerMotorcyclesTab({
   motorcycles,
   contracts,
@@ -177,6 +265,10 @@ export function OwnerMotorcyclesTab({
   onPullSyncGas,
   onMoveToGear,
   onOpenCodeGsModal,
+  vehicleAffiliatePartners = [],
+  vehicleStorefrontUrl = '',
+  onUpdateVehicleAffiliates,
+  onUpdateVehicleStorefrontUrl,
 }: OwnerMotorcyclesTabProps) {
   const [subTab, setSubTab] = useState<'inventory' | 'contracts'>('inventory');
   const [notice, setNotice] = useState<string | null>(null);
@@ -186,6 +278,24 @@ export function OwnerMotorcyclesTab({
   const [convertingBookingNo, setConvertingBookingNo] = useState<string | null>(null);
   const [previewSlip, setPreviewSlip] = useState<{ src: string; title: string } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [vehicleImportOpen, setVehicleImportOpen] = useState(false);
+  const [vehicleBulkPaste, setVehicleBulkPaste] = useState('');
+  const [vehicleBulkError, setVehicleBulkError] = useState<string | null>(null);
+  const [vehicleBulkNotice, setVehicleBulkNotice] = useState<string | null>(null);
+  const [vehicleFormOpen, setVehicleFormOpen] = useState(false);
+  const [editingVehicleId, setEditingVehicleId] = useState<string | null>(null);
+  const [vehicleDraft, setVehicleDraft] = useState<VehicleAffiliatePartner>({
+    id: '',
+    title: '',
+    yearCondition: '',
+    platform: 'One2car',
+    category: 'รถยนต์',
+    priceRange: '',
+    specNote: '',
+    affiliateUrl: '',
+    imageUrl: '',
+    isActive: true,
+  });
 
   // Motorcycle form state
   const [motoFormOpen, setMotoFormOpen] = useState(false);
@@ -379,6 +489,83 @@ export function OwnerMotorcyclesTab({
         : `นำเข้า ${items.length} รายการแล้ว (ยังไม่ได้ซิงก์: ${syncRes.message})`
     );
     setImportOpen(false);
+    return { ok: true };
+  };
+
+  const handleVehicleBulkImport = async () => {
+    setVehicleBulkError(null);
+    setVehicleBulkNotice(null);
+    const parsed = parseBulkVehiclePaste(vehicleBulkPaste, vehicleAffiliatePartners);
+    if (parsed.items.length === vehicleAffiliatePartners.length) {
+      setVehicleBulkError('ไม่พบลิงก์รถใหม่ที่ปลอดภัย กรุณาตรวจสอบโดเมนและรายการซ้ำ');
+      return;
+    }
+    onUpdateVehicleAffiliates?.(parsed.items);
+    const sync = await onPushSyncGas();
+    setVehicleBulkNotice(
+      `เปิดขาย ${parsed.items.length - vehicleAffiliatePartners.length} รายการรถแล้ว${parsed.skipped ? ` · ข้าม ${parsed.skipped} รายการซ้ำ/ไม่ปลอดภัย` : ''} · ${sync.ok ? 'ซิงก์ Google Sheets สำเร็จ' : sync.message}`
+    );
+    setVehicleBulkPaste('');
+  };
+
+  const handleVehicleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const platform = detectVehiclePartnerPlatform(vehicleDraft.affiliateUrl);
+    if (!platform) {
+      setVehicleBulkError('ลิงก์รถต้องเป็น One2car, Kaidee, Roddonjai หรือ CarPartner');
+      return;
+    }
+    const normalized: VehicleAffiliatePartner = {
+      ...vehicleDraft,
+      id:
+        editingVehicleId ||
+        `vehicle-aff-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      title: vehicleDraft.title.trim(),
+      yearCondition: vehicleDraft.yearCondition.trim(),
+      platform,
+      category: normalizeVehicleCategory(vehicleDraft.category),
+      priceRange: vehicleDraft.priceRange.trim(),
+      specNote: vehicleDraft.specNote.trim(),
+      affiliateUrl: vehicleDraft.affiliateUrl.trim(),
+      imageUrl:
+        vehicleDraft.imageUrl.trim() ||
+        vehiclePartnerImage(new URL(vehicleDraft.affiliateUrl).hostname),
+      isActive: true,
+    };
+    const next = editingVehicleId
+      ? vehicleAffiliatePartners.map((item) =>
+          item.id === editingVehicleId ? normalized : item
+        )
+      : [...vehicleAffiliatePartners, normalized];
+    onUpdateVehicleAffiliates?.(next);
+    setVehicleFormOpen(false);
+    setEditingVehicleId(null);
+    setVehicleBulkNotice('บันทึกข้อมูลรถพาร์ทเนอร์เรียบร้อยแล้ว');
+  };
+
+  const handleVehicleImportConfirm = async (
+    items: VehicleAffiliatePartnerItem[]
+  ) => {
+    const imported = items
+      .filter((item) => detectVehiclePartnerPlatform(item.affiliateUrl))
+      .map((item): VehicleAffiliatePartner => ({
+        id: item.id,
+        title: item.vehicleTitle,
+        yearCondition: '',
+        platform: detectVehiclePartnerPlatform(item.affiliateUrl) || item.platform,
+        category: normalizeVehicleCategory(item.category),
+        priceRange: item.priceRange,
+        specNote: item.specNote,
+        affiliateUrl: item.affiliateUrl,
+        imageUrl: vehiclePartnerImage(new URL(item.affiliateUrl).hostname),
+        isActive: item.isActive,
+      }));
+    onUpdateVehicleAffiliates?.([
+      ...vehicleAffiliatePartners,
+      ...imported,
+    ]);
+    setVehicleImportOpen(false);
+    setVehicleBulkNotice(`นำเข้า ${imported.length} รายการรถพาร์ทเนอร์แล้ว`);
     return { ok: true };
   };
 
@@ -770,6 +957,221 @@ export function OwnerMotorcyclesTab({
         <p role="alert" className="text-xs font-medium text-red-700">
           {errorMsg}
         </p>
+      )}
+
+      {/* Vehicle partner affiliate manager */}
+      {subTab === 'inventory' && (
+        <section
+          data-testid="vehicle-affiliate-manager"
+          className="rounded-xl border border-slate-700 bg-slate-800 p-5 space-y-4 text-white"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-display text-base font-bold">
+                🚗 รถแนะนำพาร์ทเนอร์ & ลิงก์นายหน้ารับค่าคอมมิชชัน
+              </h3>
+              <p className="mt-1 text-xs text-slate-300">
+                เปิดลิงก์ One2car, Kaidee, Roddonjai และ CarPartner แบบกลุ่มหรือรายคัน
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setVehicleImportOpen(true)}
+                className="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-100 text-slate-900"
+              >
+                📥 นำเข้า CSV VehicleAffiliates
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingVehicleId(null);
+                  setVehicleDraft({
+                    id: '',
+                    title: '',
+                    yearCondition: '',
+                    platform: 'One2car',
+                    category: 'รถยนต์',
+                    priceRange: '',
+                    specNote: '',
+                    affiliateUrl: '',
+                    imageUrl: '',
+                    isActive: true,
+                  });
+                  setVehicleFormOpen(true);
+                }}
+                className="px-3 py-2 text-xs font-semibold rounded-lg bg-amber-400 text-slate-950"
+              >
+                <Plus className="inline w-3.5 h-3.5 mr-1" />
+                เพิ่มรายคัน
+              </button>
+            </div>
+          </div>
+
+          <textarea
+            value={vehicleBulkPaste}
+            onChange={(event) => setVehicleBulkPaste(event.target.value)}
+            rows={5}
+            placeholder={'https://www.one2car.com/...\\nHonda PCX 160 2024 | https://www.one2car.com/... | ฿45,000 | มอเตอร์ไซค์'}
+            className="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
+          />
+          {vehicleBulkError && <p className="text-xs text-red-300">{vehicleBulkError}</p>}
+          {vehicleBulkNotice && <p className="text-xs text-emerald-300">{vehicleBulkNotice}</p>}
+          <button
+            type="button"
+            disabled={!vehicleBulkPaste.trim()}
+            onClick={() => void handleVehicleBulkImport()}
+            className="px-4 py-2.5 text-xs font-bold rounded-lg bg-amber-400 text-slate-950 disabled:opacity-50"
+          >
+            ⚡ วางลิงก์รถแบบกลุ่ม (Bulk Paste)
+          </button>
+
+          <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+            <input
+              value={vehicleStorefrontUrl}
+              onChange={(event) =>
+                onUpdateVehicleStorefrontUrl?.(event.target.value)
+              }
+              placeholder="ลิงก์หน้ารวมรถพาร์ทเนอร์ / หน้าเพจแนะนำรถ"
+              className="px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+            />
+            <span className="px-3 py-2 text-xs text-slate-300 self-center">
+              Storefront URL
+            </span>
+          </div>
+
+          {vehicleFormOpen && (
+            <form
+              onSubmit={handleVehicleSubmit}
+              className="rounded-xl bg-slate-900 border border-slate-600 p-4 grid gap-3 sm:grid-cols-2"
+            >
+              <input
+                value={vehicleDraft.title}
+                onChange={(event) =>
+                  setVehicleDraft((prev) => ({ ...prev, title: event.target.value }))
+                }
+                placeholder="รุ่นรถ"
+                className="px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+              />
+              <input
+                value={vehicleDraft.yearCondition}
+                onChange={(event) =>
+                  setVehicleDraft((prev) => ({
+                    ...prev,
+                    yearCondition: event.target.value,
+                  }))
+                }
+                placeholder="ปี / สภาพ"
+                className="px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+              />
+              <input
+                value={vehicleDraft.priceRange}
+                onChange={(event) =>
+                  setVehicleDraft((prev) => ({ ...prev, priceRange: event.target.value }))
+                }
+                placeholder="ช่วงราคา"
+                className="px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+              />
+              <select
+                value={vehicleDraft.category}
+                onChange={(event) =>
+                  setVehicleDraft((prev) => ({
+                    ...prev,
+                    category: normalizeVehicleCategory(event.target.value),
+                  }))
+                }
+                className="px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+              >
+                <option value="มอเตอร์ไซค์">มอเตอร์ไซค์</option>
+                <option value="รถยนต์">รถยนต์</option>
+                <option value="รถกระบะ/ตู้">รถกระบะ/ตู้</option>
+              </select>
+              <input
+                value={vehicleDraft.affiliateUrl}
+                onChange={(event) =>
+                  setVehicleDraft((prev) => ({
+                    ...prev,
+                    affiliateUrl: event.target.value,
+                  }))
+                }
+                placeholder="ลิงก์รับค่าคอม"
+                className="sm:col-span-2 px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+              />
+              <textarea
+                value={vehicleDraft.specNote}
+                onChange={(event) =>
+                  setVehicleDraft((prev) => ({ ...prev, specNote: event.target.value }))
+                }
+                placeholder="สเปก / หมายเหตุ"
+                rows={2}
+                className="sm:col-span-2 px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+              />
+              <div className="sm:col-span-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setVehicleFormOpen(false)}
+                  className="px-3 py-2 text-xs rounded-lg border border-slate-600"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  className="px-3 py-2 text-xs font-bold rounded-lg bg-amber-400 text-slate-950"
+                >
+                  บันทึก
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {vehicleAffiliatePartners.map((item) => (
+              <article
+                key={item.id}
+                className="rounded-xl bg-slate-900 border border-slate-600 p-3"
+              >
+                <p className="text-xs text-amber-300">{item.platform} · {item.category}</p>
+                <h4 className="text-sm font-bold mt-1">{item.title}</h4>
+                <p className="text-xs text-slate-300">{item.yearCondition} · {item.priceRange}</p>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingVehicleId(item.id);
+                      setVehicleDraft(item);
+                      setVehicleFormOpen(true);
+                    }}
+                    className="px-2 py-1 text-xs rounded bg-slate-700"
+                  >
+                    แก้ไข
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateVehicleAffiliates?.(
+                        vehicleAffiliatePartners.filter((entry) => entry.id !== item.id)
+                      )
+                    }
+                    className="px-2 py-1 text-xs rounded bg-red-950 text-red-200"
+                  >
+                    ลบ
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {vehicleImportOpen && (
+            <SpreadsheetImportModal
+              target="vehicleAffiliate"
+              onClose={() => setVehicleImportOpen(false)}
+              onConfirm={(items) =>
+                handleVehicleImportConfirm(items as VehicleAffiliatePartnerItem[])
+              }
+              onMoveTarget={() => setVehicleImportOpen(false)}
+            />
+          )}
+        </section>
       )}
 
       {/* ====================================================================

@@ -34,6 +34,8 @@ export interface SiteContent {
   motorcycles: unknown[];
   services: unknown[];
   affiliateItems: AffiliateShowcaseItem[];
+  vehicleAffiliatePartners: VehicleAffiliatePartner[];
+  vehicleStorefrontUrl: string;
 }
 
 export type AffiliatePlatform = 'SHOPEE' | 'LAZADA';
@@ -51,6 +53,24 @@ export interface AffiliateShowcaseItem {
   affiliateUrl: string;
   status: AffiliateStatus;
   isVisible: boolean;
+}
+
+export type VehicleAffiliateCategory =
+  | 'มอเตอร์ไซค์'
+  | 'รถยนต์'
+  | 'รถกระบะ/ตู้';
+
+export interface VehicleAffiliatePartner {
+  id: string;
+  title: string;
+  yearCondition: string;
+  platform: string;
+  category: VehicleAffiliateCategory;
+  priceRange: string;
+  specNote: string;
+  affiliateUrl: string;
+  imageUrl: string;
+  isActive: boolean;
 }
 
 const LEGACY_SERVICE_IDS = new Set(['svc-pos-billing', 'svc-setup-ma']);
@@ -203,6 +223,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   motorcycles: [],
   services: [],
   affiliateItems: DEFAULT_AFFILIATE_ITEMS,
+  vehicleAffiliatePartners: [],
+  vehicleStorefrontUrl: '',
 };
 
 function normalizeAffiliateItem(
@@ -298,6 +320,13 @@ export function parseSiteContent(raw: string | null): SiteContent {
       motorcycles: Array.isArray(parsed.motorcycles) ? parsed.motorcycles : [],
       services: Array.isArray(parsed.services) ? parsed.services : [],
       affiliateItems: mergeAffiliateItems(parsed.affiliateItems),
+      vehicleAffiliatePartners: Array.isArray(parsed.vehicleAffiliatePartners)
+        ? parsed.vehicleAffiliatePartners
+        : [],
+      vehicleStorefrontUrl:
+        typeof parsed.vehicleStorefrontUrl === 'string'
+          ? parsed.vehicleStorefrontUrl
+          : '',
     };
   } catch {
     return structuredClone(DEFAULT_SITE_CONTENT);

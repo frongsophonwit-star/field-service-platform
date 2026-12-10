@@ -1980,6 +1980,7 @@ export function OwnerSaasControlSection({
             {onUpdateSiteContent && (
               <AffiliateManagerTab
                 items={siteContent.affiliateItems}
+                onSyncGoogleSheets={onPushSyncCommerceGas}
                 onUpdateItems={(affiliateItems) =>
                   onUpdateSiteContent({ ...siteContent, affiliateItems })
                 }
@@ -2038,6 +2039,20 @@ export function OwnerSaasControlSection({
                 setCodeGsDefaultTab('motorcycle');
                 setCodeGsModalOpen(true);
               }}
+              vehicleAffiliatePartners={siteContent.vehicleAffiliatePartners}
+              vehicleStorefrontUrl={siteContent.vehicleStorefrontUrl}
+              onUpdateVehicleAffiliates={(vehicleAffiliatePartners) =>
+                onUpdateSiteContent?.({
+                  ...siteContent,
+                  vehicleAffiliatePartners,
+                })
+              }
+              onUpdateVehicleStorefrontUrl={(vehicleStorefrontUrl) =>
+                onUpdateSiteContent?.({
+                  ...siteContent,
+                  vehicleStorefrontUrl,
+                })
+              }
             />
           </div>
         )}

@@ -22,6 +22,10 @@ import {
 } from '../utils/motorcycleLogic';
 import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { MotorcycleDetailModal } from './MotorcycleDetailModal';
+import type {
+  VehicleAffiliateCategory,
+  VehicleAffiliatePartner,
+} from '../utils/siteContent';
 
 interface MotorcycleShowroomSectionProps {
   motorcycles: MotorcycleItem[];
@@ -37,6 +41,17 @@ interface MotorcycleShowroomSectionProps {
   onSubmitBooking: (
     draft: MotorcycleBookingDraft
   ) => Promise<{ ok: boolean; bookingNo?: string; error?: string }>;
+  vehicleAffiliatePartners?: VehicleAffiliatePartner[];
+  vehicleStorefrontUrl?: string;
+}
+
+function safeHttpUrl(raw: string): string | null {
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 const FILTER_OPTIONS: { id: MotorcycleFilter; labelTh: string; labelEn: string }[] = [
@@ -87,6 +102,8 @@ export function MotorcycleShowroomSection({
   onOpenCustomerPortal,
   onOpenConsignment,
   onSubmitBooking,
+  vehicleAffiliatePartners = [],
+  vehicleStorefrontUrl = '',
 }: MotorcycleShowroomSectionProps) {
   const isEn = lang === 'en';
   const [activeFilter, setActiveFilter] = useState<MotorcycleFilter>('ALL');
@@ -96,6 +113,9 @@ export function MotorcycleShowroomSection({
   );
   const [selectedBikeId, setSelectedBikeId] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [vehicleCategory, setVehicleCategory] = useState<
+    'ALL' | VehicleAffiliateCategory
+  >('ALL');
   const selectedBike = selectedBikeId
     ? motorcycles.find((b) => b.id === selectedBikeId) || null
     : null;
@@ -133,6 +153,13 @@ export function MotorcycleShowroomSection({
 
   const countForFilter = (filterId: MotorcycleFilter) =>
     filterMotorcycles(motorcycles, filterId).length;
+
+  const visibleVehiclePartners = vehicleAffiliatePartners.filter(
+    (item) =>
+      item.isActive &&
+      (vehicleCategory === 'ALL' || item.category === vehicleCategory)
+  );
+  const safeStorefrontUrl = safeHttpUrl(vehicleStorefrontUrl);
 
   return (
     <section
@@ -202,6 +229,7 @@ export function MotorcycleShowroomSection({
                 <span>{isSyncingRemote ? 'กำลังอัปเดตสต็อก...' : 'รีเฟรชสต็อกล่าสุด'}</span>
               </button>
             )}
+
           </div>
         </div>
 
@@ -463,6 +491,102 @@ export function MotorcycleShowroomSection({
               );
             })}
           </div>
+        )}
+        {vehicleAffiliatePartners.length > 0 && (
+          <section
+            data-testid="vehicle-affiliate-showcase"
+            className="mt-12 border-t border-slate-200 pt-9"
+          >
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold text-blue-800">
+                  รถแนะนำพาร์ทเนอร์
+                </p>
+                <h2 className="mt-1 text-xl font-bold text-navy-900">
+                  รถแนะนำพาร์ทเนอร์ (กดดูรายละเอียด / ติดต่อผ่านลิงก์พาร์ทเนอร์)
+                </h2>
+                <p className="mt-2 text-xs text-slate-500">
+                  ลิงก์รับค่าคอมมิชชัน แยกจากรถมือ 2 ของร้าน
+                </p>
+              </div>
+              {safeStorefrontUrl && (
+                <a
+                  href={safeStorefrontUrl}
+                  target="_blank"
+                  rel="sponsored noopener noreferrer"
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white"
+                >
+                  เปิดหน้ารวมรถพาร์ทเนอร์
+                </a>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {(
+                ['ALL', 'มอเตอร์ไซค์', 'รถยนต์', 'รถกระบะ/ตู้'] as const
+              ).map((category) => (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => setVehicleCategory(category)}
+                  className={`px-3 py-2 text-xs font-semibold rounded-lg border ${
+                    vehicleCategory === category
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-300'
+                  }`}
+                >
+                  {category === 'ALL' ? 'ทั้งหมด' : category}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleVehiclePartners.map((item) => {
+                const safeAffiliateUrl = safeHttpUrl(item.affiliateUrl);
+                return (
+                  <article
+                    key={item.id}
+                    className="rounded-xl border border-slate-300 bg-slate-100 overflow-hidden"
+                  >
+                    <div className="aspect-[4/3] bg-slate-200 flex items-center justify-center">
+                      {item.imageUrl ? (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Bike className="w-9 h-9 text-slate-500" />
+                      )}
+                    </div>
+                    <div className="p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-2 py-1 text-[10px] font-bold rounded bg-slate-900/80 text-white">
+                          {item.platform}
+                        </span>
+                        <span className="text-[10px] text-slate-600">{item.category}</span>
+                      </div>
+                      <h3 className="mt-2 text-sm font-bold text-navy-900">{item.title}</h3>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {item.yearCondition} · {item.priceRange}
+                      </p>
+                      {safeAffiliateUrl && (
+                        <a
+                          href={safeAffiliateUrl}
+                          target="_blank"
+                          rel="sponsored noopener noreferrer"
+                          className="mt-3 inline-flex w-full justify-center px-3 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white"
+                        >
+                          ดูรายละเอียด / ติดต่อพาร์ทเนอร์
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
         )}
       </div>
 
