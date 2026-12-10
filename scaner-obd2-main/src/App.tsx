@@ -44,11 +44,19 @@ import {
   subscribeUserServiceLogs,
   updateCloudServiceLogDetails
 } from './services/firebase';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import {
+  IndexedDbScanQueueStore,
+  OfflineScanQueue,
+  RingBuffer
+} from './services/offlineScanQueue';
 import {
   isWebBluetoothSupported,
   isWebSerialSupported,
   ObdDiagnosticSession
 } from './services/obdTransport';
+import { applyPwaUpdate, subscribePwaUpdate } from './services/pwaUpdate';
+import { ReconnectStateMachine } from './services/reconnectStateMachine';
 import {
   ActuatorId,
   AdapterHardwareInfo,
@@ -107,6 +115,11 @@ export default function App() {
   if (!sessionRef.current) {
     sessionRef.current = new ObdDiagnosticSession();
   }
+  const queueRef = useRef<OfflineScanQueue | null>(null);
+  if (!queueRef.current) {
+    queueRef.current = new OfflineScanQueue(new IndexedDbScanQueueStore());
+  }
+  const liveRingRef = useRef(new RingBuffer<LiveSensorData>(200));
 
   const [isDark, setIsDark] = useState(true);
   const [isDemoPage, setIsDemoPage] = useState<boolean>(() => {
@@ -135,6 +148,10 @@ export default function App() {
   const [filterObdBleOnly, setFilterObdBleOnly] = useState<boolean>(true);
   const [baudRate, setBaudRate] = useState<number>(38400);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('disconnected');
+  const reconnectMachineRef = useRef<ReconnectStateMachine | null>(null);
+  if (!reconnectMachineRef.current) {
+    reconnectMachineRef.current = new ReconnectStateMachine(setConnectionStatus);
+  }
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [adapterLabel, setAdapterLabel] = useState<string>('');
   const [hardwareInfo, setHardwareInfo] = useState<AdapterHardwareInfo | null>(null);
@@ -175,6 +192,16 @@ export default function App() {
   // Cloud Auth, Membership & Service Logs state
   const [plateOrVin, setPlateOrVin] = useState('');
   const [technicianNote, setTechnicianNote] = useState('');
+  const [reportPhotos, setReportPhotos] = useState<string[]>([]);
+  const [jobId, setJobId] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('job_id') || params.get('jobId') || '').trim().slice(0, 80);
+  });
+  const [jobIdDraft, setJobIdDraft] = useState(jobId);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
+  const isOnline = useOnlineStatus();
   const [cloudUser, setCloudUser] = useState<{
     uid: string;
     email: string | null;
@@ -315,6 +342,37 @@ export default function App() {
     }
   }, [localLogs]);
 
+  const refreshPendingSyncCount = useCallback(async () => {
+    try {
+      setPendingSyncCount(await queueRef.current?.pendingCount() ?? 0);
+    } catch {
+      setPendingSyncCount(0);
+    }
+  }, []);
+
+  const syncOfflineQueue = useCallback(async () => {
+    if (!isOnline || !cloudUser || !isPro || !queueRef.current) return;
+    try {
+      await queueRef.current.syncPending((report) =>
+        saveCloudServiceLog(cloudUser.uid, report.log, report.job_id)
+      );
+      await refreshPendingSyncCount();
+    } catch {
+      setCloudSyncStatus('error');
+      setCloudError('ซิงค์คิวออฟไลน์ไม่สำเร็จชั่วคราว ระบบจะลองใหม่เมื่อออนไลน์');
+    }
+  }, [cloudUser, isOnline, isPro, refreshPendingSyncCount]);
+
+  useEffect(() => {
+    void refreshPendingSyncCount();
+  }, [refreshPendingSyncCount]);
+
+  useEffect(() => {
+    if (isOnline) void syncOfflineQueue();
+  }, [isOnline, syncOfflineQueue]);
+
+  useEffect(() => subscribePwaUpdate(setPwaUpdateAvailable), []);
+
   // Persist hardware gear cart
   useEffect(() => {
     try {
@@ -332,12 +390,20 @@ export default function App() {
       setBusFrames((prev) => [...prev.slice(-49), frame]);
     });
     session.setDisconnectHandler(() => {
-      setConnectionStatus('disconnected');
       setAdapterLabel('');
       setHardwareInfo(null);
       setConnectionError('การเชื่อมต่อ Bluetooth กับหัวอ่าน OBD2 หลุด กรุณาเช็คสวิตช์กุญแจ ON แล้วเชื่อมต่อใหม่');
+      reconnectMachineRef.current?.handleUnexpectedDisconnect(async () => {
+        const targetModel =
+          MOTORCYCLE_MODELS.find((model) => model.id === selectedModelId) ??
+          MOTORCYCLE_MODELS[0];
+        const label = await session.reconnectHardware(targetModel);
+        setAdapterLabel(label);
+        setHardwareInfo(session.hardwareInfo);
+        setConnectionError(null);
+      });
     });
-  }, []);
+  }, [selectedModelId]);
 
   const currentModel: MotorcycleModel = useMemo(
     () => MOTORCYCLE_MODELS.find((m) => m.id === selectedModelId) ?? MOTORCYCLE_MODELS[0],
@@ -358,7 +424,10 @@ export default function App() {
   }, [selectedBrand, modelSearch]);
 
   const appendLog = useCallback(
-    (entry: Omit<ServiceLogEntry, 'id' | 'timestamp' | 'source' | 'plateNormalized'>) => {
+    (
+      entry: Omit<ServiceLogEntry, 'id' | 'timestamp' | 'source' | 'plateNormalized'>,
+      reportData?: { dtcs?: ScannedDtc[]; livePids?: LiveSensorData[] }
+    ) => {
       const id = `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const full: ServiceLogEntry = {
         ...entry,
@@ -371,13 +440,44 @@ export default function App() {
 
       setLocalLogs((prev) => [full, ...prev].slice(0, 100));
 
+      const queue = queueRef.current;
+      if (queue) {
+        void queue
+          .enqueue({
+            job_id: jobId || undefined,
+            mode: jobId ? 'job' : 'standalone',
+            dtcs: reportData?.dtcs ?? [],
+            freeze_frames: (reportData?.dtcs ?? []).map((dtc) => dtc.freezeFrame),
+            live_pids: reportData?.livePids ?? [],
+            technician_note: full.technicianNote,
+            photos: reportPhotos,
+            log: full
+          })
+          .then(() => {
+            void refreshPendingSyncCount();
+            if (isOnline) void syncOfflineQueue();
+          })
+          .catch(() => {
+            setCloudSyncStatus('error');
+            setCloudError('ไม่สามารถบันทึกคิวออฟไลน์ได้ กรุณาตรวจพื้นที่เก็บข้อมูล');
+          });
+      }
+
       if (cloudUser && isPro) {
-        void saveCloudServiceLog(cloudUser.uid, full).catch(() => {
+        void saveCloudServiceLog(cloudUser.uid, full, jobId || undefined).catch(() => {
           setCloudSyncStatus('error');
         });
       }
     },
-    [cloudUser, isPro]
+    [
+      cloudUser,
+      isPro,
+      isOnline,
+      jobId,
+      reportPhotos,
+      refreshPendingSyncCount,
+      syncOfflineQueue
+    ]
   );
 
   const runScan = useCallback(
@@ -420,18 +520,24 @@ export default function App() {
         setLastScanTime(new Date().toTimeString().slice(0, 8));
 
         if (recordLog) {
-          appendLog({
-            brand: targetModel.brand,
-            modelName: targetModel.name,
-            ecuUnit: targetModel.ecuUnit,
-            plateOrVin,
-            connectionMode: session.mode,
-            action: 'scan',
-            codesFound: dtcs.map((d) => d.code),
-            codesCleared: [],
-            remainingCodes: dtcs.map((d) => d.code),
-            technicianNote
-          });
+          appendLog(
+            {
+              brand: targetModel.brand,
+              modelName: targetModel.name,
+              ecuUnit: targetModel.ecuUnit,
+              plateOrVin,
+              connectionMode: session.mode,
+              action: 'scan',
+              codesFound: dtcs.map((d) => d.code),
+              codesCleared: [],
+              remainingCodes: dtcs.map((d) => d.code),
+              technicianNote
+            },
+            {
+              dtcs,
+              livePids: liveRingRef.current.snapshot()
+            }
+          );
         }
       } catch (err) {
         setClearFeedback({
@@ -452,23 +558,22 @@ export default function App() {
       const targetMode = modeOverride ?? connectionMode;
       const targetModel = modelOverride ?? currentModel;
 
-      setConnectionStatus('connecting');
       setConnectionError(null);
       setClearFeedback(null);
 
       try {
-        const label = await session.connect(targetMode, targetModel, baudRate, {
-          filterObdOnly: filterObdBleOnly
+        await reconnectMachineRef.current?.connect(async () => {
+          const label = await session.connect(targetMode, targetModel, baudRate, {
+            filterObdOnly: filterObdBleOnly
+          });
+          setAdapterLabel(label);
+          setHardwareInfo(session.hardwareInfo);
         });
-        setAdapterLabel(label);
-        setHardwareInfo(session.hardwareInfo);
-        setConnectionStatus('connected');
         setLiveHistory([]);
         if (autoScan) {
           await runScan(targetModel, false);
         }
       } catch (err) {
-        setConnectionStatus('error');
         setHardwareInfo(null);
         setConnectionError(
           err instanceof Error
@@ -482,7 +587,7 @@ export default function App() {
 
   const handleDisconnect = useCallback(async () => {
     await sessionRef.current?.disconnect();
-    setConnectionStatus('disconnected');
+    reconnectMachineRef.current?.stop();
     setAdapterLabel('');
     setHardwareInfo(null);
     setHasScanned(false);
@@ -490,6 +595,7 @@ export default function App() {
     setScanModules(INITIAL_MODULES);
     setLiveData(null);
     setLiveHistory([]);
+    liveRingRef.current.clear();
     setClearFeedback(null);
   }, []);
 
@@ -532,7 +638,8 @@ export default function App() {
         const data = await session.pollLiveSensors(currentModel);
         if (cancelled) return;
         setLiveData(data);
-        setLiveHistory((prev) => [...prev.slice(-39), data]);
+        liveRingRef.current.push(data);
+        setLiveHistory(liveRingRef.current.snapshot().slice(-40));
       } catch {
         // Ignore single transient PID timeout
       } finally {
@@ -559,11 +666,13 @@ export default function App() {
     if (connectionStatus === 'connected' && connectionMode === 'simulation') {
       sessionRef.current?.initSimulationModel(model);
       setLiveHistory([]);
+      liveRingRef.current.clear();
       void runScan(model, false);
     } else {
       setHasScanned(false);
       setScannedDtcs([]);
       setScanModules(INITIAL_MODULES);
+      liveRingRef.current.clear();
     }
   };
 
@@ -798,6 +907,45 @@ export default function App() {
     }
   };
 
+  const handleBindPendingJobId = useCallback(async () => {
+    if (!isOnline) {
+      setCloudError('ผูก job_id ได้เมื่อกลับมาออนไลน์ กรุณารอการเชื่อมต่ออินเทอร์เน็ต');
+      return;
+    }
+    try {
+      const normalized = jobIdDraft.trim().slice(0, 80);
+      if (!normalized) throw new Error('กรุณากรอก job_id ก่อนผูกใบงาน');
+      await queueRef.current?.bindPendingJobId(normalized);
+      setJobId(normalized);
+      setJobIdDraft(normalized);
+      await refreshPendingSyncCount();
+      await syncOfflineQueue();
+    } catch (error) {
+      setCloudError(error instanceof Error ? error.message : 'ไม่สามารถผูก job_id ได้');
+    }
+  }, [isOnline, jobIdDraft, refreshPendingSyncCount, syncOfflineQueue]);
+
+  const handleReportPhotos = useCallback(async (files: FileList | null) => {
+    if (!files) return;
+    const selected = Array.from(files).slice(0, 3);
+    const dataUrls = await Promise.all(
+      selected.map(
+        (file) =>
+          new Promise<string>((resolve, reject) => {
+            if (file.size > 2 * 1024 * 1024) {
+              reject(new Error('รูปถ่ายต้องมีขนาดไม่เกิน 2 MB'));
+              return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result ?? ''));
+            reader.onerror = () => reject(reader.error ?? new Error('ไม่สามารถอ่านรูปถ่าย'));
+            reader.readAsDataURL(file);
+          })
+      )
+    );
+    setReportPhotos(dataUrls.filter(Boolean));
+  }, []);
+
   const handleInjectFault = (code: string, persistent: boolean) => {
     const session = sessionRef.current;
     if (!session) return;
@@ -845,6 +993,21 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-[#0B0F14] dark:text-slate-100">
+      {pwaUpdateAvailable && pendingSyncCount === 0 && (
+        <div
+          role="status"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-md border border-amber-500/50 bg-slate-950 text-amber-200 px-4 py-2 text-xs shadow-lg"
+        >
+          <span>มีเวอร์ชัน PWA ใหม่พร้อมอัปเดต</span>
+          <button
+            type="button"
+            onClick={() => void applyPwaUpdate()}
+            className="px-3 py-1 rounded bg-amber-500 text-slate-950 font-semibold"
+          >
+            อัปเดตตอนนี้
+          </button>
+        </div>
+      )}
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0E141C]/95 backdrop-blur-xs no-print">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
@@ -900,10 +1063,16 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleConnect()}
-                disabled={connectionStatus === 'connecting'}
+                disabled={
+                  connectionStatus === 'connecting' || connectionStatus === 'reconnecting'
+                }
                 className="px-4 py-2 rounded-md bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-xs font-semibold text-slate-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                {connectionStatus === 'connecting' ? 'กำลังเชื่อมต่อ...' : 'เชื่อมต่อกล่อง ECU'}
+                {connectionStatus === 'connecting'
+                  ? 'กำลังเชื่อมต่อ...'
+                  : connectionStatus === 'reconnecting'
+                    ? 'กำลังกู้คืน...'
+                    : 'เชื่อมต่อกล่อง ECU'}
               </button>
             )}
           </div>
@@ -950,9 +1119,9 @@ export default function App() {
                     <span className="text-amber-600 dark:text-amber-400">
                       ▲ กำลังจับคู่โปรโตคอล...
                     </span>
-                  ) : connectionStatus === 'error' ? (
+                  ) : connectionStatus === 'reconnecting' ? (
                     <span className="text-rose-600 dark:text-rose-400">
-                      ✖ เชื่อมต่อไม่สำเร็จ
+                      ↻ กำลังกู้คืนการเชื่อมต่อ...
                     </span>
                   ) : (
                     <span className="text-slate-500 dark:text-slate-400">
@@ -991,6 +1160,50 @@ export default function App() {
                   {connectionError}
                 </div>
               )}
+
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>คิวออฟไลน์</span>
+                  <span>{pendingSyncCount} รายการ</span>
+                </div>
+                <label className="block text-[11px] text-slate-600 dark:text-slate-400">
+                  job_id จาก staff-main
+                  <input
+                    value={jobIdDraft}
+                    onChange={(event) => setJobIdDraft(event.target.value)}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0D131A] text-xs"
+                    placeholder="REP-2026-001"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void handleBindPendingJobId()}
+                  disabled={!isOnline}
+                  className="w-full px-3 py-1.5 rounded border border-amber-500/50 text-amber-700 dark:text-amber-300 text-xs font-semibold disabled:opacity-50"
+                >
+                  ผูก job_id กับคิวย้อนหลัง
+                </button>
+                <label className="block text-[11px] text-slate-600 dark:text-slate-400">
+                  รูปถ่ายผลสแกน (สูงสุด 3 รูป)
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    multiple
+                    onChange={(event) => {
+                      void handleReportPhotos(event.target.files).catch((error) =>
+                        setCloudError(error instanceof Error ? error.message : 'ไม่สามารถอ่านรูปถ่าย')
+                      );
+                    }}
+                    className="mt-1 block w-full text-[11px]"
+                  />
+                </label>
+                {reportPhotos.length > 0 && (
+                  <div className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                    แนบรูปถ่ายแล้ว {reportPhotos.length} รูป
+                  </div>
+                )}
+              </div>
 
               {/* Membership Plan Summary & Upgrade Trigger */}
               <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 space-y-2">
@@ -1123,7 +1336,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleConnect()}
-                disabled={connectionStatus === 'connecting'}
+                disabled={
+                  connectionStatus === 'connecting' || connectionStatus === 'reconnecting'
+                }
                 className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-md bg-slate-900 dark:bg-slate-100 hover:opacity-90 disabled:opacity-50 text-white dark:text-slate-900 text-xs font-semibold transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plug className="w-3.5 h-3.5" />

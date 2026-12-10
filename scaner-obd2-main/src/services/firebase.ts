@@ -197,7 +197,8 @@ export function subscribeUserServiceLogs(
 
 export async function saveCloudServiceLog(
   uid: string,
-  entry: ServiceLogEntry
+  entry: ServiceLogEntry,
+  jobId?: string
 ): Promise<void> {
   const safeId = sanitizeDocId(entry.id);
   const path = `serviceLogs/${safeId}`;
@@ -217,7 +218,8 @@ export async function saveCloudServiceLog(
     codesFound: sanitizeCodeList(entry.codesFound),
     codesCleared: sanitizeCodeList(entry.codesCleared),
     remainingCodes: sanitizeCodeList(entry.remainingCodes),
-    technicianNote: entry.technicianNote.trim().slice(0, 500)
+    technicianNote: entry.technicianNote.trim().slice(0, 500),
+    job_id: jobId?.trim().slice(0, 80) || null
   };
 
   try {

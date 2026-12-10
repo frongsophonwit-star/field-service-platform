@@ -181,6 +181,7 @@ function resolveBleCharacteristics(
         break;
       }
     }
+
     let matchedNotify: BluetoothCharacteristicLike | null = null;
     for (const prefix of pairRule.notifyMatch) {
       const hit = chars.find((c) => (c.uuid ?? '').toLowerCase().includes(prefix) && canNotify(c));
@@ -405,6 +406,7 @@ export class ObdDiagnosticSession {
   private bleResolver: ((val: string) => void) | null = null;
   private bleNotifyHandler: ((event: { target: { value: DataView } }) => void) | null = null;
   private bleDisconnectHandler: (() => void) | null = null;
+  private intentionalDisconnect = false;
 
   // Half-duplex command serialization queue so Serial/BLE requests never collide
   private commandQueue: Promise<unknown> = Promise.resolve();
@@ -465,6 +467,9 @@ export class ObdDiagnosticSession {
         // Port closed or unplugged
       } finally {
         this.serialReadLoopRunning = false;
+        if (!this.intentionalDisconnect && this.serialPort) {
+          this.onUnexpectedDisconnect?.();
+        }
       }
     };
 
@@ -644,7 +649,9 @@ export class ObdDiagnosticSession {
     baudRate = 38400,
     options?: { filterObdOnly?: boolean }
   ): Promise<string> {
+    this.intentionalDisconnect = true;
     await this.disconnect();
+    this.intentionalDisconnect = false;
     this.mode = mode;
     this.baudRate = baudRate;
 
@@ -802,11 +809,13 @@ export class ObdDiagnosticSession {
   }
 
   public async disconnect(): Promise<void> {
+    this.intentionalDisconnect = true;
     try {
       if (this.serialResolver) {
         this.serialResolver('');
         this.serialResolver = null;
       }
+
       if (this.bleResolver) {
         this.bleResolver('');
         this.bleResolver = null;
@@ -853,6 +862,102 @@ export class ObdDiagnosticSession {
     } catch {
       // Ignore cleanup errors on already-closed hardware ports
     }
+  }
+
+  public async reconnectHardware(model: MotorcycleModel): Promise<string> {
+    this.intentionalDisconnect = false;
+    if (this.mode === 'serial' && this.serialPort) {
+      await this.serialPort.open({ baudRate: this.baudRate });
+      if (this.serialPort.readable) this.serialReader = this.serialPort.readable.getReader();
+      if (this.serialPort.writable) this.serialWriter = this.serialPort.writable.getWriter();
+      this.serialBuffer = '';
+      this.startSerialReadLoop();
+      const info = await this.detectAndConfigureAdapter(
+        `USB Serial (${this.baudRate} bps)`,
+        'serial',
+        model
+      );
+      this.hardwareInfo = info;
+      this.adapterName = info.displayName;
+      return this.adapterName;
+    }
+
+    if (this.mode === 'bluetooth' && this.bleDevice?.gatt) {
+      const server = await this.bleDevice.gatt.connect();
+      let services: BluetoothServiceLike[] = [];
+      try {
+        services = await server.getPrimaryServices();
+      } catch {
+        if (typeof server.getPrimaryService === 'function') {
+          for (const uuid of BLE_OBD_SERVICES) {
+            try {
+              services.push(await server.getPrimaryService(uuid));
+            } catch {
+              // Service not present on this dongle
+            }
+          }
+        }
+      }
+
+      const knownSet = new Set(BLE_OBD_SERVICES.map((u) => u.toLowerCase()));
+      const sortedServices = [
+        ...services.filter((s) => knownSet.has(s.uuid.toLowerCase())),
+        ...services.filter(
+          (s) => !knownSet.has(s.uuid.toLowerCase()) && !IGNORED_SYSTEM_SERVICES.has(s.uuid.toLowerCase())
+        )
+      ];
+      let writeChar: BluetoothCharacteristicLike | null = null;
+      let notifyChar: BluetoothCharacteristicLike | null = null;
+      for (const service of sortedServices) {
+        try {
+          const resolved = resolveBleCharacteristics(service.uuid, await service.getCharacteristics());
+          if (resolved.writeChar && resolved.notifyChar) {
+            writeChar = resolved.writeChar;
+            notifyChar = resolved.notifyChar;
+            break;
+          }
+        } catch {
+          // Ignore unreadable service
+        }
+      }
+      if (!writeChar || !notifyChar) {
+        throw new Error('ไม่พบช่องทางสื่อสาร Serial GATT ขณะกู้คืนการเชื่อมต่อ');
+      }
+
+      this.bleWriteChar = writeChar;
+      this.bleNotifyChar = notifyChar;
+      this.bleBuffer = '';
+      this.bleNotifyHandler = (event) => {
+        const chunk = new TextDecoder().decode(event.target.value);
+        this.bleBuffer += chunk;
+        if (this.bleBuffer.includes('>') && this.bleResolver) {
+          const out = this.bleBuffer;
+          this.bleBuffer = '';
+          const resolve = this.bleResolver;
+          this.bleResolver = null;
+          resolve(out);
+        }
+      };
+      await notifyChar.startNotifications();
+      notifyChar.addEventListener('characteristicvaluechanged', this.bleNotifyHandler);
+      this.bleDisconnectHandler = () => {
+        this.bleWriteChar = null;
+        this.bleNotifyChar = null;
+        this.hardwareInfo = null;
+        this.onUnexpectedDisconnect?.();
+      };
+      this.bleDevice.addEventListener?.('gattserverdisconnected', this.bleDisconnectHandler);
+      const info = await this.detectAndConfigureAdapter(
+        this.bleDevice.name || 'JFIND JF327 Scanner BLE',
+        'bluetooth',
+        model
+      );
+      this.hardwareInfo = info;
+      this.adapterName = info.displayName;
+      return this.adapterName;
+    }
+
+    throw new Error('ไม่มีอุปกรณ์เดิมสำหรับกู้คืนการเชื่อมต่อ');
   }
 
   public sendCommand(cmd: string, timeoutMs = 1800, note?: string): Promise<string> {

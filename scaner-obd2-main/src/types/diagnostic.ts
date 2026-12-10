@@ -1,6 +1,6 @@
 export type ConnectionMode = 'simulation' | 'serial' | 'bluetooth';
 
-export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
+export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
 
 export type ConnectorType =
   | 'honda-4pin'
