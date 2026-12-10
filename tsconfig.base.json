@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "@field-service/contracts": [
+        "./packages/contracts/src/index.ts"
+      ],
+      "@field-service/offline-sync": [
+        "./packages/offline-sync/src/index.ts"
+      ]
+    }
+  }
+}

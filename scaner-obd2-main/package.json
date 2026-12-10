@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "scaner-obd2-main",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -12,6 +12,8 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@field-service/contracts": "0.1.0",
+    "@field-service/offline-sync": "0.1.0",
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",

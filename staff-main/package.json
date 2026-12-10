@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "staff-main",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -13,6 +13,8 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@field-service/contracts": "0.1.0",
+    "@field-service/offline-sync": "0.1.0",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/qrcode": "^1.5.6",

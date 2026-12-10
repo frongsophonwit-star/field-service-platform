@@ -1,3 +1,5 @@
+import type { IndustryPackId } from '@field-service/contracts';
+
 export type RepairStatus = 'รอดำเนินการ' | 'กำลังดำเนินการ' | 'ดำเนินการเสร็จสิ้น';
 export type RepairPriority = 'ปกติ' | 'ด่วน' | 'ด่วนมาก';
 
@@ -227,7 +229,7 @@ export type EmployeeRole =
 
 export type EmployeeDutyStatus = 'พร้อมปฏิบัติงาน' | 'กำลังออกหน้างาน' | 'ลางาน / พัก';
 
-export type IndustryType = 'building_mep' | 'general_service' | 'auto_fleet';
+export type IndustryType = IndustryPackId;
 
 export type IndustryCustomFieldType = 'text' | 'number' | 'date' | 'select';
 

@@ -8,6 +8,7 @@ import type {
   UtilityMeter,
   UtilityMeterReading,
 } from '../types';
+import type { TenantJWT } from '@field-service/contracts';
 import { registerBackgroundSync } from './pwaSyncPush';
 
 const DB_NAME = 'galaxy_staff_offline_db';
@@ -38,7 +39,7 @@ export interface OfflineSyncItem {
   client_event_id: string;
   idempotency_key: string;
   sync_version: number;
-  tenant_id: string;
+  tenant_id: TenantJWT['tenant_id'];
   retryCount?: number;
   lastError?: string;
 }

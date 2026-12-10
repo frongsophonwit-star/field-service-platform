@@ -4,8 +4,9 @@ import {
   ScannedDtc,
   ServiceLogEntry
 } from '../types/diagnostic';
+import type { SharedJobPayload } from '@field-service/contracts';
 
-export interface OfflineScanReport {
+export interface OfflineScanReport extends SharedJobPayload {
   client_event_id: string;
   idempotency_key: string;
   job_id?: string;

@@ -1,0 +1,16 @@
+{
+  "name": "field-service-platform",
+  "private": true,
+  "version": "0.0.0",
+  "workspaces": [
+    "packages/*",
+    "web--main",
+    "staff-main",
+    "field-diag-main",
+    "scaner-obd2-main"
+  ],
+  "scripts": {
+    "typecheck": "npm run lint --workspaces --if-present",
+    "test:packages": "npm run test --workspace=@field-service/offline-sync"
+  }
+}

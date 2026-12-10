@@ -6,6 +6,17 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const sharedContractsPath = path.resolve(__dirname, '../packages/contracts/src/index.ts');
+  const sharedOfflineSyncPath = path.resolve(__dirname, '../packages/offline-sync/src/index.ts');
+  const aliases: Record<string, string> = {
+    '@': path.resolve(__dirname, '.'),
+  };
+  if (fs.existsSync(sharedContractsPath)) {
+    aliases['@field-service/contracts'] = sharedContractsPath;
+  }
+  if (fs.existsSync(sharedOfflineSyncPath)) {
+    aliases['@field-service/offline-sync'] = sharedOfflineSyncPath;
+  }
   return {
     plugins: [
       react(),
@@ -133,9 +144,7 @@ export default defineConfig(() => {
       },
     ],
     resolve: {
-      alias: {
-        '@': path.resolve(__dirname, '.'),
-      },
+      alias: aliases,
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
