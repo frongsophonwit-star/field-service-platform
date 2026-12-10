@@ -42,6 +42,7 @@ interface TechnicianOSViewProps {
   workOrderCode: string;
   assetCode: string;
   employees?: Employee[];
+  operationalRole?: string;
   isAdmin?: boolean;
   onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
@@ -52,6 +53,15 @@ type DiagnosticRecord = DiagnosticInput & {
 };
 
 type TechnicianTab = 'dashboard' | 'work' | 'shift' | 'pm';
+type OperationalRole =
+  | 'TECH'
+  | 'CHIEF_ENG'
+  | 'HOUSEKEEPING'
+  | 'SECURITY'
+  | 'FINANCE'
+  | 'MANAGER'
+  | 'VP'
+  | 'PRESIDENT';
 type ShiftCode = 'M' | 'A' | 'A1' | 'B' | 'B1' | 'O' | 'HD' | 'PL' | 'SL';
 type ClockType = 'in' | 'out';
 type PmFrequency = 'Y' | 'M' | 'Q' | 'S' | 'A';
@@ -116,6 +126,112 @@ const MAX_ATTENDANCE_PER_DAY = 50;
 const SHIFT_CODES: ShiftCode[] = ['M', 'A', 'A1', 'B', 'B1', 'O', 'HD', 'PL', 'SL'];
 const PM_FREQUENCIES: PmFrequency[] = ['Y', 'M', 'Q', 'S', 'A'];
 const PM_DAY_STATUSES: Array<PmFrequency | ''> = ['', 'Y', 'M', 'Q', 'S', 'A'];
+const ROLE_ALIASES: Record<string, OperationalRole> = {
+  TECH: 'TECH',
+  'ช่าง': 'TECH',
+  'ช่างเทคนิค': 'TECH',
+  'ช่างเทคนิค (TECH)': 'TECH',
+  CHIEF_ENG: 'CHIEF_ENG',
+  'หัวหน้าช่าง': 'CHIEF_ENG',
+  HOUSEKEEPING: 'HOUSEKEEPING',
+  'แม่บ้าน': 'HOUSEKEEPING',
+  SECURITY: 'SECURITY',
+  'หน่วยรักษาความปลอดภัย': 'SECURITY',
+  FINANCE: 'FINANCE',
+  'ฝ่ายบัญชีการเงิน': 'FINANCE',
+  MANAGER: 'MANAGER',
+  'ผู้จัดการอาคาร': 'MANAGER',
+  VP: 'VP',
+  'รองประธาน': 'VP',
+  PRESIDENT: 'PRESIDENT',
+  'ประธาน': 'PRESIDENT',
+  'ผู้ดูแลระบบ': 'PRESIDENT',
+};
+
+interface OperationalRolePolicy {
+  label: string;
+  modules: string[];
+  tabs: TechnicianTab[];
+  canEditShift: boolean;
+  canEditPmFrequency: boolean;
+  canCheckPm: boolean;
+  guardrails: string[];
+}
+
+const OPERATIONAL_ROLE_POLICIES: Record<OperationalRole, OperationalRolePolicy> = {
+  TECH: {
+    label: 'ช่าง (TECH)',
+    modules: ['work-orders', 'meters', 'pm', 'attendance'],
+    tabs: ['work', 'pm', 'shift'],
+    canEditShift: false,
+    canEditPmFrequency: false,
+    canCheckPm: true,
+    guardrails: ['ห้ามอนุมัติบิล', 'ห้ามแก้กะ', 'ห้ามลบ Audit Log'],
+  },
+  CHIEF_ENG: {
+    label: 'หัวหน้าช่าง (CHIEF_ENG)',
+    modules: ['work-orders', 'pm', 'shifts', 'meters', 'assets', 'attendance'],
+    tabs: ['work', 'pm', 'shift'],
+    canEditShift: true,
+    canEditPmFrequency: true,
+    canCheckPm: true,
+    guardrails: ['ห้ามแก้ใบเสร็จ', 'ห้ามแก้ยอดรับชำระการเงิน'],
+  },
+  HOUSEKEEPING: {
+    label: 'แม่บ้าน (HOUSEKEEPING)',
+    modules: ['cleaning-tasks', 'supplies', 'attendance'],
+    tabs: [],
+    canEditShift: false,
+    canEditPmFrequency: false,
+    canCheckPm: false,
+    guardrails: ['ไม่เห็นข้อมูลสัญญาเช่า', 'ไม่เห็นระบบไฟหลัก', 'ไม่เห็นบัญชี'],
+  },
+  SECURITY: {
+    label: 'หน่วยรักษาความปลอดภัย (SECURITY)',
+    modules: ['patrol', 'visitor-access', 'incidents', 'attendance'],
+    tabs: [],
+    canEditShift: false,
+    canEditPmFrequency: false,
+    canCheckPm: false,
+    guardrails: ['ไม่เห็นข้อมูลเงินเดือน', 'ไม่เห็นใบวางบิล', 'ห้ามแก้กะ'],
+  },
+  FINANCE: {
+    label: 'ฝ่ายบัญชีการเงิน (FINANCE)',
+    modules: ['billing', 'meter-summary', 'ot-export', 'contracts-summary'],
+    tabs: [],
+    canEditShift: false,
+    canEditPmFrequency: false,
+    canCheckPm: false,
+    guardrails: ['ห้ามแก้เวลาเข้า-ออกดิบ', 'ห้ามทับตารางกะ'],
+  },
+  MANAGER: {
+    label: 'ผู้จัดการอาคาร (MANAGER)',
+    modules: ['all-operational-tabs', 'attendance-override', 'approvals'],
+    tabs: ['dashboard', 'work', 'pm', 'shift'],
+    canEditShift: true,
+    canEditPmFrequency: true,
+    canCheckPm: true,
+    guardrails: ['ทุกการ Override ต้องลง Audit Log'],
+  },
+  VP: {
+    label: 'รองประธาน (VP)',
+    modules: ['executive-kpi', 'approvals-high', 'reports'],
+    tabs: ['dashboard'],
+    canEditShift: false,
+    canEditPmFrequency: false,
+    canCheckPm: false,
+    guardrails: ['Read-Only บน Log ดิบ'],
+  },
+  PRESIDENT: {
+    label: 'ประธาน (PRESIDENT)',
+    modules: ['executive-kpi', 'audit-log', 'tenant-control'],
+    tabs: ['dashboard'],
+    canEditShift: false,
+    canEditPmFrequency: false,
+    canCheckPm: false,
+    guardrails: ['ไม่ใช้บัญชีนี้ทำงานคีย์รายวัน'],
+  },
+};
 const SHIFT_CODE_STYLES: Record<ShiftCode, string> = {
   M: 'bg-blue-100 text-blue-800',
   A: 'bg-violet-100 text-violet-800',
@@ -506,7 +622,8 @@ export function TechnicianOSView({
   workOrderCode,
   assetCode,
   employees = [],
-  isAdmin = true,
+  operationalRole,
+  isAdmin = false,
   onNotify,
 }: TechnicianOSViewProps) {
   const [gate, setGate] = useState<LotoSafetyGate>({
@@ -565,11 +682,34 @@ export function TechnicianOSView({
   const attendanceFileInputRef = useRef<HTMLInputElement>(null);
   const [deviceId] = useState(() => getOrCreateStorageId(DEVICE_ID_KEY));
   const [sessionId] = useState(() => getOrCreateStorageId(SESSION_ID_KEY, true));
+  const role = useMemo<OperationalRole>(() => {
+    const normalized = operationalRole?.trim();
+    if (normalized) {
+      const alias = ROLE_ALIASES[normalized] || ROLE_ALIASES[normalized.toUpperCase()];
+      if (alias) return alias;
+    }
+    if (isAdmin) return 'MANAGER';
+    return 'TECH';
+  }, [operationalRole, isAdmin]);
+  const rolePolicy = OPERATIONAL_ROLE_POLICIES[role];
+  const allowedTabs = rolePolicy.tabs;
 
   useEffect(() => {
     setReportWorkOrderCode(workOrderCode);
     setReportAssetCode(assetCode);
   }, [workOrderCode, assetCode]);
+
+  useEffect(() => {
+    if (!allowedTabs.includes(activeTab)) {
+      setActiveTab(allowedTabs[0] || 'work');
+    }
+  }, [allowedTabs, activeTab]);
+
+  useEffect(() => {
+    if (!rolePolicy.canEditShift) {
+      setAdminMode(false);
+    }
+  }, [rolePolicy.canEditShift]);
 
   useEffect(() => {
     if (!writeStorage(SHIFT_STORAGE_KEY, shiftEntries)) {
@@ -845,6 +985,10 @@ export function TechnicianOSView({
     field: 'code' | 'checkInAt' | 'checkOutAt',
     value: string
   ) => {
+    if (!rolePolicy.canEditShift) {
+      onNotify?.('บทบาทนี้ไม่มีสิทธิ์แก้กะหรือเวลา', 'error');
+      return;
+    }
     if (!adminReason.trim()) {
       onNotify?.('โหมด Admin ต้องกรอกเหตุผลก่อนแก้ไข', 'error');
       return;
@@ -894,6 +1038,10 @@ export function TechnicianOSView({
   };
 
   const handlePmDayCycle = (id: string, day: number) => {
+    if (!rolePolicy.canCheckPm) {
+      onNotify?.('บทบาทนี้ไม่มีสิทธิ์ติ๊ก PM รายวัน', 'error');
+      return;
+    }
     setPmPlan((current) =>
       current.map((item) => {
         if (item.id !== id) return item;
@@ -905,6 +1053,10 @@ export function TechnicianOSView({
   };
 
   const handlePmFrequency = (id: string, frequency: PmFrequency) => {
+    if (!rolePolicy.canEditPmFrequency) {
+      onNotify?.('บทบาทนี้ไม่มีสิทธิ์แก้ความถี่ PM', 'error');
+      return;
+    }
     setPmPlan((current) =>
       current.map((item) => (item.id === id ? { ...item, frequency } : item))
     );
@@ -914,6 +1066,10 @@ export function TechnicianOSView({
     row: AttendanceCalendarEntry,
     patch: Partial<AttendanceCalendarEntry>
   ) => {
+    if (!rolePolicy.canEditShift) {
+      onNotify?.('บทบาทนี้ไม่มีสิทธิ์แก้เวลาเข้า-ออกหรือกะ', 'error');
+      return;
+    }
     if (!adminReason.trim()) {
       onNotify?.('โหมด Admin ต้องกรอกเหตุผลก่อนแก้ไขเวลา/กะ', 'error');
       return;
@@ -1087,13 +1243,34 @@ export function TechnicianOSView({
 
   return (
     <section className="space-y-4" aria-label="Technician OS">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">บทบาทปัจจุบัน</p>
+            <p className="mt-1 text-sm font-bold text-slate-900">{rolePolicy.label}</p>
+            <p className="mt-1 text-xs text-slate-600">
+              โมดูลอัตโนมัติ: {rolePolicy.modules.join(', ')}
+            </p>
+          </div>
+          <div className="max-w-xl text-xs text-slate-600">
+            <p className="font-bold text-slate-700">Guardrail</p>
+            <p>{rolePolicy.guardrails.join(' · ')}</p>
+          </div>
+        </div>
+      </div>
+
+      {allowedTabs.length === 0 ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          บทบาทนี้ไม่มีโมดูลที่รองรับใน Technician OS กรุณาใช้เมนูของหน่วยงานที่กำหนด
+        </div>
+      ) : (
       <div className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2">
         {([
           ['dashboard', 'Dashboard'],
           ['work', 'งานปัจจุบัน'],
           ['shift', 'ตารางกะ 15-15'],
           ['pm', 'แผน PM รายเดือน'],
-        ] as Array<[TechnicianTab, string]>).map(([tab, label]) => (
+        ] as Array<[TechnicianTab, string]>).filter(([tab]) => allowedTabs.includes(tab)).map(([tab, label]) => (
           <button
             key={tab}
             type="button"
@@ -1108,8 +1285,9 @@ export function TechnicianOSView({
           </button>
         ))}
       </div>
+      )}
 
-      {activeTab === 'dashboard' && (
+      {allowedTabs.length > 0 && activeTab === 'dashboard' && (
         <div className="space-y-4">
           <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1229,7 +1407,7 @@ export function TechnicianOSView({
         </div>
       )}
 
-      {activeTab === 'work' && (
+      {allowedTabs.length > 0 && activeTab === 'work' && (
         <>
       <div className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${syncStatus.className}`}>
         <SyncIcon className={`h-4 w-4 ${syncState === 'SYNCING' ? 'animate-spin' : ''}`} />
@@ -1447,7 +1625,7 @@ export function TechnicianOSView({
         </>
       )}
 
-      {activeTab === 'shift' && (
+      {allowedTabs.length > 0 && activeTab === 'shift' && (
         <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -1457,7 +1635,7 @@ export function TechnicianOSView({
             <button
               type="button"
               onClick={() => setAdminMode((current) => !current)}
-              disabled={!isAdmin}
+              disabled={!rolePolicy.canEditShift}
               className={`min-h-[44px] rounded-xl px-4 text-sm font-bold ${
                 adminMode ? 'bg-rose-600 text-white' : 'border border-slate-300 text-slate-700'
               } disabled:cursor-not-allowed disabled:opacity-50`}
@@ -1810,7 +1988,7 @@ export function TechnicianOSView({
         </article>
       )}
 
-      {activeTab === 'pm' && (
+      {allowedTabs.length > 0 && activeTab === 'pm' && (
         <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center gap-2">
             <TableProperties className="h-5 w-5 text-[#0B3D91]" />
@@ -1845,6 +2023,7 @@ export function TechnicianOSView({
                       <select
                         value={item.frequency}
                         onChange={(event) => handlePmFrequency(item.id, event.target.value as PmFrequency)}
+                        disabled={!rolePolicy.canEditPmFrequency}
                         className="rounded-lg border border-slate-300 px-2 py-1"
                       >
                         {PM_FREQUENCIES.map((frequency) => <option key={frequency}>{frequency}</option>)}
@@ -1858,6 +2037,7 @@ export function TechnicianOSView({
                           <button
                             type="button"
                             onClick={() => handlePmDayCycle(item.id, day)}
+                            disabled={!rolePolicy.canCheckPm}
                             className={`min-h-[36px] min-w-[36px] rounded-lg font-bold ${
                               status ? 'bg-[#0B3D91] text-white' : 'bg-slate-100 text-slate-400'
                             }`}

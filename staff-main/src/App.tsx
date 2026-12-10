@@ -6608,6 +6608,7 @@ export default function App() {
                           workOrderCode={activeRepair?.id || ''}
                           assetCode={activeRepair?.assetId || ''}
                           employees={employees}
+                          operationalRole={matchedEmp?.role}
                           isAdmin={isAdmin}
                           onNotify={showToast}
                         />
