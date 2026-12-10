@@ -117,6 +117,10 @@ import {
   buildInitialDepartments,
   getMergedDepartmentOptions,
 } from './utils/shiftOtLogic';
+import type {
+  OfflineSyncState,
+  OutboxSyncItem,
+} from '../../packages/contracts/src/offline-sync-engine';
 import {
   buildViewHashUrl,
   isValidAppView,
@@ -192,6 +196,9 @@ const RepairFormView = lazy(() =>
 const StaffJobsView = lazy(() =>
   import('./components/StaffJobsView').then((m) => ({ default: m.StaffJobsView }))
 );
+const TechnicianOSView = lazy(() =>
+  import('./components/TechnicianOSView').then((m) => ({ default: m.TechnicianOSView }))
+);
 const TrackingHistoryView = lazy(() =>
   import('./components/TrackingHistoryView').then((m) => ({ default: m.TrackingHistoryView }))
 );
@@ -266,6 +273,18 @@ function getFirstAllowedView(user: AppUser | null): AppView {
     if (user.permissions.includes(key)) return key;
   }
   return ALL_APP_PERMISSIONS[0];
+}
+
+function resolveOfflineSyncState(
+  pendingItems: OfflineSyncItem[],
+  isFlushing: boolean,
+  hasConflict: boolean
+): OfflineSyncState {
+  if (hasConflict || pendingItems.some((item) => (item.retryCount ?? 0) >= 5)) {
+    return 'DLQ_CONFLICT';
+  }
+  if (isFlushing) return 'SYNCING';
+  return pendingItems.length > 0 ? 'LOCAL_SAVED' : 'CLOUD_ACKED';
 }
 
 export default function App() {
@@ -370,6 +389,16 @@ export default function App() {
   const [showOfflineQueueDetail, setShowOfflineQueueDetail] = useState(false);
   const isFlushingQueueRef = useRef(false);
   const [selectedHistoryTicket, setSelectedHistoryTicket] = useState<RepairTicket | null>(null);
+
+  const offlineSyncState = useMemo<OutboxSyncItem['state']>(
+    () =>
+      resolveOfflineSyncState(
+        pendingOfflineItems,
+        isFlushingOfflineQueue,
+        offlineConflict !== null
+      ),
+    [pendingOfflineItems, isFlushingOfflineQueue, offlineConflict]
+  );
 
   // Google Apps Script Web App Cloud Sync State
   const [backupConfig, setBackupConfig] = useState<CloudBackupConfig>({
@@ -6018,6 +6047,47 @@ export default function App() {
             </div>
           </header>
 
+          {currentUser && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`no-print border-b px-3.5 py-2 text-xs lg:px-8 ${
+                offlineSyncState === 'DLQ_CONFLICT'
+                  ? 'border-rose-200 bg-rose-50 text-rose-800'
+                  : offlineSyncState === 'CLOUD_ACKED'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-amber-200 bg-amber-50 text-amber-800'
+              }`}
+            >
+              <div className="mx-auto flex max-w-7xl items-center gap-2 font-semibold">
+                {offlineSyncState === 'DLQ_CONFLICT' ? (
+                  <>
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <span>ค้างใน DLQ — ต้องตรวจสอบข้อมูลก่อนซิงก์ใหม่</span>
+                  </>
+                ) : offlineSyncState === 'CLOUD_ACKED' ? (
+                  <>
+                    <Cloud className="h-4 w-4 shrink-0" />
+                    <span>ซิงก์ขึ้นคลาวด์แล้ว</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw
+                      className={`h-4 w-4 shrink-0 ${
+                        offlineSyncState === 'SYNCING' ? 'animate-spin' : ''
+                      }`}
+                    />
+                    <span>
+                      {offlineSyncState === 'SYNCING'
+                        ? 'กำลังซิงก์ข้อมูลออฟไลน์...'
+                        : `รอซิงก์ (${pendingOfflineCount} รายการ)`}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* PWA Live New-Version Banner (One-tap update on smartphones & desktop) */}
           {pwaUpdateAvailable && (
             <div
@@ -6379,6 +6449,9 @@ export default function App() {
 
                   {activeView === 'staff' && canAccessView(currentUser, 'staff') && (() => {
                     const matchedEmp = currentEmployeeRecord;
+                    const activeRepair = repairs.find(
+                      (repair) => repair.status !== 'ดำเนินการเสร็จสิ้น'
+                    );
                     const matchedEmpRoles = matchedEmp
                       ? Array.isArray(matchedEmp.roles) && matchedEmp.roles.length > 0
                         ? matchedEmp.roles
@@ -6390,69 +6463,77 @@ export default function App() {
                       matchedEmpRoles.some((r) => r === 'ผู้ดูแลระบบ' || r === 'หัวหน้าช่าง');
 
                     return (
-                      <StaffJobsView
-                        repairs={repairs}
-                        employees={employees}
-                        products={products}
-                        transactions={transactions}
-                        pmSchedules={pmSchedules}
-                        assets={assets}
-                        utilityMeters={utilityMeters}
-                        utilityReadings={utilityReadings}
-                        contracts={contracts}
-                        isAdmin={isAdmin}
-                        isOnline={isOnline}
-                        authToken={authToken || ''}
-                        currentUserId={currentUser?.id}
-                        currentEmployeeId={matchedEmp?.id}
-                        currentUserRole={currentUser?.accessRole}
-                        currentUserDepartment={matchedEmp?.department || ''}
-                        canOverrideJobLock={canOverrideJobLock}
-                        currentUserName={loggedInDisplayName}
-                        companyName={branding.companyName}
-                        departmentOptions={mergedDepartmentOptions}
-                        industryProfile={industryProfile}
-                        onBatchImportPm={handleBatchImportPm}
-                        onClaimJob={handleClaimJob}
-                        onRequestBackup={handleRequestBackup}
-                        onJoinBackup={handleJoinBackup}
-                        onCloseBackup={handleCloseBackup}
-                        onReleaseJob={canOverrideJobLock ? handleReleaseJob : undefined}
-                        onGpsStamp={handleGpsStampRepair}
-                        onUpdateJob={handleUpdateJob}
-                        onDeleteJob={isAdmin ? handleDeleteJob : undefined}
-                        onUploadMedia={handleUploadRepairMedia}
-                        onSaveSignature={handleSaveRepairSignature}
-                        onWithdrawPartForJob={handleWithdrawPartForJob}
-                        onCreatePm={handleCreatePm}
-                        onUpdatePm={handleUpdatePm}
-                        onDeletePm={isAdmin ? handleDeletePm : undefined}
-                        onConvertPmToJob={handleConvertPmToJob}
-                        onCompletePmChecklist={handleCompletePmChecklist}
-                        onSendPmDueAlert={handleSendPmDueAlert}
-                        onCreateMeter={handleCreateMeter}
-                        onSeedDefaultMeters={handleSeedDefaultMeters}
-                        onUpdateMeter={handleUpdateMeter}
-                        onDeleteMeter={isAdmin ? handleDeleteMeter : undefined}
-                        onRecordReading={handleRecordReading}
-                        onDeleteReading={isAdmin ? handleDeleteReading : undefined}
-                        onOpenExecutiveReport={
-                          canAccessView(currentUser, 'summary') ? () => navigateTo('summary') : undefined
-                        }
-                        onCreateAsset={handleCreateAsset}
-                        onUpdateAsset={handleUpdateAsset}
-                        onDeleteAsset={isAdmin ? handleDeleteAsset : undefined}
-                        onCreateContract={handleCreateContract}
-                        onUpdateContract={handleUpdateContract}
-                        onDeleteContract={isAdmin ? handleDeleteContract : undefined}
-                        onSendContractExpiringAlert={handleSendContractExpiringAlert}
-                        onAiTriageTicket={handleAiTriageTicket}
-                        onOptimizeRoute={handleOptimizeRoute}
-                        packageTier={branding.packageTier}
-                        currentUserGranular={currentUser?.granular}
-                        incomingAddonPayload={incomingAddonPayload}
-                        onConsumeIncomingAddonPayload={() => setIncomingAddonPayload(null)}
-                      />
+                      <div className="space-y-6">
+                        <TechnicianOSView
+                          syncState={offlineSyncState}
+                          workOrderCode={activeRepair?.id || ''}
+                          assetCode={activeRepair?.assetId || ''}
+                          onNotify={showToast}
+                        />
+                        <StaffJobsView
+                          repairs={repairs}
+                          employees={employees}
+                          products={products}
+                          transactions={transactions}
+                          pmSchedules={pmSchedules}
+                          assets={assets}
+                          utilityMeters={utilityMeters}
+                          utilityReadings={utilityReadings}
+                          contracts={contracts}
+                          isAdmin={isAdmin}
+                          isOnline={isOnline}
+                          authToken={authToken || ''}
+                          currentUserId={currentUser?.id}
+                          currentEmployeeId={matchedEmp?.id}
+                          currentUserRole={currentUser?.accessRole}
+                          currentUserDepartment={matchedEmp?.department || ''}
+                          canOverrideJobLock={canOverrideJobLock}
+                          currentUserName={loggedInDisplayName}
+                          companyName={branding.companyName}
+                          departmentOptions={mergedDepartmentOptions}
+                          industryProfile={industryProfile}
+                          onBatchImportPm={handleBatchImportPm}
+                          onClaimJob={handleClaimJob}
+                          onRequestBackup={handleRequestBackup}
+                          onJoinBackup={handleJoinBackup}
+                          onCloseBackup={handleCloseBackup}
+                          onReleaseJob={canOverrideJobLock ? handleReleaseJob : undefined}
+                          onGpsStamp={handleGpsStampRepair}
+                          onUpdateJob={handleUpdateJob}
+                          onDeleteJob={isAdmin ? handleDeleteJob : undefined}
+                          onUploadMedia={handleUploadRepairMedia}
+                          onSaveSignature={handleSaveRepairSignature}
+                          onWithdrawPartForJob={handleWithdrawPartForJob}
+                          onCreatePm={handleCreatePm}
+                          onUpdatePm={handleUpdatePm}
+                          onDeletePm={isAdmin ? handleDeletePm : undefined}
+                          onConvertPmToJob={handleConvertPmToJob}
+                          onCompletePmChecklist={handleCompletePmChecklist}
+                          onSendPmDueAlert={handleSendPmDueAlert}
+                          onCreateMeter={handleCreateMeter}
+                          onSeedDefaultMeters={handleSeedDefaultMeters}
+                          onUpdateMeter={handleUpdateMeter}
+                          onDeleteMeter={isAdmin ? handleDeleteMeter : undefined}
+                          onRecordReading={handleRecordReading}
+                          onDeleteReading={isAdmin ? handleDeleteReading : undefined}
+                          onOpenExecutiveReport={
+                            canAccessView(currentUser, 'summary') ? () => navigateTo('summary') : undefined
+                          }
+                          onCreateAsset={handleCreateAsset}
+                          onUpdateAsset={handleUpdateAsset}
+                          onDeleteAsset={isAdmin ? handleDeleteAsset : undefined}
+                          onCreateContract={handleCreateContract}
+                          onUpdateContract={handleUpdateContract}
+                          onDeleteContract={isAdmin ? handleDeleteContract : undefined}
+                          onSendContractExpiringAlert={handleSendContractExpiringAlert}
+                          onAiTriageTicket={handleAiTriageTicket}
+                          onOptimizeRoute={handleOptimizeRoute}
+                          packageTier={branding.packageTier}
+                          currentUserGranular={currentUser?.granular}
+                          incomingAddonPayload={incomingAddonPayload}
+                          onConsumeIncomingAddonPayload={() => setIncomingAddonPayload(null)}
+                        />
+                      </div>
                     );
                   })()}
 
