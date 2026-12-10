@@ -29,6 +29,13 @@
   text-wrap: balance;
 }
 
+@media (max-width: 639px) {
+  .mobile-bottom-nav-safe {
+    padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
+    padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
+  }
+}
+
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }

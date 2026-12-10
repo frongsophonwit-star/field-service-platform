@@ -64,7 +64,7 @@ export function HeroSection({
                 : '2 บริการทำเงินหลัก · เลือกหรือส่งซ่อมได้ทันที'}
             </p>
 
-            <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-navy-900 tracking-tight leading-[1.18] text-balance">
+            <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-navy-900 tracking-tight leading-[1.18] text-balance line-clamp-2">
               {lang === 'en'
                 ? 'Technician-Tested Parts & Mail-in Electronics Repair'
                 : content.heroTitle}
@@ -138,7 +138,7 @@ export function HeroSection({
 
           {/* Right Media Frame (matches left column height on lg) */}
           <div className="lg:col-span-5 flex">
-            <figure className="relative w-full aspect-[4/3] lg:aspect-auto lg:h-full min-h-[280px] rounded-xl overflow-hidden bg-navy-900 border border-slate-200">
+            <figure className="relative w-full h-40 sm:h-64 lg:h-full lg:min-h-[280px] rounded-xl overflow-hidden bg-navy-900 border border-slate-200">
               {!imageError ? (
                 <img
                   src={profile.heroImageUrl}
@@ -170,27 +170,27 @@ export function HeroSection({
         <div
           aria-label={t.statsLabel}
           data-testid="hero-live-stats-strip"
-          className="mt-12 pt-8 border-t border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-0 lg:divide-x lg:divide-slate-200"
+          className="mt-12 pt-8 border-t border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-2 lg:gap-0 lg:divide-x lg:divide-slate-200"
         >
-          <div className="lg:pr-6">
+          <div className="p-2.5 rounded-lg border border-slate-200 lg:p-0 lg:rounded-none lg:border-0 lg:pr-6">
             <p className="text-xs font-medium text-slate-500">{t.statExpTitle}</p>
             <p className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-navy-900 tabular-nums">
               {profile.yearsExperience} {t.statExpUnit}
             </p>
-            <p className="mt-1 text-xs text-slate-600">{t.statExpSub}</p>
+            <p className="hidden sm:block mt-1 text-xs text-slate-600">{t.statExpSub}</p>
           </div>
 
-          <div className="lg:px-6">
+          <div className="p-2.5 rounded-lg border border-slate-200 lg:p-0 lg:rounded-none lg:border-0 lg:px-6">
             <p className="text-xs font-medium text-slate-500">{t.statSysTitle}</p>
             <p className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-navy-900 tabular-nums">
               {profile.systemsCount} {t.statSysUnit}
             </p>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="hidden sm:block mt-1 text-xs text-slate-600">
               {t.statSysSub} ({certificationsCount} {t.statCertUnit})
             </p>
           </div>
 
-          <div className="lg:px-6">
+          <div className="p-2.5 rounded-lg border border-slate-200 lg:p-0 lg:rounded-none lg:border-0 lg:px-6">
             <p className="text-xs font-medium text-slate-500">{t.statRepairsTitle}</p>
             <p
               data-testid="hero-stat-repairs"
@@ -198,10 +198,10 @@ export function HeroSection({
             >
               {workStats.completedRepairs.toLocaleString('th-TH')} {t.statRepairsUnit}
             </p>
-            <p className="mt-1 text-xs text-slate-600">{t.statRepairsSub}</p>
+            <p className="hidden sm:block mt-1 text-xs text-slate-600">{t.statRepairsSub}</p>
           </div>
 
-          <div className="lg:pl-6">
+          <div className="p-2.5 rounded-lg border border-slate-200 lg:p-0 lg:rounded-none lg:border-0 lg:pl-6">
             <p className="text-xs font-medium text-slate-500">{t.statPmTitle}</p>
             <p
               data-testid="hero-stat-pm"
@@ -209,7 +209,7 @@ export function HeroSection({
             >
               {workStats.pmCompleted.toLocaleString('th-TH')} {t.statPmUnit}
             </p>
-            <p className="mt-1 text-xs text-slate-600">{t.statPmSub}</p>
+            <p className="hidden sm:block mt-1 text-xs text-slate-600">{t.statPmSub}</p>
           </div>
         </div>
       </div>

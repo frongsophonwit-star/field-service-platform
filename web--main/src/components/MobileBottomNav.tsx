@@ -52,7 +52,7 @@ export function MobileBottomNav({
     <nav
       aria-label={lang === 'en' ? 'Mobile quick navigation' : 'แถบเมนูหลักบนมือถือ'}
       data-testid="mobile-bottom-nav"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe no-print"
+      className="mobile-bottom-nav-safe lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe no-print"
     >
       <div className={`grid ${gridColsClass} h-16 max-w-lg mx-auto`}>
         {visibleTabs.map((tab) => {
@@ -78,7 +78,7 @@ export function MobileBottomNav({
               >
                 <Icon className="w-4 h-4" aria-hidden="true" />
               </span>
-              <span className="leading-none truncate">
+              <span className="w-full px-0.5 text-center text-[11px] leading-none truncate">
                 {lang === 'en' ? tab.labelEn : tab.labelTh}
               </span>
             </button>

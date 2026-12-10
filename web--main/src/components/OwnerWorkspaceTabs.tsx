@@ -144,8 +144,18 @@ function makeEmptyAffiliateDraft(): Omit<
 function detectAffiliatePlatform(rawUrl: string): AffiliatePlatform | null {
   try {
     const host = new URL(rawUrl).hostname.toLowerCase();
-    if (host === 'shope.ee' || host === 's.shopee.co.th') return 'SHOPEE';
-    if (host === 's.lazada.co.th' || host === 'c.lazada.co.th') return 'LAZADA';
+    if (
+      host === 'shopee.co.th' ||
+      host === 'shope.ee' ||
+      host === 'shp.ee' ||
+      host === 'collshp.com' ||
+      host === 's.shopee.co.th'
+    ) return 'SHOPEE';
+    if (
+      host === 'lazada.co.th' ||
+      host === 's.lazada.co.th' ||
+      host === 'c.lazada.co.th'
+    ) return 'LAZADA';
   } catch {
     return null;
   }
@@ -248,7 +258,9 @@ export function AffiliateManagerTab({
     e.preventDefault();
     const platform = detectAffiliatePlatform(linkDraft.trim());
     if (!platform) {
-      setLinkError('รองรับเฉพาะ shope.ee, s.shopee.co.th, s.lazada.co.th หรือ c.lazada.co.th');
+      setLinkError(
+        'รองรับเฉพาะ shopee.co.th, shope.ee, shp.ee, collshp.com, lazada.co.th, s.lazada.co.th หรือ c.lazada.co.th'
+      );
       return;
     }
     onUpdateItems(

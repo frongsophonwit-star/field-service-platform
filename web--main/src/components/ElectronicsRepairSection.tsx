@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Camera,
-  Cpu,
   Package,
   QrCode,
   SearchCheck,
@@ -96,30 +95,17 @@ export function ElectronicsRepairSection({
       id="electronics-repair"
       data-testid="electronics-repair-section"
       aria-label={isEn ? 'Mail-in Electronics & PCB Repair Service' : 'บริการรับซ่อมเครื่องใช้ไฟฟ้าและบอร์ดอิเล็กทรอนิกส์'}
-      className="bg-white border-b border-slate-200 py-14 sm:py-16"
+      className="bg-white border-b border-slate-200 py-5 sm:py-10"
     >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-3">
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-800">
-              <Cpu className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                {isEn
-                  ? 'Mail-In Electronics & PCB Repair · Nationwide'
-                  : 'บริการส่งซ่อมพัสดุทั่วประเทศ · แจ้งซ่อมและติดตามจบในเว็บ'}
-              </span>
-            </div>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-navy-900 mt-1.5">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-navy-900">
               {isEn
                 ? 'Appliance & Electronics Board Repair'
                 : 'บริการรับซ่อมเครื่องใช้ไฟฟ้า & บอร์ดอิเล็กทรอนิกส์'}
             </h2>
-            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-              {isEn
-                ? 'Send faulty inverter air-con PCBs, washer boards, switching power supplies, or technician gear by parcel from anywhere in Thailand.'
-                : 'รับตรวจซ่อมระดับวงจร (Component-Level) ส่งซ่อมทางพัสดุได้ทั่วประเทศ แจ้งอาการ แนบรูป เช็กราคา และชำระเงินครบจบในระบบ'}
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -150,14 +136,14 @@ export function ElectronicsRepairSection({
         {/* 4 Clear Process Steps */}
         <div
           data-testid="electronics-repair-steps"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
         >
           {REPAIR_STEPS.map((item, index) => {
             const Icon = item.icon;
             return (
               <div
                 key={item.step}
-                className="bg-slate-50/70 border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4"
+                className="bg-slate-50/70 border border-slate-200 rounded-xl p-3 sm:p-5 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -169,7 +155,7 @@ export function ElectronicsRepairSection({
                   <h3 className="font-display text-sm font-bold text-navy-900 leading-snug">
                     {isEn ? item.titleEn : content.repairSteps[index]}
                   </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="hidden sm:block text-xs text-slate-600 leading-relaxed">
                     {isEn ? item.descEn : item.descTh}
                   </p>
                 </div>

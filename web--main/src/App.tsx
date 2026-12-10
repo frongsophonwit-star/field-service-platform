@@ -3315,7 +3315,7 @@ export default function App() {
             rel="noopener noreferrer"
             data-testid="floating-line-inquiry-btn"
             aria-label={lang === 'en' ? 'Contact via LINE' : 'ติดต่อสอบถามผ่าน LINE'}
-            className="fixed right-4 bottom-20 lg:bottom-6 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg transition-colors no-print"
+            className="fixed right-3 bottom-20 scale-90 lg:right-4 lg:bottom-6 lg:scale-100 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg transition-colors no-print"
           >
             <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">
