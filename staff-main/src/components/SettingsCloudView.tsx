@@ -2811,6 +2811,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               ['finance', 'การเงิน / ใบวางบิล / สลิป / MA'],
               ['pmReminders', 'แผน PM / มิเตอร์น้ำ-ไฟ / Asset'],
               ['system', 'พนักงาน / แผนก / คลาวด์'],
+              ['syncComplete', 'ซิงก์ข้อมูลออฟไลน์เสร็จสิ้น'],
             ] as const).map(([key, label]) => (
               <label
                 key={key}

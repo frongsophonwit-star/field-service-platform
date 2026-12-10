@@ -1457,6 +1457,7 @@ interface AppStore {
       attendance?: boolean;
       finance?: boolean;
       system?: boolean;
+      syncComplete?: boolean;
     };
     updatedAt: string;
   }>;
@@ -1465,6 +1466,15 @@ interface AppStore {
   subscriptionInvoices?: SubscriptionInvoice[];
   branding?: CompanyBranding;
   mobileNotifications?: MobileNotificationItem[];
+  syncRecords?: Record<string, {
+    idempotencyKey: string;
+    tenantId: string;
+    clientEventId: string;
+    syncVersion: number;
+    kind: string;
+    acceptedAt: string;
+  }>;
+  syncVersions?: Record<string, number>;
   lineLogs: LineNotificationLog[];
   backupConfig: CloudBackupConfig;
 }
@@ -2326,6 +2336,8 @@ function createInitialStore(): AppStore {
     purchaseRequests: [],
     auditLogs: [],
     pushSubscriptions: [],
+    syncRecords: {},
+    syncVersions: {},
     systemVersionLogs: [],
     industryProfile: normalizeIndustryProfileConfig(),
     subscription: createInitialSubscription(),
@@ -6079,6 +6091,133 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'repair-management-saas', suspended: systemSuspendedState.suspended });
+  });
+
+  app.post('/api/sync/batch', requireAuth, (req: AuthenticatedRequest, res) => {
+    const actions = Array.isArray(req.body?.actions) ? req.body.actions : [];
+    if (actions.length === 0 || actions.length > 500) {
+      res.status(400).json({ ok: false, error: 'actions must contain 1-500 items' });
+      return;
+    }
+    const store = loadStore();
+    if (!store.syncRecords) store.syncRecords = {};
+    if (!store.syncVersions) store.syncVersions = {};
+    const results = actions.map((rawAction: unknown) => {
+      const action = rawAction && typeof rawAction === 'object'
+        ? rawAction as Record<string, unknown>
+        : {};
+      const tenantId = typeof action.tenant_id === 'string' ? action.tenant_id.trim() : '';
+      const clientEventId = typeof action.client_event_id === 'string'
+        ? action.client_event_id.trim()
+        : '';
+      const idempotencyKey = typeof action.idempotency_key === 'string'
+        ? action.idempotency_key.trim()
+        : '';
+      const kind = typeof action.kind === 'string' ? action.kind.trim() : '';
+      const syncVersion = Number(action.sync_version);
+      const payload = action.payload && typeof action.payload === 'object'
+        ? action.payload as Record<string, unknown>
+        : {};
+      if (
+        !tenantId ||
+        !clientEventId ||
+        !idempotencyKey ||
+        !kind ||
+        !Number.isFinite(syncVersion) ||
+        syncVersion < 1
+      ) {
+        return {
+          client_event_id: clientEventId,
+          status: 'INVALID',
+          error: 'Missing deterministic sync metadata',
+        };
+      }
+      const idempotencyMapKey = `${tenantId}:${idempotencyKey}`;
+      const existing = store.syncRecords?.[idempotencyMapKey];
+      if (existing) {
+        return {
+          client_event_id: clientEventId,
+          status: 'DUPLICATE',
+          server_sync_version: existing.syncVersion,
+        };
+      }
+
+      const entityId = String(payload.ticketId || payload.pmId || payload.meterId || payload.id || '');
+      const versionMapKey = `${tenantId}:${kind}:${entityId || clientEventId}`;
+      const serverVersion = store.syncVersions?.[versionMapKey] || 0;
+      if (!action.force && serverVersion > syncVersion) {
+        return {
+          client_event_id: clientEventId,
+          status: 'CONFLICT',
+          server_sync_version: serverVersion,
+          server_data: { kind, entityId, syncVersion: serverVersion },
+        };
+      }
+
+      if (kind === 'update_repair' && entityId) {
+        const target = store.repairs.find((repair) => repair.id === entityId);
+        if (target) Object.assign(target, payload, { syncState: 'synced', updatedAt: new Date().toISOString() });
+      } else if (kind === 'claim_repair' && entityId) {
+        const target = store.repairs.find((repair) => repair.id === entityId);
+        if (target) {
+          target.claimedByUserId = req.authUser?.id || '';
+          target.claimedAt = new Date().toISOString();
+          target.syncState = 'synced';
+          target.updatedAt = new Date().toISOString();
+        }
+      } else if ((kind === 'create_repair' || kind === 'customer_repair') && !store.repairs.some((r) => r.id === entityId)) {
+        const now = new Date().toISOString();
+        store.repairs.unshift({
+          id: entityId || `OFF-${Date.now().toString(36).toUpperCase()}`,
+          timestamp: now,
+          description: String(payload.description || ''),
+          imageUrls: Array.isArray(payload.imageUrls) ? payload.imageUrls as string[] : [],
+          name: String(payload.name || ''),
+          department: String(payload.department || ''),
+          issueGroup: String(payload.issueGroup || ''),
+          status: 'รอดำเนินการ',
+          technician: String(payload.technician || ''),
+          note: String(payload.note || ''),
+          completedAt: '',
+          history: [],
+          syncState: 'synced',
+          updatedAt: now,
+        } as RepairTicket);
+      } else if (kind === 'upload_media' && entityId) {
+        const target = store.repairs.find((repair) => repair.id === entityId);
+        if (target && typeof payload.dataUrl === 'string') {
+          target.imageUrls = [...target.imageUrls, payload.dataUrl];
+          target.updatedAt = new Date().toISOString();
+        }
+      } else if (kind === 'utility_reading') {
+        store.utilityReadings = store.utilityReadings || [];
+        store.utilityReadings.unshift(payload as unknown as UtilityMeterReading);
+      } else if (kind === 'complete_pm' && entityId) {
+        const target = (store.pmSchedules || []).find((schedule) => schedule.id === entityId);
+        if (target) Object.assign(target, payload, { updatedAt: new Date().toISOString() });
+      } else if (kind === 'stock_tx') {
+        store.transactions = store.transactions || [];
+        store.transactions.unshift(payload as unknown as StockTransaction);
+      }
+
+      const acceptedVersion = action.force ? syncVersion : Math.max(serverVersion, syncVersion);
+      store.syncVersions![versionMapKey] = acceptedVersion;
+      store.syncRecords![idempotencyMapKey] = {
+        idempotencyKey,
+        tenantId,
+        clientEventId,
+        syncVersion: acceptedVersion,
+        kind,
+        acceptedAt: new Date().toISOString(),
+      };
+      return {
+        client_event_id: clientEventId,
+        status: 'APPLIED',
+        server_sync_version: acceptedVersion,
+      };
+    });
+    saveStore(store);
+    res.json({ ok: true, results });
   });
 
   // White-Label Branding & Fail-Closed Suspension Status Endpoint (public read)
@@ -16961,6 +17100,7 @@ async function startServer() {
         attendance: true,
         finance: true,
         system: true,
+        syncComplete: true,
       },
       updatedAt: new Date().toISOString(),
     };
@@ -16989,6 +17129,7 @@ async function startServer() {
         attendance: rawCat.attendance !== false,
         finance: rawCat.finance !== false,
         system: rawCat.system !== false,
+        syncComplete: rawCat.syncComplete !== false,
       },
       updatedAt: new Date().toISOString(),
     };

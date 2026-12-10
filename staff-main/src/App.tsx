@@ -92,6 +92,7 @@ import {
   isNotificationEnabledForPrefs,
   normalizePushPrefs,
   playMobileAlertChime,
+  PwaSyncPushNotificationManager,
   showNativePwaNotification,
   subscribeSwNotificationClick,
   subscribeSwSyncTrigger,
@@ -144,6 +145,7 @@ import {
   getCachedStockOffline,
   getCachedUtilitiesOffline,
   getOfflineSyncQueue,
+  calculateExponentialBackoffMs,
   removeOfflineSyncItem,
   subscribeOfflineSyncQueue,
   updateOfflineSyncItem,
@@ -361,6 +363,10 @@ export default function App() {
   const [pendingOfflineItems, setPendingOfflineItems] = useState<OfflineSyncItem[]>([]);
   const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
   const [isFlushingOfflineQueue, setIsFlushingOfflineQueue] = useState(false);
+  const [offlineConflict, setOfflineConflict] = useState<{
+    item: OfflineSyncItem;
+    serverVersion: number;
+  } | null>(null);
   const [showOfflineQueueDetail, setShowOfflineQueueDetail] = useState(false);
   const isFlushingQueueRef = useRef(false);
   const [selectedHistoryTicket, setSelectedHistoryTicket] = useState<RepairTicket | null>(null);
@@ -1241,116 +1247,58 @@ export default function App() {
       let syncedCount = 0;
 
       try {
+        const res = await fetch('/api/sync/batch', {
+          method: 'POST',
+          headers: authHeaders(token),
+          body: JSON.stringify({ actions: queue }),
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const body = (await res.json()) as {
+          results?: Array<{
+            client_event_id?: string;
+            status?: string;
+            server_sync_version?: number;
+            error?: string;
+          }>;
+        };
+        const resultByEventId = new Map(
+          (body.results || []).map((result) => [result.client_event_id, result])
+        );
         for (const item of queue) {
-          if (!navigator.onLine) break;
-          try {
-            let res: Response | null = null;
-            if (item.kind === 'create_repair') {
-              res = await fetch('/api/repairs', {
-                method: 'POST',
-                headers: authHeaders(token),
-                body: JSON.stringify(item.payload),
-              });
-            } else if (item.kind === 'customer_repair') {
-              res = await fetch('/api/customer/repairs', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(item.payload),
-              });
-            } else if (item.kind === 'claim_repair') {
-              const ticketId = String(item.payload.ticketId || '');
-              res = await fetch(`/api/repairs/${encodeURIComponent(ticketId)}/claim`, {
-                method: 'POST',
-                headers: authHeaders(token),
-                body: JSON.stringify({}),
-              });
-            } else if (item.kind === 'update_repair') {
-              const { ticketId, ...patch } = item.payload;
-              res = await fetch(`/api/repairs/${encodeURIComponent(String(ticketId))}`, {
-                method: 'PATCH',
-                headers: authHeaders(token),
-                body: JSON.stringify(patch),
-              });
-            } else if (item.kind === 'upload_media') {
-              const { ticketId, kind, dataUrl } = item.payload;
-              res = await fetch(`/api/repairs/${encodeURIComponent(String(ticketId))}/media`, {
-                method: 'POST',
-                headers: authHeaders(token),
-                body: JSON.stringify({ kind, dataUrl }),
-              });
-            } else if (item.kind === 'request_backup') {
-              const { ticketId, reason, targetEmployeeId } = item.payload;
-              res = await fetch(`/api/repairs/${encodeURIComponent(String(ticketId))}/backup`, {
-                method: 'POST',
-                headers: authHeaders(token),
-                body: JSON.stringify({ reason, targetEmployeeId }),
-              });
-            } else if (item.kind === 'utility_reading') {
-              res = await fetch('/api/utilities/readings', {
-                method: 'POST',
-                headers: authHeaders(token),
-                body: JSON.stringify(item.payload),
-              });
-            } else if (item.kind === 'complete_pm') {
-              const { pmId, ...body } = item.payload;
-              res = await fetch(`/api/pm/${encodeURIComponent(String(pmId))}/complete`, {
-                method: 'POST',
-                headers: authHeaders(token),
-                body: JSON.stringify(body),
-              });
-            } else if (item.kind === 'stock_tx') {
-              res = await fetch('/api/stock/transaction', {
-                method: 'POST',
-                headers: authHeaders(token),
-                body: JSON.stringify(item.payload),
-              });
-            }
-            if (!res) continue;
-            if (res.ok) {
-              await removeOfflineSyncItem(item.id);
-              syncedCount += 1;
-            } else if (res.status === 401 || res.status === 403) {
-              const errBody = (await res.json().catch(() => ({}))) as {
-                error?: string;
-                forceLogout?: boolean;
-              };
-              if (errBody.forceLogout) {
-                handleLogout(errBody.error);
-                return;
-              }
-              await updateOfflineSyncItem({
-                ...item,
-                retryCount: (item.retryCount || 0) + 1,
-                lastError: errBody.error || `HTTP ${res.status}`,
-              });
-              break;
-            } else if (res.status === 409 && item.kind === 'claim_repair') {
-              // Job already claimed by someone else while offline -> drop stale claim
-              await removeOfflineSyncItem(item.id);
-              const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-              showToast(errBody.error || 'งานบางรายการมีช่างท่านอื่นรับไปแล้วขณะออฟไลน์');
-            } else if (res.status === 400 || res.status === 404) {
-              // Permanently invalid offline payload — remove so queue is not blocked
-              await removeOfflineSyncItem(item.id);
-            } else {
-              await updateOfflineSyncItem({
-                ...item,
-                retryCount: (item.retryCount || 0) + 1,
-                lastError: `เซิร์ฟเวอร์ตอบกลับ HTTP ${res.status}`,
-              });
-              break;
-            }
-          } catch {
+          const result = resultByEventId.get(item.client_event_id);
+          if (!result || result.status === 'INVALID') {
             await updateOfflineSyncItem({
               ...item,
               retryCount: (item.retryCount || 0) + 1,
-              lastError: 'เครือข่ายไม่เสถียร (จะลองซิงก์ใหม่อัตโนมัติ)',
+              lastError: result?.error || 'Invalid sync response',
             });
             break;
+          }
+          if (result.status === 'CONFLICT') {
+            setOfflineConflict({
+              item,
+              serverVersion: Number(result.server_sync_version) || item.sync_version,
+            });
+            break;
+          }
+          if (result.status === 'APPLIED' || result.status === 'DUPLICATE') {
+            await removeOfflineSyncItem(item.id);
+            syncedCount += 1;
           }
         }
 
         if (syncedCount > 0) {
+          const notificationManager = new PwaSyncPushNotificationManager(
+            normalizePushPrefs(pushPref)
+          );
+          void notificationManager.notify(
+            'sync_complete',
+            'ซิงก์ข้อมูลออฟไลน์เสร็จสิ้น',
+            `ส่งข้อมูลค้าง ${syncedCount} รายการขึ้น Server เรียบร้อยแล้ว`,
+            { url: '/' }
+          );
           const snapshot = await loadAppData(token);
           showToast(`ซิงก์ข้อมูลค้างส่ง (${syncedCount} รายการ) ขึ้น Google Sheets เรียบร้อยแล้ว`);
           if (snapshot) {
@@ -1363,12 +1311,61 @@ export default function App() {
             );
           }
         }
+      } catch {
+        const retryDelay = calculateExponentialBackoffMs(queue[0]?.retryCount || 0);
+        await new Promise((resolve) => window.setTimeout(resolve, retryDelay));
+        for (const item of queue) {
+          await updateOfflineSyncItem({
+            ...item,
+            retryCount: (item.retryCount || 0) + 1,
+            lastError: 'เครือข่ายไม่เสถียร (จะลองซิงก์ใหม่อัตโนมัติ)',
+          });
+        }
       } finally {
         isFlushingQueueRef.current = false;
         setIsFlushingOfflineQueue(false);
       }
     },
-    [authHeaders, handleLogout, loadAppData, showToast]
+    [authHeaders, handleLogout, loadAppData, pushPref, showToast]
+  );
+
+  const resolveOfflineConflict = useCallback(
+    async (forceOverwrite: boolean) => {
+      if (!offlineConflict || !authToken || authToken === 'offline-verified') return;
+      if (!forceOverwrite) {
+        await removeOfflineSyncItem(offlineConflict.item.id);
+        setOfflineConflict(null);
+        return;
+      }
+      try {
+        const res = await fetch('/api/sync/batch', {
+          method: 'POST',
+          headers: authHeaders(authToken),
+          body: JSON.stringify({
+            actions: [{
+              ...offlineConflict.item,
+              sync_version: offlineConflict.serverVersion + 1,
+              force: true,
+            }],
+          }),
+        });
+        const body = (await res.json()) as {
+          results?: Array<{ status?: string }>;
+        };
+        if (res.ok && body.results?.[0]?.status === 'APPLIED') {
+          await removeOfflineSyncItem(offlineConflict.item.id);
+          showToast('บังคับเขียนทับข้อมูลสำเร็จ');
+        } else {
+          showToast('ไม่สามารถบังคับเขียนทับได้ กรุณาลองใหม่', 'error');
+          return;
+        }
+      } catch {
+        showToast('ไม่สามารถเชื่อมต่อ Server เพื่อเขียนทับข้อมูล', 'error');
+        return;
+      }
+      setOfflineConflict(null);
+    },
+    [authHeaders, authToken, offlineConflict, showToast]
   );
 
   const refreshSharedRepairs = useCallback(
@@ -6029,11 +6026,14 @@ export default function App() {
             >
               <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-xs">
                 <span className="font-semibold">
-                  มีแอปเวอร์ชันใหม่พร้อมใช้งานแล้ว แตะเพื่ออัปเดตทันที
+                  {pendingOfflineCount > 0
+                    ? `มีเวอร์ชันใหม่แต่กำลังล็อกอัปเดตจนกว่าจะซิงก์คิว ${pendingOfflineCount} รายการ`
+                    : 'มีแอปเวอร์ชันใหม่พร้อมใช้งานแล้ว แตะเพื่ออัปเดตทันที'}
                 </span>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
+                    disabled={pendingOfflineCount > 0}
                     onClick={() => {
                       if (pwaUpdateFnRef.current) {
                         void pwaUpdateFnRef.current(true);
@@ -6041,7 +6041,7 @@ export default function App() {
                         window.location.reload();
                       }
                     }}
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-white px-3 text-xs font-bold text-[#0B3D91] hover:bg-blue-50 whitespace-nowrap cursor-pointer"
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-white px-3 text-xs font-bold text-[#0B3D91] hover:bg-blue-50 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     อัปเดตเลย
@@ -6053,6 +6053,39 @@ export default function App() {
                     className="flex h-8 w-8 items-center justify-center rounded-lg text-blue-100 hover:bg-white/10"
                   >
                     <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {offlineConflict && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4"
+            >
+              <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+                <h2 className="text-base font-bold text-slate-900">พบข้อมูลชนกัน</h2>
+                <p className="mt-2 text-sm text-slate-600">
+                  Server มีข้อมูลเวอร์ชัน {offlineConflict.serverVersion} แล้ว
+                  ขณะที่รายการค้างส่งเป็นเวอร์ชัน {offlineConflict.item.sync_version}
+                  เลือกใช้ข้อมูลล่าสุดของ Server หรือบังคับเขียนทับ
+                </p>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() => void resolveOfflineConflict(false)}
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    ใช้ข้อมูลล่าสุดของ Server
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void resolveOfflineConflict(true)}
+                    className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700"
+                  >
+                    บังคับเขียนทับ
                   </button>
                 </div>
               </div>

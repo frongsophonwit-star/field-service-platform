@@ -11,9 +11,12 @@ import type {
 import { registerBackgroundSync } from './pwaSyncPush';
 
 const DB_NAME = 'galaxy_staff_offline_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_KV = 'kv_cache';
 const STORE_QUEUE = 'pending_sync_queue';
+const INDEX_IDEMPOTENCY = 'idempotency_key';
+export const MAX_OFFLINE_QUEUE_BYTES = 50 * 1024 * 1024;
+export const MAX_OFFLINE_QUEUE_ITEMS = 500;
 
 export type OfflineSyncKind =
   | 'create_repair'
@@ -32,12 +35,143 @@ export interface OfflineSyncItem {
   label?: string;
   payload: Record<string, unknown>;
   createdAt: string;
+  client_event_id: string;
+  idempotency_key: string;
+  sync_version: number;
+  tenant_id: string;
   retryCount?: number;
   lastError?: string;
 }
 
+export type OfflineSyncItemInput = Omit<
+  OfflineSyncItem,
+  'client_event_id' | 'idempotency_key' | 'sync_version' | 'tenant_id'
+> &
+  Partial<Pick<OfflineSyncItem, 'client_event_id' | 'idempotency_key' | 'sync_version' | 'tenant_id'>>;
+
 type OfflineQueueListener = (items: OfflineSyncItem[]) => void;
 const queueListeners = new Set<OfflineQueueListener>();
+
+export function createOfflineClientEventId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
+    const random = Math.floor(Math.random() * 16);
+    const value = char === 'x' ? random : (random & 0x3) | 0x8;
+    return value.toString(16);
+  });
+}
+
+export function resolveOfflineTenantId(): string {
+  if (typeof localStorage !== 'undefined') {
+    const saved = localStorage.getItem('staff_tenant_id')?.trim();
+    if (saved) return saved;
+  }
+  return 'default';
+}
+
+export function normalizeOfflineSyncItem(item: OfflineSyncItemInput): OfflineSyncItem {
+  const clientEventId = item.client_event_id || createOfflineClientEventId();
+  const tenantId = item.tenant_id || resolveOfflineTenantId();
+  return {
+    ...item,
+    client_event_id: clientEventId,
+    idempotency_key: item.idempotency_key || `${tenantId}:${clientEventId}`,
+    sync_version: Number.isFinite(item.sync_version) ? Number(item.sync_version) : 1,
+    tenant_id: tenantId,
+  };
+}
+
+export function estimateOfflineQueueBytes(items: OfflineSyncItem[]): number {
+  return items.reduce((sum, item) => {
+    try {
+      return sum + new TextEncoder().encode(JSON.stringify(item)).byteLength;
+    } catch {
+      return sum;
+    }
+  }, 0);
+}
+
+export function hasDuplicateOfflineIdempotencyKey(
+  items: OfflineSyncItem[],
+  idempotencyKey: string
+): boolean {
+  return items.some((item) => item.idempotency_key === idempotencyKey);
+}
+
+export function assertOfflineQueueCapacity(
+  items: OfflineSyncItem[],
+  item: OfflineSyncItem
+): void {
+  const existingIndex = items.findIndex((entry) => entry.id === item.id);
+  if (existingIndex === -1 && items.length >= MAX_OFFLINE_QUEUE_ITEMS) {
+    throw new Error(`Offline queue limit reached (${MAX_OFFLINE_QUEUE_ITEMS} items)`);
+  }
+  const next = existingIndex === -1
+    ? [...items, item]
+    : items.map((entry, index) => (index === existingIndex ? item : entry));
+  if (estimateOfflineQueueBytes(next) > MAX_OFFLINE_QUEUE_BYTES) {
+    throw new Error('Offline queue storage limit reached (50 MB)');
+  }
+}
+
+export function calculateExponentialBackoffMs(retryCount: number): number {
+  const safeRetry = Math.max(0, Math.floor(retryCount));
+  return Math.min(30_000, 500 * 2 ** safeRetry);
+}
+
+async function compressOfflineDataUrl(dataUrl: string): Promise<string> {
+  if (
+    typeof document === 'undefined' ||
+    typeof Image === 'undefined' ||
+    !dataUrl.startsWith('data:image/')
+  ) {
+    return dataUrl;
+  }
+  return await new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        resolve(dataUrl);
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    image.onerror = () => resolve(dataUrl);
+    image.src = dataUrl;
+  });
+}
+
+export async function prepareOfflinePayloadImages(
+  payload: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  const next = { ...payload };
+  if (typeof next.dataUrl === 'string') {
+    next.dataUrl = await compressOfflineDataUrl(next.dataUrl);
+  }
+  if (Array.isArray(next.imageUrls)) {
+    next.imageUrls = await Promise.all(
+      next.imageUrls.map((value) =>
+        typeof value === 'string' ? compressOfflineDataUrl(value) : value
+      )
+    );
+  }
+  return next;
+}
+
+export function detectOfflineSyncConflict(
+  clientVersion: number,
+  serverVersion: number
+): boolean {
+  return serverVersion > clientVersion;
+}
 
 function sortQueueFifo(items: OfflineSyncItem[]): OfflineSyncItem[] {
   return [...items].sort((a, b) => {
@@ -95,7 +229,13 @@ function openDB(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_KV);
       }
       if (!db.objectStoreNames.contains(STORE_QUEUE)) {
-        db.createObjectStore(STORE_QUEUE, { keyPath: 'id' });
+        const queueStore = db.createObjectStore(STORE_QUEUE, { keyPath: 'id' });
+        queueStore.createIndex(INDEX_IDEMPOTENCY, 'idempotency_key', { unique: true });
+      } else {
+        const queueStore = req.transaction?.objectStore(STORE_QUEUE);
+        if (queueStore && !queueStore.indexNames.contains(INDEX_IDEMPOTENCY)) {
+          queueStore.createIndex(INDEX_IDEMPOTENCY, 'idempotency_key', { unique: true });
+        }
       }
     };
     req.onsuccess = () => {
@@ -220,20 +360,25 @@ export async function getCachedPmSchedulesOffline(): Promise<PMSchedule[]> {
   return (await kvGet<PMSchedule[]>('pm_schedules')) || [];
 }
 
-export async function enqueueOfflineSync(item: OfflineSyncItem): Promise<void> {
-  try {
-    const db = await openDB();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_QUEUE, 'readwrite');
-      tx.objectStore(STORE_QUEUE).put(item);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    await notifyOfflineQueueListeners();
-    void registerBackgroundSync();
-  } catch {
-    // Ignore
-  }
+export async function enqueueOfflineSync(input: OfflineSyncItemInput): Promise<void> {
+  const item = normalizeOfflineSyncItem({
+    ...input,
+    payload: await prepareOfflinePayloadImages(input.payload),
+  });
+  const db = await openDB();
+  const queue = await getOfflineSyncQueue();
+  if (hasDuplicateOfflineIdempotencyKey(queue, item.idempotency_key)) return;
+
+  assertOfflineQueueCapacity(queue, item);
+
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_QUEUE, 'readwrite');
+    tx.objectStore(STORE_QUEUE).put(item);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  await notifyOfflineQueueListeners();
+  void registerBackgroundSync();
 }
 
 export async function updateOfflineSyncItem(item: OfflineSyncItem): Promise<void> {

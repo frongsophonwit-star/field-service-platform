@@ -22,6 +22,7 @@ export interface PushNotificationPrefs {
     attendance?: boolean;
     finance?: boolean;
     system?: boolean;
+    syncComplete?: boolean;
   };
 }
 
@@ -37,6 +38,7 @@ export const DEFAULT_PUSH_PREFS: PushNotificationPrefs = {
     attendance: true,
     finance: true,
     system: true,
+    syncComplete: true,
   },
 };
 
@@ -56,6 +58,7 @@ export function normalizePushPrefs(
       attendance: cats?.attendance !== false,
       finance: cats?.finance !== false,
       system: cats?.system !== false,
+      syncComplete: cats?.syncComplete !== false,
     },
   };
 }
@@ -100,6 +103,7 @@ export function isNotificationEnabledForPrefs(
   const prefs = normalizePushPrefs(rawPrefs);
   if (!prefs.enabled) return false;
   if (eventType === 'test') return true;
+  if (eventType === 'sync_complete') return prefs.categories.syncComplete !== false;
   const mod = getNotificationModuleKey(eventType);
   switch (mod) {
     case 'repairs':
@@ -117,6 +121,82 @@ export function isNotificationEnabledForPrefs(
     default:
       return true;
   }
+}
+
+export type PwaNotificationEventType =
+    | 'new_job'
+    | 'sla_alert'
+    | 'pm_reminder'
+    | 'sync_complete';
+
+export interface PushTokenRecord {
+    platform: 'web-push' | 'fcm-native';
+    token: string;
+    endpoint?: string;
+    updatedAt: string;
+  }
+
+export class PwaSyncPushNotificationManager {
+    constructor(private readonly prefs: PushNotificationPrefs = DEFAULT_PUSH_PREFS) {}
+
+    isEnabled(eventType: PwaNotificationEventType): boolean {
+      if (!this.prefs.enabled) return false;
+      switch (eventType) {
+        case 'new_job':
+          return this.prefs.categories.newJobs;
+        case 'sla_alert':
+          return this.prefs.categories.slaAlerts;
+        case 'pm_reminder':
+          return this.prefs.categories.pmReminders;
+        case 'sync_complete':
+          return this.prefs.categories.syncComplete !== false;
+        default:
+          return false;
+      }
+    }
+
+    async notify(
+      eventType: PwaNotificationEventType,
+      title: string,
+      body: string,
+      options?: { url?: string; urgent?: boolean }
+    ): Promise<boolean> {
+      if (!this.isEnabled(eventType)) return false;
+      return showNativePwaNotification(title, body, {
+        tag: eventType,
+        url: options?.url,
+        urgent: options?.urgent,
+        vibrate: this.prefs.vibrate,
+      });
+    }
+
+    async subscribeWebPush(vapidPublicKey: string): Promise<PushTokenRecord | null> {
+      if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return null;
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: vapidPublicKey,
+        });
+        const json = subscription.toJSON();
+        return {
+          platform: 'web-push',
+          token: json.keys?.p256dh || '',
+          endpoint: subscription.endpoint,
+          updatedAt: new Date().toISOString(),
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    buildFcmNativeTokenRecord(token: string): PushTokenRecord {
+      return {
+        platform: 'fcm-native',
+        token,
+        updatedAt: new Date().toISOString(),
+      };
+    }
 }
 
 export function isBackgroundSyncSupported(): boolean {
