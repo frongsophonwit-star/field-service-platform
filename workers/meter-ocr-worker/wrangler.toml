@@ -1,0 +1,7 @@
+﻿name = "meter-ocr-worker"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://web-staging-del-7ke.pages.dev,https://meter-ocr-preview.pages.dev,http://localhost:5173,http://localhost:4173"
+GEMINI_MODEL = "gemini-2.5-flash"
