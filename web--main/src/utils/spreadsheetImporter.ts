@@ -2,55 +2,193 @@ import * as XLSX from 'xlsx';
 import type { GearProductItem } from '../types/commerceHub';
 import type { MotorcycleItem } from './motorcycleLogic';
 
-export type SpreadsheetImportTarget = 'gear' | 'motorcycle';
+export type SpreadsheetImportTarget =
+  | 'gear'
+  | 'motorcycle'
+  | 'software'
+  | 'affiliate'
+  | 'diagnostic';
+
+export interface SoftwareCatalogItem {
+  id: string;
+  title: string;
+  category: string;
+  licenseType: string;
+  price: number;
+  monthlyRent: number;
+  demoUrl: string;
+  featuresSummary: string;
+  status: string;
+}
+
+export interface AffiliatePartnerItem {
+  id: string;
+  productName: string;
+  shopName: string;
+  platform: string;
+  category: string;
+  priceRange: string;
+  specNote: string;
+  affiliateUrl: string;
+  isActive: boolean;
+}
+
+export interface DiagnosticKnowledgeItem {
+  id: string;
+  sourceType: string;
+  industryPack: string;
+  makeModelYear: string;
+  dtcOrSymptom: string;
+  measuredValuesJson: string;
+  rootCause: string;
+  verifiedFixSteps: string;
+  replacedPartsJson: string;
+}
 
 export interface SpreadsheetImportAnalysis {
   target: SpreadsheetImportTarget | null;
   gearItems: GearProductItem[];
   motorcycleItems: MotorcycleItem[];
+  softwareItems: SoftwareCatalogItem[];
+  affiliateItems: AffiliatePartnerItem[];
+  diagnosticItems: DiagnosticKnowledgeItem[];
+  categoryCounts: Record<SpreadsheetImportTarget, number>;
   errors: string[];
 }
 
 type RawRow = Record<string, unknown>;
 
-const GEAR_HEADER_ALIASES: Record<string, string[]> = {
+const TARGET_HEADERS: Record<SpreadsheetImportTarget, string[]> = {
+  gear: [
+    'ID',
+    'Name',
+    'Category',
+    'Condition_Label',
+    'Price',
+    'Shipping_Fee',
+    'Stock_Qty',
+    'Status',
+    'Secret_Mark',
+  ],
+  motorcycle: [
+    'ID',
+    'Brand_Model',
+    'Year',
+    'Category',
+    'Mileage_Km',
+    'Plate_No',
+    'Cost_Price',
+    'Cash_Price',
+    'Default_Down',
+    'Interest_Rate',
+    'Status',
+  ],
+  software: [
+    'ID',
+    'Title',
+    'Category',
+    'License_Type',
+    'Price',
+    'Monthly_Rent',
+    'Demo_Url',
+    'Features_Summary',
+    'Status',
+  ],
+  affiliate: [
+    'ID',
+    'Product_Name',
+    'Shop_Name',
+    'Platform',
+    'Category',
+    'Price_Range',
+    'Spec_Note',
+    'Affiliate_Url',
+    'Is_Active',
+  ],
+  diagnostic: [
+    'id',
+    'source_type',
+    'industry_pack',
+    'make_model_year',
+    'dtc_or_symptom',
+    'measured_values_json',
+    'root_cause',
+    'verified_fix_steps',
+    'replaced_parts_json',
+  ],
+};
+
+const TARGET_SIGNATURES: Record<SpreadsheetImportTarget, string[]> = {
+  gear: ['name', 'condition_label', 'shipping_fee', 'stock_qty', 'secret_mark'],
+  motorcycle: [
+    'brand_model',
+    'mileage_km',
+    'plate_no',
+    'cost_price',
+    'cash_price',
+    'default_down',
+    'interest_rate',
+  ],
+  software: [
+    'title',
+    'license_type',
+    'monthly_rent',
+    'demo_url',
+    'features_summary',
+  ],
+  affiliate: [
+    'product_name',
+    'shop_name',
+    'platform',
+    'price_range',
+    'spec_note',
+    'affiliate_url',
+    'is_active',
+  ],
+  diagnostic: [
+    'source_type',
+    'industry_pack',
+    'make_model_year',
+    'dtc_or_symptom',
+    'measured_values_json',
+    'verified_fix_steps',
+    'replaced_parts_json',
+  ],
+};
+
+const GEAR_ALIASES = {
   id: ['id', 'รหัส', 'รหัสสินค้า', 'sku'],
   name: ['name', 'title', 'ชื่อ', 'ชื่อสินค้า', 'สินค้า'],
   category: ['category', 'หมวดหมู่', 'ประเภท'],
+  conditionLabel: ['condition_label', 'condition', 'สภาพ'],
   price: ['price', 'price_thb', 'ราคา', 'ราคาขาย'],
   shippingFee: ['shipping_fee', 'shipping', 'ค่าจัดส่ง', 'ค่าขนส่ง'],
-  stockQty: ['stock_qty', 'quantity', 'จำนวน', 'สต็อก', 'จำนวนสต็อก'],
+  stockQty: ['stock_qty', 'quantity', 'จำนวน', 'สต็อก'],
   status: ['status', 'สถานะ'],
-  payloadJson: ['payload_json', 'payload', 'ข้อมูลเพิ่มเติม'],
-  conditionLabel: ['condition_label', 'condition', 'สภาพ', 'เงื่อนไข'],
-  warrantyNote: ['warranty_note', 'warranty', 'รายละเอียด', 'หมายเหตุ'],
-  secretMarkOrSerial: ['secret_mark_or_serial', 'serial', 'รหัสลับ', 'serial_number'],
-  imageUrl: ['image_url', 'image', 'รูป', 'รูปสินค้า', 'ลิงก์รูป'],
+  secretMark: ['secret_mark', 'secret_mark_or_serial', 'serial', 'รหัสลับ'],
+  imageUrl: ['image_url', 'image', 'รูป', 'รูปสินค้า'],
+  payloadJson: ['payload_json', 'payload'],
 };
 
-const MOTORCYCLE_HEADER_ALIASES: Record<string, string[]> = {
+const MOTORCYCLE_ALIASES = {
   id: ['id', 'รหัส', 'รหัสรถ', 'sku'],
-  model: ['model', 'รุ่น', 'รุ่นรถ', 'ชื่อรุ่น'],
+  brandModel: ['brand_model', 'model', 'รุ่น', 'รุ่นรถ', 'ชื่อรุ่น'],
   brand: ['brand', 'ยี่ห้อ', 'ยี่ห้อรถ'],
   year: ['year', 'ปี', 'ปีรถ'],
   category: ['category', 'หมวดหมู่', 'ประเภท'],
-  status: ['status', 'สถานะ'],
   mileageKm: ['mileage_km', 'mileage', 'เลขไมล์', 'ระยะทาง'],
-  cashPriceThb: ['cash_price', 'cash_price_thb', 'price', 'ราคา', 'ราคาขาย'],
-  minDownPaymentThb: ['min_down_payment', 'down_payment', 'เงินดาวน์', 'ดาวน์ขั้นต่ำ'],
-  monthlyInterestRatePct: ['monthly_interest_rate', 'interest_rate', 'ดอกเบี้ย', 'ดอกเบี้ยต่อเดือน'],
-  color: ['color', 'สี'],
-  engineCc: ['engine_cc', 'cc', 'ความจุเครื่อง'],
-  plateNumber: ['plate_number', 'plate', 'ทะเบียน'],
-  mainImageUrl: ['main_image_url', 'main_image', 'image_url', 'รูป', 'รูปหลัก'],
-  galleryUrls: ['gallery_urls', 'gallery', 'รูปเพิ่มเติม'],
-  engineSoundUrl: ['engine_sound_url', 'engine_sound', 'เสียงเครื่อง'],
-  inspectionSummary: ['inspection_summary', 'inspection', 'ผลตรวจเช็ก'],
-  inspectionChecklist: ['inspection_checklist', 'checklist', 'รายการตรวจเช็ก'],
-  notes: ['notes', 'note', 'หมายเหตุ'],
-  updatedAt: ['updated_at', 'updated', 'อัปเดต'],
-  serviceHistory: ['service_history', 'history', 'ประวัติซ่อม'],
-  payloadJson: ['payload_json', 'payload', 'ข้อมูลเพิ่มเติม'],
+  plateNo: ['plate_no', 'plate_number', 'plate', 'ทะเบียน'],
+  costPrice: ['cost_price', 'cost', 'ต้นทุน'],
+  cashPrice: ['cash_price', 'cash_price_thb', 'price', 'ราคา'],
+  defaultDown: ['default_down', 'min_down_payment', 'down_payment', 'เงินดาวน์'],
+  interestRate: [
+    'interest_rate',
+    'monthly_interest_rate',
+    'ดอกเบี้ย',
+    'ดอกเบี้ยต่อเดือน',
+  ],
+  status: ['status', 'สถานะ'],
+  payloadJson: ['payload_json', 'payload'],
 };
 
 function normalizeHeader(value: string): string {
@@ -75,14 +213,20 @@ function readRowValue(row: RawRow, aliases: string[]): unknown {
   return undefined;
 }
 
+function toText(value: unknown, fallback = ''): string {
+  return value === undefined || value === null ? fallback : String(value).trim();
+}
+
 function toNumber(value: unknown, fallback = 0): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : fallback;
   const parsed = Number(String(value ?? '').replace(/[,฿]/g, '').trim());
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function toText(value: unknown, fallback = ''): string {
-  return value === undefined || value === null ? fallback : String(value).trim();
+function toBoolean(value: unknown): boolean {
+  if (typeof value === 'boolean') return value;
+  const text = toText(value).toLowerCase();
+  return ['true', '1', 'yes', 'active', 'เปิด', 'ใช้งาน'].includes(text);
 }
 
 function parseJson(value: unknown): Record<string, unknown> {
@@ -92,52 +236,20 @@ function parseJson(value: unknown): Record<string, unknown> {
   if (typeof value !== 'string' || !value.trim()) return {};
   try {
     const parsed = JSON.parse(value);
-    return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : {};
+    return parsed && typeof parsed === 'object'
+      ? (parsed as Record<string, unknown>)
+      : {};
   } catch {
     return {};
   }
 }
 
-function parseStringArray(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String).filter(Boolean);
-  if (typeof value !== 'string' || !value.trim()) return [];
-  try {
-    const parsed = JSON.parse(value);
-    if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
-  } catch {
-    // Fall back to newline/comma-separated values.
-  }
-  return value
-    .split(/[\n,]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function parseObjectArray(value: unknown): Array<Record<string, unknown>> {
-  if (Array.isArray(value)) {
-    return value.filter(
-      (item): item is Record<string, unknown> =>
-        item !== null && typeof item === 'object'
-    );
-  }
-  if (typeof value !== 'string' || !value.trim()) return [];
-  try {
-    const parsed = JSON.parse(value);
-    if (Array.isArray(parsed)) {
-      return parsed.filter(
-        (item): item is Record<string, unknown> =>
-          item !== null && typeof item === 'object'
-      );
-    }
-  } catch {
-    return [];
-  }
-  return [];
+function makeId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function normalizeGearCategory(value: unknown): GearProductItem['category'] {
   const text = toText(value);
-  if (text === 'TOOLS' || text.includes('เครื่องมือ')) return 'เครื่องมือช่าง';
   if (text === 'MOTO_PARTS' || text.includes('อะไหล')) return 'อะไหล่มอเตอร์ไซค์';
   if (text === 'ELECTRONICS' || text.includes('ไฟฟ้า') || text.includes('อิเล็ก')) {
     return 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์';
@@ -148,192 +260,247 @@ function normalizeGearCategory(value: unknown): GearProductItem['category'] {
 function normalizeGearStatus(value: unknown): GearProductItem['status'] {
   const text = toText(value).toUpperCase();
   if (text === 'SOLD' || text.includes('ขายแล้ว')) return 'ขายแล้ว';
-  if (text === 'PENDING_VERIFY' || text.includes('รอตรวจ')) return 'รอตรวจสอบยอด';
+  if (text === 'PENDING_VERIFY' || text.includes('รอตรวจ')) {
+    return 'รอตรวจสอบยอด';
+  }
   return 'พร้อมส่ง';
 }
 
-function normalizeMotoCategory(value: unknown): MotorcycleItem['category'] {
-  const text = toText(value).toUpperCase();
-  return text === 'CLASSIC_GEAR' || text.includes('เกียร์') || text.includes('คลาสสิก')
-    ? 'CLASSIC_GEAR'
-    : 'AUTOMATIC';
-}
-
-function normalizeMotoStatus(value: unknown): MotorcycleItem['status'] {
-  const text = toText(value).toUpperCase();
-  if (text === 'SOLD' || text.includes('ขายแล้ว')) return 'SOLD';
-  if (text === 'RESERVED' || text.includes('จอง')) return 'RESERVED';
-  if (text === 'PENDING_BOOKING' || text.includes('รอ')) return 'PENDING_BOOKING';
-  return 'AVAILABLE';
-}
-
-function makeId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function mapGearRow(row: RawRow, index: number): GearProductItem {
-  const payload = parseJson(readRowValue(row, GEAR_HEADER_ALIASES.payloadJson));
-  const id = toText(readRowValue(row, GEAR_HEADER_ALIASES.id) ?? payload.id);
+function mapGearRow(row: RawRow): GearProductItem {
+  const payload = parseJson(readRowValue(row, GEAR_ALIASES.payloadJson));
+  const id = toText(readRowValue(row, GEAR_ALIASES.id) ?? payload.id);
   return {
     id: id || makeId('GEAR'),
-    name: toText(readRowValue(row, GEAR_HEADER_ALIASES.name) ?? payload.name),
+    name: toText(readRowValue(row, GEAR_ALIASES.name) ?? payload.name),
     category: normalizeGearCategory(
-      readRowValue(row, GEAR_HEADER_ALIASES.category) ?? payload.category
+      readRowValue(row, GEAR_ALIASES.category) ?? payload.category
     ),
     conditionLabel: toText(
-      readRowValue(row, GEAR_HEADER_ALIASES.conditionLabel) ?? payload.conditionLabel,
+      readRowValue(row, GEAR_ALIASES.conditionLabel) ?? payload.conditionLabel,
       'ตรวจเช็กโดยช่างแล้ว'
     ),
-    price: toNumber(readRowValue(row, GEAR_HEADER_ALIASES.price) ?? payload.price),
+    price: toNumber(readRowValue(row, GEAR_ALIASES.price) ?? payload.price),
     shippingFee: toNumber(
-      readRowValue(row, GEAR_HEADER_ALIASES.shippingFee) ?? payload.shippingFee
+      readRowValue(row, GEAR_ALIASES.shippingFee) ?? payload.shippingFee
     ),
     stockQty: toNumber(
-      readRowValue(row, GEAR_HEADER_ALIASES.stockQty) ?? payload.stockQty,
+      readRowValue(row, GEAR_ALIASES.stockQty) ?? payload.stockQty,
       1
     ),
     status: normalizeGearStatus(
-      readRowValue(row, GEAR_HEADER_ALIASES.status) ?? payload.status
+      readRowValue(row, GEAR_ALIASES.status) ?? payload.status
     ),
-    secretMarkOrSerial: toText(
-      readRowValue(row, GEAR_HEADER_ALIASES.secretMarkOrSerial) ??
-        payload.secretMarkOrSerial
-    ) || undefined,
-    warrantyNote: toText(
-      readRowValue(row, GEAR_HEADER_ALIASES.warrantyNote) ?? payload.warrantyNote
-    ),
+    secretMarkOrSerial:
+      toText(
+        readRowValue(row, GEAR_ALIASES.secretMark) ?? payload.secretMarkOrSerial
+      ) || undefined,
+    warrantyNote: toText(payload.warrantyNote),
     imageUrl: toText(
-      readRowValue(row, GEAR_HEADER_ALIASES.imageUrl) ?? payload.imageUrl
+      readRowValue(row, GEAR_ALIASES.imageUrl) ?? payload.imageUrl
     ),
   };
 }
 
 function mapMotorcycleRow(row: RawRow): MotorcycleItem {
-  const payload = parseJson(readRowValue(row, MOTORCYCLE_HEADER_ALIASES.payloadJson));
-  const id = toText(readRowValue(row, MOTORCYCLE_HEADER_ALIASES.id) ?? payload.id);
-  const inspectionChecklist = parseObjectArray(
-    readRowValue(row, MOTORCYCLE_HEADER_ALIASES.inspectionChecklist) ??
-      payload.inspectionChecklist
-  ) as unknown as MotorcycleItem['inspectionChecklist'];
-  const serviceHistory = parseObjectArray(
-    readRowValue(row, MOTORCYCLE_HEADER_ALIASES.serviceHistory) ??
-      payload.serviceHistory
-  ) as unknown as MotorcycleItem['serviceHistory'];
+  const payload = parseJson(readRowValue(row, MOTORCYCLE_ALIASES.payloadJson));
+  const id = toText(readRowValue(row, MOTORCYCLE_ALIASES.id) ?? payload.id);
+  const brandModel = toText(
+    readRowValue(row, MOTORCYCLE_ALIASES.brandModel) ?? payload.brandModel
+  );
+  const brand = toText(
+    readRowValue(row, MOTORCYCLE_ALIASES.brand) ?? payload.brand
+  );
+  const model =
+    toText(readRowValue(row, ['Model', 'model']) ?? payload.model) ||
+    (brand && brandModel.startsWith(`${brand} `)
+      ? brandModel.slice(brand.length).trim()
+      : brandModel);
   return {
     id: id || makeId('MOTO'),
-    model: toText(readRowValue(row, MOTORCYCLE_HEADER_ALIASES.model) ?? payload.model),
-    brand: toText(readRowValue(row, MOTORCYCLE_HEADER_ALIASES.brand) ?? payload.brand),
-    year: toNumber(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.year) ?? payload.year,
-      2024
-    ),
-    category: normalizeMotoCategory(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.category) ?? payload.category
-    ),
-    status: normalizeMotoStatus(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.status) ?? payload.status
-    ),
+    model: model || brandModel,
+    brand: brand || brandModel.split(' ')[0],
+    year: toNumber(readRowValue(row, MOTORCYCLE_ALIASES.year) ?? payload.year, 2024),
+    category:
+      toText(readRowValue(row, MOTORCYCLE_ALIASES.category) ?? payload.category)
+        .toUpperCase()
+        .includes('CLASSIC')
+        ? 'CLASSIC_GEAR'
+        : 'AUTOMATIC',
     mileageKm: toNumber(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.mileageKm) ?? payload.mileageKm
+      readRowValue(row, MOTORCYCLE_ALIASES.mileageKm) ?? payload.mileageKm
     ),
+    plateNo:
+      toText(readRowValue(row, MOTORCYCLE_ALIASES.plateNo) ?? payload.plateNo) ||
+      undefined,
     cashPriceThb: toNumber(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.cashPriceThb) ?? payload.cashPriceThb
+      readRowValue(row, MOTORCYCLE_ALIASES.cashPrice) ?? payload.cashPrice
     ),
     minDownPaymentThb: toNumber(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.minDownPaymentThb) ??
-        payload.minDownPaymentThb
+      readRowValue(row, MOTORCYCLE_ALIASES.defaultDown) ??
+        payload.defaultDownPayment
     ),
     monthlyInterestRatePct: toNumber(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.monthlyInterestRatePct) ??
-        payload.monthlyInterestRatePct,
+      readRowValue(row, MOTORCYCLE_ALIASES.interestRate) ??
+        payload.monthlyInterestRate,
       1.59
     ),
-    color: toText(readRowValue(row, MOTORCYCLE_HEADER_ALIASES.color) ?? payload.color),
-    engineCc: toNumber(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.engineCc) ?? payload.engineCc,
-      125
-    ),
-    plateNumber: toText(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.plateNumber) ?? payload.plateNumber
-    ) || undefined,
-    mainImageUrl: toText(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.mainImageUrl) ??
-        payload.mainImageUrl
-    ),
-    galleryUrls: parseStringArray(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.galleryUrls) ?? payload.galleryUrls
-    ),
-    engineSoundUrl: toText(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.engineSoundUrl) ??
-        payload.engineSoundUrl
-    ) || undefined,
+    status: (() => {
+      const status = toText(
+        readRowValue(row, MOTORCYCLE_ALIASES.status) ?? payload.status
+      ).toUpperCase();
+      if (status.includes('SOLD') || status.includes('ขายแล้ว')) return 'SOLD';
+      if (status.includes('RESERVED') || status.includes('จอง')) {
+        return 'RESERVED';
+      }
+      if (status.includes('PENDING') || status.includes('รอ')) {
+        return 'PENDING_BOOKING';
+      }
+      return 'AVAILABLE';
+    })(),
+    color: toText(payload.color),
+    engineCc: toNumber(payload.engineCc, 125),
+    plateNumber:
+      toText(readRowValue(row, MOTORCYCLE_ALIASES.plateNo) ?? payload.plateNo) ||
+      undefined,
+    mainImageUrl: toText(payload.mainImageUrl),
+    galleryUrls: [],
+    engineSoundUrl: toText(payload.engineSoundUrl) || undefined,
     inspectionSummary: toText(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.inspectionSummary) ??
-        payload.inspectionSummary,
+      payload.inspectionSummary,
       'ตรวจเช็กและเก็บงานระบบไฟ-เครื่องยนต์แล้ว'
     ),
-    inspectionChecklist,
-    serviceHistory,
-    notes: toText(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.notes) ?? payload.notes
-    ) || undefined,
-    updatedAt: toText(
-      readRowValue(row, MOTORCYCLE_HEADER_ALIASES.updatedAt) ?? payload.updatedAt
+    inspectionChecklist: [],
+    serviceHistory: [],
+    notes: toText(payload.notes) || undefined,
+    updatedAt: toText(payload.updatedAt),
+  };
+}
+
+function mapSoftwareRow(row: RawRow): SoftwareCatalogItem {
+  return {
+    id: toText(readRowValue(row, ['ID', 'id'])) || makeId('SOFT'),
+    title: toText(readRowValue(row, ['Title', 'title'])),
+    category: toText(readRowValue(row, ['Category', 'category'])),
+    licenseType: toText(readRowValue(row, ['License_Type', 'license_type'])),
+    price: toNumber(readRowValue(row, ['Price', 'price'])),
+    monthlyRent: toNumber(readRowValue(row, ['Monthly_Rent', 'monthly_rent'])),
+    demoUrl: toText(readRowValue(row, ['Demo_Url', 'demo_url'])),
+    featuresSummary: toText(
+      readRowValue(row, ['Features_Summary', 'features_summary'])
+    ),
+    status: toText(readRowValue(row, ['Status', 'status'])),
+  };
+}
+
+function mapAffiliateRow(row: RawRow): AffiliatePartnerItem {
+  return {
+    id: toText(readRowValue(row, ['ID', 'id'])) || makeId('AFF'),
+    productName: toText(readRowValue(row, ['Product_Name', 'product_name'])),
+    shopName: toText(readRowValue(row, ['Shop_Name', 'shop_name'])),
+    platform: toText(readRowValue(row, ['Platform', 'platform'])),
+    category: toText(readRowValue(row, ['Category', 'category'])),
+    priceRange: toText(readRowValue(row, ['Price_Range', 'price_range'])),
+    specNote: toText(readRowValue(row, ['Spec_Note', 'spec_note'])),
+    affiliateUrl: toText(readRowValue(row, ['Affiliate_Url', 'affiliate_url'])),
+    isActive: toBoolean(readRowValue(row, ['Is_Active', 'is_active'])),
+  };
+}
+
+function mapDiagnosticRow(row: RawRow): DiagnosticKnowledgeItem {
+  return {
+    id: toText(readRowValue(row, ['id', 'ID'])) || makeId('DIAG'),
+    sourceType: toText(readRowValue(row, ['source_type', 'Source_Type'])),
+    industryPack: toText(readRowValue(row, ['industry_pack', 'Industry_Pack'])),
+    makeModelYear: toText(
+      readRowValue(row, ['make_model_year', 'Make_Model_Year'])
+    ),
+    dtcOrSymptom: toText(
+      readRowValue(row, ['dtc_or_symptom', 'DTC_or_Symptom'])
+    ),
+    measuredValuesJson: toText(
+      readRowValue(row, ['measured_values_json', 'Measured_Values_JSON'])
+    ),
+    rootCause: toText(readRowValue(row, ['root_cause', 'Root_Cause'])),
+    verifiedFixSteps: toText(
+      readRowValue(row, ['verified_fix_steps', 'Verified_Fix_Steps'])
+    ),
+    replacedPartsJson: toText(
+      readRowValue(row, ['replaced_parts_json', 'Replaced_Parts_JSON'])
     ),
   };
 }
 
 function scoreTarget(rows: RawRow[]): SpreadsheetImportTarget | null {
-  let gearScore = 0;
-  let motoScore = 0;
-  for (const row of rows) {
-    const keys = Object.keys(row).map(normalizeHeader);
-    for (const alias of [
-      ...GEAR_HEADER_ALIASES.name,
-      ...GEAR_HEADER_ALIASES.shippingFee,
-      ...GEAR_HEADER_ALIASES.stockQty,
-    ]) {
-      if (keys.includes(normalizeHeader(alias))) gearScore += 2;
-    }
-    for (const alias of [
-      ...MOTORCYCLE_HEADER_ALIASES.model,
-      ...MOTORCYCLE_HEADER_ALIASES.brand,
-      ...MOTORCYCLE_HEADER_ALIASES.mileageKm,
-      ...MOTORCYCLE_HEADER_ALIASES.cashPriceThb,
-    ]) {
-      if (keys.includes(normalizeHeader(alias))) motoScore += 2;
-    }
-  }
-  if (gearScore === 0 && motoScore === 0) return null;
-  return gearScore >= motoScore ? 'gear' : 'motorcycle';
+  const keys = new Set(
+    rows.flatMap((row) => Object.keys(row).map(normalizeHeader))
+  );
+  const scores = Object.fromEntries(
+    (Object.keys(TARGET_SIGNATURES) as SpreadsheetImportTarget[]).map(
+      (target) => [
+        target,
+        TARGET_SIGNATURES[target].filter((header) => keys.has(header)).length,
+      ]
+    )
+  ) as Record<SpreadsheetImportTarget, number>;
+  const [target, score] = (
+    Object.entries(scores) as Array<[SpreadsheetImportTarget, number]>
+  ).sort((a, b) => b[1] - a[1])[0] || [null, 0];
+  return score > 0 ? target : null;
+}
+
+function emptyAnalysis(): SpreadsheetImportAnalysis {
+  return {
+    target: null,
+    gearItems: [],
+    motorcycleItems: [],
+    softwareItems: [],
+    affiliateItems: [],
+    diagnosticItems: [],
+    categoryCounts: {
+      gear: 0,
+      motorcycle: 0,
+      software: 0,
+      affiliate: 0,
+      diagnostic: 0,
+    },
+    errors: [],
+  };
 }
 
 export function parseSpreadsheetRows(
   rows: RawRow[],
   requestedTarget: SpreadsheetImportTarget
 ): SpreadsheetImportAnalysis {
+  const analysis = emptyAnalysis();
   const target = scoreTarget(rows);
-  const errors: string[] = [];
+  analysis.target = target;
   const validRows = rows.filter((row) =>
-    Object.values(row).some((value) => value !== undefined && value !== null && String(value).trim())
+    Object.values(row).some(
+      (value) =>
+        value !== undefined &&
+        value !== null &&
+        String(value).trim()
+    )
   );
-  if (!validRows.length) errors.push('ไม่พบรายการในไฟล์');
+  if (!validRows.length) analysis.errors.push('ไม่พบรายการในไฟล์');
   if (target && target !== requestedTarget) {
-    errors.push(
-      target === 'gear'
-        ? 'ไฟล์นี้เป็นรายการคลังอะไหล่ แต่กำลังนำเข้าแท็บโชว์รูมรถ'
-        : 'ไฟล์นี้เป็นรายการโชว์รูมรถ แต่กำลังนำเข้าแท็บคลังอะไหล่'
+    analysis.errors.push(
+      `ไฟล์นี้เป็นข้อมูลหมวด ${target} แต่กำลังนำเข้าหมวด ${requestedTarget}`
     );
   }
-  const gearItems =
-    target === 'gear'
-      ? validRows.map((row, index) => mapGearRow(row, index))
-      : [];
-  const motorcycleItems =
-    target === 'motorcycle'
-      ? validRows.map((row) => mapMotorcycleRow(row))
-      : [];
-  return { target, gearItems, motorcycleItems, errors };
+  if (target === 'gear') {
+    analysis.gearItems = validRows.map(mapGearRow);
+  } else if (target === 'motorcycle') {
+    analysis.motorcycleItems = validRows.map(mapMotorcycleRow);
+  } else if (target === 'software') {
+    analysis.softwareItems = validRows.map(mapSoftwareRow);
+  } else if (target === 'affiliate') {
+    analysis.affiliateItems = validRows.map(mapAffiliateRow);
+  } else if (target === 'diagnostic') {
+    analysis.diagnosticItems = validRows.map(mapDiagnosticRow);
+  }
+  if (target) analysis.categoryCounts[target] = validRows.length;
+  return analysis;
 }
 
 function rowsFromWorkbook(workbook: XLSX.WorkBook): RawRow[] {
@@ -355,6 +522,30 @@ export async function parseSpreadsheetFile(
     cellDates: false,
   });
   return parseSpreadsheetRows(rowsFromWorkbook(workbook), requestedTarget);
+}
+
+export async function parseSpreadsheetFiles(
+  files: File[],
+  requestedTarget: SpreadsheetImportTarget
+): Promise<SpreadsheetImportAnalysis> {
+  const merged = emptyAnalysis();
+  for (const file of files) {
+    const analysis = await parseSpreadsheetFile(file, requestedTarget);
+    merged.gearItems.push(...analysis.gearItems);
+    merged.motorcycleItems.push(...analysis.motorcycleItems);
+    merged.softwareItems.push(...analysis.softwareItems);
+    merged.affiliateItems.push(...analysis.affiliateItems);
+    merged.diagnosticItems.push(...analysis.diagnosticItems);
+    for (const target of Object.keys(merged.categoryCounts) as SpreadsheetImportTarget[]) {
+      merged.categoryCounts[target] += analysis.categoryCounts[target];
+    }
+    merged.errors.push(...analysis.errors.map((error) => `${file.name}: ${error}`));
+  }
+  merged.target =
+    (Object.entries(merged.categoryCounts) as Array<
+      [SpreadsheetImportTarget, number]
+    >).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  return merged;
 }
 
 export function parseSpreadsheetCsv(
@@ -386,69 +577,67 @@ export async function fetchGoogleSheetsCsv(sourceUrl: string): Promise<string> {
 }
 
 export function downloadCsvTemplate(target: SpreadsheetImportTarget): void {
-  const headers =
-    target === 'gear'
-      ? [
-          'ID',
-          'Name',
-          'Category',
-          'Price',
-          'Shipping_Fee',
-          'Stock_Qty',
-          'Status',
-          'Payload_JSON',
-        ]
-      : [
-          'ID',
-          'Model',
-          'Brand',
-          'Year',
-          'Category',
-          'Status',
-          'Mileage_Km',
-          'Cash_Price',
-          'Min_Down_Payment',
-          'Interest_Rate',
-          'Color',
-          'Engine_Cc',
-          'Plate_Number',
-          'Main_Image_URL',
-          'Gallery_URLs',
-          'Inspection_Summary',
-          'Payload_JSON',
-        ];
-  const example =
-    target === 'gear'
-      ? [
-          'GEAR-001',
-          'เครื่องวัดกำลัง',
-          'TOOLS',
-          '1950',
-          '60',
-          '2',
-          'AVAILABLE',
-          '{"conditionLabel":"ตรวจเช็กแล้ว","warrantyNote":"รับประกัน 30 วัน"}',
-        ]
-      : [
-          'MOTO-001',
-          'PCX 160',
-          'Honda',
-          '2024',
-          'AUTOMATIC',
-          'AVAILABLE',
-          '5000',
-          '179000',
-          '18000',
-          '1.59',
-          'ขาว-ดำ',
-          '160',
-          '1กข-1234',
-          '',
-          '',
-          'ตรวจเช็กและเก็บงานระบบไฟ-เครื่องยนต์แล้ว',
-          '{}',
-        ];
-  const csv = [headers, example]
+  const headers = TARGET_HEADERS[target];
+  const example: Record<SpreadsheetImportTarget, string[]> = {
+    gear: [
+      'GEAR-001',
+      'เครื่องวัดกำลัง',
+      'TOOLS',
+      'ตรวจเช็กแล้ว',
+      '1950',
+      '60',
+      '2',
+      'AVAILABLE',
+      'SN-001',
+    ],
+    motorcycle: [
+      'MOTO-001',
+      'Honda PCX 160',
+      '2024',
+      'AUTOMATIC',
+      '5000',
+      '1กข-1234',
+      '150000',
+      '179000',
+      '18000',
+      '1.59',
+      'AVAILABLE',
+    ],
+    software: [
+      'SOFT-001',
+      'Field Diagnostic Pro',
+      'Diagnostic',
+      'MONTHLY',
+      '2500',
+      '2500',
+      'https://example.com/demo',
+      'อ่าน DTC, รายงาน PDF',
+      'ACTIVE',
+    ],
+    affiliate: [
+      'AFF-001',
+      'มัลติมิเตอร์ดิจิทัล',
+      'ร้านเครื่องมือช่าง',
+      'SHOPEE',
+      'เครื่องมือวัด',
+      '฿290-฿450',
+      'True-RMS',
+      'https://example.com/affiliate',
+      'TRUE',
+    ],
+    diagnostic: [
+      'DIAG-001',
+      'OEM_SERVICE',
+      'HVAC',
+      'Inverter AC 2024',
+      'PFC high current',
+      '{"dc_bus_v":320,"current_a":12}',
+      'PFC transistor failed',
+      'ตรวจ PFC, เปลี่ยน transistor, ทดสอบโหลด',
+      '[{"part":"PFC transistor","qty":1}]',
+    ],
+  };
+  const csv = [headers, example[target]]
     .map((row) =>
       row
         .map((value) => `"${String(value).replace(/"/g, '""')}"`)
@@ -459,10 +648,15 @@ export function downloadCsvTemplate(target: SpreadsheetImportTarget): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download =
-    target === 'gear' ? 'gear-import-template.csv' : 'motorcycle-import-template.csv';
+  link.download = `${target}-import-template.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+export function downloadCsvTemplatesAll(): void {
+  (Object.keys(TARGET_HEADERS) as SpreadsheetImportTarget[]).forEach(
+    (target) => downloadCsvTemplate(target)
+  );
 }

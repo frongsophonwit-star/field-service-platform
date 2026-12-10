@@ -31,6 +31,7 @@ import type {
   WarehouseType,
   WorkShift,
 } from './src/types/index.ts';
+import { handleTelemetryAndKnowledgeRequest } from './src/server/modules/telemetry.routes.ts';
 import {
   ATTENDANCE_ARCHIVE_THRESHOLD,
   DEFAULT_WORK_SHIFTS,
@@ -5988,6 +5989,7 @@ function buildDailySummaryFlex(store: AppStore) {
 async function startServer() {
   const app = express();
   const subscriptionLock = new SubscriptionMutationLock();
+  const syncMutationLock = new SubscriptionMutationLock();
 
   app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), async (req, res) => {
     const secret = String(process.env.PAYMENT_WEBHOOK_SECRET || '').trim();
@@ -6089,20 +6091,76 @@ async function startServer() {
 
   app.use(express.json({ limit: '15mb' }));
 
+  app.use('/api/v1', (req: AuthenticatedRequest, res, next) => {
+    const collectTenantIds = (value: unknown): string[] => {
+      if (!value || typeof value !== 'object') return [];
+      if (Array.isArray(value)) return value.flatMap(collectTenantIds);
+      return Object.entries(value).flatMap(([key, nested]) =>
+        key === 'tenant_id' && typeof nested === 'string'
+          ? [nested.trim()]
+          : collectTenantIds(nested)
+      );
+    };
+    const headerTenant = String(req.headers['x-tenant-id'] || '').trim();
+    const queryTenant = typeof req.query.tenant_id === 'string'
+      ? req.query.tenant_id.trim()
+      : '';
+    const bodyTenants = collectTenantIds(req.body);
+    const activeTenant = headerTenant || queryTenant || bodyTenants[0] || '';
+    const suppliedTenants = [headerTenant, queryTenant, ...bodyTenants].filter(Boolean);
+    if (
+      !activeTenant ||
+      suppliedTenants.some((tenant) => tenant !== activeTenant)
+    ) {
+      const store = loadStore();
+      appendAuditLog(store, req.authUser, {
+        action: 'TENANT_GUARD_FORBIDDEN',
+        entityType: 'SETTINGS',
+        entityId: activeTenant || 'missing-tenant',
+        summary: `ปฏิเสธคำขอ /api/v1 ที่ tenant_id ไม่ตรงหรือไม่ครบ (${req.method} ${req.originalUrl})`,
+        before: { suppliedTenants, activeTenant },
+      });
+      saveStore(store);
+      res.status(403).json({
+        ok: false,
+        error: 'Forbidden: tenant_id ไม่ตรงกันหรือไม่ครบถ้วน',
+      });
+      return;
+    }
+    (req as AuthenticatedRequest & { apiTenantId?: string }).apiTenantId = activeTenant;
+    next();
+  });
+
+  app.all('/api/v1/*', (req: AuthenticatedRequest & { apiTenantId?: string }, res) => {
+    const result = handleTelemetryAndKnowledgeRequest(
+      req.method,
+      req.originalUrl.split('?')[0],
+      (req.body || {}) as Record<string, unknown>,
+      req.apiTenantId || '',
+      req.query as Record<string, unknown>
+    );
+    if (!result) {
+      res.status(404).json({ ok: false, error: 'API endpoint not found' });
+      return;
+    }
+    res.status(result.status).json(result.payload);
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'repair-management-saas', suspended: systemSuspendedState.suspended });
   });
 
-  app.post('/api/sync/batch', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/sync/batch', requireAuth, async (req: AuthenticatedRequest, res) => {
     const actions = Array.isArray(req.body?.actions) ? req.body.actions : [];
     if (actions.length === 0 || actions.length > 500) {
       res.status(400).json({ ok: false, error: 'actions must contain 1-500 items' });
       return;
     }
-    const store = loadStore();
-    if (!store.syncRecords) store.syncRecords = {};
-    if (!store.syncVersions) store.syncVersions = {};
-    const results = actions.map((rawAction: unknown) => {
+    const results = await syncMutationLock.runExclusive(() => {
+      const store = loadStore();
+      if (!store.syncRecords) store.syncRecords = {};
+      if (!store.syncVersions) store.syncVersions = {};
+      const applied = actions.map((rawAction: unknown) => {
       const action = rawAction && typeof rawAction === 'object'
         ? rawAction as Record<string, unknown>
         : {};
@@ -6215,8 +6273,10 @@ async function startServer() {
         status: 'APPLIED',
         server_sync_version: acceptedVersion,
       };
+      });
+      saveStore(store);
+      return applied;
     });
-    saveStore(store);
     res.json({ ok: true, results });
   });
 

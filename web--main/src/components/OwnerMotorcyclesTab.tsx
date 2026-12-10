@@ -383,7 +383,10 @@ export function OwnerMotorcyclesTab({
   };
 
   return (
-    <div data-testid="owner-tab-motorcycles" className="space-y-6">
+    <div
+      data-testid="owner-tab-motorcycles"
+      className="space-y-6 bg-slate-300/70 p-4 sm:p-6 rounded-xl"
+    >
       {/* Incoming Vehicle Bookings Panel (Approve / Convert to Contract / Cancel) */}
       <section
         data-testid="owner-moto-bookings-panel"
@@ -694,7 +697,7 @@ export function OwnerMotorcyclesTab({
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-blue-900 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-slate-950 bg-amber-500 border border-amber-600 rounded-lg hover:bg-orange-600 transition-colors whitespace-nowrap"
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
             <span>📥 นำเข้า CSV / Excel</span>

@@ -116,6 +116,7 @@ export interface LiveSensorData {
   injectorMs: number;
   ignitionAdvanceDeg: number;
   idleControlSteps: number;
+  fuelTrimPercent?: number;
   milOn: boolean;
   timestamp: number;
 }

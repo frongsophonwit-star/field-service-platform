@@ -51,7 +51,7 @@ export function HeroSection({
   return (
     <section
       id="top"
-      className="bg-slate-50 border-b border-slate-200"
+      className="bg-slate-300/70 border-b border-slate-400"
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-14 lg:pt-16 lg:pb-16">
         {/* Split-Screen Editorial Hero */}
@@ -81,7 +81,7 @@ export function HeroSection({
                 type="button"
                 data-testid="hero-open-store-cta"
                 onClick={onOpenStore}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-slate-950 bg-amber-500 rounded-lg hover:bg-orange-600 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
               >
                 <ShoppingBag className="w-4 h-4" aria-hidden="true" />
                 <span>
@@ -95,9 +95,9 @@ export function HeroSection({
                 type="button"
                 data-testid="hero-open-repair-cta"
                 onClick={onOpenRepair}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-navy-900 bg-white border border-blue-300 rounded-lg hover:bg-blue-50 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-sky-600 border border-sky-700 rounded-lg hover:bg-sky-700 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
               >
-                <Wrench className="w-4 h-4 text-blue-800" aria-hidden="true" />
+                <Wrench className="w-4 h-4 text-white" aria-hidden="true" />
                 <span>
                   {lang === 'en'
                     ? 'Send a Board / Appliance for Repair'
@@ -110,13 +110,13 @@ export function HeroSection({
               data-testid="hero-trust-bar"
               className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-3"
             >
-              <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
+              <div className="flex items-start gap-2 rounded-xl border border-slate-300 bg-slate-100 px-4 py-3">
                 <ShieldCheck className="w-4 h-4 text-emerald-700 mt-0.5 shrink-0" />
                 <p className="text-xs font-medium text-slate-700">
                   {content.trustItems[0]}
                 </p>
               </div>
-              <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
+              <div className="flex items-start gap-2 rounded-xl border border-slate-300 bg-slate-100 px-4 py-3">
                 <Truck className="w-4 h-4 text-blue-800 mt-0.5 shrink-0" />
                 <p className="text-xs font-medium text-slate-700">
                   {content.trustItems[1]}
@@ -126,7 +126,7 @@ export function HeroSection({
                 type="button"
                 data-testid="hero-trust-portal-btn"
                 onClick={onOpenCustomerPortal}
-                className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-left hover:bg-blue-100 transition-colors"
+                className="flex items-start gap-2 rounded-xl border border-sky-300 bg-sky-100 px-4 py-3 text-left hover:bg-sky-200 transition-colors"
               >
                 <PackageSearch className="w-4 h-4 text-blue-800 mt-0.5 shrink-0" />
                 <span className="text-xs font-semibold text-navy-900">
@@ -138,7 +138,7 @@ export function HeroSection({
 
           {/* Right Media Frame (matches left column height on lg) */}
           <div className="lg:col-span-5 flex">
-            <figure className="relative w-full h-40 sm:h-64 lg:h-full lg:min-h-[280px] rounded-xl overflow-hidden bg-navy-900 border border-slate-200">
+            <figure className="relative w-full h-40 sm:h-64 lg:h-full lg:min-h-[280px] rounded-xl overflow-hidden bg-slate-900 border border-slate-700">
               {!imageError ? (
                 <img
                   src={profile.heroImageUrl}

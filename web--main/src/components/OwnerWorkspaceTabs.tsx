@@ -85,6 +85,7 @@ import {
   AffiliateShowcaseItem,
 } from '../utils/siteContent';
 import {
+  downloadCsvTemplatesAll,
   fetchGoogleSheetsCsv,
   parseSpreadsheetCsv,
 } from '../utils/spreadsheetImporter';
@@ -1938,7 +1939,10 @@ export function SystemSettingsTab({
   };
 
   return (
-    <div data-testid="owner-tab-settings" className="space-y-6">
+    <div
+      data-testid="owner-tab-settings"
+      className="space-y-6 bg-slate-300/70 p-4 sm:p-6 rounded-xl"
+    >
       {/* Section 1: Backup, Export HTML & Resume PDF */}
       {showBackupSecurity && (
       <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
@@ -1961,6 +1965,15 @@ export function SystemSettingsTab({
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>💾 สำรองข้อมูลเว็บทั้งหมด (.json)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={downloadCsvTemplatesAll}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-950 bg-amber-500 border border-amber-600 rounded-lg hover:bg-amber-400 transition-colors whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>📄 โหลดไฟล์แม่แบบ CSV ทุกหมวด</span>
           </button>
 
           <label className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors whitespace-nowrap">

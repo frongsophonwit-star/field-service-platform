@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Stethoscope, ShieldAlert, Save, FilePlus2, AlertCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Stethoscope, ShieldAlert, Save, FilePlus2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { apiClient } from '../services/apiClient';
 import { saveAnalysisRecord } from '../services/firestoreService';
 import type {
@@ -13,6 +13,10 @@ import {
   buildIndustryAwarePayload,
   getIndustryPack,
 } from '../types/engineering';
+import {
+  EdgeInferenceProvider,
+  type VerifiedKnowledgeSearchResult,
+} from '../services/edgeAiProvider';
 
 interface TechnicalDiagnosisViewProps {
   uid: string;
@@ -69,6 +73,24 @@ export function TechnicalDiagnosisView({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TechnicalDiagnosisResponse | null>(null);
+  const [inferenceMode, setInferenceMode] = useState<'cloud' | 'local' | null>(null);
+  const [nearestCase, setNearestCase] = useState<VerifiedKnowledgeSearchResult | null>(null);
+  const [knowledgeSearchWarning, setKnowledgeSearchWarning] = useState<string | null>(null);
+  const [feedbackSent, setFeedbackSent] = useState(false);
+  const edgeProvider = useMemo(
+    () =>
+      new EdgeInferenceProvider((payload) =>
+        apiClient.runDiagnosis({
+          ...payload.cloudPayload,
+          domain: payload.domain,
+          equipmentName: payload.equipmentName,
+          symptom: payload.symptom,
+          measurements: payload.measurements,
+          history: payload.history,
+        } as Parameters<typeof apiClient.runDiagnosis>[0])
+      ),
+    []
+  );
 
   useEffect(() => {
     setDomain(industryPack.defaultDomain);
@@ -110,8 +132,9 @@ export function TechnicalDiagnosisView({
         excerpt: d.extractedText.slice(0, 4000),
         sections: d.sections,
       }));
-      const res = await apiClient.runDiagnosis({
+      const inference = await edgeProvider.diagnose({
         domain,
+        industryPack: industryContext.industryType,
         equipmentName: equipmentName.trim(),
         symptom: [
           industryPack.promptContext,
@@ -121,24 +144,58 @@ export function TechnicalDiagnosisView({
         ].join('\n'),
         measurements: measurements.trim() || undefined,
         history: history.trim() || undefined,
-        knowledgeDocs: kbContext,
-        verifiedKnowledge: matchedVerified,
-        userMemory: userMemory
-          ? {
-              displayName: userMemory.displayName,
-              jobTitle: userMemory.jobTitle,
-              specialty: userMemory.specialty,
-              responseStyle: userMemory.responseStyle,
-              managedAssets: userMemory.managedAssets,
-              notes: userMemory.notes,
-            }
-          : undefined,
+        cloudPayload: {
+          knowledgeDocs: kbContext,
+          verifiedKnowledge: matchedVerified,
+          userMemory: userMemory
+            ? {
+                displayName: userMemory.displayName,
+                jobTitle: userMemory.jobTitle,
+                specialty: userMemory.specialty,
+                responseStyle: userMemory.responseStyle,
+                managedAssets: userMemory.managedAssets,
+                notes: userMemory.notes,
+              }
+            : undefined,
+        },
       });
-      setResult(res.data);
+      setResult(inference.data);
+      setInferenceMode(inference.source);
+      setNearestCase(inference.nearestCase || null);
+      setKnowledgeSearchWarning(inference.searchWarning || null);
+      setFeedbackSent(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ไม่สามารถวิเคราะห์อาการเสียได้');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAIFeedback = async () => {
+    if (!result) return;
+    const measuredValues = Object.fromEntries(
+      measurements
+        .split(/[;\n]/)
+        .map((entry) => entry.split(':'))
+        .filter((parts) => parts.length >= 2)
+        .map(([key, value]) => [key.trim(), value.trim()])
+    );
+    try {
+      await edgeProvider.submitFeedback({
+        industryPack: industryContext.industryType,
+        equipmentCategory: equipmentName,
+        symptomOrDtc: symptom,
+        measuredValues,
+        partsReplaced: [],
+        fixSummary: result.inspection_priority_steps
+          .map((step) => step.corrective_action)
+          .join(' | '),
+        aiFeedbackScore: 1,
+      });
+      setFeedbackSent(true);
+      onNotify('ยืนยันผลซ่อมจริงแล้ว ส่งเข้าสู่ knowledge_outbox', 'success');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'ส่ง AI Feedback ไม่สำเร็จ', 'error');
     }
   };
 
@@ -244,6 +301,58 @@ export function TechnicalDiagnosisView({
           <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">{error}</div>
         )}
 
+        {knowledgeSearchWarning && (
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+            {knowledgeSearchWarning}
+          </div>
+        )}
+
+        {nearestCase && (
+          <div className="p-4 rounded-xl border border-sky-200 bg-sky-50">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-sky-950">เคสซ่อมจริงที่ใกล้เคียงที่สุดจากคลังความรู้</h3>
+              <span className="text-xs font-semibold text-sky-900">
+                ความมั่นใจ {nearestCase.confidence_score}%
+              </span>
+            </div>
+            <p className="mt-2 text-sm text-sky-950">{nearestCase.dtc_or_symptom}</p>
+            <p className="mt-1 text-xs text-sky-900">สาเหตุที่ยืนยัน: {nearestCase.root_cause}</p>
+            <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <p className="text-xs font-semibold text-sky-950">ค่ามาตรฐานที่ควรวัดได้</p>
+                <p className="mt-1 text-xs font-mono text-sky-900">
+                  {Object.entries(nearestCase.measured_values_json)
+                    .map(([key, value]) => `${key}=${String(value)}`)
+                    .join(', ')}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-sky-950">ขั้นตอนซ่อมที่ยืนยัน</p>
+                <ul className="mt-1 text-xs text-sky-900 list-disc pl-4">
+                  {nearestCase.verified_fix_steps.map((step, index) => (
+                    <li key={index}>{step}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            {nearestCase.recommended_parts.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {nearestCase.recommended_parts.map((part) => (
+                  <a
+                    key={part.sku}
+                    href={part.affiliate_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs px-2.5 py-1.5 rounded-md bg-white border border-sky-300 text-sky-900"
+                  >
+                    {part.part_name} · Affiliate
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex justify-end">
           <button
             type="submit"
@@ -292,8 +401,23 @@ export function TechnicalDiagnosisView({
                 <Save className="w-3.5 h-3.5" />
                 {saving ? 'กำลังบันทึก...' : 'บันทึกผล RCA'}
               </button>
+              <button
+                type="button"
+                disabled={feedbackSent}
+                onClick={() => void handleAIFeedback()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg disabled:opacity-50 whitespace-nowrap"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {feedbackSent ? 'บันทึกเข้าคลังความรู้แล้ว' : 'ยืนยันซ่อมหาย / บันทึกเข้าคลังความรู้'}
+              </button>
             </div>
           </div>
+
+          {inferenceMode && (
+            <p className="text-xs text-slate-500">
+              โหมดประมวลผล: {inferenceMode === 'cloud' ? 'Cloud AI' : 'Local On-Device Rules'}
+            </p>
+          )}
 
           {result.safety_warnings.length > 0 && (
             <div className="p-4 rounded-lg bg-red-50 border border-red-200">

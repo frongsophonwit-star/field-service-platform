@@ -5,10 +5,18 @@ import {
   ServiceLogEntry
 } from '../types/diagnostic';
 import type { SharedJobPayload } from '@field-service/contracts';
+import {
+  OfflineQueue,
+  type OfflineQueueInput,
+} from '@field-service/offline-sync';
 
 export interface OfflineScanReport extends SharedJobPayload {
   client_event_id: string;
   idempotency_key: string;
+  sync_version: number;
+  retry_count?: number;
+  next_retry_at?: string;
+  last_error?: string;
   job_id?: string;
   mode: 'job' | 'standalone';
   created_at: string;
@@ -60,13 +68,6 @@ export class RingBuffer<T> {
     this.start = 0;
     this.length = 0;
   }
-}
-
-function createUuid(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `evt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
 }
 
 export class IndexedDbScanQueueStore implements ScanQueueStore {
@@ -126,21 +127,16 @@ export class IndexedDbScanQueueStore implements ScanQueueStore {
 }
 
 export class OfflineScanQueue {
-  constructor(private readonly store: ScanQueueStore) {}
+  private readonly offlineQueue: OfflineQueue<OfflineScanReport>;
+
+  constructor(private readonly store: ScanQueueStore) {
+    this.offlineQueue = new OfflineQueue(store);
+  }
 
   async enqueue(
-    input: Omit<OfflineScanReport, 'client_event_id' | 'idempotency_key' | 'created_at'> &
-      Partial<Pick<OfflineScanReport, 'client_event_id' | 'idempotency_key' | 'created_at'>>
+    input: OfflineQueueInput<OfflineScanReport>
   ): Promise<OfflineScanReport> {
-    const clientEventId = input.client_event_id ?? createUuid();
-    const report: OfflineScanReport = {
-      ...input,
-      client_event_id: clientEventId,
-      idempotency_key: input.idempotency_key ?? clientEventId,
-      created_at: input.created_at ?? new Date().toISOString()
-    };
-    await this.store.put(report);
-    return report;
+    return this.offlineQueue.enqueue(input);
   }
 
   async bindPendingJobId(jobId: string): Promise<number> {
@@ -164,13 +160,7 @@ export class OfflineScanQueue {
   }
 
   async syncPending(syncReport: (report: OfflineScanReport) => Promise<void>): Promise<number> {
-    const reports = await this.store.getAll();
-    let synced = 0;
-    for (const report of reports) {
-      await syncReport(report);
-      await this.store.delete(report.client_event_id);
-      synced += 1;
-    }
-    return synced;
+    const result = await this.offlineQueue.syncPending(syncReport);
+    return result.synced;
   }
 }

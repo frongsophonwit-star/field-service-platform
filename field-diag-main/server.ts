@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
+import { enqueuePdpaSafeKnowledge } from '../staff-main/src/server/services/knowledgeOutbox.ts';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { z } from 'zod';
@@ -484,6 +485,22 @@ async function startServer() {
     } catch (err) {
       next(err);
     }
+  });
+
+  v1.post('/knowledge/feedback', aiLimiter, (req: Request, res: Response) => {
+    const saved = enqueuePdpaSafeKnowledge({
+      industryPack: String(req.body?.industryPack || 'GENERAL_SERVICE'),
+      equipmentCategory: String(req.body?.equipmentCategory || 'GENERAL'),
+      symptomOrDtc: String(req.body?.symptomOrDtc || ''),
+      measuredValues: req.body?.measuredValues || {},
+      partsReplaced: Array.isArray(req.body?.partsReplaced)
+        ? req.body.partsReplaced.map(String)
+        : [],
+      fixSummary: String(req.body?.fixSummary || ''),
+      aiFeedbackScore: Number(req.body?.aiFeedbackScore ?? 1),
+      tenant_id: String(req.body?.tenant_id || req.headers['x-tenant-id'] || 'field-diag'),
+    });
+    res.status(201).json({ ok: true, record: saved });
   });
 
   // 11. Auto-Fetch Product Image & OpenGraph Metadata (HTTPS + SSRF-safe with graceful anti-bot fallback)

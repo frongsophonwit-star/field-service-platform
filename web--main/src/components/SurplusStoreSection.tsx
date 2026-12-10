@@ -257,7 +257,7 @@ export function SurplusStoreSection({
       id="surplus-store"
       data-testid="surplus-store-section"
       aria-label={isEn ? 'Surplus & Technician Gear Store' : 'คลังอะไหล่และเครื่องมือช่างแบ่งปัน'}
-      className="bg-slate-50/70 py-5 sm:py-10 min-h-[70vh]"
+      className="bg-slate-300/70 py-5 sm:py-10 min-h-[70vh]"
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-3">
         {/* Section Header */}
@@ -295,7 +295,7 @@ export function SurplusStoreSection({
               type="button"
               data-testid="store-open-tracking-btn"
               onClick={() => onOpenCustomerTracking()}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-950 bg-slate-100 border border-slate-400 rounded-lg hover:bg-slate-200 transition-colors whitespace-nowrap"
             >
               <PackageSearch className="w-4 h-4 text-blue-800" aria-hidden="true" />
               <span>
@@ -328,7 +328,7 @@ export function SurplusStoreSection({
                   : 'ค้นหาชื่อสินค้า รุ่นอะไหล่ เครื่องมือช่าง เช่น มิเตอร์, ECU, บอร์ดแอร์...'
               }
               aria-label={isEn ? 'Search store products' : 'ค้นหาสินค้าในคลังอะไหล่'}
-              className="w-full pl-10 pr-9 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+              className="w-full pl-10 pr-9 py-2.5 text-sm bg-slate-100 border border-slate-400 rounded-lg focus:outline-none focus:border-sky-600"
             />
             {searchInput && (
               <button
@@ -347,7 +347,7 @@ export function SurplusStoreSection({
             <button
               type="submit"
               data-testid="store-search-btn"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-slate-950 bg-amber-500 rounded-lg hover:bg-orange-600 transition-colors whitespace-nowrap"
             >
               <Search className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{isEn ? 'Search' : 'ค้นหาสินค้า'}</span>
@@ -437,7 +437,7 @@ export function SurplusStoreSection({
                 <article
                   key={item.id}
                   data-testid={`surplus-card-${item.id}`}
-                  className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between transition-all hover:border-slate-300 hover:shadow-sm"
+                  className="bg-slate-100 border border-slate-300 rounded-xl overflow-hidden flex flex-col justify-between transition-all hover:border-slate-500 hover:shadow-sm"
                 >
                   <div>
                     <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
@@ -616,7 +616,7 @@ export function SurplusStoreSection({
                   <article
                     key={item.id}
                     data-testid={`affiliate-card-${item.id}`}
-                    className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col"
+                    className="bg-slate-100 border border-slate-300 rounded-xl overflow-hidden flex flex-col"
                   >
                     <div className="relative aspect-[4/3] bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden">
                       {item.imageUrl ? (

@@ -334,7 +334,7 @@ export function OwnerSurplusTab({
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 font-semibold text-blue-900 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 font-semibold text-slate-950 bg-amber-500 border border-amber-600 rounded-lg hover:bg-orange-600 whitespace-nowrap"
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
             <span>📥 นำเข้า CSV / Excel</span>

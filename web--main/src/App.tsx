@@ -2769,7 +2769,7 @@ export default function App() {
   const showPortfolioEditSurface = isOwnerMode && ownerSurface === 'portfolio';
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-slate-900">
+    <div className="min-h-screen flex flex-col bg-slate-200 text-slate-900">
       <OfflineIndicator />
 
       {trackingPortalPhone !== null ? (
@@ -2802,7 +2802,7 @@ export default function App() {
           onCustomerSubmitSlip={handleCustomerSubmitSlip}
         />
       ) : showDedicatedOwnerWorkspace ? (
-        <main className="flex-1 bg-slate-50">
+        <main className="flex-1 bg-slate-300/70">
           <OwnerSaasControlSection
             profile={profile}
             customResumeFileName={state.customResumeFileName}
@@ -2947,7 +2947,7 @@ export default function App() {
           {showPortfolioEditSurface && (
             <div
               data-testid="owner-portfolio-edit-bar"
-              className="bg-navy-950 text-white border-b border-navy-800 no-print"
+              className="bg-slate-900 text-white border-b border-slate-700 no-print"
             >
               <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="font-medium text-slate-200">
@@ -2997,7 +2997,7 @@ export default function App() {
               <div
                 data-testid="site-announcement-bar"
                 role="status"
-                className="bg-navy-900 text-white border-b border-navy-800 no-print"
+                className="bg-slate-800 text-white border-b border-slate-700 no-print"
               >
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 h-10 flex items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
@@ -3258,7 +3258,7 @@ export default function App() {
 
             {/* Compact Subtle Footer for Sub-Category Tabs (Profile has full Contact + Footer) */}
             {resolvedCategory !== 'profile' && (
-              <footer className="bg-navy-950 text-slate-400 border-t border-white/10 pt-6 pb-24 lg:pb-6 no-print">
+              <footer className="bg-slate-950 text-slate-300 border-t border-slate-700 pt-6 pb-24 lg:pb-6 no-print">
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                   <p>
                     {profile.fullName} · {profile.phoneDisplay} · Line: {profile.lineId}

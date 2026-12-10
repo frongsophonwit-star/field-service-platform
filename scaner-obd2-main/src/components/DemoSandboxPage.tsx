@@ -422,6 +422,7 @@ export function DemoSandboxPage({ onExitDemo }: DemoSandboxPageProps) {
                 connectionStatus="connected"
                 liveData={liveData}
                 history={liveHistory}
+                predictiveAlerts={[]}
                 isStreaming={isStreaming}
                 simThrottle={simThrottle}
                 simEngineRunning={simEngineRunning}

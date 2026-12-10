@@ -56,6 +56,10 @@ import {
   ObdDiagnosticSession
 } from './services/obdTransport';
 import { applyPwaUpdate, subscribePwaUpdate } from './services/pwaUpdate';
+import {
+  analyzePredictiveHealth,
+  type PredictiveHealthAlert,
+} from './services/predictiveHealth';
 import { ReconnectStateMachine } from './services/reconnectStateMachine';
 import {
   ActuatorId,
@@ -185,6 +189,7 @@ export default function App() {
   // Live sensor streaming state
   const [liveData, setLiveData] = useState<LiveSensorData | null>(null);
   const [liveHistory, setLiveHistory] = useState<LiveSensorData[]>([]);
+  const [predictiveAlerts, setPredictiveAlerts] = useState<PredictiveHealthAlert[]>([]);
   const [isStreaming, setIsStreaming] = useState(true);
   const [simThrottle, setSimThrottle] = useState(0);
   const [simEngineRunning, setSimEngineRunning] = useState(true);
@@ -640,6 +645,7 @@ export default function App() {
         setLiveData(data);
         liveRingRef.current.push(data);
         setLiveHistory(liveRingRef.current.snapshot().slice(-40));
+        setPredictiveAlerts(analyzePredictiveHealth(liveRingRef.current.snapshot()));
       } catch {
         // Ignore single transient PID timeout
       } finally {
@@ -1522,6 +1528,7 @@ export default function App() {
                 connectionStatus={connectionStatus}
                 liveData={liveData}
                 history={liveHistory}
+                predictiveAlerts={predictiveAlerts}
                 isStreaming={isStreaming}
                 simThrottle={simThrottle}
                 simEngineRunning={simEngineRunning}

@@ -972,3 +972,23 @@ export function findDtcByCode(code: string): DtcDefinition {
     ]
   };
 }
+
+export function suggestRelatedParts(dtc: DtcDefinition): string[] {
+  const text = `${dtc.titleTh} ${dtc.titleEn} ${dtc.causes.join(' ')} ${dtc.repairSteps.join(' ')}`.toLowerCase();
+  const candidates: Array<[RegExp, string]> = [
+    [/map|แรงดันไอดี/, 'เซ็นเซอร์ MAP / ปลั๊ก MAP'],
+    [/tps|ลิ้นเร่ง/, 'เซ็นเซอร์ TPS / ชุดเรือนลิ้นเร่ง'],
+    [/iat|อากาศไอดี/, 'เซ็นเซอร์ IAT'],
+    [/ect|eot|อุณหภูมิ/, 'เซ็นเซอร์อุณหภูมิ ECT/EOT'],
+    [/o2|ออกซิเจน/, 'เซ็นเซอร์ O2'],
+    [/injector|หัวฉีด/, 'หัวฉีดน้ำมัน / ปลั๊กหัวฉีด'],
+    [/coil|คอยล์/, 'คอยล์จุดระเบิด'],
+    [/ckp|crank|เพลาข้อเหวี่ยง/, 'เซ็นเซอร์ CKP'],
+    [/cam|เพลาลูกเบี้ย/, 'เซ็นเซอร์ CMP'],
+    [/fuel pump|ปั๊มน้ำมัน/, 'ปั๊มเชื้อเพลิง / รีเลย์ปั๊ม'],
+    [/iacv|เดินเบา/, 'มอเตอร์ IACV / ชุดเรือนลิ้นเร่ง'],
+    [/battery|แบตเตอรี่/, 'แบตเตอรี่ / แผ่นชาร์จ'],
+    [/abs|wheel speed|ความเร็วล้อ/, 'เซ็นเซอร์ความเร็วล้อ ABS'],
+  ];
+  return candidates.filter(([pattern]) => pattern.test(text)).map(([, label]) => label);
+}

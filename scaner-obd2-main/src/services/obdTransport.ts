@@ -1216,6 +1216,7 @@ export class ObdDiagnosticSession {
       const idleControlSteps = this.simEngineRunning
         ? Math.round(28 - (this.simThrottle / 100) * 14)
         : 45;
+      const fuelTrimPercent = Number((Math.sin(this.simTick * 0.24) * 8).toFixed(1));
 
       return {
         rpm,
@@ -1229,6 +1230,7 @@ export class ObdDiagnosticSession {
         injectorMs,
         ignitionAdvanceDeg,
         idleControlSteps,
+        fuelTrimPercent,
         milOn: this.simDtcs.some((d) => d.state === 'active'),
         timestamp: Date.now()
       };
@@ -1242,6 +1244,7 @@ export class ObdDiagnosticSession {
     const iatRaw = await this.sendCommand('010F', 750);
     const o2Raw = await this.sendCommand('0114', 750);
     const statusRaw = await this.sendCommand('0101', 750);
+    const fuelTrimRaw = await this.sendCommand('0106', 750);
     const voltRaw = await this.sendCommand('ATRV', 750);
 
     const rpmBytes = parsePidValue(rpmRaw, '0C');
@@ -1251,6 +1254,7 @@ export class ObdDiagnosticSession {
     const iatBytes = parsePidValue(iatRaw, '0F');
     const o2Bytes = parsePidValue(o2Raw, '14');
     const statusBytes = parsePidValue(statusRaw, '01');
+    const fuelTrimBytes = parsePidValue(fuelTrimRaw, '06');
 
     const rpm = rpmBytes && rpmBytes.length >= 2 ? Math.round((rpmBytes[0] * 256 + rpmBytes[1]) / 4) : 0;
     const engineTempC = tempBytes && tempBytes.length >= 1 ? tempBytes[0] - 40 : 0;
@@ -1261,6 +1265,9 @@ export class ObdDiagnosticSession {
     const milOn = statusBytes && statusBytes.length >= 1 ? (statusBytes[0] & 0x80) !== 0 : false;
     const parsedVolt = parseFloat(voltRaw.replace(/[^0-9.]/g, ''));
     const batteryV = Number.isFinite(parsedVolt) ? Number(parsedVolt.toFixed(2)) : 12.6;
+    const fuelTrimPercent = fuelTrimBytes && fuelTrimBytes.length >= 1
+      ? Number((((fuelTrimBytes[0] - 128) * 100) / 128).toFixed(1))
+      : undefined;
 
     return {
       rpm,
@@ -1274,6 +1281,7 @@ export class ObdDiagnosticSession {
       injectorMs: rpm > 0 ? Number((2.1 + (tpsPercent / 100) * 5.2).toFixed(2)) : 0,
       ignitionAdvanceDeg: rpm > 0 ? Number((10 + (rpm / 9000) * 24).toFixed(1)) : 0,
       idleControlSteps: 26,
+      fuelTrimPercent,
       milOn,
       timestamp: Date.now()
     };

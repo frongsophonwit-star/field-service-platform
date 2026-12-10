@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Crown, Lock, Maximize2, Wrench, X } from 'lucide-react';
 import { DtcDefinition, SystemCategory } from '../types/diagnostic';
+import { suggestRelatedParts } from '../data/dtcDatabase';
 
 interface VisualRepairProfile {
   imageSrc: string;
@@ -153,6 +154,7 @@ export function DtcRepairGuideCard({
 
   const progressCount = checkedSteps.length;
   const codeTip = getCodeSpecificTip(dtc);
+  const relatedParts = suggestRelatedParts(dtc);
 
   if (!isPro) {
     return (
@@ -348,6 +350,16 @@ export function DtcRepairGuideCard({
 
       {/* Interactive Step-by-Step Repair Checklist */}
       <div className="space-y-2.5">
+        {relatedParts.length > 0 && (
+          <div className="p-3 rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/30">
+            <p className="text-xs font-semibold text-sky-900 dark:text-sky-200">
+              อะไหล่ที่เกี่ยวข้องจากฐานความรู้มาตรฐาน
+            </p>
+            <p className="mt-1 text-xs text-sky-800 dark:text-sky-300">
+              {relatedParts.join(' · ')}
+            </p>
+          </div>
+        )}
         <div className="flex items-center justify-between gap-3">
           <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
             วิธีทำการตรวจเช็คและแก้ไขทีละขั้นตอน (แตะเพื่อติ๊กถูกเมื่อทำเสร็จ)

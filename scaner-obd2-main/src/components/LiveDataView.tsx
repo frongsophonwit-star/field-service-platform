@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Crown, Lock, Pause, Play, Power } from 'lucide-react';
 import { ConnectionMode, ConnectionStatus, LiveSensorData, MotorcycleModel } from '../types/diagnostic';
+import type { PredictiveHealthAlert } from '../services/predictiveHealth';
 
 interface LiveDataViewProps {
   model: MotorcycleModel;
@@ -8,6 +9,7 @@ interface LiveDataViewProps {
   connectionStatus: ConnectionStatus;
   liveData: LiveSensorData | null;
   history: LiveSensorData[];
+  predictiveAlerts: PredictiveHealthAlert[];
   isStreaming: boolean;
   simThrottle: number;
   simEngineRunning: boolean;
@@ -41,6 +43,7 @@ export function LiveDataView({
   connectionStatus,
   liveData,
   history,
+  predictiveAlerts,
   isStreaming,
   simThrottle,
   simEngineRunning,
@@ -203,6 +206,32 @@ export function LiveDataView({
           </button>
         </div>
       </div>
+
+      {predictiveAlerts.length > 0 && (
+        <div className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 p-4">
+          <h3 className="font-semibold text-amber-950 dark:text-amber-100">
+            Predictive Health & Anomaly Detector
+          </h3>
+          <div className="mt-3 grid gap-3">
+            {predictiveAlerts.map((alert) => (
+              <div key={alert.id} className="rounded-md bg-white/70 dark:bg-slate-950/40 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{alert.title}</p>
+                  <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                    {alert.confidence}% · {alert.severity}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">{alert.evidence}</p>
+                <ul className="mt-2 text-xs text-slate-700 dark:text-slate-300 list-disc pl-5">
+                  {alert.offline_repair_guide.map((step, index) => (
+                    <li key={index}>{step}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Bench Simulation Throttle Control */}
       {connectionMode === 'simulation' && (
