@@ -84,7 +84,8 @@ export const INITIAL_SERVICE_CATALOG: ServiceOfferItem[] = [
     ],
     oneTimePriceLabel: 'เริ่มต้น ฿18,500 (ขายขาด)',
     monthlyPriceLabel: 'หรือ ฿3,500 / เดือน (ดูแลครบวงจร)',
-    demoType: 'facility_demo',
+    demoType: 'external_url',
+    externalUrl: 'https://field-service-staging-production.up.railway.app',
   },
   {
     id: 'svc-motodiag-ecu',
@@ -99,39 +100,44 @@ export const INITIAL_SERVICE_CATALOG: ServiceOfferItem[] = [
     ],
     oneTimePriceLabel: 'เริ่มต้น ฿9,500 (ขายขาด)',
     monthlyPriceLabel: 'หรือ ฿1,500 / เดือน',
-    demoType: 'facility_demo',
-  },
-  {
-    id: 'svc-pos-billing',
-    title: 'เว็บแอปขายหน้าร้าน, รับเงิน QR พร้อมเพย์ และคุมสต็อก',
-    category: 'ดูแลรายเดือน (SaaS)',
-    summary:
-      'ระบบรับออเดอร์ คิดเงิน สร้าง QR พร้อมเพย์ตามยอดบิลอัตโนมัติ ออกใบเสร็จ A4/สลิป และสรุปรายรับ-รายจ่ายรายวัน',
-    deliverables: [
-      'สร้าง QR พร้อมเพย์ระบุยอดอัตโนมัติ (EMVCo มาตรฐานไทย)',
-      'สรุปยอดขาย-ต้นทุน-กำไร และส่งออกบัญชี Excel (.csv)',
-      'ปรับแต่งเมนูและโลโก้ร้านพร้อมสอนใช้งานหน้างาน',
-    ],
-    oneTimePriceLabel: 'เริ่มต้น ฿14,900 (ขายขาด)',
-    monthlyPriceLabel: 'หรือ ฿2,500 / เดือน',
-    demoType: 'quote',
-  },
-  {
-    id: 'svc-setup-ma',
-    title: 'บริการเซ็ทอัพระบบ, ย้ายฐานข้อมูล และซ่อมบำรุง (Setup & MA)',
-    category: 'บริการเซ็ทอัพ & ซ่อมบำรุง',
-    summary:
-      'รับติดตั้งระบบเว็บแอป ตั้งค่า LINE OA จัดทำฟอร์มบันทึก PM อัตโนมัติ และดูแลแก้ไขปัญหาระบบเดิมทั้งหน้างานและระยะไกล',
-    deliverables: [
-      'ตั้งค่า LINE OA, โดเมน, สิทธิ์ผู้ใช้งาน และย้ายข้อมูลเดิม',
-      'ตรวจเช็กความเสถียร สำรองฐานข้อมูล และแก้บั๊กระบบเดิม',
-      'รองรับแบบจ้างรายครั้งหรือสัญญาดูแลรายปี (Annual MA)',
-    ],
-    oneTimePriceLabel: 'เริ่มต้น ฿4,500 / ครั้ง',
-    monthlyPriceLabel: 'MA รายปี ฿4,500–฿6,000 / ปี',
-    demoType: 'quote',
+    demoType: 'external_url',
+    externalUrl: 'https://obd2-staging.pages.dev',
   },
 ];
+
+const LEGACY_SERVICE_IDS = new Set(['svc-pos-billing', 'svc-setup-ma']);
+
+export function replaceLegacyDemoDomains(raw: string): string {
+  return raw
+    .replace(
+      /https?:\/\/motodiag-ecu[.]pages[.]dev/gi,
+      'https://obd2-staging.pages.dev'
+    )
+    .replace(
+      /https?:\/\/galaxy-staff[.]pages[.]dev/gi,
+      'https://field-service-staging-production.up.railway.app'
+    )
+    .replace(
+      /https?:\/\/(?:web-main-hub|web-staging-del)[.]pages[.]dev/gi,
+      'https://web-staging-del-7ke.pages.dev'
+    );
+}
+
+export function sanitizeLegacyServiceCatalog(
+  catalog: ServiceOfferItem[]
+): ServiceOfferItem[] {
+  return catalog
+    .filter((item) => !LEGACY_SERVICE_IDS.has(item.id))
+    .map((item) => ({
+      ...item,
+      title: replaceLegacyDemoDomains(item.title),
+      summary: replaceLegacyDemoDomains(item.summary),
+      deliverables: item.deliverables.map(replaceLegacyDemoDomains),
+      externalUrl: item.externalUrl
+        ? replaceLegacyDemoDomains(item.externalUrl)
+        : undefined,
+    }));
+}
 
 export function validateServiceOfferDraft(draft: ServiceOfferDraft): {
   ok: boolean;

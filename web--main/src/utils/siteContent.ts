@@ -35,6 +35,46 @@ export interface SiteContent {
   services: unknown[];
 }
 
+const LEGACY_SERVICE_IDS = new Set(['svc-pos-billing', 'svc-setup-ma']);
+
+function replaceLegacyDemoDomains(raw: string): string {
+  return raw
+    .replace(
+      /https?:\/\/motodiag-ecu[.]pages[.]dev/gi,
+      'https://obd2-staging.pages.dev'
+    )
+    .replace(
+      /https?:\/\/galaxy-staff[.]pages[.]dev/gi,
+      'https://field-service-staging-production.up.railway.app'
+    )
+    .replace(
+      /https?:\/\/(?:web-main-hub|web-staging-del)[.]pages[.]dev/gi,
+      'https://web-staging-del-7ke.pages.dev'
+    );
+}
+
+function sanitizeLegacyContent(value: unknown): unknown {
+  if (typeof value === 'string') return replaceLegacyDemoDomains(value);
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => {
+        if (!item || typeof item !== 'object') return true;
+        const id = (item as { id?: unknown }).id;
+        return typeof id !== 'string' || !LEGACY_SERVICE_IDS.has(id);
+      })
+      .map(sanitizeLegacyContent);
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        sanitizeLegacyContent(item),
+      ])
+    );
+  }
+  return value;
+}
+
 export const SITE_CONTENT_STORAGE_KEY = 'field_service_site_content_v1';
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
@@ -82,7 +122,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     web: 'https://web-staging-del-7ke.pages.dev',
     obd2: 'https://obd2-staging.pages.dev',
     fieldDiag: 'https://field-diag-staging.pages.dev',
-    staff: '',
+    staff: 'https://field-service-staging-production.up.railway.app',
   },
   products: [],
   motorcycles: [],
@@ -92,7 +132,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
 export function parseSiteContent(raw: string | null): SiteContent {
   if (!raw) return structuredClone(DEFAULT_SITE_CONTENT);
   try {
-    const parsed = JSON.parse(raw) as Partial<SiteContent>;
+    const parsed = sanitizeLegacyContent(JSON.parse(raw)) as Partial<SiteContent>;
     return {
       ...structuredClone(DEFAULT_SITE_CONTENT),
       ...parsed,
@@ -121,7 +161,11 @@ export function parseSiteContent(raw: string | null): SiteContent {
 }
 
 export function loadSiteContent(): SiteContent {
-  return parseSiteContent(window.localStorage.getItem(SITE_CONTENT_STORAGE_KEY));
+  const content = parseSiteContent(
+    window.localStorage.getItem(SITE_CONTENT_STORAGE_KEY)
+  );
+  saveSiteContent(content);
+  return content;
 }
 
 export function saveSiteContent(content: SiteContent): void {

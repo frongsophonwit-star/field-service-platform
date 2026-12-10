@@ -10,7 +10,9 @@ import {
 } from '../data/portfolioData';
 import {
   INITIAL_SERVICE_CATALOG,
+  replaceLegacyDemoDomains,
   ServiceOfferItem,
+  sanitizeLegacyServiceCatalog,
 } from './hubLogic';
 import { validateLiveStatsEndpoint } from './clientToolsLogic';
 
@@ -354,6 +356,20 @@ export function updateCaseStudyImage(
 
 export const STORAGE_KEY = 'sophonwit_mep_portfolio_v1';
 
+function sanitizeLegacyStoredStrings(value: unknown): unknown {
+  if (typeof value === 'string') return replaceLegacyDemoDomains(value);
+  if (Array.isArray(value)) return value.map(sanitizeLegacyStoredStrings);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        sanitizeLegacyStoredStrings(item),
+      ])
+    );
+  }
+  return value;
+}
+
 export function getDefaultStoredState(): StoredPortfolioState {
   return {
     certifications: INITIAL_CERTIFICATIONS,
@@ -370,7 +386,9 @@ export function parseStoredState(raw: string | null): StoredPortfolioState {
   const fallback = getDefaultStoredState();
   if (!raw) return fallback;
   try {
-    const parsed = JSON.parse(raw) as Partial<StoredPortfolioState>;
+    const parsed = sanitizeLegacyStoredStrings(
+      JSON.parse(raw)
+    ) as Partial<StoredPortfolioState>;
     let mergedCases = fallback.caseStudies;
     if (Array.isArray(parsed.caseStudies) && parsed.caseStudies.length > 0) {
       const updatedExisting = parsed.caseStudies.map((savedItem) => {
@@ -419,11 +437,15 @@ export function parseStoredState(raw: string | null): StoredPortfolioState {
             (s) => s && typeof s.id === 'string' && typeof s.title === 'string'
           )
         : fallback.serviceCatalog;
+    const sanitizedServices = sanitizeLegacyServiceCatalog(validServices);
 
     return {
       certifications: sanitizedCerts,
       caseStudies: mergedCases,
-      serviceCatalog: validServices.length > 0 ? validServices : fallback.serviceCatalog,
+      serviceCatalog:
+        sanitizedServices.length > 0
+          ? sanitizedServices
+          : fallback.serviceCatalog,
       ownerPin:
         typeof parsed.ownerPin === 'string' &&
         parsed.ownerPin.trim().length >= 4 &&

@@ -894,8 +894,8 @@ export function ServicesAndAppsSection({
           </div>
         </div>
 
-        {/* 3-Column App & Service Cards Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* 2-Column App & Service Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {visibleServices.map((item, idx) => (
             <article
               key={item.id}
@@ -987,20 +987,14 @@ export function ServicesAndAppsSection({
                         className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
                       >
                         <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{isEn ? 'Open Live App' : 'เปิดใช้งานแอป'}</span>
+                        <span>
+                          {isEn ? '▷ Try Live Demo' : '▷ ทดลองเล่นเดโม'}
+                        </span>
                       </a>
                     ) : (
                       <button
                         type="button"
-                        onClick={() =>
-                          scrollToEstimator(
-                            item.id === 'svc-pos-billing'
-                              ? 'pos_billing'
-                              : item.id === 'svc-setup-ma'
-                                ? 'setup_ma'
-                                : 'facility'
-                          )
-                        }
+                        onClick={() => scrollToEstimator('facility')}
                         className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
                       >
                         <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
