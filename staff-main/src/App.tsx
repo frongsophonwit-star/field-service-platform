@@ -4861,21 +4861,26 @@ export default function App() {
 
   const handleRecordReading = async (payload: {
     meterId: string;
-    currentReading: number;
+    currentReading?: number;
     readingDate: string;
     allowRollover?: boolean;
     note?: string;
     photoDataUrl?: string;
+    ocrRawReading?: string;
+    status?: 'PENDING_OCR';
   }): Promise<boolean> => {
     const targetMeter = utilityMeters.find((m) => m.id === payload.meterId);
+    const isPendingOcr = payload.status === 'PENDING_OCR';
     const queueReadingOffline = async () => {
       if (!targetMeter) return false;
+      const currentReading = isPendingOcr ? 0 : Number(payload.currentReading);
+      if (!isPendingOcr && (!Number.isFinite(currentReading) || currentReading < 0)) return false;
       const usage = Math.max(
         0,
         Number(
-          (payload.currentReading < targetMeter.lastReading && payload.allowRollover
-            ? payload.currentReading
-            : payload.currentReading - targetMeter.lastReading
+          (currentReading < targetMeter.lastReading && payload.allowRollover
+            ? currentReading
+            : currentReading - targetMeter.lastReading
           ).toFixed(2)
         )
       );
@@ -4888,7 +4893,7 @@ export default function App() {
         location: targetMeter.location,
         readingDate: payload.readingDate,
         previousReading: targetMeter.lastReading,
-        currentReading: payload.currentReading,
+        currentReading,
         usage,
         unit: targetMeter.unit,
         unitRate: targetMeter.unitRate,
@@ -4898,30 +4903,42 @@ export default function App() {
             ? 'HIGH_SPIKE'
             : 'NORMAL',
         photoUrl: payload.photoDataUrl,
+        ocrRawReading: payload.ocrRawReading,
+        status: isPendingOcr ? 'PENDING_OCR' : 'RECORDED',
         recordedBy: currentUser?.name || 'เจ้าหน้าที่',
         note: payload.note,
         syncState: 'pending',
         createdAt: new Date().toISOString(),
       };
-      const nextMeters = utilityMeters.map((m) =>
-        m.id === targetMeter.id
-          ? { ...m, lastReading: payload.currentReading, lastReadingDate: payload.readingDate }
-          : m
-      );
+      const nextMeters = isPendingOcr
+        ? utilityMeters
+        : utilityMeters.map((m) =>
+            m.id === targetMeter.id
+              ? { ...m, lastReading: currentReading, lastReadingDate: payload.readingDate }
+              : m
+          );
       const nextReadings = [optimisticReading, ...utilityReadings];
       setUtilityMeters(nextMeters);
       setUtilityReadings(nextReadings);
       await cacheUtilitiesOffline(nextMeters, nextReadings);
-      await enqueueOfflineSync({
-        id: `util-${targetMeter.id}-${Date.now()}`,
-        kind: 'utility_reading',
-        label: `จดมิเตอร์ ${targetMeter.code} (${payload.currentReading} ${targetMeter.unit})`,
-        payload,
-        createdAt: new Date().toISOString(),
-      });
-      showToast(`บันทึกเลขมิเตอร์ ${targetMeter.code} ในคิวออฟไลน์แล้ว (จะซิงก์ขึ้นชีตทันทีเมื่อต่อเน็ตได้)`);
+      if (!isPendingOcr) {
+        await enqueueOfflineSync({
+          id: `util-${targetMeter.id}-${Date.now()}`,
+          kind: 'utility_reading',
+          label: `จดมิเตอร์ ${targetMeter.code} (${currentReading} ${targetMeter.unit})`,
+          payload: { ...payload, currentReading },
+          createdAt: new Date().toISOString(),
+        });
+      }
+      showToast(
+        isPendingOcr
+          ? `บันทึก ${targetMeter.code} เป็น PENDING_OCR แล้ว รอกรอกเลขยืนยัน`
+          : `บันทึกเลขมิเตอร์ ${targetMeter.code} ในคิวออฟไลน์แล้ว (จะซิงก์ขึ้นชีตทันทีเมื่อต่อเน็ตได้)`
+      );
       return true;
     };
+
+    if (isPendingOcr) return await queueReadingOffline();
 
     if (!isOnline || !authToken || authToken === 'offline-verified') {
       return await queueReadingOffline();
@@ -4946,7 +4963,17 @@ export default function App() {
         throw new Error(data.error || 'บันทึกเลขมิเตอร์ไม่สำเร็จ');
       }
       const nextMeters = Array.isArray(data.meters) ? data.meters : utilityMeters;
-      const nextReadings = Array.isArray(data.readings) ? data.readings : utilityReadings;
+      const nextReadings = (
+        Array.isArray(data.readings) ? data.readings : utilityReadings
+      ).map((reading) =>
+        reading.id === data.reading?.id
+          ? {
+              ...reading,
+              ocrRawReading: payload.ocrRawReading,
+              status: payload.status || 'RECORDED',
+            }
+          : reading
+      );
       setUtilityMeters(nextMeters);
       setUtilityReadings(nextReadings);
       await cacheUtilitiesOffline(nextMeters, nextReadings);
@@ -4965,6 +4992,59 @@ export default function App() {
       }
       throw err;
     }
+  };
+
+  const handleUpdateReading = async (payload: {
+    id: string;
+    currentReading: number;
+    actor: string;
+    timestamp: string;
+  }): Promise<boolean> => {
+    const target = utilityReadings.find((reading) => reading.id === payload.id);
+    if (!target) return false;
+    const usage = Number(Math.max(0, payload.currentReading - target.previousReading).toFixed(2));
+    const updatedReading: UtilityMeterReading = {
+      ...target,
+      currentReading: payload.currentReading,
+      usage,
+      estimatedCost: Number((usage * target.unitRate).toFixed(2)),
+      status: 'RECORDED',
+      editHistory: [
+        ...(target.editHistory || []),
+        {
+          before: target.currentReading,
+          after: payload.currentReading,
+          actor: payload.actor,
+          timestamp: payload.timestamp,
+        },
+      ],
+    };
+    const nextReadings = utilityReadings.map((reading) =>
+      reading.id === payload.id ? updatedReading : reading
+    );
+    const latestForMeter = nextReadings
+      .filter((reading) => reading.meterId === target.meterId)
+      .sort((a, b) =>
+        `${b.readingDate}-${b.createdAt}`.localeCompare(`${a.readingDate}-${a.createdAt}`)
+      )[0];
+    const nextMeters =
+      latestForMeter?.id === payload.id
+        ? utilityMeters.map((meter) =>
+            meter.id === target.meterId
+              ? {
+                  ...meter,
+                  lastReading: payload.currentReading,
+                  lastReadingDate: target.readingDate,
+                  updatedAt: payload.timestamp,
+                }
+              : meter
+          )
+        : utilityMeters;
+    setUtilityReadings(nextReadings);
+    setUtilityMeters(nextMeters);
+    await cacheUtilitiesOffline(nextMeters, nextReadings);
+    showToast('ยืนยันเลขมิเตอร์และบันทึกประวัติการแก้แล้ว');
+    return true;
   };
 
   const handleDeleteReading = async (id: string): Promise<boolean> => {
@@ -6577,7 +6657,9 @@ export default function App() {
                           onUpdateMeter={handleUpdateMeter}
                           onDeleteMeter={isAdmin ? handleDeleteMeter : undefined}
                           onRecordReading={handleRecordReading}
+                          onUpdateReading={handleUpdateReading}
                           onDeleteReading={isAdmin ? handleDeleteReading : undefined}
+                          currentUserName={currentUser?.name}
                           onOpenExecutiveReport={
                             canAccessView(currentUser, 'summary') ? () => navigateTo('summary') : undefined
                           }

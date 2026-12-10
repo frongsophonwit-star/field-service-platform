@@ -54,14 +54,23 @@ interface UtilityMetersPanelProps {
   onDeleteMeter?: (id: string) => Promise<boolean>;
   onRecordReading: (payload: {
     meterId: string;
-    currentReading: number;
+    currentReading?: number;
     readingDate: string;
     allowRollover?: boolean;
     note?: string;
     photoDataUrl?: string;
+    ocrRawReading?: string;
+    status?: 'PENDING_OCR';
+  }) => Promise<boolean>;
+  onUpdateReading?: (payload: {
+    id: string;
+    currentReading: number;
+    actor: string;
+    timestamp: string;
   }) => Promise<boolean>;
   onDeleteReading?: (id: string) => Promise<boolean>;
   onOpenExecutiveReport?: () => void;
+  currentUserName?: string;
 }
 
 const METER_OCR_ENDPOINT_STORAGE_KEY = 'meter_ocr_endpoint_url';
@@ -83,7 +92,10 @@ function resolveMeterOcrEndpoint(): string {
     if (configured?.trim()) return configured.trim();
   }
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-  return env?.VITE_METER_OCR_ENDPOINT?.trim() || '';
+  return (
+    env?.VITE_METER_OCR_ENDPOINT?.trim() ||
+    'https://meter-ocr-worker.frongsophonwit.workers.dev'
+  );
 }
 
 function extractOcrNumber(rawText: string): string {
@@ -103,8 +115,10 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
   onUpdateMeter,
   onDeleteMeter,
   onRecordReading,
+  onUpdateReading,
   onDeleteReading,
   onOpenExecutiveReport,
+  currentUserName,
 }) => {
   const effectiveDepartments =
     departmentOptions && departmentOptions.length > 0 ? departmentOptions : REPAIR_DEPARTMENTS;
@@ -139,8 +153,12 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
   const [savingReading, setSavingReading] = useState(false);
   const [readingError, setReadingError] = useState('');
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
-  const [ocrRawText, setOcrRawText] = useState('');
+  const [ocrRawReading, setOcrRawReading] = useState('');
   const [ocrStatus, setOcrStatus] = useState('');
+  const [editingReading, setEditingReading] = useState<UtilityMeterReading | null>(null);
+  const [editReadingValue, setEditReadingValue] = useState('');
+  const [editReadingError, setEditReadingError] = useState('');
+  const [savingEditReading, setSavingEditReading] = useState(false);
 
   // Monthly KPI summary
   const monthSummary = useMemo(() => {
@@ -250,7 +268,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
     setReadingPhoto('');
     setUploadBanner(null);
     setReadingError('');
-    setOcrRawText('');
+    setOcrRawReading('');
     setOcrStatus('');
   };
 
@@ -301,7 +319,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
           setUploadBanner({ stage: 'compressing', percent: p.percent, label: p.label }),
       });
       setReadingPhoto(res.dataUrl);
-      setOcrRawText('');
+      setOcrRawReading('');
       setOcrStatus('กำลังเรียก OCR...');
       const endpoint = resolveMeterOcrEndpoint();
       if (!endpoint) {
@@ -324,7 +342,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
             typeof rawValue === 'string' || typeof rawValue === 'number'
               ? String(rawValue)
               : JSON.stringify(rawValue || data);
-          setOcrRawText(rawText);
+          setOcrRawReading(rawText);
           const parsed = extractOcrNumber(rawText);
           if (!parsed) {
             setOcrStatus('OCR อ่านไม่ชัด กรุณาตรวจสอบและกรอกเลขเอง');
@@ -354,12 +372,13 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
     e.preventDefault();
     if (!recordingMeter) return;
     setReadingError('');
+    const isPendingOcr = readingValue.trim() === '';
     const parsed = Number(readingValue);
-    if (readingValue.trim() === '' || !Number.isFinite(parsed) || parsed < 0) {
+    if (!isPendingOcr && (!Number.isFinite(parsed) || parsed < 0)) {
       setReadingError('กรุณากรอกตัวเลขมิเตอร์ให้ถูกต้อง');
       return;
     }
-    if (parsed < recordingMeter.lastReading && !allowRollover) {
+    if (!isPendingOcr && parsed < recordingMeter.lastReading && !allowRollover) {
       setReadingError('ตัวเลขน้อยกว่าครั้งก่อน กรุณาตรวจสอบอีกครั้ง หรือติ๊กยืนยันเปลี่ยน/รีเซ็ตมิเตอร์');
       return;
     }
@@ -375,11 +394,13 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
       }
       const ok = await onRecordReading({
         meterId: recordingMeter.id,
-        currentReading: parsed,
+        currentReading: isPendingOcr ? undefined : parsed,
         readingDate,
         allowRollover,
         note: readingNote.trim() || undefined,
         photoDataUrl: readingPhoto || undefined,
+        ocrRawReading: ocrRawReading || undefined,
+        status: isPendingOcr ? 'PENDING_OCR' : undefined,
       });
       if (ok) {
         setRecordingMeter(null);
@@ -389,6 +410,39 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
       setReadingError(err instanceof Error ? err.message : 'บันทึกเลขมิเตอร์ไม่สำเร็จ');
     } finally {
       setSavingReading(false);
+    }
+  };
+
+  const openReadingEdit = (reading: UtilityMeterReading) => {
+    setEditingReading(reading);
+    setEditReadingValue(
+      reading.status === 'PENDING_OCR' ? '' : String(reading.currentReading)
+    );
+    setEditReadingError('');
+  };
+
+  const handleReadingEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingReading || !onUpdateReading) return;
+    const parsed = Number(editReadingValue);
+    if (editReadingValue.trim() === '' || !Number.isFinite(parsed) || parsed < 0) {
+      setEditReadingError('กรุณากรอกตัวเลขมิเตอร์ให้ถูกต้อง');
+      return;
+    }
+    setSavingEditReading(true);
+    setEditReadingError('');
+    try {
+      const ok = await onUpdateReading({
+        id: editingReading.id,
+        currentReading: parsed,
+        actor: currentUserName?.trim() || 'เจ้าหน้าที่',
+        timestamp: new Date().toISOString(),
+      });
+      if (ok) setEditingReading(null);
+    } catch (err) {
+      setEditReadingError(err instanceof Error ? err.message : 'บันทึกการแก้ไม่สำเร็จ');
+    } finally {
+      setSavingEditReading(false);
     }
   };
 
@@ -1002,6 +1056,13 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                             <Camera className="h-3 w-3" /> ดูรูปหน้าปัด
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => openReadingEdit(r)}
+                          className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[#0B3D91] hover:underline cursor-pointer"
+                        >
+                          <Edit3 className="h-3 w-3" /> เปิดภาพ & กรอกย้อนหลัง
+                        </button>
                       </td>
                       {isAdmin && onDeleteReading && (
                         <td className="px-3 py-2.5 text-right">
@@ -1068,7 +1129,6 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                     inputMode="decimal"
                     step="0.01"
                     min="0"
-                    required
                     autoFocus
                     value={readingValue}
                     onChange={(e) => setReadingValue(e.target.value)}
@@ -1078,9 +1138,9 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                   {ocrStatus && (
                     <p className="mt-1 text-[11px] text-slate-600">{ocrStatus}</p>
                   )}
-                  {ocrRawText && (
+                  {ocrRawReading && (
                     <p className="mt-1 break-all text-[10px] text-slate-500">
-                      OCR ดิบ: {ocrRawText}
+                      OCR ดิบ: {ocrRawReading}
                     </p>
                   )}
                 </div>
@@ -1200,6 +1260,87 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {editingReading && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs">
+          <div className="flex max-h-[96vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <div>
+                <p className="text-sm font-bold text-slate-900">เปิดภาพ & กรอกย้อนหลัง</p>
+                <p className="text-[11px] text-slate-500">
+                  {editingReading.meterCode} · {editingReading.meterName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingReading(null)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid min-h-0 flex-1 gap-0 md:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+              <div className="flex min-h-[280px] items-center justify-center bg-slate-950 p-3">
+                {editingReading.photoUrl ? (
+                  <img
+                    src={editingReading.photoUrl}
+                    alt="รูปหน้าปัดมิเตอร์"
+                    referrerPolicy="no-referrer"
+                    className="max-h-[72vh] w-auto max-w-full object-contain"
+                  />
+                ) : (
+                  <div className="text-xs text-slate-400">รายการนี้ไม่มีรูปหน้าปัด</div>
+                )}
+              </div>
+              <form onSubmit={handleReadingEditSubmit} className="space-y-3 p-4">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-800">
+                    เลขมิเตอร์ยืนยัน ({editingReading.unit})
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    autoFocus
+                    value={editReadingValue}
+                    onChange={(e) => setEditReadingValue(e.target.value)}
+                    className="w-full rounded-xl border-2 border-[#0B3D91]/30 px-3 py-3 font-mono text-xl font-bold"
+                  />
+                </div>
+                {editingReading.ocrRawReading && (
+                  <p className="break-all text-[10px] text-slate-500">
+                    OCR ดิบ: {editingReading.ocrRawReading}
+                  </p>
+                )}
+                {editingReading.editHistory?.length ? (
+                  <div className="rounded-xl bg-slate-50 p-3 text-[10px] text-slate-600">
+                    <p className="font-bold text-slate-800">ประวัติการแก้ล่าสุด</p>
+                    {editingReading.editHistory.slice(-3).reverse().map((entry, index) => (
+                      <p key={`${entry.timestamp}-${index}`} className="mt-1">
+                        {entry.before} → {entry.after} · {entry.actor} ·{' '}
+                        {new Date(entry.timestamp).toLocaleString('th-TH')}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+                {editReadingError && (
+                  <p className="rounded-lg bg-rose-50 p-2 text-xs font-semibold text-rose-700">
+                    {editReadingError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={savingEditReading || !onUpdateReading}
+                  className="w-full rounded-xl bg-[#0B3D91] py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                >
+                  {savingEditReading ? 'กำลังบันทึก...' : 'ยืนยันและบันทึกประวัติแก้'}
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       )}

@@ -147,6 +147,14 @@ export interface PMSchedule {
 export type UtilityMeterType = 'ELECTRIC' | 'WATER';
 export type UtilityMeterStatus = 'ACTIVE' | 'INACTIVE';
 export type UtilityAnomalyFlag = 'NORMAL' | 'HIGH_SPIKE' | 'ROLLOVER';
+export type UtilityMeterReadingStatus = 'RECORDED' | 'PENDING_OCR';
+
+export interface UtilityMeterReadingEdit {
+  before: number;
+  after: number;
+  actor: string;
+  timestamp: string;
+}
 
 export interface UtilityMeter {
   id: string;
@@ -181,6 +189,9 @@ export interface UtilityMeterReading {
   estimatedCost: number;
   anomalyFlag: UtilityAnomalyFlag;
   photoUrl?: string;
+  ocrRawReading?: string;
+  status?: UtilityMeterReadingStatus;
+  editHistory?: UtilityMeterReadingEdit[];
   recordedBy: string;
   note?: string;
   syncState?: 'synced' | 'pending';
