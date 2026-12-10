@@ -21,6 +21,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import type { GearProductItem } from '../types/commerceHub';
 import {
   ChannelOrderDraft,
   compressImageFileToDataUrl,
@@ -57,6 +58,7 @@ import {
 import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPay';
 import { QrCodeSvg } from './QrCodeSvg';
+import { SpreadsheetImportModal } from './SpreadsheetImportModal';
 
 async function copyTextSafe(text: string): Promise<void> {
   try {
@@ -109,6 +111,12 @@ interface OwnerSurplusTabProps {
   onCreateChannelOrder?: (
     draft: ChannelOrderDraft
   ) => { ok: boolean; error?: string; createdOrder?: SurplusOrder };
+  onImportGearProducts: (
+    items: GearProductItem[]
+  ) => { ok: boolean; error?: string };
+  onPushSyncRemote: () => Promise<{ ok: boolean; message: string }>;
+  onPullSyncRemote: () => Promise<{ ok: boolean; message: string }>;
+  onMoveToMotorcycles: () => void;
   onOpenCodeGsModal?: () => void;
 }
 
@@ -139,6 +147,10 @@ export function OwnerSurplusTab({
   onCancelOrderRestoreStock,
   onSaveOrderTracking,
   onCreateChannelOrder,
+  onImportGearProducts,
+  onPushSyncRemote,
+  onPullSyncRemote,
+  onMoveToMotorcycles,
   onOpenCodeGsModal,
 }: OwnerSurplusTabProps) {
   const [subTab, setSubTab] = useState<'orders' | 'products'>('orders');
@@ -155,6 +167,7 @@ export function OwnerSurplusTab({
   const [trackingDrafts, setTrackingDrafts] = useState<Record<string, string>>({});
   const [carrierDrafts, setCarrierDrafts] = useState<Record<string, string>>({});
   const [slipPreview, setSlipPreview] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const pendingOrdersCount = orders.filter((o) => o.status === 'PENDING_SLIP').length;
   const nextAutoOrderNo = generateNextOrderNo(
@@ -261,6 +274,26 @@ export function OwnerSurplusTab({
     window.setTimeout(() => setCopiedOrderId(null), 2200);
   };
 
+  const handlePullLatest = async () => {
+    setNotice(null);
+    const res = await onPullSyncRemote();
+    setNotice(res.ok ? res.message : null);
+    setFormError(res.ok ? null : res.message);
+  };
+
+  const handleImportConfirm = async (items: GearProductItem[]) => {
+    const res = onImportGearProducts(items);
+    if (!res.ok) return res;
+    const syncRes = await onPushSyncRemote();
+    setNotice(
+      syncRes.ok
+        ? `นำเข้า ${items.length} รายการและซิงก์ขึ้น Google Sheets เรียบร้อยแล้ว`
+        : `นำเข้า ${items.length} รายการแล้ว (ยังไม่ได้ซิงก์: ${syncRes.message})`
+    );
+    setImportOpen(false);
+    return { ok: true };
+  };
+
   return (
     <div data-testid="owner-surplus-tab" className="space-y-5">
       {/* Sub-navigation + Quick Actions */}
@@ -298,6 +331,22 @@ export function OwnerSurplusTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 font-semibold text-blue-900 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 whitespace-nowrap"
+          >
+            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>📥 นำเข้า CSV / Excel</span>
+          </button>
+          <button
+            type="button"
+            onClick={handlePullLatest}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>🔄 ดึงข้อมูลล่าสุดจาก Google Sheets</span>
+          </button>
           {onOpenCodeGsModal && (
             <button
               type="button"
@@ -333,6 +382,17 @@ export function OwnerSurplusTab({
             <span>เพิ่มสินค้าใหม่</span>
           </button>
         </div>
+
+        {importOpen && (
+          <SpreadsheetImportModal
+            target="gear"
+            onClose={() => setImportOpen(false)}
+            onConfirm={(items) =>
+              handleImportConfirm(items as GearProductItem[])
+            }
+            onMoveTarget={onMoveToMotorcycles}
+          />
+        )}
       </div>
 
       {notice && (

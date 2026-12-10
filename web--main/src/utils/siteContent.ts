@@ -33,9 +33,30 @@ export interface SiteContent {
   products: unknown[];
   motorcycles: unknown[];
   services: unknown[];
+  affiliateItems: AffiliateShowcaseItem[];
+}
+
+export type AffiliatePlatform = 'SHOPEE' | 'LAZADA';
+export type AffiliateStatus = 'PENDING_LINK' | 'ACTIVE';
+
+export interface AffiliateShowcaseItem {
+  id: string;
+  title: string;
+  shopName: string;
+  platform: AffiliatePlatform;
+  category: string;
+  specNote: string;
+  priceHint: string;
+  imageUrl: string;
+  affiliateUrl: string;
+  status: AffiliateStatus;
+  isVisible: boolean;
 }
 
 const LEGACY_SERVICE_IDS = new Set(['svc-pos-billing', 'svc-setup-ma']);
+
+export const DEFAULT_REPAIR_SHOP_ADDRESS =
+  'โสภณวิชญ์ สุขสวัสดิ์ (149. Galaxy place ถนนนนทรี เขตยานนาวา แขวงช่องนนทรี 10120 กทม. )\nโทร. 080-384-8064 · กรุณาเขียนรหัสใบซ่อม (REP-XXXX) และเบอร์โทรแนบไว้ในกล่องพัสดุ';
 
 function replaceLegacyDemoDomains(raw: string): string {
   return raw
@@ -77,6 +98,61 @@ function sanitizeLegacyContent(value: unknown): unknown {
 
 export const SITE_CONTENT_STORAGE_KEY = 'field_service_site_content_v1';
 
+export const DEFAULT_AFFILIATE_ITEMS: AffiliateShowcaseItem[] = [
+  {
+    id: 'affiliate-true-rms-multimeter',
+    title: 'มัลติมิเตอร์ดิจิทัล True-RMS',
+    shopName: 'ร้านเครื่องมือช่าง Official',
+    platform: 'SHOPEE',
+    category: 'เครื่องมือวัด & หัวแร้ง',
+    specNote: 'True-RMS, วัดกระแส AC/DC และตรวจสอบความต่อเนื่องได้แม่นยำ เหมาะกับงานซ่อมบอร์ด',
+    priceHint: '฿290 – ฿450',
+    imageUrl: '',
+    affiliateUrl: '',
+    status: 'PENDING_LINK',
+    isVisible: true,
+  },
+  {
+    id: 'affiliate-digital-soldering-60w',
+    title: 'หัวแร้งดิจิทัลปรับอุณหภูมิ 60W',
+    shopName: 'ศูนย์อะไหล่อิเล็กทรอนิกส์',
+    platform: 'LAZADA',
+    category: 'เครื่องมือวัด & หัวแร้ง',
+    specNote: 'ปรับอุณหภูมิ 200–480°C พร้อมจอแสดงผล ควบคุมความร้อนสม่ำเสมอสำหรับงานบัดกรี',
+    priceHint: '฿390 – ฿690',
+    imageUrl: '',
+    affiliateUrl: '',
+    status: 'PENDING_LINK',
+    isVisible: true,
+  },
+  {
+    id: 'affiliate-obd2-elm327-v15',
+    title: 'หัวสแกน OBD2 ELM327 V1.5 ชิป PIC18F25K80',
+    shopName: 'ร้านเครื่องมือวินิจฉัยรถ',
+    platform: 'SHOPEE',
+    category: 'อุปกรณ์สแกน OBD2',
+    specNote: 'ชิป PIC18F25K80 รองรับ CAN และอ่านโค้ดรถยุคใหม่ เหมาะกับงานวินิจฉัยเบื้องต้น',
+    priceHint: '฿220 – ฿380',
+    imageUrl: '',
+    affiliateUrl: '',
+    status: 'PENDING_LINK',
+    isVisible: true,
+  },
+  {
+    id: 'affiliate-capacitor-kit-105c',
+    title: 'ชุดคาปาซิเตอร์เกรด 105°C',
+    shopName: 'ร้านอะไหล่บอร์ดอิเล็กทรอนิกส์',
+    platform: 'LAZADA',
+    category: 'อะไหล่อิเล็กทรอนิกส์',
+    specNote: 'คาปาซิเตอร์เกรด 105°C ครอบคลุมค่าที่ใช้บ่อยสำหรับบอร์ดแอร์และเพาเวอร์ซัพพลาย',
+    priceHint: '฿120 – ฿260',
+    imageUrl: '',
+    affiliateUrl: '',
+    status: 'PENDING_LINK',
+    isVisible: true,
+  },
+];
+
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   shopName: 'Field Service Platform',
   heroTitle: 'คลังอะไหล่คัดสภาพพร้อมส่ง & ศูนย์รับซ่อมบอร์ดอิเล็กทรอนิกส์',
@@ -98,8 +174,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     software: true,
     profile: true,
   },
-  repairShopAddress:
-    'โสภณวิชญ์ สุขสวัสดิ์ (แผนกรับซ่อมบอร์ดอิเล็กทรอนิกส์)\nโทร. 080-384-8064 · กรุณาเขียนรหัสใบซ่อม (REP-XXXX) และเบอร์โทรแนบไว้ในกล่องพัสดุ',
+  repairShopAddress: DEFAULT_REPAIR_SHOP_ADDRESS,
   repairSteps: [
     'ลงทะเบียนอาการเสียรับรหัส REP-XXXX',
     'แพ็กส่งพัสดุมาที่ร้าน',
@@ -127,7 +202,75 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   products: [],
   motorcycles: [],
   services: [],
+  affiliateItems: DEFAULT_AFFILIATE_ITEMS,
 };
+
+function normalizeAffiliateItem(
+  raw: unknown,
+  fallback?: AffiliateShowcaseItem
+): AffiliateShowcaseItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as Partial<AffiliateShowcaseItem>;
+  const id = typeof value.id === 'string' ? value.id.trim() : '';
+  if (!id) return null;
+  const platform =
+    value.platform === 'SHOPEE' || value.platform === 'LAZADA'
+      ? value.platform
+      : fallback?.platform || 'SHOPEE';
+  const affiliateUrl =
+    typeof value.affiliateUrl === 'string'
+      ? value.affiliateUrl.trim()
+      : fallback?.affiliateUrl || '';
+  return {
+    id,
+    title:
+      typeof value.title === 'string' ? value.title : fallback?.title || '',
+    shopName:
+      typeof value.shopName === 'string'
+        ? value.shopName
+        : fallback?.shopName || '',
+    platform,
+    category:
+      typeof value.category === 'string'
+        ? value.category
+        : fallback?.category || '',
+    specNote:
+      typeof value.specNote === 'string'
+        ? value.specNote
+        : fallback?.specNote || '',
+    priceHint:
+      typeof value.priceHint === 'string'
+        ? value.priceHint
+        : fallback?.priceHint || '',
+    imageUrl:
+      typeof value.imageUrl === 'string'
+        ? value.imageUrl
+        : fallback?.imageUrl || '',
+    affiliateUrl,
+    status: affiliateUrl ? 'ACTIVE' : 'PENDING_LINK',
+    isVisible:
+      typeof value.isVisible === 'boolean'
+        ? value.isVisible
+        : fallback?.isVisible ?? true,
+  };
+}
+
+function mergeAffiliateItems(raw: unknown): AffiliateShowcaseItem[] {
+  const parsedItems = Array.isArray(raw) ? raw : [];
+  const merged = new Map<string, AffiliateShowcaseItem>();
+  parsedItems.forEach((item) => {
+    if (!item || typeof item !== 'object') return;
+    const id = (item as { id?: unknown }).id;
+    if (typeof id !== 'string') return;
+    const fallback = DEFAULT_AFFILIATE_ITEMS.find((entry) => entry.id === id);
+    const normalized = normalizeAffiliateItem(item, fallback);
+    if (normalized) merged.set(normalized.id, normalized);
+  });
+  DEFAULT_AFFILIATE_ITEMS.forEach((item) => {
+    if (!merged.has(item.id)) merged.set(item.id, structuredClone(item));
+  });
+  return Array.from(merged.values());
+}
 
 export function parseSiteContent(raw: string | null): SiteContent {
   if (!raw) return structuredClone(DEFAULT_SITE_CONTENT);
@@ -154,6 +297,7 @@ export function parseSiteContent(raw: string | null): SiteContent {
       products: Array.isArray(parsed.products) ? parsed.products : [],
       motorcycles: Array.isArray(parsed.motorcycles) ? parsed.motorcycles : [],
       services: Array.isArray(parsed.services) ? parsed.services : [],
+      affiliateItems: mergeAffiliateItems(parsed.affiliateItems),
     };
   } catch {
     return structuredClone(DEFAULT_SITE_CONTENT);

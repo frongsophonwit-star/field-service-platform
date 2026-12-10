@@ -1,5 +1,6 @@
 import { validateLiveStatsEndpoint } from './clientToolsLogic';
 import { generateNextBookingNo } from './documentNumberEngine';
+import { replaceLegacyDemoDomains } from './hubLogic';
 
 export type MotorcycleCategory = 'AUTOMATIC' | 'CLASSIC_GEAR';
 export type MotorcycleStatus = 'AVAILABLE' | 'PENDING_BOOKING' | 'RESERVED' | 'SOLD';
@@ -780,9 +781,10 @@ export function parseStoredMotorcycleWorkspace(
   if (!raw) return fallback;
   try {
     const parsed = JSON.parse(raw) as Partial<StoredMotorcycleWorkspace>;
+    const merged = { ...fallback, ...parsed };
     const motorcycles =
-      Array.isArray(parsed.motorcycles) && parsed.motorcycles.length > 0
-        ? parsed.motorcycles
+      Array.isArray(merged.motorcycles)
+        ? merged.motorcycles
             .filter((b) => b && typeof b.id === 'string' && typeof b.model === 'string')
             .map((b) => ({
               ...b,
@@ -803,8 +805,8 @@ export function parseStoredMotorcycleWorkspace(
             }))
         : fallback.motorcycles;
 
-    const contracts = Array.isArray(parsed.contracts)
-      ? parsed.contracts
+    const contracts =     Array.isArray(merged.contracts)
+      ? merged.contracts
           .filter(
             (c) => c && typeof c.id === 'string' && typeof c.buyerName === 'string'
           )
@@ -855,13 +857,17 @@ export function parseStoredMotorcycleWorkspace(
           }))
       : fallback.contracts;
 
+    const repairedApiUrl =
+      typeof merged.motoApiUrl === 'string'
+        ? replaceLegacyDemoDomains(merged.motoApiUrl)
+        : undefined;
     const validUrl =
-      typeof parsed.motoApiUrl === 'string' && validateMotoApiUrl(parsed.motoApiUrl).ok
-        ? validateMotoApiUrl(parsed.motoApiUrl).value || undefined
+      repairedApiUrl && validateMotoApiUrl(repairedApiUrl).ok
+        ? validateMotoApiUrl(repairedApiUrl).value || undefined
         : undefined;
 
-    const bookings: MotorcycleBookingItem[] = Array.isArray(parsed.bookings)
-      ? parsed.bookings
+    const bookings: MotorcycleBookingItem[] = Array.isArray(merged.bookings)
+      ? merged.bookings
           .filter(
             (bk) =>
               bk &&
@@ -888,12 +894,12 @@ export function parseStoredMotorcycleWorkspace(
       : [];
 
     return {
-      motorcycles: motorcycles.length > 0 ? motorcycles : fallback.motorcycles,
+      motorcycles,
       contracts,
       bookings,
       motoApiUrl: validUrl,
-      motoSheetUrl: sanitizeGoogleSheetUrl(parsed.motoSheetUrl),
-      motoSheetName: sanitizeSheetDisplayName(parsed.motoSheetName),
+      motoSheetUrl: sanitizeGoogleSheetUrl(merged.motoSheetUrl),
+      motoSheetName: sanitizeSheetDisplayName(merged.motoSheetName),
     };
   } catch {
     return fallback;

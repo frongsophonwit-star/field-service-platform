@@ -37,7 +37,10 @@ import {
   AppRegistryVisibility,
 } from '../utils/appsRegistryLogic';
 import { generateMotorcycleBackendCodeGs } from '../utils/motorcycleLogic';
-import { generateStrongOwnerSecretKey } from '../utils/commerceHubLogic';
+import {
+  compressImageFileToDataUrl,
+  generateStrongOwnerSecretKey,
+} from '../utils/commerceHubLogic';
 import { resolveSafeGoogleSheetHref } from './BackendCodeGsModal';
 import {
   OWNER_BILLING_PRESETS,
@@ -77,6 +80,15 @@ import {
 import { QrCodeSvg } from './QrCodeSvg';
 import { PWAInstallButton } from './PWAControls';
 import { BackupReminderInfo, buildShareableViewUrl } from '../utils/hubLogic';
+import {
+  AffiliatePlatform,
+  AffiliateShowcaseItem,
+} from '../utils/siteContent';
+import {
+  fetchGoogleSheetsCsv,
+  parseSpreadsheetCsv,
+} from '../utils/spreadsheetImporter';
+import type { MotorcycleItem } from '../utils/motorcycleLogic';
 
 function formatThb(amount: number): string {
   return `฿${amount.toLocaleString('th-TH')}`;
@@ -99,6 +111,409 @@ async function copyTextToClipboard(text: string): Promise<void> {
   el.select();
   document.execCommand('copy');
   document.body.removeChild(el);
+}
+
+/* ============================================================================
+   AFFILIATE SHOWCASE MANAGER (Shopee / Lazada)
+   ============================================================================ */
+
+interface AffiliateManagerTabProps {
+  items: AffiliateShowcaseItem[];
+  onUpdateItems: (items: AffiliateShowcaseItem[]) => void;
+}
+
+type AffiliateFilter = 'ALL' | 'PENDING_LINK' | 'ACTIVE';
+
+function makeEmptyAffiliateDraft(): Omit<
+  AffiliateShowcaseItem,
+  'id' | 'status'
+> {
+  return {
+    title: '',
+    shopName: '',
+    platform: 'SHOPEE',
+    category: '',
+    specNote: '',
+    priceHint: '',
+    imageUrl: '',
+    affiliateUrl: '',
+    isVisible: true,
+  };
+}
+
+function detectAffiliatePlatform(rawUrl: string): AffiliatePlatform | null {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    if (host === 'shope.ee' || host === 's.shopee.co.th') return 'SHOPEE';
+    if (host === 's.lazada.co.th' || host === 'c.lazada.co.th') return 'LAZADA';
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function AffiliateManagerTab({
+  items,
+  onUpdateItems,
+}: AffiliateManagerTabProps) {
+  const [filter, setFilter] = useState<AffiliateFilter>('ALL');
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState(makeEmptyAffiliateDraft);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [linkEditingId, setLinkEditingId] = useState<string | null>(null);
+  const [linkDraft, setLinkDraft] = useState('');
+  const [linkError, setLinkError] = useState<string | null>(null);
+
+  const visibleItems = items.filter((item) =>
+    filter === 'ALL'
+      ? true
+      : filter === 'PENDING_LINK'
+        ? item.status === 'PENDING_LINK'
+        : item.status === 'ACTIVE'
+  );
+
+  const openAdd = () => {
+    setEditingId(null);
+    setDraft(makeEmptyAffiliateDraft());
+    setFormError(null);
+    setImageError(null);
+    setFormOpen(true);
+  };
+
+  const openEdit = (item: AffiliateShowcaseItem) => {
+    setEditingId(item.id);
+    setDraft({
+      title: item.title,
+      shopName: item.shopName,
+      platform: item.platform,
+      category: item.category,
+      specNote: item.specNote,
+      priceHint: item.priceHint,
+      imageUrl: item.imageUrl,
+      affiliateUrl: item.affiliateUrl,
+      isVisible: item.isVisible,
+    });
+    setFormError(null);
+    setImageError(null);
+    setFormOpen(true);
+  };
+
+  const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const res = await compressImageFileToDataUrl(file, 1024, 0.72);
+    if (!res.ok || !res.dataUrl) {
+      setImageError(res.error || 'ไม่สามารถย่อรูปสินค้าได้');
+      return;
+    }
+    setDraft((prev) => ({ ...prev, imageUrl: res.dataUrl || '' }));
+    setImageError(null);
+  };
+
+  const handleSaveItem = (e: FormEvent) => {
+    e.preventDefault();
+    if (!draft.title.trim() || !draft.shopName.trim() || !draft.category.trim()) {
+      setFormError('กรุณากรอกชื่อสินค้า ชื่อร้าน และหมวดหมู่');
+      return;
+    }
+    const affiliateUrl = draft.affiliateUrl.trim();
+    if (affiliateUrl && !detectAffiliatePlatform(affiliateUrl)) {
+      setFormError('ลิงก์รับค่าคอมต้องเป็น Shopee หรือ Lazada ตามโดเมนที่รองรับ');
+      return;
+    }
+    const normalized: AffiliateShowcaseItem = {
+      ...draft,
+      id: editingId || `affiliate-${Date.now()}`,
+      title: draft.title.trim(),
+      shopName: draft.shopName.trim(),
+      category: draft.category.trim(),
+      specNote: draft.specNote.trim(),
+      priceHint: draft.priceHint.trim(),
+      imageUrl: draft.imageUrl.trim(),
+      affiliateUrl,
+      status: affiliateUrl ? 'ACTIVE' : 'PENDING_LINK',
+    };
+    const next = editingId
+      ? items.map((item) => (item.id === editingId ? normalized : item))
+      : [...items, normalized];
+    onUpdateItems(next);
+    setFormOpen(false);
+    setEditingId(null);
+  };
+
+  const handleSaveLink = (e: FormEvent) => {
+    e.preventDefault();
+    const platform = detectAffiliatePlatform(linkDraft.trim());
+    if (!platform) {
+      setLinkError('รองรับเฉพาะ shope.ee, s.shopee.co.th, s.lazada.co.th หรือ c.lazada.co.th');
+      return;
+    }
+    onUpdateItems(
+      items.map((item) =>
+        item.id === linkEditingId
+          ? {
+              ...item,
+              platform,
+              affiliateUrl: linkDraft.trim(),
+              status: 'ACTIVE',
+            }
+          : item
+      )
+    );
+    setLinkEditingId(null);
+    setLinkDraft('');
+    setLinkError(null);
+  };
+
+  const toggleVisibility = (id: string) => {
+    onUpdateItems(
+      items.map((item) =>
+        item.id === id ? { ...item, isVisible: !item.isVisible } : item
+      )
+    );
+  };
+
+  return (
+    <div data-testid="owner-affiliate-manager" className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-display text-base font-semibold text-navy-900">
+            ร้านแนะนำ Shopee / Lazada (Affiliate)
+          </h3>
+          <p className="text-xs text-slate-600 mt-0.5">
+            วางลิงก์รับค่าคอมได้เฉพาะโดเมนที่รองรับ ระบบตรวจจับแพลตฟอร์มอัตโนมัติ
+          </p>
+        </div>
+        <button
+          type="button"
+          data-testid="affiliate-add-btn"
+          onClick={openAdd}
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg"
+        >
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>+ เพิ่มสินค้า/ร้านแนะนำ</span>
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ['ALL', 'ทั้งหมด'],
+            ['PENDING_LINK', 'รออนุมัติลิงก์'],
+            ['ACTIVE', 'เปิดลิงก์แล้ว'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            data-testid={`affiliate-filter-${id}`}
+            onClick={() => setFilter(id)}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg border ${
+              filter === id
+                ? 'bg-navy-900 text-white border-navy-900'
+                : 'bg-white text-slate-600 border-slate-300'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {formOpen && (
+        <form
+          onSubmit={handleSaveItem}
+          className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              value={draft.title}
+              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+              placeholder="ชื่อสินค้า / อุปกรณ์"
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              value={draft.shopName}
+              onChange={(e) => setDraft({ ...draft, shopName: e.target.value })}
+              placeholder="ชื่อร้านค้าบน Shopee / Lazada"
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <select
+              value={draft.platform}
+              onChange={(e) =>
+                setDraft({ ...draft, platform: e.target.value as AffiliatePlatform })
+              }
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            >
+              <option value="SHOPEE">Shopee</option>
+              <option value="LAZADA">Lazada</option>
+            </select>
+            <input
+              value={draft.category}
+              onChange={(e) => setDraft({ ...draft, category: e.target.value })}
+              placeholder="หมวดหมู่"
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              value={draft.priceHint}
+              onChange={(e) => setDraft({ ...draft, priceHint: e.target.value })}
+              placeholder="ราคาอ้างอิง เช่น ฿290 – ฿450"
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              value={draft.imageUrl}
+              onChange={(e) => setDraft({ ...draft, imageUrl: e.target.value })}
+              placeholder="URL รูปสินค้า"
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+          </div>
+          <textarea
+            value={draft.specNote}
+            onChange={(e) => setDraft({ ...draft, specNote: e.target.value })}
+            placeholder="เหตุผลที่ช่างแนะนำ / สเปกสำคัญ"
+            rows={3}
+            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+          />
+          <input
+            value={draft.affiliateUrl}
+            onChange={(e) => setDraft({ ...draft, affiliateUrl: e.target.value })}
+            placeholder="ลิงก์รับค่าคอม (ว่างไว้ระหว่างรออนุมัติ)"
+            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={draft.isVisible}
+                onChange={(e) =>
+                  setDraft({ ...draft, isVisible: e.target.checked })
+                }
+              />
+              แสดงรายการนี้บนหน้าเว็บ
+            </label>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-blue-800 cursor-pointer">
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              อัปโหลดรูปย่ออัตโนมัติ
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleImageUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+          {imageError && <p className="text-xs text-red-700">{imageError}</p>}
+          {formError && <p className="text-xs text-red-700">{formError}</p>}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setFormOpen(false)}
+              className="px-3 py-2 text-xs font-semibold text-slate-600 border border-slate-300 rounded-lg"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              className="px-3 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg"
+            >
+              บันทึก
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {visibleItems.map((item) => (
+          <article
+            key={item.id}
+            data-testid={`owner-affiliate-card-${item.id}`}
+            className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-blue-800">{item.category}</p>
+                <h4 className="text-sm font-bold text-navy-900">{item.title}</h4>
+                <p className="text-xs text-slate-600">{item.shopName} · {item.platform}</p>
+              </div>
+              <span
+                className={`px-2 py-1 text-[11px] font-bold rounded ${
+                  item.status === 'ACTIVE'
+                    ? 'bg-emerald-50 text-emerald-800'
+                    : 'bg-amber-50 text-amber-900'
+                }`}
+              >
+                {item.status === 'ACTIVE' ? 'เปิดลิงก์แล้ว' : 'รออนุมัติลิงก์'}
+              </span>
+            </div>
+            {item.status === 'PENDING_LINK' && (
+              <button
+                type="button"
+                data-testid={`affiliate-link-btn-${item.id}`}
+                onClick={() => {
+                  setLinkEditingId(item.id);
+                  setLinkDraft('');
+                  setLinkError(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-orange-500 rounded-lg"
+              >
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>🔗 วางลิงก์รับค่าคอม</span>
+              </button>
+            )}
+            {linkEditingId === item.id && (
+              <form onSubmit={handleSaveLink} className="space-y-2">
+                <input
+                  value={linkDraft}
+                  onChange={(e) => setLinkDraft(e.target.value)}
+                  placeholder="วางลิงก์ Shopee / Lazada"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+                {linkError && <p className="text-xs text-red-700">{linkError}</p>}
+                <button
+                  type="submit"
+                  className="px-3 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg"
+                >
+                  บันทึก
+                </button>
+              </form>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => openEdit(item)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg"
+              >
+                <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                แก้ไข
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleVisibility(item.id)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg"
+              >
+                {item.isVisible ? (
+                  <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                {item.isVisible ? 'ปิดแสดงผล' : 'เปิดแสดงผล'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateItems(items.filter((entry) => entry.id !== item.id))}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 rounded-lg"
+              >
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                ลบ
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /* ============================================================================
@@ -1248,6 +1663,10 @@ interface SystemSettingsTabProps {
     newKey: string,
     confirmKey: string
   ) => Promise<{ ok: boolean; message: string; appliedSecretKey?: string }>;
+  onPullMotoSync?: () => Promise<{ ok: boolean; message: string }>;
+  onImportMotorcycles?: (
+    items: MotorcycleItem[]
+  ) => { ok: boolean; error?: string };
   onChangePassword: (
     currentPw: string,
     newPw: string,
@@ -1278,6 +1697,8 @@ export function SystemSettingsTab({
   onSaveMotoApiConfig,
   onUpdateMotoSheetMeta,
   onRotateMotoSecretKey,
+  onPullMotoSync,
+  onImportMotorcycles,
   onChangePassword,
   onUpdateProfile,
   onUploadResumePdf,
@@ -1313,6 +1734,7 @@ export function SystemSettingsTab({
   const [motoRotateNew, setMotoRotateNew] = useState('');
   const [motoRotateConfirm, setMotoRotateConfirm] = useState('');
   const [motoRotateBusy, setMotoRotateBusy] = useState(false);
+  const [pullingMotoSheets, setPullingMotoSheets] = useState(false);
   const [motoRotateCopied, setMotoRotateCopied] = useState(false);
   const [motoRotateMsg, setMotoRotateMsg] = useState<string | null>(null);
   const [motoRotateErr, setMotoRotateErr] = useState<string | null>(null);
@@ -1457,6 +1879,52 @@ export function SystemSettingsTab({
     }
   };
 
+  const handlePullLatestMotoSheets = async () => {
+    setPullingMotoSheets(true);
+    setMotoApiNotice(null);
+    setMotoApiError(null);
+    try {
+      if (motoSheetUrlInput.includes('docs.google.com/spreadsheets')) {
+        if (!onImportMotorcycles) {
+          setMotoApiError('ยังไม่พร้อมนำเข้าข้อมูลจากลิงก์ Google Sheets');
+          return;
+        }
+        const csv = await fetchGoogleSheetsCsv(motoSheetUrlInput);
+        const analysis = parseSpreadsheetCsv(csv, 'motorcycle');
+        if (analysis.target !== 'motorcycle') {
+          setMotoApiError(
+            'ไฟล์นี้ไม่ใช่ข้อมูลโชว์รูมรถ กรุณาใช้ลิงก์ชีตรถ'
+          );
+          return;
+        }
+        const res = onImportMotorcycles(analysis.motorcycleItems);
+        if (!res.ok) {
+          setMotoApiError(res.error || 'นำข้อมูลจาก Google Sheets ไม่สำเร็จ');
+          return;
+        }
+        setMotoApiNotice(
+          `ดึงข้อมูลล่าสุด ${analysis.motorcycleItems.length} รายการจาก Google Sheets เรียบร้อยแล้ว`
+        );
+        return;
+      }
+      if (!onPullMotoSync) {
+        setMotoApiError('กรุณาตั้งค่า Web App URL ก่อนดึงข้อมูล');
+        return;
+      }
+      const res = await onPullMotoSync();
+      if (res.ok) setMotoApiNotice(res.message);
+      else setMotoApiError(res.message);
+    } catch (err) {
+      setMotoApiError(
+        err instanceof Error
+          ? err.message
+          : 'ดึงข้อมูลล่าสุดจาก Google Sheets ไม่สำเร็จ'
+      );
+    } finally {
+      setPullingMotoSheets(false);
+    }
+  };
+
   return (
     <div data-testid="owner-tab-settings" className="space-y-6">
       {/* Section 1: Backup, Export HTML & Resume PDF */}
@@ -1480,12 +1948,12 @@ export function SystemSettingsTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>สำรองข้อมูล (.json)</span>
+            <span>💾 สำรองข้อมูลเว็บทั้งหมด (.json)</span>
           </button>
 
           <label className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors whitespace-nowrap">
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>นำเข้าข้อมูล (.json)</span>
+            <span>📂 กู้คืนข้อมูลจากไฟล์ (.json)</span>
             <input
               type="file"
               accept="application/json,.json"
@@ -1895,6 +2363,19 @@ export function SystemSettingsTab({
           >
             <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
             <span>ตั้งค่า / เปลี่ยน OWNER_SECRET_KEY</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={pullingMotoSheets}
+            onClick={handlePullLatestMotoSheets}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-300 rounded-lg hover:bg-emerald-100 disabled:opacity-60 transition-colors"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${pullingMotoSheets ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>🔄 ดึงข้อมูลล่าสุดจาก Google Sheets</span>
           </button>
 
           {motoApiNotice && (

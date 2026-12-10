@@ -21,6 +21,7 @@ import {
   OrderChannel,
   RepairSourceChannel,
 } from './documentNumberEngine';
+import { replaceLegacyDemoDomains } from './hubLogic';
 
 export type SurplusCategory = 'TOOLS' | 'MOTO_PARTS' | 'ELECTRONICS';
 export type SurplusCondition = 'NEW_OLD_STOCK' | 'USED_GOOD' | 'BENCH_TESTED';
@@ -468,9 +469,10 @@ export function parseStoredCommerceHubState(raw: string | null): StoredCommerceH
   if (!raw) return fallback;
   try {
     const parsed = JSON.parse(raw) as Partial<StoredCommerceHubState>;
+    const merged = { ...fallback, ...parsed };
     const products =
-      Array.isArray(parsed.products) && parsed.products.length > 0
-        ? parsed.products
+      Array.isArray(merged.products)
+        ? merged.products
             .filter((p) => p && typeof p.id === 'string' && typeof p.title === 'string')
             .map((p) => ({
               ...p,
@@ -484,8 +486,8 @@ export function parseStoredCommerceHubState(raw: string | null): StoredCommerceH
             }))
         : fallback.products;
 
-    const orders = Array.isArray(parsed.orders)
-      ? parsed.orders
+    const orders =     Array.isArray(merged.orders)
+      ? merged.orders
           .filter((o) => o && typeof o.id === 'string' && typeof o.orderNo === 'string')
           .map((o) => ({
             ...o,
@@ -500,8 +502,8 @@ export function parseStoredCommerceHubState(raw: string | null): StoredCommerceH
           }))
       : fallback.orders;
 
-    const repairJobs = Array.isArray(parsed.repairJobs)
-      ? parsed.repairJobs
+    const repairJobs =     Array.isArray(merged.repairJobs)
+      ? merged.repairJobs
           .filter((r) => r && typeof r.id === 'string' && typeof r.jobNo === 'string')
           .map((r) => ({
             ...r,
@@ -526,20 +528,24 @@ export function parseStoredCommerceHubState(raw: string | null): StoredCommerceH
           }))
       : fallback.repairJobs;
 
+    const repairedApiUrl =
+      typeof merged.commerceApiUrl === 'string'
+        ? replaceLegacyDemoDomains(merged.commerceApiUrl)
+        : undefined;
     const validUrl =
-      typeof parsed.commerceApiUrl === 'string' && validateMotoApiUrl(parsed.commerceApiUrl).ok
-        ? validateMotoApiUrl(parsed.commerceApiUrl).value || undefined
+      repairedApiUrl && validateMotoApiUrl(repairedApiUrl).ok
+        ? validateMotoApiUrl(repairedApiUrl).value || undefined
         : undefined;
 
     return {
       products,
       orders,
       repairJobs,
-      consignments: sanitizeConsignmentList(parsed.consignments),
-      consignmentRates: sanitizeConsignmentRates(parsed.consignmentRates),
+      consignments: sanitizeConsignmentList(merged.consignments),
+      consignmentRates: sanitizeConsignmentRates(merged.consignmentRates),
       commerceApiUrl: validUrl,
-      commerceSheetUrl: sanitizeGoogleSheetUrl(parsed.commerceSheetUrl),
-      commerceSheetName: sanitizeSheetDisplayName(parsed.commerceSheetName),
+      commerceSheetUrl: sanitizeGoogleSheetUrl(merged.commerceSheetUrl),
+      commerceSheetName: sanitizeSheetDisplayName(merged.commerceSheetName),
     };
   } catch {
     return fallback;

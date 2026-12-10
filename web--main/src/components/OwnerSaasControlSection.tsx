@@ -41,6 +41,11 @@ import {
   validateSiteConfig,
 } from '../utils/portfolioLogic';
 import {
+  DEFAULT_SITE_CONTENT,
+  parseSiteContent,
+  SiteContent,
+} from '../utils/siteContent';
+import {
   computeChecklistProgress,
   computeSaasSummary,
   computeWarrantyStatus,
@@ -72,6 +77,7 @@ import {
   QuotationStatus,
 } from '../utils/ownerWorkspaceLogic';
 import {
+  AffiliateManagerTab,
   AppsRegistryManagerTab,
   BillingHistoryTab,
   FinanceAndPromptPayTab,
@@ -111,6 +117,11 @@ import {
   RecordPaymentSlipInput,
   StoredMotorcycleWorkspace,
 } from '../utils/motorcycleLogic';
+import type { GearProductItem } from '../types/commerceHub';
+import {
+  fetchGoogleSheetsCsv,
+  parseSpreadsheetCsv,
+} from '../utils/spreadsheetImporter';
 import {
   ChannelOrderDraft,
   countPendingRepairNotifications,
@@ -167,7 +178,8 @@ interface OwnerSaasControlSectionProps {
     nextServiceCatalog?: ServiceOfferItem[],
     nextMotoWorkspace?: StoredMotorcycleWorkspace,
     nextCommerceHub?: StoredCommerceHubState,
-    nextSiteConfig?: SiteConfig
+    nextSiteConfig?: SiteConfig,
+    nextSiteContent?: SiteContent
   ) => void;
   onMarkBackupCompleted: () => void;
   onToggleChecklistStep: (id: string, stepKey: HandoverStepKey) => void;
@@ -243,6 +255,9 @@ interface OwnerSaasControlSectionProps {
     id: string,
     draft: MotorcycleDraft
   ) => { ok: boolean; error?: string };
+  onImportMotorcycles: (
+    items: MotorcycleItem[]
+  ) => { ok: boolean; error?: string };
   onDeleteMotorcycle: (id: string) => void;
   onApproveMotoBooking: (bookingId: string) => void;
   onCancelMotoBooking: (bookingId: string) => void;
@@ -290,6 +305,9 @@ interface OwnerSaasControlSectionProps {
   onUpdateSurplusProduct: (
     id: string,
     draft: SurplusProductDraft
+  ) => { ok: boolean; error?: string };
+  onImportGearProducts: (
+    items: GearProductItem[]
   ) => { ok: boolean; error?: string };
   onDeleteSurplusProduct: (id: string) => void;
   onConfirmSurplusOrder: (orderId: string) => void;
@@ -370,7 +388,9 @@ interface OwnerSaasControlSectionProps {
   onDeleteRegistryApp?: (appId: string) => void;
   onToggleRegistryAppVisibility?: (appId: string) => void;
   siteConfig?: SiteConfig;
+  siteContent?: SiteContent;
   onUpdateSiteConfig?: (next: SiteConfig) => void;
+  onUpdateSiteContent?: (next: SiteContent) => void;
   onChangePassword: (
     currentPw: string,
     newPw: string,
@@ -467,6 +487,7 @@ export function OwnerSaasControlSection({
   isSyncingMotoGas,
   onAddMotorcycle,
   onUpdateMotorcycle,
+  onImportMotorcycles,
   onDeleteMotorcycle,
   onApproveMotoBooking,
   onCancelMotoBooking,
@@ -493,6 +514,7 @@ export function OwnerSaasControlSection({
   isSyncingCommerceGas,
   onAddSurplusProduct,
   onUpdateSurplusProduct,
+  onImportGearProducts,
   onDeleteSurplusProduct,
   onConfirmSurplusOrder,
   onCancelSurplusOrderRestoreStock,
@@ -527,7 +549,9 @@ export function OwnerSaasControlSection({
   onDeleteRegistryApp,
   onToggleRegistryAppVisibility,
   siteConfig = DEFAULT_SITE_CONFIG,
+  siteContent = DEFAULT_SITE_CONTENT,
   onUpdateSiteConfig,
+  onUpdateSiteContent,
   onChangePassword,
   onUpdateProfile,
   onUploadResumePdf,
@@ -762,6 +786,7 @@ export function OwnerSaasControlSection({
     const fullBackup = {
       ...baseObj,
       siteConfig,
+      siteContent,
       motoWorkspace: {
         motorcycles,
         contracts: motoContracts,
@@ -819,6 +844,7 @@ export function OwnerSaasControlSection({
       let importedMoto: StoredMotorcycleWorkspace | undefined;
       let importedCommerce: StoredCommerceHubState | undefined;
       let importedSiteConfig: SiteConfig | undefined;
+      let importedSiteContent: SiteContent | undefined;
       try {
         const rawObj = JSON.parse(reader.result) as {
           extras?: unknown;
@@ -827,6 +853,7 @@ export function OwnerSaasControlSection({
           motoWorkspace?: unknown;
           commerceHub?: unknown;
           siteConfig?: unknown;
+          siteContent?: unknown;
         };
         if (rawObj && typeof rawObj === 'object') {
           if (rawObj.extras) {
@@ -847,6 +874,9 @@ export function OwnerSaasControlSection({
           if (rawObj.siteConfig && typeof rawObj.siteConfig === 'object') {
             importedSiteConfig = validateSiteConfig(rawObj.siteConfig as Partial<SiteConfig>);
           }
+          if (rawObj.siteContent && typeof rawObj.siteContent === 'object') {
+            importedSiteContent = parseSiteContent(JSON.stringify(rawObj.siteContent));
+          }
         }
       } catch {
         importedExtras = undefined;
@@ -859,7 +889,8 @@ export function OwnerSaasControlSection({
         importedCatalog,
         importedMoto,
         importedCommerce,
-        importedSiteConfig
+        importedSiteConfig,
+        importedSiteContent
       );
       setBannerError(null);
       setBannerNotice(
@@ -1926,18 +1957,35 @@ export function OwnerSaasControlSection({
             TAB 1: คลังอะไหล่ & ออเดอร์ (จัดการสต็อก + รหัสลับ S/N + ตรวจสลิป + เลขพัสดุ)
             ================================================================ */}
         {activeTab === 'sales' && salesSection === 'surplus' && (
-          <OwnerSurplusTab
-            products={surplusProducts}
-            orders={surplusOrders}
-            onAddProduct={onAddSurplusProduct}
-            onUpdateProduct={onUpdateSurplusProduct}
-            onDeleteProduct={onDeleteSurplusProduct}
-            onConfirmOrder={onConfirmSurplusOrder}
-            onCancelOrderRestoreStock={onCancelSurplusOrderRestoreStock}
-            onSaveOrderTracking={onSaveSurplusOrderTracking}
-            onCreateChannelOrder={onCreateChannelOrder}
-            onOpenCodeGsModal={() => setCodeGsModalOpen(true)}
-          />
+          <div className="space-y-8">
+            <OwnerSurplusTab
+              products={surplusProducts}
+              orders={surplusOrders}
+              onAddProduct={onAddSurplusProduct}
+              onUpdateProduct={onUpdateSurplusProduct}
+              onDeleteProduct={onDeleteSurplusProduct}
+              onConfirmOrder={onConfirmSurplusOrder}
+              onCancelOrderRestoreStock={onCancelSurplusOrderRestoreStock}
+              onSaveOrderTracking={onSaveSurplusOrderTracking}
+              onCreateChannelOrder={onCreateChannelOrder}
+              onImportGearProducts={onImportGearProducts}
+              onPushSyncRemote={onPushSyncCommerceGas}
+              onPullSyncRemote={onPullSyncCommerceGas}
+              onMoveToMotorcycles={() => {
+                setActiveTab('vehicles');
+                setVehicleSection('motorcycles');
+              }}
+              onOpenCodeGsModal={() => setCodeGsModalOpen(true)}
+            />
+            {onUpdateSiteContent && (
+              <AffiliateManagerTab
+                items={siteContent.affiliateItems}
+                onUpdateItems={(affiliateItems) =>
+                  onUpdateSiteContent({ ...siteContent, affiliateItems })
+                }
+              />
+            )}
+          </div>
         )}
 
         {/* ================================================================
@@ -1968,6 +2016,7 @@ export function OwnerSaasControlSection({
               isSyncingGas={isSyncingMotoGas}
               onAddMotorcycle={onAddMotorcycle}
               onUpdateMotorcycle={onUpdateMotorcycle}
+              onImportMotorcycles={onImportMotorcycles}
               onDeleteMotorcycle={onDeleteMotorcycle}
               onApproveBooking={onApproveMotoBooking}
               onCancelBooking={onCancelMotoBooking}
@@ -1981,6 +2030,10 @@ export function OwnerSaasControlSection({
               onPreviewCustomerPortal={onPreviewMotoCustomerPortal}
               onPushSyncGas={onPushSyncMotoGas}
               onPullSyncGas={onPullSyncMotoGas}
+              onMoveToGear={() => {
+                setActiveTab('sales');
+                setSalesSection('surplus');
+              }}
               onOpenCodeGsModal={() => {
                 setCodeGsDefaultTab('motorcycle');
                 setCodeGsModalOpen(true);
@@ -2819,12 +2872,41 @@ export function OwnerSaasControlSection({
                   disabled={isSyncingCommerceGas}
                   onClick={async () => {
                     setConfirmPushGuardOpen(false);
-                    const res = await onPullSyncCommerceGas();
-                    setCommerceSyncMsg(res.message);
+                    setCommerceSyncMsg('กำลังดึงข้อมูลล่าสุด...');
+                    try {
+                      if (
+                        sheetUrlInput.includes('docs.google.com/spreadsheets') &&
+                        !commerceUrlInput.trim()
+                      ) {
+                        const csv = await fetchGoogleSheetsCsv(sheetUrlInput);
+                        const analysis = parseSpreadsheetCsv(csv, 'gear');
+                        if (analysis.target !== 'gear') {
+                          setCommerceSyncMsg(
+                            'ลิงก์นี้ไม่ใช่ชีตคลังอะไหล่ กรุณาใช้ชีตที่ถูกต้อง'
+                          );
+                          return;
+                        }
+                        const res = onImportGearProducts(analysis.gearItems);
+                        setCommerceSyncMsg(
+                          res.ok
+                            ? `ดึงข้อมูลล่าสุด ${analysis.gearItems.length} รายการจาก Google Sheets เรียบร้อยแล้ว`
+                            : res.error || 'นำข้อมูลจาก Google Sheets ไม่สำเร็จ'
+                        );
+                        return;
+                      }
+                      const res = await onPullSyncCommerceGas();
+                      setCommerceSyncMsg(res.message);
+                    } catch (err) {
+                      setCommerceSyncMsg(
+                        err instanceof Error
+                          ? err.message
+                          : 'ดึงข้อมูลล่าสุดจาก Google Sheets ไม่สำเร็จ'
+                      );
+                    }
                   }}
                   className="px-3.5 py-2 font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50"
                 >
-                  ดึงข้อมูลจาก Sheets
+                  🔄 ดึงข้อมูลล่าสุดจาก Google Sheets
                 </button>
                 <button
                   type="button"
@@ -3119,6 +3201,8 @@ export function OwnerSaasControlSection({
               onSaveMotoApiConfig={onSaveMotoApiConfig}
               onUpdateMotoSheetMeta={onUpdateMotoSheetMeta}
               onRotateMotoSecretKey={onRotateMotoSecretKey}
+              onPullMotoSync={onPullSyncMotoGas}
+              onImportMotorcycles={onImportMotorcycles}
               onChangePassword={onChangePassword}
               onUpdateProfile={onUpdateProfile}
               onUploadResumePdf={onUploadResumePdf}
@@ -3152,6 +3236,8 @@ export function OwnerSaasControlSection({
                   onSaveMotoApiConfig={onSaveMotoApiConfig}
                   onUpdateMotoSheetMeta={onUpdateMotoSheetMeta}
                   onRotateMotoSecretKey={onRotateMotoSecretKey}
+                  onPullMotoSync={onPullSyncMotoGas}
+                  onImportMotorcycles={onImportMotorcycles}
                   onChangePassword={onChangePassword}
                   onUpdateProfile={onUpdateProfile}
                   onUploadResumePdf={onUploadResumePdf}
@@ -3184,6 +3270,8 @@ export function OwnerSaasControlSection({
                   onSaveMotoApiConfig={onSaveMotoApiConfig}
                   onUpdateMotoSheetMeta={onUpdateMotoSheetMeta}
                   onRotateMotoSecretKey={onRotateMotoSecretKey}
+                  onPullMotoSync={onPullSyncMotoGas}
+                  onImportMotorcycles={onImportMotorcycles}
                   onChangePassword={onChangePassword}
                   onUpdateProfile={onUpdateProfile}
                   onUploadResumePdf={onUploadResumePdf}

@@ -27,12 +27,14 @@ import {
 } from '../utils/commerceHubLogic';
 import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPay';
+import { AffiliateShowcaseItem } from '../utils/siteContent';
 import { QrCodeSvg } from './QrCodeSvg';
 
 interface SurplusStoreSectionProps {
   products: SurplusProduct[];
   profile: ProfileData;
   paymentProfile: PaymentProfile;
+  affiliateItems: AffiliateShowcaseItem[];
   lang: PortfolioLang;
   surplusCommissionPct?: number;
   onPlaceOrder: (
@@ -60,6 +62,7 @@ export function SurplusStoreSection({
   products,
   profile,
   paymentProfile,
+  affiliateItems,
   lang,
   surplusCommissionPct = 10,
   onPlaceOrder,
@@ -172,6 +175,7 @@ export function SurplusStoreSection({
   const promptPayPayload = selectedProduct
     ? buildPromptPayPayload(paymentProfile.promptPayId, checkoutTotal)
     : '';
+  const visibleAffiliateItems = affiliateItems.filter((item) => item.isVisible);
 
   return (
     <section
@@ -460,6 +464,111 @@ export function SurplusStoreSection({
               );
             })}
           </div>
+        )}
+
+        {/* Partner Affiliate Showcase */}
+        {visibleAffiliateItems.length > 0 && (
+          <section
+            data-testid="affiliate-showcase-section"
+            aria-labelledby="affiliate-showcase-title"
+            className="border-t border-slate-200 pt-8 space-y-5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-blue-800">
+                  ร้านพาร์ทเนอร์ & อุปกรณ์ช่างแนะนำ
+                </p>
+                <h2
+                  id="affiliate-showcase-title"
+                  className="font-display text-xl font-bold text-navy-900 mt-1"
+                >
+                  Shopee / Lazada Affiliate
+                </h2>
+              </div>
+              <p className="text-[11px] text-slate-500 bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 max-w-xl leading-relaxed">
+                ลิงก์แนะนำพาร์ทเนอร์ — ร้านอาจได้รับค่าคอมมิชชันโดยไม่บวกราคาเพิ่มจากผู้ซื้อ
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {visibleAffiliateItems.map((item) => {
+                const isActive = item.status === 'ACTIVE' && Boolean(item.affiliateUrl);
+                return (
+                  <article
+                    key={item.id}
+                    data-testid={`affiliate-card-${item.id}`}
+                    className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col"
+                  >
+                    <div className="relative aspect-[4/3] bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden">
+                      {item.imageUrl ? (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-slate-400">
+                          <ShoppingBag className="w-10 h-10" aria-hidden="true" />
+                        </div>
+                      )}
+                      <span
+                        className={`absolute top-3 right-3 px-2.5 py-1 text-[11px] font-bold rounded-md ${
+                          item.platform === 'SHOPEE'
+                            ? 'bg-orange-500 text-white'
+                            : 'bg-gradient-to-r from-blue-600 to-pink-500 text-white'
+                        }`}
+                      >
+                        {item.platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}
+                      </span>
+                    </div>
+
+                    <div className="p-4 flex-1 space-y-2">
+                      <p className="text-[11px] font-semibold text-blue-800">{item.category}</p>
+                      <h3 className="font-display text-sm font-bold text-navy-900 leading-snug">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs text-slate-600">{item.shopName}</p>
+                      <p className="text-xs text-slate-600 leading-relaxed">{item.specNote}</p>
+                      <p className="text-sm font-bold text-navy-900">{item.priceHint}</p>
+                    </div>
+
+                    <div className="p-4 pt-0">
+                      {isActive ? (
+                        <a
+                          href={item.affiliateUrl}
+                          target="_blank"
+                          rel="sponsored noopener noreferrer"
+                          data-testid={`affiliate-link-${item.id}`}
+                          className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white rounded-lg transition-colors ${
+                            item.platform === 'SHOPEE'
+                              ? 'bg-orange-500 hover:bg-orange-600'
+                              : 'bg-blue-600 hover:bg-blue-700'
+                          }`}
+                        >
+                          <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+                          <span>
+                            🛒 เช็กราคา / สั่งซื้อผ่าน{' '}
+                            {item.platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}
+                          </span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          data-testid={`affiliate-pending-${item.id}`}
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg cursor-not-allowed"
+                        >
+                          <Clock className="w-4 h-4" aria-hidden="true" />
+                          <span>⏳ รอเปิดลิงก์สั่งซื้อ (รออนุมัติ)</span>
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
         )}
       </div>
 

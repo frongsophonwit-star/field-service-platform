@@ -75,6 +75,7 @@ import {
   upsertBillingRecord,
   upsertLeadQuotation,
 } from './utils/ownerWorkspaceLogic';
+import type { GearProductItem } from './types/commerceHub';
 import {
   APPS_REGISTRY_STORAGE_KEY,
   AppRegistryDraft,
@@ -1086,6 +1087,54 @@ export default function App() {
     return { ok: true };
   };
 
+  const handleImportGearProducts = (
+    items: GearProductItem[]
+  ): { ok: boolean; error?: string } => {
+    setCommerceHub((prev) => {
+      const existingById = new Map(prev.products.map((item) => [item.id, item]));
+      const nextById = new Map(prev.products.map((item) => [item.id, item]));
+      for (const item of items) {
+        const existing = existingById.get(item.id);
+        const category =
+          item.category === 'อะไหล่มอเตอร์ไซค์'
+            ? 'MOTO_PARTS'
+            : item.category === 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์'
+              ? 'ELECTRONICS'
+              : 'TOOLS';
+        const status =
+          item.status === 'ขายแล้ว'
+            ? 'SOLD'
+            : item.status === 'รอตรวจสอบยอด'
+              ? 'PENDING_VERIFY'
+              : 'AVAILABLE';
+        const condition =
+          item.conditionLabel.includes('ใหม่')
+            ? 'NEW_OLD_STOCK'
+            : item.conditionLabel.includes('ใช้งาน')
+              ? 'USED_GOOD'
+              : 'BENCH_TESTED';
+        nextById.set(item.id, {
+          id: item.id,
+          title: item.name,
+          category,
+          condition,
+          conditionLabel: item.conditionLabel,
+          priceThb: item.price,
+          shippingFeeThb: item.shippingFee,
+          quantity: item.stockQty,
+          status,
+          imageUrl: item.imageUrl || existing?.imageUrl || '',
+          description: item.warrantyNote,
+          secretSerialMark: item.secretMarkOrSerial,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+      return { ...prev, products: Array.from(nextById.values()) };
+    });
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
   const handleUpdateSurplusProduct = (id: string, draft: SurplusProductDraft) => {
     const res = updateSurplusProduct(commerceHub.products, id, draft);
     if (!res.ok || !res.value) return { ok: false, error: res.error };
@@ -1664,6 +1713,25 @@ export default function App() {
         consignments: syncConsignmentSoldByPublishedId(prev.consignments, id),
       }));
     }
+    bumpUnsavedChanges();
+    return { ok: true };
+  };
+
+  const handleImportMotorcycles = (
+    items: MotorcycleItem[]
+  ): { ok: boolean; error?: string } => {
+    setMotoWorkspace((prev) => {
+      const nextById = new Map(prev.motorcycles.map((item) => [item.id, item]));
+      for (const item of items) {
+        const existing = nextById.get(item.id);
+        nextById.set(item.id, {
+          ...item,
+          mainImageUrl: item.mainImageUrl || existing?.mainImageUrl || '',
+          updatedAt: new Date().toISOString(),
+        });
+      }
+      return { ...prev, motorcycles: Array.from(nextById.values()) };
+    });
     bumpUnsavedChanges();
     return { ok: true };
   };
@@ -2314,7 +2382,8 @@ export default function App() {
     nextServiceCatalog?: ServiceOfferItem[],
     nextMotoWorkspace?: StoredMotorcycleWorkspace,
     nextCommerceHub?: StoredCommerceHubState,
-    nextSiteConfig?: SiteConfig
+    nextSiteConfig?: SiteConfig,
+    nextSiteContent?: SiteContent
   ) => {
     setSaasApps(nextApps);
     if (nextExtras) {
@@ -2335,6 +2404,10 @@ export default function App() {
     }
     if (nextCommerceHub) {
       setCommerceHub(nextCommerceHub);
+    }
+    if (nextSiteContent) {
+      setSiteContent(nextSiteContent);
+      saveSiteContent(nextSiteContent);
     }
   };
 
@@ -2737,6 +2810,8 @@ export default function App() {
             extras={ownerExtras}
             hub={ownerHub}
             serviceCatalog={state.serviceCatalog}
+            siteContent={siteContent}
+            onUpdateSiteContent={handleUpdateSiteContent}
             backupReminder={backupReminder}
             onViewPortfolioEdit={() => {
               setOwnerSurface('portfolio');
@@ -2795,6 +2870,7 @@ export default function App() {
             isSyncingMotoGas={isSyncingMotoGas}
             onAddMotorcycle={handleAddMotorcycle}
             onUpdateMotorcycle={handleUpdateMotorcycle}
+            onImportMotorcycles={handleImportMotorcycles}
             onDeleteMotorcycle={handleDeleteMotorcycle}
             onApproveMotoBooking={handleApproveMotoBooking}
             onCancelMotoBooking={handleCancelMotoBooking}
@@ -2821,6 +2897,7 @@ export default function App() {
             isSyncingCommerceGas={isSyncingCommerceGas}
             onAddSurplusProduct={handleAddSurplusProduct}
             onUpdateSurplusProduct={handleUpdateSurplusProduct}
+            onImportGearProducts={handleImportGearProducts}
             onDeleteSurplusProduct={handleDeleteSurplusProduct}
             onConfirmSurplusOrder={handleConfirmSurplusOrder}
             onCancelSurplusOrderRestoreStock={handleCancelSurplusOrderRestoreStock}
@@ -2967,6 +3044,7 @@ export default function App() {
                   products={commerceHub.products}
                   profile={profile}
                   paymentProfile={ownerExtras.paymentProfile}
+                  affiliateItems={siteContent.affiliateItems}
                   lang={lang}
                   surplusCommissionPct={commerceHub.consignmentRates.surplusCommissionPct}
                   onPlaceOrder={handlePlaceSurplusOrder}

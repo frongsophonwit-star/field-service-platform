@@ -15,6 +15,7 @@ import {
   sanitizeLegacyServiceCatalog,
 } from './hubLogic';
 import { validateLiveStatsEndpoint } from './clientToolsLogic';
+import { DEFAULT_REPAIR_SHOP_ADDRESS } from './siteContent';
 
 export interface ProfileOverrides {
   fullName?: string;
@@ -43,8 +44,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   showShowroom: true,
   announcementEnabled: false,
   announcementText: '',
-  repairShopAddress:
-    'โสภณวิชญ์ สุขสวัสดิ์ (แผนกรับซ่อมบอร์ดอิเล็กทรอนิกส์)\nโทร. 080-384-8064 · กรุณาเขียนรหัสใบซ่อม (REP-XXXX) และเบอร์โทรแนบไว้ในกล่องพัสดุ',
+  repairShopAddress: DEFAULT_REPAIR_SHOP_ADDRESS,
   staffAppUrl: '',
 };
 

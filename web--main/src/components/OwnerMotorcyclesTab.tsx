@@ -45,6 +45,7 @@ import {
 import { isSafeImageDataUrl } from '../utils/portfolioLogic';
 import { compressImageFile } from '../utils/imageCompressor';
 import { RecordPaymentSlipModal } from './MotorcycleDocumentModals';
+import { SpreadsheetImportModal } from './SpreadsheetImportModal';
 
 async function copyTextToClipboard(text: string): Promise<void> {
   try {
@@ -80,6 +81,9 @@ interface OwnerMotorcyclesTabProps {
     id: string,
     draft: MotorcycleDraft
   ) => { ok: boolean; error?: string };
+  onImportMotorcycles: (
+    items: MotorcycleItem[]
+  ) => { ok: boolean; error?: string };
   onDeleteMotorcycle: (id: string) => void;
   onApproveBooking: (bookingId: string) => void;
   onCancelBooking: (bookingId: string) => void;
@@ -99,6 +103,7 @@ interface OwnerMotorcyclesTabProps {
   onApprovePendingSlip: (contractId: string, submissionId: string) => void;
   onPushSyncGas: () => Promise<{ ok: boolean; message: string }>;
   onPullSyncGas: () => Promise<{ ok: boolean; message: string }>;
+  onMoveToGear: () => void;
   onOpenCodeGsModal?: () => void;
 }
 
@@ -156,6 +161,7 @@ export function OwnerMotorcyclesTab({
   isSyncingGas,
   onAddMotorcycle,
   onUpdateMotorcycle,
+  onImportMotorcycles,
   onDeleteMotorcycle,
   onApproveBooking,
   onCancelBooking,
@@ -169,6 +175,7 @@ export function OwnerMotorcyclesTab({
   onApprovePendingSlip,
   onPushSyncGas,
   onPullSyncGas,
+  onMoveToGear,
   onOpenCodeGsModal,
 }: OwnerMotorcyclesTabProps) {
   const [subTab, setSubTab] = useState<'inventory' | 'contracts'>('inventory');
@@ -178,6 +185,7 @@ export function OwnerMotorcyclesTab({
   const [convertingBookingId, setConvertingBookingId] = useState<string | null>(null);
   const [convertingBookingNo, setConvertingBookingNo] = useState<string | null>(null);
   const [previewSlip, setPreviewSlip] = useState<{ src: string; title: string } | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   // Motorcycle form state
   const [motoFormOpen, setMotoFormOpen] = useState(false);
@@ -359,6 +367,19 @@ export function OwnerMotorcyclesTab({
     } else {
       setErrorMsg(res.message);
     }
+  };
+
+  const handleImportConfirm = async (items: MotorcycleItem[]) => {
+    const res = onImportMotorcycles(items);
+    if (!res.ok) return res;
+    const syncRes = await onPushSyncGas();
+    setNotice(
+      syncRes.ok
+        ? `นำเข้า ${items.length} รายการและซิงก์ขึ้น Google Sheets เรียบร้อยแล้ว`
+        : `นำเข้า ${items.length} รายการแล้ว (ยังไม่ได้ซิงก์: ${syncRes.message})`
+    );
+    setImportOpen(false);
+    return { ok: true };
   };
 
   return (
@@ -670,6 +691,14 @@ export function OwnerMotorcyclesTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-blue-900 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap"
+          >
+            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>📥 นำเข้า CSV / Excel</span>
+          </button>
           {onOpenCodeGsModal && (
             <button
               type="button"
@@ -691,7 +720,7 @@ export function OwnerMotorcyclesTab({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap"
               >
                 <CloudDownload className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>ดึงจาก Sheets</span>
+                <span>🔄 ดึงข้อมูลล่าสุดจาก Google Sheets</span>
               </button>
               <button
                 type="button"
@@ -706,6 +735,17 @@ export function OwnerMotorcyclesTab({
             </>
           )}
         </div>
+
+        {importOpen && (
+          <SpreadsheetImportModal
+            target="motorcycle"
+            onClose={() => setImportOpen(false)}
+            onConfirm={(items) =>
+              handleImportConfirm(items as MotorcycleItem[])
+            }
+            onMoveTarget={onMoveToGear}
+          />
+        )}
       </div>
 
       {notice && (
