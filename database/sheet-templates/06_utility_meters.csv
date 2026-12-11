@@ -1,0 +1,1 @@
+﻿tenant_id,reading_id,meter_code,meter_type,billing_date,prev_reading,ocr_raw_reading,final_reading,status,photo_ref,photo_sha256,recorded_by,confirmed_by,confirmed_at
