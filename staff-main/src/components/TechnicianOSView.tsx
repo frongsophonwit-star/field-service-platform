@@ -28,6 +28,10 @@ import {
   type LotoSafetyGate,
 } from '@field-service/contracts/technician-os-phase52';
 import type { OutboxSyncItem } from '@field-service/contracts/offline-sync-engine';
+import {
+  resolveRolePolicy,
+  type OrgRoleCode,
+} from '../../../packages/contracts/src/org-rbac';
 import type { Employee } from '../types';
 import { compressImageFile } from '../utils/imageCompressor';
 import { parseSpreadsheetFile } from '../utils/spreadsheetImport';
@@ -65,15 +69,7 @@ type DiagnosticRecord = DiagnosticInput & {
 };
 
 type TechnicianTab = 'dashboard' | 'work' | 'shift' | 'pm';
-type OperationalRole =
-  | 'TECH'
-  | 'CHIEF_ENG'
-  | 'HOUSEKEEPING'
-  | 'SECURITY'
-  | 'FINANCE'
-  | 'MANAGER'
-  | 'VP'
-  | 'PRESIDENT';
+type OperationalRole = OrgRoleCode;
 type ShiftCode = 'M' | 'A' | 'A1' | 'B' | 'B1' | 'O' | 'HD' | 'PL' | 'SL';
 type ClockType = 'in' | 'out';
 type PmFrequency = 'Y' | 'M' | 'Q' | 'S' | 'A';
@@ -172,80 +168,38 @@ interface OperationalRolePolicy {
   guardrails: string[];
 }
 
-const OPERATIONAL_ROLE_POLICIES: Record<OperationalRole, OperationalRolePolicy> = {
-  TECH: {
-    label: 'ช่าง (TECH)',
-    modules: ['work-orders', 'meters', 'pm', 'attendance'],
-    tabs: ['work', 'pm', 'shift'],
-    canEditShift: false,
-    canEditPmFrequency: false,
-    canCheckPm: true,
-    guardrails: ['ห้ามอนุมัติบิล', 'ห้ามแก้กะ', 'ห้ามลบ Audit Log'],
-  },
-  CHIEF_ENG: {
-    label: 'หัวหน้าช่าง (CHIEF_ENG)',
-    modules: ['work-orders', 'pm', 'shifts', 'meters', 'assets', 'attendance'],
-    tabs: ['work', 'pm', 'shift'],
-    canEditShift: true,
-    canEditPmFrequency: true,
-    canCheckPm: true,
-    guardrails: ['ห้ามแก้ใบเสร็จ', 'ห้ามแก้ยอดรับชำระการเงิน'],
-  },
-  HOUSEKEEPING: {
-    label: 'แม่บ้าน (HOUSEKEEPING)',
-    modules: ['cleaning-tasks', 'supplies', 'attendance'],
-    tabs: [],
-    canEditShift: false,
-    canEditPmFrequency: false,
-    canCheckPm: false,
-    guardrails: ['ไม่เห็นข้อมูลสัญญาเช่า', 'ไม่เห็นระบบไฟหลัก', 'ไม่เห็นบัญชี'],
-  },
-  SECURITY: {
-    label: 'หน่วยรักษาความปลอดภัย (SECURITY)',
-    modules: ['patrol', 'visitor-access', 'incidents', 'attendance'],
-    tabs: [],
-    canEditShift: false,
-    canEditPmFrequency: false,
-    canCheckPm: false,
-    guardrails: ['ไม่เห็นข้อมูลเงินเดือน', 'ไม่เห็นใบวางบิล', 'ห้ามแก้กะ'],
-  },
-  FINANCE: {
-    label: 'ฝ่ายบัญชีการเงิน (FINANCE)',
-    modules: ['billing', 'meter-summary', 'ot-export', 'contracts-summary'],
-    tabs: [],
-    canEditShift: false,
-    canEditPmFrequency: false,
-    canCheckPm: false,
-    guardrails: ['ห้ามแก้เวลาเข้า-ออกดิบ', 'ห้ามทับตารางกะ'],
-  },
-  MANAGER: {
-    label: 'ผู้จัดการอาคาร (MANAGER)',
-    modules: ['all-operational-tabs', 'attendance-override', 'approvals'],
-    tabs: ['dashboard', 'work', 'pm', 'shift'],
-    canEditShift: true,
-    canEditPmFrequency: true,
-    canCheckPm: true,
-    guardrails: ['ทุกการ Override ต้องลง Audit Log'],
-  },
-  VP: {
-    label: 'รองประธาน (VP)',
-    modules: ['executive-kpi', 'approvals-high', 'reports'],
-    tabs: ['dashboard'],
-    canEditShift: false,
-    canEditPmFrequency: false,
-    canCheckPm: false,
-    guardrails: ['Read-Only บน Log ดิบ'],
-  },
-  PRESIDENT: {
-    label: 'ประธาน (PRESIDENT)',
-    modules: ['executive-kpi', 'audit-log', 'tenant-control'],
-    tabs: ['dashboard'],
-    canEditShift: false,
-    canEditPmFrequency: false,
-    canCheckPm: false,
-    guardrails: ['ไม่ใช้บัญชีนี้ทำงานคีย์รายวัน'],
-  },
+const ORG_TAB_TO_TECHNICIAN_TAB: Partial<Record<string, TechnicianTab>> = {
+  dashboard: 'dashboard',
+  'work-orders': 'work',
+  pm: 'pm',
+  shifts: 'shift',
+  attendance: 'shift',
 };
+
+function buildOperationalRolePolicy(role: OperationalRole): OperationalRolePolicy {
+  const spec = resolveRolePolicy(role);
+  const tabs = Array.from(
+    new Set(
+      spec.allowedTabs
+        .map((tab) => ORG_TAB_TO_TECHNICIAN_TAB[tab])
+        .filter((tab): tab is TechnicianTab => Boolean(tab))
+    )
+  );
+  const guardrails = [
+    spec.canApproveWorkOrder ? 'อนุมัติรายการได้ภายใต้ Maker-Checker' : 'ห้ามอนุมัติรายการตัวเอง',
+    spec.canEditShifts ? 'แก้กะได้เมื่อกรอกเหตุผลและลง Audit Log' : 'ห้ามแก้กะ',
+    spec.canOverrideAttendance ? 'Override เวลาได้เมื่อกรอกเหตุผลและลง Audit Log' : 'ห้ามแก้เวลาเข้า-ออกดิบ',
+  ];
+  return {
+    label: `${spec.labelTh} (${spec.role})`,
+    modules: spec.allowedTabs,
+    tabs,
+    canEditShift: spec.canEditShifts,
+    canEditPmFrequency: spec.canEditShifts,
+    canCheckPm: spec.allowedTabs.includes('pm'),
+    guardrails,
+  };
+}
 const SHIFT_CODE_STYLES: Record<ShiftCode, string> = {
   M: 'bg-blue-100 text-blue-800',
   A: 'bg-violet-100 text-violet-800',
@@ -707,7 +661,7 @@ export function TechnicianOSView({
     if (isAdmin) return 'MANAGER';
     return 'TECH';
   }, [operationalRole, isAdmin]);
-  const rolePolicy = OPERATIONAL_ROLE_POLICIES[role];
+  const rolePolicy = buildOperationalRolePolicy(role);
   const allowedTabs = rolePolicy.tabs;
   const departmentLocked = role === 'TECH' || role === 'CHIEF_ENG';
   const departmentOptions = useMemo(
@@ -1319,7 +1273,7 @@ export function TechnicianOSView({
   };
 
   return (
-    <section className="space-y-4" aria-label="Technician OS">
+    <section className="min-w-0 overflow-x-clip space-y-4" aria-label="Technician OS">
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

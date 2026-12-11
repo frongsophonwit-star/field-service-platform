@@ -122,6 +122,10 @@ import type {
   OutboxSyncItem,
 } from '@field-service/contracts/offline-sync-engine';
 import {
+  canApproveItem,
+  type OrgRoleCode,
+} from '../../packages/contracts/src/org-rbac';
+import {
   buildViewHashUrl,
   isValidAppView,
   parseViewFromLocation,
@@ -279,7 +283,18 @@ function getFirstAllowedView(user: AppUser | null): AppView {
   for (const key of order) {
     if (user.permissions.includes(key)) return key;
   }
+
   return ALL_APP_PERMISSIONS[0];
+}
+
+function resolveApprovalRole(
+  remotePolicy: RemotePolicy | null,
+  user: AppUser | null
+): OrgRoleCode {
+  if (remotePolicy) return remotePolicy.role;
+  if (user?.accessRole === 'Admin') return 'PRESIDENT';
+  if (user?.accessRole === 'Dept Head') return 'CHIEF_ENG';
+  return 'TECH';
 }
 
 function resolveOfflineSyncState(
@@ -340,7 +355,18 @@ export default function App() {
   });
 
   useEffect(() => {
-    void loadRemotePolicy().then(setRemotePolicy);
+    let active = true;
+    const refresh = () => {
+      void loadRemotePolicy().then((policy) => {
+        if (active) setRemotePolicy(policy);
+      });
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -1783,6 +1809,17 @@ export default function App() {
     payload: { status: PurchaseRequestStatus; supplierName?: string; note?: string }
   ) => {
     if (!authToken) throw new Error('กรุณาเข้าสู่ระบบ');
+    if (payload.status === 'APPROVED') {
+      const request = purchaseRequests.find((item) => item.id === id);
+      const checkerName = currentUser?.name?.trim() || currentUser?.id || '';
+      const role = resolveApprovalRole(remotePolicy, currentUser);
+      if (
+        !request ||
+        !canApproveItem(request.requestedBy, checkerName, role, request.totalAmount)
+      ) {
+        throw new Error('ไม่สามารถอนุมัติรายการนี้: ต้องเป็นผู้ตรวจสอบคนอื่นและอยู่ในวงเงินสิทธิ์');
+      }
+    }
     const res = await fetch(`/api/procurement/prs/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: authHeaders(authToken),
@@ -1836,10 +1873,8 @@ export default function App() {
   useEffect(() => {
     if (!authToken || authToken === 'offline-verified' || !isOnline) return;
     let cancelled = false;
-    let reconnectTimer: number | null = null;
     let fallbackTimer: number | null = null;
     let controller: AbortController | null = null;
-    let consecutiveFailures = 0;
     let usingFallback = false;
 
     const pollNotificationsFallback = async () => {
@@ -1887,7 +1922,6 @@ export default function App() {
         if (!res.ok || !res.body) {
           throw new Error(`SSE HTTP ${res.status}`);
         }
-        consecutiveFailures = 0;
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
@@ -1950,17 +1984,7 @@ export default function App() {
           }
         }
       } catch {
-        consecutiveFailures += 1;
-      }
-      if (!cancelled && !usingFallback) {
-        if (consecutiveFailures >= 3) {
-          startFallback();
-        } else {
-          const delayMs = Math.min(60_000, 10_000 * 2 ** (consecutiveFailures - 1));
-          reconnectTimer = window.setTimeout(() => {
-            void connectStream();
-          }, delayMs);
-        }
+        if (!cancelled) startFallback();
       }
     };
 
@@ -1968,7 +1992,6 @@ export default function App() {
 
     return () => {
       cancelled = true;
-      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       controller?.abort();
     };
@@ -5874,7 +5897,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-main-shell min-h-[100dvh] bg-[#F4F7FB] text-slate-900">
+    <div className="app-main-shell min-h-[100dvh] min-w-0 overflow-x-clip bg-[#F4F7FB] text-slate-900">
       <div className="flex min-h-[100dvh]">
         {/* Desktop Sidebar */}
         <aside className="no-print hidden w-64 shrink-0 flex-col justify-between border-r border-slate-200 bg-white p-5 lg:flex">

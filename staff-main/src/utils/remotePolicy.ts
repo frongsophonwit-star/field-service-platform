@@ -1,15 +1,22 @@
 import {
-  ALL_APP_PERMISSIONS,
   type AppPermissionKey,
   type AppUser,
   type UserAccessRole,
 } from '../types';
+import {
+  ORG_ROLE_POLICIES,
+  resolveRolePolicy,
+  type OrgRoleCode,
+} from '../../../packages/contracts/src/org-rbac';
 
 export interface RemotePolicy {
-  role: UserAccessRole;
-  allowedTabs: AppPermissionKey[];
+  role: OrgRoleCode;
+  departmentCode: string;
+  allowedTabs: string[];
   temporaryPin?: string;
   expiresAt?: string;
+  pinResetActive?: boolean;
+  pinExpiresAt?: string;
 }
 
 export interface EmergencyPinResetResult {
@@ -20,11 +27,44 @@ export interface EmergencyPinResetResult {
 
 const REMOTE_POLICY_STORAGE_KEY = 'staff_remote_policy_v1';
 
-function normalizeAllowedTabs(value: unknown): AppPermissionKey[] {
-  if (!Array.isArray(value)) return [];
-  return ALL_APP_PERMISSIONS.filter(
-    (tab) => value.includes(tab)
-  );
+const LEGACY_ROLE_TO_ORG_ROLE: Record<UserAccessRole, OrgRoleCode> = {
+  Admin: 'PRESIDENT',
+  'Dept Head': 'CHIEF_ENG',
+  Staff: 'TECH',
+};
+
+const ORG_TAB_TO_APP_PERMISSION: Partial<Record<string, AppPermissionKey>> = {
+  dashboard: 'home',
+  'work-orders': 'staff',
+  pm: 'staff',
+  shifts: 'staff',
+  meters: 'staff',
+  assets: 'staff',
+  attendance: 'staff',
+  'dispatch-calendar': 'staff',
+  'cleaning-tasks': 'staff',
+  supplies: 'strack',
+  patrol: 'staff',
+  'visitor-access': 'staff',
+  incidents: 'staff',
+  billing: 'summary',
+  'meter-summary': 'summary',
+  'ot-export': 'summary',
+  'contracts-summary': 'summary',
+  approvals: 'staff',
+  'executive-kpi': 'summary',
+  'approvals-high': 'summary',
+  reports: 'summary',
+  'audit-log': 'settings',
+  'tenant-control': 'settings',
+};
+
+function normalizeOrgRole(value: unknown): OrgRoleCode | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toUpperCase();
+  if (normalized in ORG_ROLE_POLICIES) return normalized as OrgRoleCode;
+  const legacy = value.trim() as UserAccessRole;
+  return LEGACY_ROLE_TO_ORG_ROLE[legacy] || null;
 }
 
 function normalizePolicy(value: unknown): RemotePolicy | null {
@@ -35,15 +75,13 @@ function normalizePolicy(value: unknown): RemotePolicy | null {
     allowedTabs?: unknown;
     temporaryPin?: unknown;
     expiresAt?: unknown;
+    pinResetActive?: unknown;
+    pinExpiresAt?: unknown;
   };
-  const role =
-    raw.role === 'Admin' || raw.role === 'Dept Head' || raw.role === 'Staff'
-      ? raw.role
-      : raw.accessRole === 'Admin' || raw.accessRole === 'Dept Head' || raw.accessRole === 'Staff'
-        ? raw.accessRole
-        : null;
+  const role = normalizeOrgRole(raw.role) || normalizeOrgRole(raw.accessRole);
   if (!role) return null;
-  const allowedTabs = normalizeAllowedTabs(raw.allowedTabs);
+  const policySpec = resolveRolePolicy(role);
+  const allowedTabs = policySpec.allowedTabs;
   const temporaryPin =
     typeof raw.temporaryPin === 'string' && /^\d{4}$/.test(raw.temporaryPin)
       ? raw.temporaryPin
@@ -52,8 +90,24 @@ function normalizePolicy(value: unknown): RemotePolicy | null {
     typeof raw.expiresAt === 'string' && !Number.isNaN(Date.parse(raw.expiresAt))
       ? raw.expiresAt
       : undefined;
+  const pinResetActive =
+      typeof raw.pinResetActive === 'boolean' ? raw.pinResetActive : undefined;
+  const pinExpiresAt =
+      typeof raw.pinExpiresAt === 'number'
+        ? new Date(raw.pinExpiresAt).toISOString()
+        : typeof raw.pinExpiresAt === 'string' && !Number.isNaN(Date.parse(raw.pinExpiresAt))
+          ? raw.pinExpiresAt
+          : undefined;
   if (expiresAt && Date.parse(expiresAt) <= Date.now()) return null;
-  return { role, allowedTabs, temporaryPin, expiresAt };
+  return {
+    role,
+    departmentCode: policySpec.departmentCode,
+    allowedTabs,
+    temporaryPin,
+    expiresAt,
+    pinResetActive,
+    pinExpiresAt,
+  };
 }
 
 function readLocalPolicy(): RemotePolicy | null {
@@ -93,7 +147,17 @@ export async function loadRemotePolicy(): Promise<RemotePolicy | null> {
       });
       if (response.ok) {
         const data = (await response.json()) as unknown;
-        const policy = normalizePolicy(data);
+        const responseData =
+          data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
+        const payload =
+          responseData?.policy && typeof responseData.policy === 'object'
+            ? {
+                ...(responseData.policy as Record<string, unknown>),
+                pinResetActive: responseData.pinResetActive,
+                pinExpiresAt: responseData.pinExpiresAt,
+              }
+            : data;
+        const policy = normalizePolicy(payload);
         if (policy) {
           localStorage.setItem(REMOTE_POLICY_STORAGE_KEY, JSON.stringify(policy));
           return policy;
@@ -111,10 +175,23 @@ export function applyRemotePolicyToUser(
   policy: RemotePolicy | null
 ): AppUser {
   if (!policy) return user;
+  const accessRole: UserAccessRole =
+    policy.role === 'PRESIDENT' || policy.role === 'MANAGER' || policy.role === 'VP'
+      ? 'Admin'
+      : policy.role === 'CHIEF_ENG'
+        ? 'Dept Head'
+        : 'Staff';
+  const permissions = Array.from(
+    new Set(
+      policy.allowedTabs
+        .map((tab) => ORG_TAB_TO_APP_PERMISSION[tab])
+        .filter((tab): tab is AppPermissionKey => Boolean(tab))
+    )
+  );
   return {
     ...user,
-    accessRole: policy.role,
-    permissions: policy.allowedTabs,
+    accessRole,
+    permissions,
     remotePolicyApplied: true,
   };
 }

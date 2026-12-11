@@ -223,3 +223,5 @@ export interface PdpaRedactedKnowledgeEvent {
   redacted_fields: string[];
   payload: Record<string, unknown>;
 }
+
+export * from './org-rbac';

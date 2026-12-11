@@ -1,25 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, KeyRound, Send, ShieldCheck } from 'lucide-react';
-
-const STAFF_TABS = [
-  'home',
-  'form',
-  'customer',
-  'staff',
-  'portal',
-  'strack',
-  'quotations',
-  'summary',
-  'employees',
-  'settings',
-] as const;
-
-type StaffTab = (typeof STAFF_TABS)[number];
-type StaffRole = 'Admin' | 'Dept Head' | 'Staff';
+import { AlertTriangle, Check, Copy, KeyRound, Send, ShieldCheck } from 'lucide-react';
+import {
+  ORG_ROLE_POLICIES,
+  resolveRolePolicy,
+  type OrgRoleCode,
+} from '../../../packages/contracts/src/org-rbac';
 
 interface StaffRemoteControlPanelProps {
   staffAppUrl?: string;
 }
+
+const ROLE_CODES = Object.keys(ORG_ROLE_POLICIES) as OrgRoleCode[];
 
 function makeTemporaryPin(): string {
   return String(Math.floor(1000 + Math.random() * 9000));
@@ -37,78 +28,103 @@ function normalizeEndpoint(raw: string): string {
   }
 }
 
-export function StaffRemoteControlPanel({ staffAppUrl }: StaffRemoteControlPanelProps) {
-  const defaultEndpoint = useMemo(() => {
-    const base = staffAppUrl?.trim() || 'https://field-service-staging-production.up.railway.app';
-    return `${base.replace(/\/+$/, '')}/api/remote-policy`;
-  }, [staffAppUrl]);
+export function StaffRemoteControlPanel({ staffAppUrl: _staffAppUrl }: StaffRemoteControlPanelProps) {
+  const defaultEndpoint = useMemo(
+    () => 'https://staff-control-worker.frongsophonwit.workers.dev',
+    []
+  );
   const [endpoint, setEndpoint] = useState(defaultEndpoint);
-  const [token, setToken] = useState('');
-  const [role, setRole] = useState<StaffRole>('Staff');
-  const [allowedTabs, setAllowedTabs] = useState<StaffTab[]>(['home', 'staff', 'portal']);
+  const [controlKey, setControlKey] = useState('');
+  const [role, setRole] = useState<OrgRoleCode>('TECH');
   const [temporaryPin, setTemporaryPin] = useState(makeTemporaryPin);
   const [notice, setNotice] = useState('');
-  const [testing, setTesting] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const command = useMemo(
+  const policySpec = resolveRolePolicy(role);
+  const policyEndpoint = `${endpoint.replace(/\/+$/, '')}/policy`;
+  const pinEndpoint = `${endpoint.replace(/\/+$/, '')}/pin-reset`;
+  const policyCommand = useMemo(
     () =>
       JSON.stringify(
         {
-          action: 'apply_remote_policy',
+          tenantId: 'default',
           role,
-          allowedTabs,
-          temporaryPin,
-          expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+          departmentCode: policySpec.departmentCode,
+          allowedTabs: policySpec.allowedTabs,
+          updatedBy: 'web--main-owner',
         },
         null,
         2
       ),
-    [allowedTabs, role, temporaryPin]
+    [policySpec.allowedTabs, policySpec.departmentCode, role]
+  );
+  const pinCommand = useMemo(
+    () =>
+      JSON.stringify(
+        {
+          tenantId: 'default',
+          tempPin: temporaryPin,
+          requestedBy: 'web--main-owner',
+        },
+        null,
+        2
+      ),
+    [temporaryPin]
   );
 
-  const toggleTab = (tab: StaffTab) => {
-    setAllowedTabs((current) =>
-      current.includes(tab) ? current.filter((item) => item !== tab) : [...current, tab]
-    );
-  };
-
-  const testEndpoint = async () => {
+  const postCommand = async (url: string, body: string) => {
     setNotice('');
-    const normalizedEndpoint = normalizeEndpoint(endpoint);
+    const normalizedEndpoint = normalizeEndpoint(url);
     if (!normalizedEndpoint) {
       setNotice('กรุณากรอก Endpoint HTTPS ที่ถูกต้อง');
-      return;
+      return false;
     }
-    if (!token.trim()) {
-      setNotice('กรุณากรอก Remote Token ก่อนทดสอบ');
-      return;
+    if (!controlKey.trim()) {
+      setNotice('กรุณากรอก Control Admin Key ก่อนส่งคำสั่ง');
+      return false;
     }
-    setTesting(true);
+    setBusy(true);
     try {
       const response = await fetch(normalizedEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token.trim()}`,
+          'x-control-key': controlKey.trim(),
         },
-        body: command,
+        body,
       });
-      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      const data = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
       if (!response.ok || data.ok !== true) {
-        throw new Error(data.error || `Endpoint ตอบกลับสถานะ ${response.status}`);
+        throw new Error(data.error || `Worker ตอบกลับสถานะ ${response.status}`);
       }
-      setNotice('ทดสอบ Endpoint สำเร็จ และส่งคำสั่งไปยัง staff-main แล้ว');
+      return true;
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'ทดสอบ Endpoint ไม่สำเร็จ');
+      setNotice(error instanceof Error ? error.message : 'ส่งคำสั่งไม่สำเร็จ');
+      return false;
     } finally {
-      setTesting(false);
+      setBusy(false);
+    }
+  };
+
+  const sendPolicy = async () => {
+    if (await postCommand(policyEndpoint, policyCommand)) {
+      setNotice('อัปเดต Policy ตามมาตรฐานองค์กรสำเร็จ');
+    }
+  };
+
+  const issuePin = async () => {
+    if (await postCommand(pinEndpoint, pinCommand)) {
+      setNotice(`ออก PIN ชั่วคราว ${temporaryPin} สำเร็จ (ใช้ได้ 15 นาที)`);
     }
   };
 
   const copyCommand = async () => {
     try {
-      await navigator.clipboard.writeText(command);
-      setNotice('คัดลอกคำสั่ง Remote Policy แล้ว');
+      await navigator.clipboard.writeText(`${policyCommand}\n\n${pinCommand}`);
+      setNotice('คัดลอกคำสั่ง Policy และ PIN แล้ว');
     } catch {
       setNotice('คัดลอกไม่สำเร็จ กรุณาเลือกข้อความคำสั่งด้วยตนเอง');
     }
@@ -121,47 +137,55 @@ export function StaffRemoteControlPanel({ staffAppUrl }: StaffRemoteControlPanel
           <ShieldCheck className="h-5 w-5" />
         </div>
         <div>
-          <h3 className="text-sm font-bold text-navy-900">สั่งการ & คุมสิทธิ์ staff-main</h3>
+          <h3 className="text-sm font-bold text-navy-900">คุมสิทธิ์ staff-main ตามองค์กร</h3>
           <p className="mt-1 text-xs text-slate-500">
-            กำหนด role, แท็บที่อนุญาต และ PIN ชั่วคราว 4 หลัก จากหน้า Owner
+            เลือก 8 ตำแหน่งจาก ORG_ROLE_POLICIES ระบบเติม departmentCode และ allowedTabs อัตโนมัติ
           </p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <label className="text-xs font-semibold text-slate-700">
-          Endpoint
+          Worker Endpoint
           <input
             type="url"
             value={endpoint}
             onChange={(event) => setEndpoint(event.target.value)}
-            placeholder="https://field-service-staging-production.up.railway.app/api/remote-policy"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
           />
         </label>
         <label className="text-xs font-semibold text-slate-700">
-          Remote Token
+          Control Admin Key
           <input
             type="password"
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
-            placeholder="กรอก Token ที่เจ้าของระบบกำหนด"
+            value={controlKey}
+            onChange={(event) => setControlKey(event.target.value)}
+            placeholder="กรอก Key ที่ตั้งใน Worker"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
           />
         </label>
       </div>
 
+      {!controlKey.trim() && (
+        <p className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          ยังไม่ได้กรอก Control Admin Key — ไม่สามารถอัปเดต Policy หรือออก PIN ได้
+        </p>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <label className="text-xs font-semibold text-slate-700">
-          Role
+          ตำแหน่งองค์กร (8 ตำแหน่ง)
           <select
             value={role}
-            onChange={(event) => setRole(event.target.value as StaffRole)}
+            onChange={(event) => setRole(event.target.value as OrgRoleCode)}
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
           >
-            <option value="Admin">Admin</option>
-            <option value="Dept Head">Dept Head</option>
-            <option value="Staff">Staff</option>
+            {ROLE_CODES.map((roleCode) => (
+              <option key={roleCode} value={roleCode}>
+                {ORG_ROLE_POLICIES[roleCode].labelTh} ({roleCode})
+              </option>
+            ))}
           </select>
         </label>
         <label className="text-xs font-semibold text-slate-700">
@@ -187,51 +211,54 @@ export function StaffRemoteControlPanel({ staffAppUrl }: StaffRemoteControlPanel
         </label>
       </div>
 
-      <div>
-        <p className="text-xs font-semibold text-slate-700">allowedTabs</p>
-        <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-          {STAFF_TABS.map((tab) => (
-            <label
-              key={tab}
-              className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs"
-            >
-              <input
-                type="checkbox"
-                checked={allowedTabs.includes(tab)}
-                onChange={() => toggleTab(tab)}
-              />
-              {tab}
-            </label>
-          ))}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="rounded-xl bg-slate-50 p-3">
+          <p className="text-xs font-semibold text-slate-700">departmentCode</p>
+          <p className="mt-1 font-mono text-sm font-bold text-navy-900">
+            {policySpec.departmentCode}
+          </p>
+        </div>
+        <div className="rounded-xl bg-slate-50 p-3">
+          <p className="text-xs font-semibold text-slate-700">allowedTabs</p>
+          <p className="mt-1 text-xs text-slate-700">
+            {policySpec.allowedTabs.join(', ')}
+          </p>
         </div>
       </div>
 
       <pre className="max-h-44 overflow-auto rounded-xl bg-slate-950 p-4 text-[11px] leading-relaxed text-slate-100">
-        {command}
+        {policyCommand}
+        {'\n\n'}
+        {pinCommand}
       </pre>
 
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={testEndpoint}
-          disabled={testing}
+          onClick={() => void sendPolicy()}
+          disabled={busy}
           className="inline-flex items-center gap-2 rounded-lg bg-navy-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
         >
           <Send className="h-3.5 w-3.5" />
-          {testing ? 'กำลังทดสอบ...' : 'ทดสอบ Endpoint'}
+          อัปเดต Policy
         </button>
         <button
           type="button"
-          onClick={copyCommand}
+          onClick={() => void issuePin()}
+          disabled={busy}
+          className="inline-flex items-center gap-2 rounded-lg bg-blue-800 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+        >
+          <KeyRound className="h-3.5 w-3.5" />
+          ออก PIN ชั่วคราว
+        </button>
+        <button
+          type="button"
+          onClick={() => void copyCommand()}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
         >
           <Copy className="h-3.5 w-3.5" />
           คัดลอกคำสั่ง
         </button>
-        <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-          <KeyRound className="h-3.5 w-3.5" />
-          PIN ใช้ได้ 30 นาที
-        </span>
       </div>
 
       {notice && (

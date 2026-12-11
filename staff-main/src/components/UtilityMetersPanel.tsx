@@ -496,7 +496,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 overflow-x-clip space-y-4">
       {/* Header & Monthly KPI Strip */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

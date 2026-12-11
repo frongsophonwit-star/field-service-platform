@@ -183,7 +183,6 @@ import { SurplusStoreSection } from './components/SurplusStoreSection';
 import { MotorcycleShowroomSection } from './components/MotorcycleShowroomSection';
 import { CustomerTrackingPortal } from './components/CustomerTrackingPortal';
 import { LiveSystemsDomainsSection } from './components/LiveSystemsDomainsSection';
-import { LiveDemoHubSection } from './components/LiveDemoHubSection';
 import { NoCodeSiteEditorModal } from './components/NoCodeSiteEditorModal';
 import { SystemDemoPlaygroundModal } from './components/SystemDemoPlaygroundModal';
 import { DemoSystemSlug, parseDemoSlugFromSearch } from './utils/demoDomainsLogic';
@@ -269,7 +268,6 @@ import {
   syncConsignmentSoldByPublishedId,
 } from './utils/consignmentLogic';
 import { ConsignmentSubmitModal } from './components/ConsignmentSubmitModal';
-import { LandingThreeZoneShowcase } from './components/LandingThreeZoneShowcase';
 import { SolutionPricingComparisonSection } from './components/SolutionPricingComparisonSection';
 import {
   buildSolutionTierQuotationContext,
@@ -2803,7 +2801,7 @@ export default function App() {
   const showPortfolioEditSurface = isOwnerMode && ownerSurface === 'portfolio';
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-200 text-slate-900">
+    <div className="min-h-screen min-w-0 overflow-x-clip flex flex-col bg-slate-200 text-slate-900">
       <OfflineIndicator />
 
       {trackingPortalPhone !== null ? (
@@ -3093,11 +3091,16 @@ export default function App() {
                   </div>
                 </div>
 
-                <LiveDemoHubSection
-                  isOwnerMode={isOwnerMode}
-                  onOpenNoCodeEditor={
-                    isOwnerMode ? () => setNoCodeEditorOpen(true) : undefined
-                  }
+                <CategoryShortcutCards
+                  lang={lang}
+                  activeCategory={resolvedCategory}
+                  availableProductsCount={commerceHub.products.length}
+                  availableBikesCount={motoWorkspace.motorcycles.length}
+                  siteConfig={siteConfig}
+                  onSelectCategory={handleSelectCategory}
+                  onOpenElectronicsRepair={handleOpenElectronicsRepair}
+                  onOpenCustomerPortal={handleOpenCustomerPortal}
+                  onOpenCustomerTracking={handleOpenCustomerTracking}
                 />
 
                 <SurplusStoreSection
@@ -3172,15 +3175,6 @@ export default function App() {
                     </div>
                   </div>
                 )}
-
-                <LandingThreeZoneShowcase
-                  lang={lang}
-                  onSelectCategory={handleSelectCategory}
-                  onOpenElectronicsRepair={handleOpenElectronicsRepair}
-                  onOpenPmSample={() => setPmSampleOpen(true)}
-                  onOpenDemoDomain={handleOpenDemoDomain}
-                  onRequestQuotation={(ctx) => setActiveLandingPrelimPkg(ctx)}
-                />
 
                 <SolutionPricingComparisonSection
                   profile={profile}

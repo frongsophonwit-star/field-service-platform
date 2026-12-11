@@ -1,4 +1,9 @@
-﻿function corsHeaders(request, env) {
+﻿import {
+  ORG_ROLE_POLICIES,
+  resolveRolePolicy,
+} from '../../../packages/contracts/src/org-rbac.ts';
+
+function corsHeaders(request, env) {
   const origin = request.headers.get('Origin') || '';
   const allowList = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const allowed = !origin || allowList.includes('*') || allowList.includes(origin) || origin.endsWith('.pages.dev') || origin.endsWith('.up.railway.app');
@@ -23,6 +28,15 @@ function isAuthorized(request, env) {
   const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   const headerKey = (request.headers.get('x-control-key') || '').trim();
   return bearer === env.CONTROL_ADMIN_KEY || headerKey === env.CONTROL_ADMIN_KEY;
+}
+
+function resolveOrgRole(roleInput) {
+  const normalized = String(roleInput || '').trim().toUpperCase();
+  if (normalized in ORG_ROLE_POLICIES) return normalized;
+  if (normalized === 'ADMIN') return 'PRESIDENT';
+  if (normalized === 'DEPT HEAD') return 'CHIEF_ENG';
+  if (normalized === 'STAFF') return 'TECH';
+  return 'TECH';
 }
 
 async function sha256Hex(input) {
@@ -52,10 +66,19 @@ export default {
       }
 
       if (request.method === 'GET' && url.pathname === '/policy') {
-        const policy = (await env.CONTROL_KV.get(`policy:${tenantId}`, { type: 'json' })) || {
+        const storedPolicy = await env.CONTROL_KV.get(`policy:${tenantId}`, { type: 'json' });
+        const role = resolveOrgRole(storedPolicy?.role);
+        const roleSpec = resolveRolePolicy(role);
+        const policy = storedPolicy ? {
+          ...storedPolicy,
+          role,
+          departmentCode: roleSpec.departmentCode,
+          allowedTabs: roleSpec.allowedTabs,
+        } : {
           tenantId,
-          role: 'ADMIN',
-          allowedTabs: ['dashboard', 'work-orders', 'pm', 'shifts', 'attendance', 'inventory', 'meters', 'settings'],
+          role: 'TECH',
+          departmentCode: 'ENG',
+          allowedTabs: ORG_ROLE_POLICIES.TECH.allowedTabs,
           policyVersion: 0,
           updatedAt: null,
         };
@@ -69,10 +92,13 @@ export default {
         const body = await request.json();
         const targetTenant = (body.tenantId || tenantId).trim();
         const prev = (await env.CONTROL_KV.get(`policy:${targetTenant}`, { type: 'json' })) || { policyVersion: 0 };
+        const role = resolveOrgRole(body.role);
+        const roleSpec = resolveRolePolicy(role);
         const nextPolicy = {
           tenantId: targetTenant,
-          role: body.role || 'ADMIN',
-          allowedTabs: Array.isArray(body.allowedTabs) ? body.allowedTabs : ['dashboard', 'work-orders', 'pm', 'shifts', 'attendance'],
+          role,
+          departmentCode: roleSpec.departmentCode,
+          allowedTabs: roleSpec.allowedTabs,
           lockedUsers: Array.isArray(body.lockedUsers) ? body.lockedUsers : [],
           policyVersion: Number(prev.policyVersion || 0) + 1,
           updatedBy: body.updatedBy || 'web--main-owner',

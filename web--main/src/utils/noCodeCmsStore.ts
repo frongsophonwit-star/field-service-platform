@@ -37,7 +37,7 @@ export const DEFAULT_NO_CODE_CONFIG: NoCodeSiteConfig = {
   heroSubtitle: 'ทดลองเล่นระบบจริงทุกโดเมนได้ทันทีจากหน้าหลัก และจัดการเนื้อหาทุกจุดได้ด้วยตัวเอง',
   googleSheetUrl: '',
   appsScriptWebhookUrl: '',
-  ocrApiEndpoint: 'https://meter-ocr-worker.sophonwit.workers.dev',
+  ocrApiEndpoint: 'https://meter-ocr-worker.frongsophonwit.workers.dev',
   demoDomains: [
     {
       id: 'demo-meter-ocr',
@@ -81,7 +81,7 @@ export function loadNoCodeConfig(): NoCodeSiteConfig {
     const raw = localStorage.getItem(NO_CODE_CMS_STORAGE_KEY);
     if (!raw) return DEFAULT_NO_CODE_CONFIG;
     const parsed = JSON.parse(raw) as Partial<NoCodeSiteConfig>;
-    return {
+    const merged = {
       ...DEFAULT_NO_CODE_CONFIG,
       ...parsed,
       demoDomains:
@@ -89,6 +89,12 @@ export function loadNoCodeConfig(): NoCodeSiteConfig {
           ? parsed.demoDomains
           : DEFAULT_NO_CODE_CONFIG.demoDomains,
     };
+    if (
+      merged.ocrApiEndpoint.includes('meter-ocr-worker.sophonwit.workers.dev')
+    ) {
+      merged.ocrApiEndpoint = DEFAULT_NO_CODE_CONFIG.ocrApiEndpoint;
+    }
+    return merged;
   } catch {
     return DEFAULT_NO_CODE_CONFIG;
   }
