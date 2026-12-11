@@ -40,6 +40,7 @@ import {
   buildTechnicianDashboardCsv,
   type TechnicianDashboardRange,
 } from '../utils/technicianOsDashboard';
+import { getActiveGasMode } from '../utils/gasModeClient';
 
 interface TechnicianOSViewProps {
   syncState: OutboxSyncItem['state'];
@@ -325,6 +326,10 @@ function dateKey(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function isBackdatedSaveBlocked(date: string, reason: string): boolean {
+  return Boolean(date && date < dateKey(new Date()) && !reason.trim());
 }
 
 function createStableId(prefix: string): string {
@@ -652,6 +657,7 @@ export function TechnicianOSView({
   const attendanceFileInputRef = useRef<HTMLInputElement>(null);
   const [deviceId] = useState(() => getOrCreateStorageId(DEVICE_ID_KEY));
   const [sessionId] = useState(() => getOrCreateStorageId(SESSION_ID_KEY, true));
+  const gasMode = useMemo(() => getActiveGasMode(), []);
   const role = useMemo<OperationalRole>(() => {
     const normalized = operationalRole?.trim();
     if (normalized) {
@@ -1011,6 +1017,10 @@ export function TechnicianOSView({
       onNotify?.('บทบาทนี้ไม่มีสิทธิ์แก้กะหรือเวลา', 'error');
       return;
     }
+    if (isBackdatedSaveBlocked(date, adminReason)) {
+      onNotify?.('บันทึกย้อนหลังใน 05_attendance_log / 08_audit_log ต้องระบุเหตุผล', 'error');
+      return;
+    }
     if (!adminReason.trim()) {
       onNotify?.('โหมด Admin ต้องกรอกเหตุผลก่อนแก้ไข', 'error');
       return;
@@ -1094,6 +1104,10 @@ export function TechnicianOSView({
   ) => {
     if (!rolePolicy.canEditShift) {
       onNotify?.('บทบาทนี้ไม่มีสิทธิ์แก้เวลาเข้า-ออกหรือกะ', 'error');
+      return;
+    }
+    if (isBackdatedSaveBlocked(row.date, adminReason)) {
+      onNotify?.('บันทึกย้อนหลังใน 05_attendance_log / 08_audit_log ต้องระบุเหตุผล', 'error');
       return;
     }
     if (!adminReason.trim()) {
@@ -1283,9 +1297,20 @@ export function TechnicianOSView({
               โมดูลอัตโนมัติ: {rolePolicy.modules.join(', ')}
             </p>
           </div>
-          <div className="max-w-xl text-xs text-slate-600">
-            <p className="font-bold text-slate-700">Guardrail</p>
-            <p>{rolePolicy.guardrails.join(' · ')}</p>
+          <div className="flex flex-wrap items-start justify-end gap-3">
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-black ${
+                gasMode === 'PROD'
+                  ? 'bg-rose-100 text-rose-800'
+                  : 'bg-amber-100 text-amber-900'
+              }`}
+            >
+              GAS MODE: {gasMode === 'PROD' ? 'PROD' : 'DEV SANDBOX'}
+            </span>
+            <div className="max-w-xl text-xs text-slate-600">
+              <p className="font-bold text-slate-700">Guardrail</p>
+              <p>{rolePolicy.guardrails.join(' · ')}</p>
+            </div>
           </div>
         </div>
       </div>
@@ -1738,6 +1763,7 @@ export function TechnicianOSView({
                           <select
                             value={entry.code}
                             onChange={(event) => handleAdminShiftEdit(date, 'code', event.target.value)}
+                            disabled={isBackdatedSaveBlocked(date, adminReason)}
                             className="rounded-lg border border-slate-300 px-2 py-1"
                           >
                             {SHIFT_CODES.map((code) => <option key={code}>{code}</option>)}
@@ -1754,6 +1780,7 @@ export function TechnicianOSView({
                             type="datetime-local"
                             value={toDateTimeLocal(entry.checkInAt)}
                             onChange={(event) => handleAdminShiftEdit(date, 'checkInAt', event.target.value)}
+                            disabled={isBackdatedSaveBlocked(date, adminReason)}
                             className="rounded-lg border border-slate-300 px-2 py-1"
                           />
                         ) : (
@@ -1766,6 +1793,7 @@ export function TechnicianOSView({
                             type="datetime-local"
                             value={toDateTimeLocal(entry.checkOutAt)}
                             onChange={(event) => handleAdminShiftEdit(date, 'checkOutAt', event.target.value)}
+                            disabled={isBackdatedSaveBlocked(date, adminReason)}
                             className="rounded-lg border border-slate-300 px-2 py-1"
                           />
                         ) : (
@@ -1962,6 +1990,7 @@ export function TechnicianOSView({
                             onChange={(event) =>
                               handleAttendanceUpdate(row, { shiftCode: event.target.value.toUpperCase() })
                             }
+                            disabled={isBackdatedSaveBlocked(row.date, adminReason)}
                             className="w-20 rounded-lg border border-slate-300 px-2 py-1"
                           />
                         ) : (
@@ -1977,6 +2006,7 @@ export function TechnicianOSView({
                                 status: event.target.value as AttendanceStatus,
                               })
                             }
+                            disabled={isBackdatedSaveBlocked(row.date, adminReason)}
                             className="rounded-lg border border-slate-300 px-2 py-1"
                           >
                             <option value="WORKING">กำลังทำงาน</option>
@@ -2000,6 +2030,7 @@ export function TechnicianOSView({
                                   : undefined,
                               })
                             }
+                            disabled={isBackdatedSaveBlocked(row.date, adminReason)}
                             className="rounded-lg border border-slate-300 px-2 py-1"
                           />
                         ) : (
@@ -2018,6 +2049,7 @@ export function TechnicianOSView({
                                   : undefined,
                               })
                             }
+                            disabled={isBackdatedSaveBlocked(row.date, adminReason)}
                             className="rounded-lg border border-slate-300 px-2 py-1"
                           />
                         ) : (
