@@ -348,6 +348,7 @@ function EngineeringWorkspace() {
     profile,
     memoryProfile,
     authReady,
+    localMode,
     isAdmin,
     isStrictAdmin,
     signInWithGoogle,
@@ -459,10 +460,10 @@ function EngineeringWorkspace() {
     };
   }, []);
 
-  const uid = user?.uid;
+  const uid = user?.uid ?? (localMode ? 'guest' : undefined);
 
   const refreshAllData = useCallback(async () => {
-    if (!uid) return;
+    if (!uid || localMode) return;
     setLoadingData(true);
     try {
       const [vk, jobs, kb, rpt, dgm, anl, hlth] = await Promise.all([
@@ -486,17 +487,17 @@ function EngineeringWorkspace() {
     } finally {
       setLoadingData(false);
     }
-  }, [uid, isAdmin, notify]);
+  }, [uid, localMode, isAdmin, notify]);
 
   useEffect(() => {
-    if (authReady && uid) {
+    if (authReady && uid && !localMode) {
       void refreshAllData();
     }
-  }, [authReady, uid, refreshAllData]);
+  }, [authReady, uid, localMode, refreshAllData]);
 
   // Real-time Firestore listener for authenticated workspace products
   useEffect(() => {
-    if (!authReady || !uid) {
+    if (!authReady || !uid || localMode) {
       setProducts([]);
       return;
     }
@@ -514,11 +515,11 @@ function EngineeringWorkspace() {
     return () => {
       unsubscribe();
     };
-  }, [authReady, uid, notify]);
+  }, [authReady, uid, localMode, notify]);
 
   // Real-time Firestore listener for admin ad settings
   useEffect(() => {
-    if (!authReady) {
+    if (!authReady || localMode) {
       setAdSettings(DEFAULT_AD_BANNER_SETTINGS);
       return;
     }
@@ -529,12 +530,12 @@ function EngineeringWorkspace() {
     return () => {
       unsubscribe();
     };
-  }, [authReady, uid]);
+  }, [authReady, uid, localMode]);
 
   // Real-time Firestore listener for Admin Editable Vision Hub blocks & 5-branch Special Tools (site_settings/vision_hub)
   // Also caches locally so technicians in basements/weak-signal zones always retain safety warnings & questions offline.
   useEffect(() => {
-    if (!authReady) {
+    if (!authReady || localMode) {
       setVisionHubConfig(loadVisionHubCache());
       return;
     }
@@ -548,7 +549,7 @@ function EngineeringWorkspace() {
     return () => {
       unsubscribe();
     };
-  }, [authReady, uid]);
+  }, [authReady, uid, localMode]);
 
   const handleOpenInternalTool = useCallback(
     (target: InternalToolTarget, query?: string) => {
@@ -623,7 +624,7 @@ function EngineeringWorkspace() {
   }
 
   // Unauthenticated flows: LoginScreen
-  if (!user || !profile) {
+  if (!profile || !uid || (!user && !localMode)) {
     return (
       <>
         <LoginScreen adminGateNotice={activeNav === 'admin'} />
@@ -745,7 +746,7 @@ function EngineeringWorkspace() {
         >
           {activeNav === 'engineering-ai' && (
             <EngineeringAIView
-              uid={user.uid}
+              uid={uid}
               verifierName={memoryProfile?.displayName || profile.displayName}
               isAdmin={isStrictAdmin}
               userMemory={memoryProfile}
@@ -761,7 +762,7 @@ function EngineeringWorkspace() {
 
           {activeNav === 'verified-knowledge' && (
             <VerifiedKnowledgeView
-              uid={user.uid}
+              uid={uid}
               verifierName={memoryProfile?.displayName || profile.displayName}
               isAdmin={isStrictAdmin}
               entries={verifiedKnowledge}
@@ -773,7 +774,7 @@ function EngineeringWorkspace() {
 
           {activeNav === 'knowledge-base' && (
             <KnowledgeBaseView
-              uid={user.uid}
+              uid={uid}
               docs={knowledgeDocs}
               loading={loadingData}
               industryContext={industryContext}
@@ -784,7 +785,7 @@ function EngineeringWorkspace() {
 
           {activeNav === 'image-analysis' && (
             <ImageAnalysisView
-              uid={user.uid}
+              uid={uid}
               verifierName={memoryProfile?.displayName || profile.displayName}
               isAdmin={isStrictAdmin}
               initialDiscipline={
@@ -824,7 +825,7 @@ function EngineeringWorkspace() {
 
           {activeNav === 'technical-diagnosis' && (
             <TechnicalDiagnosisView
-              uid={user.uid}
+              uid={uid}
               userMemory={memoryProfile}
               verifiedKnowledge={verifiedKnowledge}
               knowledgeDocs={knowledgeDocs}
@@ -842,7 +843,7 @@ function EngineeringWorkspace() {
 
           {activeNav === 'diagram-generator' && (
             <DiagramGeneratorView
-              uid={user.uid}
+              uid={uid}
               savedDiagrams={diagrams}
               initialDraft={diagramDraft}
               onClearDraft={() => setDiagramDraft(null)}
@@ -853,7 +854,7 @@ function EngineeringWorkspace() {
 
           {activeNav === 'spare-parts' && (
             <SparePartsView
-              uid={user.uid}
+              uid={uid}
               isAdmin={isStrictAdmin}
               products={products}
               loading={loadingData}
@@ -864,7 +865,7 @@ function EngineeringWorkspace() {
 
           {activeNav === 'maintenance-reports' && (
             <MaintenanceReportsView
-              uid={user.uid}
+              uid={uid}
               technicianDefault={memoryProfile?.displayName || profile.displayName}
               isAdmin={isAdmin}
               reports={reports}
@@ -892,7 +893,7 @@ function EngineeringWorkspace() {
 
           {activeNav === 'admin' && (
             <AdminConsoleView
-              uid={user.uid}
+              uid={uid}
               adminEmail={ADMIN_EMAIL}
               verifierName={memoryProfile?.displayName || profile.displayName}
               isStrictAdmin={isStrictAdmin}

@@ -4,6 +4,7 @@ import {
   auth,
   formatThaiAuthError,
   GOOGLE_SIGN_IN_TIMEOUT_MS,
+  isPermissionDeniedAuthError,
   resolveGoogleRedirectResult,
   signInWithGoogleSmart,
   signInWithGoogleViaRedirect,
@@ -25,6 +26,7 @@ interface AuthContextValue {
   authReady: boolean;
   signingIn: boolean;
   authError: string | null;
+  localMode: boolean;
   isAdmin: boolean;
   isStrictAdmin: boolean;
   signInWithGoogle: () => Promise<void>;
@@ -46,7 +48,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [localMode, setLocalMode] = useState(false);
   const redirectCheckedRef = useRef(false);
+  const localModeRef = useRef(false);
+
+  const activateLocalMode = useCallback(() => {
+    localModeRef.current = true;
+    setUser(null);
+    setProfile({
+      uid: 'guest',
+      displayName: 'Guest Engineer',
+      email: '',
+      role: 'User',
+      department: 'Engineering & Maintenance',
+    });
+    setMemoryProfile({
+      uid: 'guest',
+      displayName: 'Guest Engineer',
+      jobTitle: 'User',
+      specialty: 'All-Discipline',
+      responseStyle: 'step_by_step',
+      managedAssets: '',
+      notes: '',
+    });
+    setAuthError(null);
+    setSigningIn(false);
+    setLocalMode(true);
+    setAuthReady(true);
+  }, []);
 
   const loadProfile = useCallback(async (u: User) => {
     const fallbackProfile: UserProfile = {
@@ -124,7 +153,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         })
         .catch((err) => {
           if (!active) return;
-          setAuthError(formatThaiAuthError(err));
+          if (isPermissionDeniedAuthError(err)) {
+            activateLocalMode();
+          } else {
+            setAuthError(formatThaiAuthError(err));
+          }
         })
         .finally(() => {
           if (active) setSigningIn(false);
@@ -132,18 +165,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     // 2. Listen to Firebase auth state continuously
-    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (!active) return;
-      setUser(firebaseUser);
-      if (firebaseUser) {
-        await loadProfile(firebaseUser);
-        if (active) setSigningIn(false);
+    let unsub: (() => void) | undefined;
+    try {
+      unsub = onAuthStateChanged(
+        auth,
+        async (firebaseUser) => {
+          if (!active) return;
+          setUser(firebaseUser);
+          if (firebaseUser) {
+            localModeRef.current = false;
+            setLocalMode(false);
+            await loadProfile(firebaseUser);
+            if (active) setSigningIn(false);
+          } else if (!localModeRef.current) {
+            setProfile(null);
+            setMemoryProfile(null);
+          }
+          if (active) setAuthReady(true);
+        },
+        (err) => {
+          if (!active) return;
+          if (isPermissionDeniedAuthError(err)) {
+            activateLocalMode();
+          } else {
+            setAuthError(formatThaiAuthError(err));
+            setAuthReady(true);
+          }
+        }
+      );
+    } catch (err) {
+      if (isPermissionDeniedAuthError(err)) {
+        activateLocalMode();
       } else {
-        setProfile(null);
-        setMemoryProfile(null);
+        setAuthError(formatThaiAuthError(err));
+        setAuthReady(true);
       }
-      if (active) setAuthReady(true);
-    });
+    }
 
     // Safety fallback so authReady never stalls on offline/slow mobile networks
     const bootGuard = setTimeout(() => {
@@ -153,9 +210,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
       clearTimeout(bootGuard);
-      unsub();
+      unsub?.();
     };
-  }, [loadProfile]);
+  }, [activateLocalMode, loadProfile]);
 
   const signInWithGoogle = useCallback(async () => {
     setSigningIn(true);
@@ -264,6 +321,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authReady,
         signingIn,
         authError,
+        localMode,
         isAdmin,
         isStrictAdmin,
         signInWithGoogle,

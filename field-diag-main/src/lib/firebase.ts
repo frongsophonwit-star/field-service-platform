@@ -74,6 +74,35 @@ export function extractFirebaseAuthCode(error: unknown): string {
   return match ? match[0].toLowerCase() : '';
 }
 
+export function isPermissionDeniedAuthError(error: unknown): boolean {
+  const rawCode =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? (error as { code?: unknown }).code
+      : undefined;
+  const code = extractFirebaseAuthCode(error);
+  if (
+    rawCode === 'PERMISSION_DENIED' ||
+    rawCode === 'permission-denied' ||
+    rawCode === 'auth/permission-denied' ||
+    code === 'permission-denied' ||
+    code === 'auth/permission-denied'
+  ) {
+    return true;
+  }
+
+  if (typeof error === 'object' && error !== null) {
+    const typedError = error as {
+      response?: { status?: unknown };
+      status?: unknown;
+    };
+    if (typedError.response?.status === 403 || typedError.status === 403) return true;
+  }
+
+  const message =
+    error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  return /(?:403|PERMISSION_DENIED)/i.test(message);
+}
+
 export function isPopupFallbackAuthError(error: unknown): boolean {
   const code = extractFirebaseAuthCode(error);
   return POPUP_FALLBACK_ERROR_CODES.has(code);
