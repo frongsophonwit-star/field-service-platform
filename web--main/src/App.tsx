@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Megaphone, MessageCircle, X } from 'lucide-react';
+import { Building2, ClipboardList, Megaphone, MessageCircle, PenLine, X } from 'lucide-react';
 import { INITIAL_PROFILE, INITIAL_WORK_STATS } from './data/portfolioData';
 import { PortfolioLang } from './data/portfolioI18n';
 import {
@@ -284,6 +284,12 @@ import {
   PreliminaryPackageContext,
   PreliminaryQuotationModal,
 } from './components/PreliminaryQuotationModal';
+import {
+  createSiteTicket,
+  getSiteTickets,
+  signOffTicket,
+  type ClientTicket,
+} from './utils/clientPortalStore';
 
 export default function App() {
   const [state, setState] = useState<StoredPortfolioState>(() => {
@@ -418,6 +424,20 @@ export default function App() {
       : loadCampaignAttributionFromSession()
   );
   const [campaignBannerDismissed, setCampaignBannerDismissed] = useState(false);
+  const [clientPortalOpen, setClientPortalOpen] = useState(false);
+  const [clientPortalTenantId, setClientPortalTenantId] = useState(() =>
+    new URLSearchParams(window.location.search).get('tenantId')?.trim() ?? ''
+  );
+  const [clientPortalSiteCode, setClientPortalSiteCode] = useState(() =>
+    new URLSearchParams(window.location.search).get('siteCode')?.trim() ?? ''
+  );
+  const [clientPortalTickets, setClientPortalTickets] = useState<ClientTicket[]>([]);
+  const [clientPortalTicketTitle, setClientPortalTicketTitle] = useState('');
+  const [clientPortalPriority, setClientPortalPriority] =
+    useState<ClientTicket['priority']>('NORMAL');
+  const [clientPortalSignedBy, setClientPortalSignedBy] = useState('');
+  const [clientPortalError, setClientPortalError] = useState('');
+  const [clientPortalSuccess, setClientPortalSuccess] = useState('');
 
   useEffect(() => {
     const handleNoCodeConfigUpdated = (event: Event) => {
@@ -432,6 +452,25 @@ export default function App() {
         handleNoCodeConfigUpdated
       );
   }, []);
+
+  useEffect(() => {
+    if (!clientPortalOpen) return;
+    const tenantId = clientPortalTenantId.trim();
+    const siteCode = clientPortalSiteCode.trim();
+    if (!tenantId || !siteCode) {
+      setClientPortalTickets([]);
+      return;
+    }
+    try {
+      setClientPortalTickets(getSiteTickets(tenantId, siteCode));
+      setClientPortalError('');
+    } catch (error) {
+      setClientPortalTickets([]);
+      setClientPortalError(
+        error instanceof Error ? error.message : 'ไม่สามารถโหลด Ticket ของไซต์ได้'
+      );
+    }
+  }, [clientPortalOpen, clientPortalTenantId, clientPortalSiteCode]);
 
   const [pmSampleOpen, setPmSampleOpen] = useState(false);
   const [repairRequestOpen, setRepairRequestOpen] = useState(false);
@@ -2022,6 +2061,56 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleCreateClientTicket = () => {
+    const tenantId = clientPortalTenantId.trim();
+    const siteCode = clientPortalSiteCode.trim();
+    const title = clientPortalTicketTitle.trim();
+    if (!tenantId || !siteCode || !title) {
+      setClientPortalError('กรอก tenantId, siteCode และรายละเอียด Ticket ให้ครบ');
+      setClientPortalSuccess('');
+      return;
+    }
+    try {
+      const created = createSiteTicket({
+        tenantId,
+        siteCode,
+        title,
+        priority: clientPortalPriority,
+      });
+      setClientPortalTickets(getSiteTickets(tenantId, siteCode));
+      setClientPortalTicketTitle('');
+      setClientPortalError('');
+      setClientPortalSuccess(`สร้าง Ticket ${created.id} สำเร็จ`);
+    } catch (error) {
+      setClientPortalError(
+        error instanceof Error ? error.message : 'ไม่สามารถสร้าง Ticket ได้'
+      );
+      setClientPortalSuccess('');
+    }
+  };
+
+  const handleSignOffClientTicket = (ticketId: string) => {
+    const signedBy = clientPortalSignedBy.trim();
+    if (!signedBy) {
+      setClientPortalError('กรอกชื่อผู้เซ็นรับมอบงานก่อน');
+      setClientPortalSuccess('');
+      return;
+    }
+    try {
+      signOffTicket(ticketId, signedBy);
+      setClientPortalTickets(
+        getSiteTickets(clientPortalTenantId.trim(), clientPortalSiteCode.trim())
+      );
+      setClientPortalError('');
+      setClientPortalSuccess(`เซ็นรับมอบงาน Ticket ${ticketId} สำเร็จ`);
+    } catch (error) {
+      setClientPortalError(
+        error instanceof Error ? error.message : 'ไม่สามารถเซ็นรับมอบงานได้'
+      );
+      setClientPortalSuccess('');
+    }
+  };
+
   const handlePreviewMotoCustomerPortal = (contract: InstallmentContractItem) => {
     setPortalRequest({
       contractNo: contract.contractNo,
@@ -3365,6 +3454,17 @@ export default function App() {
             siteConfig={siteConfig}
             onSelectCategory={handleSelectCategory}
           />
+
+          <button
+            type="button"
+            data-testid="client-portal-tab"
+            onClick={() => setClientPortalOpen(true)}
+            className="fixed left-0 top-1/2 -translate-y-1/2 -rotate-90 origin-left z-40 inline-flex items-center gap-2 px-4 py-2 rounded-b-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold shadow-lg no-print"
+            aria-label="เปิดพอร์ทัลลูกค้าองค์กร"
+          >
+            <Building2 className="w-4 h-4" aria-hidden="true" />
+            Client Portal
+          </button>
         </>
       )}
 
@@ -3533,6 +3633,179 @@ export default function App() {
           onSaveLeadQuotation={handleSaveLeadQuotation}
           onClose={() => setActiveLandingPrelimPkg(null)}
         />
+      )}
+
+      {clientPortalOpen && (
+        <div
+          className="fixed inset-0 z-[70] bg-slate-950/70 p-3 sm:p-6 flex items-center justify-center no-print"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setClientPortalOpen(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="client-portal-title"
+            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="sticky top-0 z-10 bg-navy-900 text-white px-5 py-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 id="client-portal-title" className="text-lg font-bold">
+                  พอร์ทัลลูกค้าองค์กร (Client Portal)
+                </h2>
+                <p className="text-xs text-slate-300">
+                  กรองข้อมูลตาม tenantId + siteCode
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setClientPortalOpen(false)}
+                className="p-2 rounded-lg hover:bg-white/10"
+                aria-label="ปิดพอร์ทัลลูกค้าองค์กร"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="text-sm font-medium text-slate-700">
+                  tenantId
+                  <input
+                    value={clientPortalTenantId}
+                    onChange={(event) => setClientPortalTenantId(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                    placeholder="เช่น tenant-001"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  siteCode
+                  <input
+                    value={clientPortalSiteCode}
+                    onChange={(event) => setClientPortalSiteCode(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                    placeholder="เช่น SITE-A"
+                  />
+                </label>
+              </div>
+
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handleCreateClientTicket();
+                }}
+                className="rounded-xl border border-slate-200 p-4 space-y-3"
+              >
+                <h3 className="font-bold text-navy-900 flex items-center gap-2">
+                  <ClipboardList className="w-4 h-4" aria-hidden="true" />
+                  ส่งแจ้งซ่อม (Ticket)
+                </h3>
+                <div className="grid sm:grid-cols-[1fr_140px] gap-3">
+                  <input
+                    value={clientPortalTicketTitle}
+                    onChange={(event) => setClientPortalTicketTitle(event.target.value)}
+                    className="rounded-lg border border-slate-300 px-3 py-2"
+                    placeholder="รายละเอียดอุปกรณ์หรือปัญหา"
+                  />
+                  <select
+                    value={clientPortalPriority}
+                    onChange={(event) =>
+                      setClientPortalPriority(event.target.value as ClientTicket['priority'])
+                    }
+                    className="rounded-lg border border-slate-300 px-3 py-2"
+                  >
+                    <option value="NORMAL">ปกติ</option>
+                    <option value="URGENT">เร่งด่วน</option>
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-sm font-semibold"
+                >
+                  ส่ง Ticket
+                </button>
+              </form>
+
+              {(clientPortalError || clientPortalSuccess) && (
+                <p
+                  role="status"
+                  className={`text-sm font-medium ${
+                    clientPortalError ? 'text-red-700' : 'text-emerald-700'
+                  }`}
+                >
+                  {clientPortalError || clientPortalSuccess}
+                </p>
+              )}
+
+              <div className="space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                  <h3 className="font-bold text-navy-900">Ticket ของไซต์</h3>
+                  <label className="text-sm font-medium text-slate-700">
+                    ผู้เซ็นรับมอบงาน
+                    <input
+                      value={clientPortalSignedBy}
+                      onChange={(event) => setClientPortalSignedBy(event.target.value)}
+                      className="mt-1 w-full sm:w-64 rounded-lg border border-slate-300 px-3 py-2"
+                      placeholder="ชื่อผู้รับมอบ"
+                    />
+                  </label>
+                </div>
+
+                {clientPortalTenantId.trim() && clientPortalSiteCode.trim() ? (
+                  clientPortalTickets.length > 0 ? (
+                    <div className="space-y-2">
+                      {clientPortalTickets.map((ticket) => (
+                        <article
+                          key={ticket.id}
+                          className="rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-navy-900">{ticket.id}</span>
+                              <span
+                                className={`text-xs px-2 py-0.5 rounded-full ${
+                                  ticket.priority === 'URGENT'
+                                    ? 'bg-red-100 text-red-700'
+                                    : 'bg-slate-100 text-slate-700'
+                                }`}
+                              >
+                                {ticket.priority === 'URGENT' ? 'เร่งด่วน' : 'ปกติ'}
+                              </span>
+                            </div>
+                            <p className="text-sm text-slate-700 mt-1">{ticket.title}</p>
+                            <p className="text-xs text-slate-500 mt-1">
+                              {ticket.status}
+                              {ticket.signedBy
+                                ? ` · เซ็นโดย ${ticket.signedBy}`
+                                : ''}
+                            </p>
+                          </div>
+                          {ticket.status !== 'SIGNED_OFF' && (
+                            <button
+                              type="button"
+                              onClick={() => handleSignOffClientTicket(ticket.id)}
+                              className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold"
+                            >
+                              <PenLine className="w-4 h-4" aria-hidden="true" />
+                              เซ็นรับมอบงาน
+                            </button>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-500">ยังไม่มี Ticket ของไซต์นี้</p>
+                  )
+                ) : (
+                  <p className="text-sm text-slate-500">
+                    กรุณากรอก tenantId และ siteCode เพื่อดู Ticket
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+        </div>
       )}
 
       {lightbox && (
