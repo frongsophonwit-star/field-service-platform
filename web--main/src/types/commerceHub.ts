@@ -37,7 +37,11 @@ export interface MotorcycleItem {
 export interface GearProductItem {
   id: string;
   name: string;
-  category: 'เครื่องมือช่าง' | 'อะไหล่มอเตอร์ไซค์' | 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์';
+  category:
+    | 'เครื่องมือช่าง'
+    | 'อะไหล่มอเตอร์ไซค์'
+    | 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์'
+    | 'เครื่องใช้ไฟฟ้า';
   conditionLabel: string; // เช่น "ตรวจเช็กวงจรโดยช่างแล้ว"
   price: number;
   shippingFee: number;

@@ -14,6 +14,7 @@ const CONSIGNMENT_SURPLUS_CAT_LABELS: Record<SurplusCategory, string> = {
   TOOLS: 'เครื่องมือช่าง',
   MOTO_PARTS: 'อะไหล่มอเตอร์ไซค์',
   ELECTRONICS: 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์',
+  APPLIANCES: 'เครื่องใช้ไฟฟ้า',
 };
 
 const CONSIGNMENT_SURPLUS_COND_LABELS: Record<SurplusCondition, string> = {

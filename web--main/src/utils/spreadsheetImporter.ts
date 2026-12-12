@@ -167,7 +167,15 @@ const TARGET_SIGNATURES: Record<SpreadsheetImportTarget, string[]> = {
     'spec_note',
     'affiliate_url',
     'is_active',
-  , 'รหัสสินค้า', 'ชื่อสินค้า', 'ชื่อร้านค้า', 'ลิงก์ข้อเสนอ', 'ลิงก์สินค้า', 'อัตราค่าคอมมิชชัน', 'คอมมิชชัน'],
+    'รหัสสินค้า',
+    'ชื่อสินค้า',
+    'ชื่อร้านค้า',
+    'ลิงก์ข้อเสนอ',
+    'ลิงก์ข้อเสนอสินค้า',
+    'ลิงก์สินค้า',
+    'อัตราค่าคอมมิชชัน',
+    'คอมมิชชัน',
+  ],
   vehicleAffiliate: [
     'vehicle_title',
     'platform',
@@ -249,8 +257,68 @@ function toText(value: unknown, fallback = ''): string {
   return value === undefined || value === null ? fallback : String(value).trim();
 }
 
+export function parseThaiCompactPrice(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
+  const cleaned = String(value ?? '')
+    .replace(/[฿,\s]/g, '')
+    .replace(/บาท/g, '')
+    .trim();
+  if (!cleaned) return null;
+
+  const unitMatch = cleaned.match(/^(\d+(?:\.\d+)?)(พัน|หมื่น|แสน|ล้าน|k|m)$/i);
+  if (unitMatch) {
+    const base = Number(unitMatch[1]);
+    if (!Number.isFinite(base)) return null;
+    const unit = unitMatch[2].toLowerCase();
+    const multiplier =
+      unit === 'พัน' || unit === 'k'
+        ? 1_000
+        : unit === 'หมื่น'
+          ? 10_000
+          : unit === 'แสน'
+            ? 100_000
+            : 1_000_000;
+    return Math.round(base * multiplier);
+  }
+
+  const direct = Number(cleaned);
+  return Number.isFinite(direct) && direct >= 0 ? direct : null;
+}
+
+export function formatAffiliatePriceRange(value: unknown): string {
+  const raw = toText(value);
+  if (!raw) return '';
+
+  const rangeParts = raw.split(/\s*[-–~]\s*/).filter(Boolean);
+  if (rangeParts.length === 2) {
+    const low = parseThaiCompactPrice(rangeParts[0]);
+    const high = parseThaiCompactPrice(rangeParts[1]);
+    if (low !== null && high !== null) {
+      return `฿${low.toLocaleString('th-TH')} - ฿${high.toLocaleString('th-TH')}`;
+    }
+  }
+
+  const single = parseThaiCompactPrice(raw);
+  if (single !== null) {
+    return `฿${single.toLocaleString('th-TH')}`;
+  }
+
+  return raw;
+}
+
+export function parseAffiliateNumericPrice(priceRange: unknown): number {
+  const raw = toText(priceRange);
+  if (!raw) return 0;
+  const firstPart = raw.split(/\s*[-–~]\s*/)[0] || raw;
+  return parseThaiCompactPrice(firstPart) ?? 0;
+}
+
 function toNumber(value: unknown, fallback = 0): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : fallback;
+  const compact = parseThaiCompactPrice(value);
+  if (compact !== null) return compact;
   const parsed = Number(String(value ?? '').replace(/[,฿]/g, '').trim());
   return Number.isFinite(parsed) ? parsed : fallback;
 }
@@ -282,11 +350,64 @@ function makeId(prefix: string): string {
 
 function normalizeGearCategory(value: unknown): GearProductItem['category'] {
   const text = toText(value);
+  if (text === 'APPLIANCES' || text.includes('เครื่องใช้ไฟฟ้า')) {
+    return 'เครื่องใช้ไฟฟ้า';
+  }
   if (text === 'MOTO_PARTS' || text.includes('อะไหล')) return 'อะไหล่มอเตอร์ไซค์';
   if (text === 'ELECTRONICS' || text.includes('ไฟฟ้า') || text.includes('อิเล็ก')) {
     return 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์';
   }
   return 'เครื่องมือช่าง';
+}
+
+function inferAffiliateCategory(explicitCategory: unknown, productName: string): string {
+  const explicit = toText(explicitCategory);
+  if (explicit) return explicit;
+  if (
+    /แอร์|พัดลม|ดูดฝุ่น|ปลั๊ก|สวิตช์|หลอดไฟ|โคมไฟ|ลำโพง|หูฟัง|แบต|สายไฟ|ตู้เย็น|เครื่องซักผ้า|ไมโครเวฟ|เตารีด|หม้อ|กาต้มน้ำ|ทีวี|เครื่องทำน้ำอุ่น|ฟอกอากาศ/i.test(
+      productName
+    )
+  ) {
+    return 'เครื่องใช้ไฟฟ้า';
+  }
+  if (
+    /ไขควง|บล็อกชุด|ประแจ|ต๊าป|เครื่องมือ|ขัดสี|วัดแรงดัน|สว่าน|เจียร|มัลติมิเตอร์|แคลมป์มิเตอร์|หัวแร้ง|คีม|เลื่อย|ตลับเมตร|เครื่องเชื่อม/i.test(
+      productName
+    )
+  ) {
+    return 'เครื่องมือช่าง';
+  }
+  if (
+    /มอเตอร์ไซค์|จักรยานยนต์|โช๊ค|ยางใน|วาล์วยาง|รถยนต์|โซ่|สเตอร์|ผ้าเบรก|ผ้าเบรค|หมวกกันน็อค|น้ำมันเครื่อง|หัวเทียน/i.test(
+      productName
+    )
+  ) {
+    return 'อะไหล่มอเตอร์ไซค์';
+  }
+  return 'สินค้าแนะนำ';
+}
+
+export function convertAffiliateToGearProduct(
+  item: AffiliatePartnerItem
+): GearProductItem {
+  const noteParts = [
+    item.shopName ? `ร้าน: ${item.shopName}` : '',
+    item.specNote || '',
+    item.affiliateUrl ? `ลิงก์ข้อเสนอ: ${item.affiliateUrl}` : '',
+  ].filter(Boolean);
+
+  return {
+    id: item.id || makeId('AFF'),
+    name: item.productName || 'สินค้าพาร์ทเนอร์',
+    category: normalizeGearCategory(item.category),
+    conditionLabel: `${item.platform || 'Shopee'} Affiliate · ของใหม่จากร้านพาร์ทเนอร์`,
+    price: parseAffiliateNumericPrice(item.priceRange),
+    shippingFee: 0,
+    stockQty: 1,
+    status: item.isActive === false ? 'รอตรวจสอบยอด' : 'พร้อมส่ง',
+    warrantyNote: noteParts.join(' · ') || 'สินค้าพาร์ทเนอร์จาก Shopee Affiliate',
+    imageUrl: '',
+  };
 }
 
 function normalizeGearStatus(value: unknown): GearProductItem['status'] {
@@ -361,9 +482,6 @@ function mapMotorcycleRow(row: RawRow): MotorcycleItem {
     mileageKm: toNumber(
       readRowValue(row, MOTORCYCLE_ALIASES.mileageKm) ?? payload.mileageKm
     ),
-    plateNo:
-      toText(readRowValue(row, MOTORCYCLE_ALIASES.plateNo) ?? payload.plateNo) ||
-      undefined,
     cashPriceThb: toNumber(
       readRowValue(row, MOTORCYCLE_ALIASES.cashPrice) ?? payload.cashPrice
     ),
@@ -425,16 +543,66 @@ function mapSoftwareRow(row: RawRow): SoftwareCatalogItem {
 }
 
 function mapAffiliateRow(row: RawRow): AffiliatePartnerItem {
+  const productName = toText(
+    readRowValue(row, ['Product_Name', 'product_name', 'ชื่อสินค้า', 'ชื่อ', 'รายการ'])
+  );
+  const affiliateUrl = toText(
+    readRowValue(row, [
+      'Affiliate_Url',
+      'affiliate_url',
+      'ลิงก์ข้อเสนอ',
+      'ลิงก์ข้อเสนอสินค้า',
+      'ลิงก์สินค้า',
+      'ลิงก์',
+    ])
+  );
+  const explicitSpecNote = toText(
+    readRowValue(row, ['Spec_Note', 'spec_note', 'หมายเหตุ'])
+  );
+  const commissionRate = toText(
+    readRowValue(row, ['อัตราค่าคอมมิชชัน', 'คอมมิชชัน', 'commission_rate', 'commission'])
+  );
+  const salesText = toText(
+    readRowValue(row, ['ยอดขาย', 'ยอดขายต่อเดือน', 'ขายแล้ว', 'sales'])
+  );
+  const synthesizedNote = [
+    commissionRate ? `ค่าคอม ${commissionRate}` : '',
+    salesText ? `ยอดขาย ${salesText}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const rawActive = readRowValue(row, ['Is_Active', 'is_active', 'สถานะ']);
+
   return {
-    id: toText(readRowValue(row, ['ID', 'id', 'รหัสสินค้า'])) || makeId('AFF'),
-    productName: toText(readRowValue(row, ['Product_Name', 'product_name', 'ชื่อสินค้า', 'ชื่อ', 'รายการ'])),
-    shopName: toText(readRowValue(row, ['Shop_Name', 'shop_name', 'ชื่อร้านค้า', 'ร้านค้า'])) || 'Shopee Partner',
-    platform: toText(readRowValue(row, ['Platform', 'platform', 'แพลตฟอร์ม'])) || (/lazada/i.test(toText(readRowValue(row, ['Affiliate_Url', 'affiliate_url', 'ลิงก์ข้อเสนอ', 'ลิงก์สินค้า']))) ? 'Lazada' : 'Shopee'),
-    category: (() => { const c = toText(readRowValue(row, ['Category', 'category', 'หมวดหมู่', 'ประเภท'])); if (c) return c; const n = toText(readRowValue(row, ['Product_Name', 'product_name', 'ชื่อสินค้า'])); if (/แอร์|พัดลม|ดูดฝุ่น|ปลั๊ก|สวิตช์|หลอดไฟ|ลำโพง|หูฟัง|แบต|สายไฟ/i.test(n)) return 'เครื่องใช้ไฟฟ้า'; if (/ไขควง|บล็อกชุด|ประแจ|ต๊าป|เครื่องมือ|ขัดสี|วัดแรงดัน/i.test(n)) return 'เครื่องมือช่าง'; if (/มอเตอร์ไซค์|จักรยานยนต์|โช๊ค|ยางใน|วาล์วยาง|รถยนต์/i.test(n)) return 'อะไหล่มอเตอร์ไซค์'; return 'สินค้าแนะนำ'; })(),
-    priceRange: (() => { const raw = toText(readRowValue(row, ['Price_Range', 'price_range', 'ราคา', 'ราคาขาย', 'price'])); const m = raw.match(/^([\d.,]+)\s*พัน$/); if (m) return '฿' + Math.round(parseFloat(m[1].replace(/,/g, '')) * 1000).toLocaleString('en-US'); return /^\d+(\.\d+)?$/.test(raw) ? '฿' + Number(raw).toLocaleString('en-US') : raw; })(),
-    specNote: toText(readRowValue(row, ['Spec_Note', 'spec_note'])),
-    affiliateUrl: toText(readRowValue(row, ['Affiliate_Url', 'affiliate_url', 'ลิงก์ข้อเสนอ', 'ลิงก์สินค้า', 'ลิงก์'])),
-    isActive: toBoolean(readRowValue(row, ['Is_Active', 'is_active'])),
+    id:
+      toText(readRowValue(row, ['ID', 'id', 'รหัสสินค้า', 'item_id'])) ||
+      makeId('AFF'),
+    productName,
+    shopName:
+      toText(readRowValue(row, ['Shop_Name', 'shop_name', 'ชื่อร้านค้า', 'ร้านค้า'])) ||
+      'Shopee Partner',
+    platform:
+      toText(readRowValue(row, ['Platform', 'platform', 'แพลตฟอร์ม'])) ||
+      (/lazada/i.test(affiliateUrl) ? 'Lazada' : 'Shopee'),
+    category: inferAffiliateCategory(
+      readRowValue(row, ['Category', 'category', 'หมวดหมู่', 'หมวดหมู่สินค้า', 'ประเภท']),
+      productName
+    ),
+    priceRange: formatAffiliatePriceRange(
+      readRowValue(row, [
+        'Price_Range',
+        'price_range',
+        'ราคา',
+        'ราคา (฿)',
+        'ราคา (บาท)',
+        'ราคาขาย',
+        'ราคาปกติ',
+        'price',
+      ])
+    ),
+    specNote: explicitSpecNote || synthesizedNote,
+    affiliateUrl,
+    isActive: rawActive === undefined ? true : toBoolean(rawActive),
   };
 }
 
@@ -536,7 +704,9 @@ export function parseSpreadsheetRows(
     )
   );
   if (!validRows.length) analysis.errors.push('ไม่พบรายการในไฟล์');
-  if (target && target !== requestedTarget) {
+  const isCompatibleAffiliateForGear =
+    requestedTarget === 'gear' && target === 'affiliate';
+  if (target && target !== requestedTarget && !isCompatibleAffiliateForGear) {
     analysis.errors.push(
       `ไฟล์นี้เป็นข้อมูลหมวด ${target} แต่กำลังนำเข้าหมวด ${requestedTarget}`
     );

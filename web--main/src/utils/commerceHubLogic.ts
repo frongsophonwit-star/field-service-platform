@@ -222,6 +222,7 @@ export const SURPLUS_CATEGORY_LABELS: Record<SurplusCategory, string> = {
   TOOLS: 'เครื่องมือช่าง',
   MOTO_PARTS: 'อะไหล่มอเตอร์ไซค์',
   ELECTRONICS: 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์',
+  APPLIANCES: 'เครื่องใช้ไฟฟ้า',
 };
 
 export const SURPLUS_CONDITION_LABELS: Record<SurplusCondition, string> = {

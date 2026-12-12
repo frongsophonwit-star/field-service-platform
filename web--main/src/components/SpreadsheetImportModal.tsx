@@ -10,8 +10,12 @@ import {
 } from 'lucide-react';
 import type { GearProductItem } from '../types/commerceHub';
 import type { MotorcycleItem } from '../utils/motorcycleLogic';
-import type { VehicleAffiliatePartnerItem } from '../utils/spreadsheetImporter';
+import type {
+  AffiliatePartnerItem,
+  VehicleAffiliatePartnerItem,
+} from '../utils/spreadsheetImporter';
 import {
+  convertAffiliateToGearProduct,
   downloadCsvTemplate,
   downloadCsvTemplatesAll,
   fetchGoogleSheetsCsv,
@@ -21,29 +25,49 @@ import {
   SpreadsheetImportTarget,
 } from '../utils/spreadsheetImporter';
 
+type ImportPreviewItem =
+  | GearProductItem
+  | MotorcycleItem
+  | VehicleAffiliatePartnerItem
+  | AffiliatePartnerItem;
+
 interface SpreadsheetImportModalProps {
   target: SpreadsheetImportTarget;
   onClose: () => void;
   onConfirm: (
-    items: GearProductItem[] | MotorcycleItem[] | VehicleAffiliatePartnerItem[]
+    items:
+      | GearProductItem[]
+      | MotorcycleItem[]
+      | VehicleAffiliatePartnerItem[]
+      | AffiliatePartnerItem[]
   ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
   onMoveTarget: () => void;
 }
 
-function itemLabel(
-  item: GearProductItem | MotorcycleItem | VehicleAffiliatePartnerItem
-): string {
-  if ('name' in item) return item.name;
-  if ('vehicleTitle' in item) return item.vehicleTitle;
-  return `${item.brand} ${item.model}`;
+function itemLabel(item: ImportPreviewItem): string {
+  if ('name' in item) return item.name || '-';
+  if ('productName' in item) return item.productName || '-';
+  if ('vehicleTitle' in item) return item.vehicleTitle || '-';
+  return `${item.brand || ''} ${item.model || ''}`.trim() || '-';
 }
 
-function itemPrice(
-  item: GearProductItem | MotorcycleItem | VehicleAffiliatePartnerItem
-): number | string {
-  if ('price' in item) return item.price;
-  if ('vehicleTitle' in item) return item.priceRange;
-  return item.cashPriceThb;
+function itemSubtitle(item: ImportPreviewItem): string {
+  if ('productName' in item) {
+    return [item.shopName, item.category].filter(Boolean).join(' · ');
+  }
+  if ('category' in item && typeof item.category === 'string') {
+    return item.category;
+  }
+  return '';
+}
+
+function formatItemPrice(item: ImportPreviewItem): string {
+  if ('priceRange' in item) {
+    return item.priceRange ? String(item.priceRange) : '฿0';
+  }
+  const raw = 'price' in item ? item.price : item.cashPriceThb;
+  const num = Number(raw);
+  return `฿${(Number.isFinite(num) ? num : 0).toLocaleString('th-TH')}`;
 }
 
 export function SpreadsheetImportModal({
@@ -59,16 +83,27 @@ export function SpreadsheetImportModal({
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
-  const items =
-    target === 'gear' ? (analysis?.gearItems?.length ? analysis.gearItems : analysis?.affiliateItems || [])
-      : target === 'motorcycle'
-        ? analysis?.motorcycleItems || []
-        : target === 'vehicleAffiliate'
-          ? analysis?.vehicleAffiliateItems || []
-          : [];
-  const wrongTarget = !(target === 'gear' && (analysis?.affiliateItems?.length || 0) > 0) && Boolean(Boolean(
-    analysis?.target && analysis.target !== target
-  ));
+  const isAffiliateIntoGear =
+    target === 'gear' &&
+    !(analysis?.gearItems?.length) &&
+    (analysis?.affiliateItems?.length || 0) > 0;
+
+  const items: ImportPreviewItem[] =
+    target === 'gear'
+      ? analysis?.gearItems?.length
+        ? analysis.gearItems
+        : analysis?.affiliateItems || []
+      : target === 'affiliate'
+        ? analysis?.affiliateItems || []
+        : target === 'motorcycle'
+          ? analysis?.motorcycleItems || []
+          : target === 'vehicleAffiliate'
+            ? analysis?.vehicleAffiliateItems || []
+            : [];
+
+  const wrongTarget =
+    !isAffiliateIntoGear &&
+    Boolean(analysis?.target && analysis.target !== target);
 
   const applyAnalysis = (
     nextAnalysis: SpreadsheetImportAnalysis,
@@ -128,7 +163,14 @@ export function SpreadsheetImportModal({
     setConfirming(true);
     setError(null);
     try {
-      const res = await onConfirm(items);
+      const payload = isAffiliateIntoGear
+        ? (analysis?.affiliateItems || []).map(convertAffiliateToGearProduct)
+        : (items as
+            | GearProductItem[]
+            | MotorcycleItem[]
+            | VehicleAffiliatePartnerItem[]
+            | AffiliatePartnerItem[]);
+      const res = await onConfirm(payload);
       if (!res.ok) {
         setError(res.error || 'นำเข้าข้อมูลไม่สำเร็จ');
         return;
@@ -294,16 +336,24 @@ export function SpreadsheetImportModal({
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((item) => (
-                      <tr key={item.id} className="border-t border-slate-100">
-                        <td className="px-3 py-2 font-medium text-slate-800">
-                          {itemLabel(item)}
-                        </td>
-                        <td className="px-3 py-2 text-right text-slate-700">
-                          {(item as any).priceRange ? String((item as any).priceRange) : `฿${Number(itemPrice(item) || (Number(0)) || 0).toLocaleString('th-TH')}`}
-                        </td>
-                      </tr>
-                    ))}
+                    {items.map((item) => {
+                      const subtitle = itemSubtitle(item);
+                      return (
+                        <tr key={item.id} className="border-t border-slate-100">
+                          <td className="px-3 py-2 font-medium text-slate-800">
+                            <div>{itemLabel(item)}</div>
+                            {subtitle && (
+                              <div className="text-[11px] font-normal text-slate-500">
+                                {subtitle}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 text-right text-slate-700 whitespace-nowrap">
+                            {formatItemPrice(item)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

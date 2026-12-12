@@ -1181,21 +1181,24 @@ export default function App() {
       for (const item of items) {
         const existing = existingById.get(item.id);
         const category =
-          item.category === 'อะไหล่มอเตอร์ไซค์'
-            ? 'MOTO_PARTS'
-            : item.category === 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์'
-              ? 'ELECTRONICS'
-              : 'TOOLS';
+          item.category === 'เครื่องใช้ไฟฟ้า'
+            ? 'APPLIANCES'
+            : item.category === 'อะไหล่มอเตอร์ไซค์'
+              ? 'MOTO_PARTS'
+              : item.category === 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์'
+                ? 'ELECTRONICS'
+                : 'TOOLS';
         const status =
           item.status === 'ขายแล้ว'
             ? 'SOLD'
             : item.status === 'รอตรวจสอบยอด'
               ? 'PENDING_VERIFY'
               : 'AVAILABLE';
+        const conditionLabel = String(item.conditionLabel || 'ตรวจเช็กโดยช่างแล้ว');
         const condition =
-          item.conditionLabel.includes('ใหม่')
+          conditionLabel.includes('ใหม่')
             ? 'NEW_OLD_STOCK'
-            : item.conditionLabel.includes('ใช้งาน')
+            : conditionLabel.includes('ใช้งาน')
               ? 'USED_GOOD'
               : 'BENCH_TESTED';
         nextById.set(item.id, {
@@ -1203,13 +1206,15 @@ export default function App() {
           title: item.name,
           category,
           condition,
-          conditionLabel: item.conditionLabel,
-          priceThb: item.price,
-          shippingFeeThb: item.shippingFee,
-          quantity: item.stockQty,
+          conditionLabel,
+          priceThb: Number.isFinite(Number(item.price)) ? Number(item.price) : 0,
+          shippingFeeThb: Number.isFinite(Number(item.shippingFee))
+            ? Number(item.shippingFee)
+            : 0,
+          quantity: Number.isFinite(Number(item.stockQty)) ? Number(item.stockQty) : 1,
           status,
           imageUrl: item.imageUrl || existing?.imageUrl || '',
-          description: item.warrantyNote,
+          description: item.warrantyNote || '',
           secretSerialMark: item.secretMarkOrSerial,
           updatedAt: new Date().toISOString(),
         });
