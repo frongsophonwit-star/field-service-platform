@@ -42,6 +42,7 @@ import {
 } from '../utils/technicianOsDashboard';
 import { calcInvoiceTotals, exportPayrollCsv } from '../utils/billingPayroll';
 import { getActiveGasMode } from '../utils/gasModeClient';
+import { dispatchEmergencyAlert } from '../utils/emergencyAlert';
 
 interface TechnicianOSViewProps {
   syncState: OutboxSyncItem['state'];
@@ -632,12 +633,16 @@ export function TechnicianOSView({
   );
   const [adminMode, setAdminMode] = useState(false);
   const [adminReason, setAdminReason] = useState('');
+  const [emergencyWebhookUrl, setEmergencyWebhookUrl] = useState(
+    () => localStorage.getItem('tf_alert_webhook_url') || ''
+  );
   const [pendingClock, setPendingClock] = useState<{
     date: string;
     type: ClockType;
   } | null>(null);
   const clockPhotoInputRef = useRef<HTMLInputElement>(null);
   const clockRequestInFlightRef = useRef(false);
+  const emergencyDispatchInFlightRef = useRef(false);
   const [pmPlan, setPmPlan] = useState<PmPlanItem[]>(() =>
     readPmPlanStorage(currentDepartment)
   );
@@ -1327,6 +1332,46 @@ export function TechnicianOSView({
     }
   };
 
+  const handleEmergencyAlert = async () => {
+    if (emergencyDispatchInFlightRef.current) return;
+    emergencyDispatchInFlightRef.current = true;
+    try {
+      const result = await dispatchEmergencyAlert(
+        {
+          eventId: `sos-${Date.now()}-${sessionId}`,
+          tenantId: currentDepartment || 'UNKNOWN',
+          siteCode: currentDepartment || 'UNKNOWN',
+          severity: 'CRITICAL',
+          category: 'SAFETY',
+          title: 'แจ้งเหตุฉุกเฉินด่วน (SOS / Escalate)',
+          reportedBy: sessionId,
+          role,
+        },
+        emergencyWebhookUrl.trim() || undefined
+      );
+      const message =
+        'mode' in result && result.mode === 'DRY_RUN_LOGGED'
+          ? 'บันทึก SOS ลงเครื่องแล้ว (ยังไม่มี Webhook URL)'
+          : 'ส่งแจ้งเหตุฉุกเฉิน SOS แล้ว';
+      onNotify?.(message, 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'ส่งแจ้งเหตุฉุกเฉินไม่สำเร็จ';
+      onNotify?.(message, 'error');
+    } finally {
+      emergencyDispatchInFlightRef.current = false;
+    }
+  };
+
+  const handleEmergencyWebhookUrlSave = () => {
+    try {
+      localStorage.setItem('tf_alert_webhook_url', emergencyWebhookUrl.trim());
+      onNotify?.('บันทึก Webhook URL สำหรับแจ้งเหตุฉุกเฉินแล้ว', 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'บันทึก Webhook URL ไม่สำเร็จ';
+      onNotify?.(message, 'error');
+    }
+  };
+
   return (
     <section className="min-w-0 overflow-x-clip space-y-4" aria-label="Technician OS">
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -1339,6 +1384,13 @@ export function TechnicianOSView({
             </p>
           </div>
           <div className="flex flex-wrap items-start justify-end gap-3">
+            <button
+              type="button"
+              onClick={handleEmergencyAlert}
+              className="min-h-[44px] rounded-xl bg-rose-600 px-4 text-sm font-black text-white shadow-sm hover:bg-rose-700"
+            >
+              แจ้งเหตุฉุกเฉินด่วน (SOS / Escalate)
+            </button>
             {canUseBillingPayroll && (
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
@@ -1791,15 +1843,35 @@ export function TechnicianOSView({
           </div>
 
           {adminMode && (
-            <label className="mt-4 block text-xs font-bold text-slate-700">
-              เหตุผลการแก้ไข (บังคับ)
-              <input
-                value={adminReason}
-                onChange={(event) => setAdminReason(event.target.value)}
-                placeholder="ระบุเหตุผลก่อนแก้กะหรือเวลา"
-                className="mt-1 w-full rounded-xl border border-rose-300 px-3 py-2 text-sm"
-              />
-            </label>
+            <div className="mt-4 space-y-3">
+              <label className="block text-xs font-bold text-slate-700">
+                เหตุผลการแก้ไข (บังคับ)
+                <input
+                  value={adminReason}
+                  onChange={(event) => setAdminReason(event.target.value)}
+                  placeholder="ระบุเหตุผลก่อนแก้กะหรือเวลา"
+                  className="mt-1 w-full rounded-xl border border-rose-300 px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block text-xs font-bold text-slate-700">
+                Webhook URL สำหรับแจ้งเหตุฉุกเฉิน
+                <div className="mt-1 flex flex-wrap gap-2">
+                  <input
+                    value={emergencyWebhookUrl}
+                    onChange={(event) => setEmergencyWebhookUrl(event.target.value)}
+                    placeholder="https://..."
+                    className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleEmergencyWebhookUrlSave}
+                    className="min-h-[44px] rounded-xl border border-slate-300 px-4 text-sm font-bold text-slate-700"
+                  >
+                    บันทึก Webhook
+                  </button>
+                </div>
+              </label>
+            </div>
           )}
 
           <div className="mt-4 overflow-x-auto">
