@@ -1,3 +1,4 @@
+﻿import { UnifiedSyncFloatingButton } from './components/UnifiedSyncFloatingButton';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
@@ -18,6 +19,7 @@ if (import.meta.env.PROD) {
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
-    <App />
+    <><App /><UnifiedSyncFloatingButton sourceApp="OBD2_SCANNER" /></>
   </ErrorBoundary>
 );
+

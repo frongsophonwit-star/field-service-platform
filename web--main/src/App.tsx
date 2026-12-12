@@ -290,6 +290,7 @@ import {
   signOffTicket,
   type ClientTicket,
 } from './utils/clientPortalStore';
+import { pushToUnifiedSheet } from './utils/unifiedBridge';
 
 const TECH_FLOW_BRAND_NAME = 'Tech Flow';
 const TECH_FLOW_HERO_TITLE =
@@ -2077,7 +2078,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleCreateClientTicket = () => {
+  const handleCreateClientTicket = async () => {
     const tenantId = clientPortalTenantId.trim();
     const siteCode = clientPortalSiteCode.trim();
     const title = clientPortalTicketTitle.trim();
@@ -2086,42 +2087,108 @@ export default function App() {
       setClientPortalSuccess('');
       return;
     }
+    let created: ClientTicket;
     try {
-      const created = createSiteTicket({
+      created = createSiteTicket({
         tenantId,
         siteCode,
         title,
         priority: clientPortalPriority,
       });
-      setClientPortalTickets(getSiteTickets(tenantId, siteCode));
-      setClientPortalTicketTitle('');
-      setClientPortalError('');
-      setClientPortalSuccess(`สร้าง Ticket ${created.id} สำเร็จ`);
     } catch (error) {
       setClientPortalError(
         error instanceof Error ? error.message : 'ไม่สามารถสร้าง Ticket ได้'
       );
       setClientPortalSuccess('');
+      return;
+    }
+
+    setClientPortalTickets(getSiteTickets(tenantId, siteCode));
+    setClientPortalTicketTitle('');
+    setClientPortalError('');
+    setClientPortalSuccess(`สร้าง Ticket ${created.id} สำเร็จ`);
+
+    const gasUrl = commerceHub.commerceApiUrl?.trim() || '';
+    const apiKey = commerceSecretKey.trim();
+    try {
+      await pushToUnifiedSheet(gasUrl, apiKey, {
+        tenantId,
+        siteCode,
+        sourceApp: 'WEB_PORTAL',
+        eventType: 'TICKET_CREATED',
+        jobId: created.id,
+        eventId: created.id,
+        record: {
+          ticket_id: created.id,
+          title: created.title,
+          priority: created.priority,
+          status: created.status,
+          created_at: created.createdAt,
+        },
+      });
+    } catch (error) {
+      setClientPortalError(
+        `สร้าง Ticket ${created.id} สำเร็จ แต่ซิงก์ข้อมูลไม่สำเร็จ: ${
+          error instanceof Error ? error.message : 'ไม่ทราบสาเหตุ'
+        }`
+      );
+      setClientPortalSuccess('');
     }
   };
 
-  const handleSignOffClientTicket = (ticketId: string) => {
+  const handleSignOffClientTicket = async (ticketId: string) => {
     const signedBy = clientPortalSignedBy.trim();
     if (!signedBy) {
       setClientPortalError('กรอกชื่อผู้เซ็นรับมอบงานก่อน');
       setClientPortalSuccess('');
       return;
     }
+    const tenantId = clientPortalTenantId.trim();
+    const siteCode = clientPortalSiteCode.trim();
+    let signedTicket: ClientTicket | undefined;
     try {
       signOffTicket(ticketId, signedBy);
-      setClientPortalTickets(
-        getSiteTickets(clientPortalTenantId.trim(), clientPortalSiteCode.trim())
-      );
+      const updatedTickets = getSiteTickets(tenantId, siteCode);
+      signedTicket = updatedTickets.find((ticket) => ticket.id === ticketId);
+      if (!signedTicket) {
+        throw new Error('ไม่พบ Ticket ที่เซ็นรับมอบงาน');
+      }
+      setClientPortalTickets(updatedTickets);
       setClientPortalError('');
       setClientPortalSuccess(`เซ็นรับมอบงาน Ticket ${ticketId} สำเร็จ`);
     } catch (error) {
       setClientPortalError(
         error instanceof Error ? error.message : 'ไม่สามารถเซ็นรับมอบงานได้'
+      );
+      setClientPortalSuccess('');
+      return;
+    }
+
+    const gasUrl = commerceHub.commerceApiUrl?.trim() || '';
+    const apiKey = commerceSecretKey.trim();
+    try {
+      await pushToUnifiedSheet(gasUrl, apiKey, {
+        tenantId,
+        siteCode,
+        sourceApp: 'WEB_PORTAL',
+        eventType: 'TICKET_SIGNED_OFF',
+        jobId: ticketId,
+        eventId: `${ticketId}:SIGNED_OFF`,
+        record: {
+          ticket_id: ticketId,
+          title: signedTicket.title,
+          priority: signedTicket.priority,
+          status: signedTicket.status,
+          created_at: signedTicket.createdAt,
+          signed_by: signedTicket.signedBy || signedBy,
+          signed_at: signedTicket.signedAt || new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      setClientPortalError(
+        `เซ็นรับมอบงาน Ticket ${ticketId} สำเร็จ แต่ซิงก์ข้อมูลไม่สำเร็จ: ${
+          error instanceof Error ? error.message : 'ไม่ทราบสาเหตุ'
+        }`
       );
       setClientPortalSuccess('');
     }

@@ -56,6 +56,7 @@ import {
   ObdDiagnosticSession
 } from './services/obdTransport';
 import { applyPwaUpdate, subscribePwaUpdate } from './services/pwaUpdate';
+import { pushToUnifiedSheet } from './utils/unifiedBridge';
 import {
   analyzePredictiveHealth,
   type PredictiveHealthAlert,
@@ -229,6 +230,7 @@ export default function App() {
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>(
     'idle'
   );
+  const [isUnifiedSyncing, setIsUnifiedSyncing] = useState(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [cloudLogs, setCloudLogs] = useState<ServiceLogEntry[]>([]);
   const [localLogs, setLocalLogs] = useState<ServiceLogEntry[]>(() => {
@@ -931,6 +933,53 @@ export default function App() {
     }
   }, [isOnline, jobIdDraft, refreshPendingSyncCount, syncOfflineQueue]);
 
+  const handleUnifiedSync = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    setIsUnifiedSyncing(true);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const gasUrl =
+        import.meta.env.VITE_UNIFIED_GAS_URL || import.meta.env.VITE_GAS_URL || '';
+      const apiKey =
+        import.meta.env.VITE_UNIFIED_API_KEY || import.meta.env.VITE_GAS_API_KEY || '';
+      const result = await pushToUnifiedSheet(gasUrl, apiKey, {
+        tenantId: import.meta.env.VITE_TENANT_ID || 'default',
+        siteCode: import.meta.env.VITE_SITE_CODE || 'default',
+        sourceApp: 'OBD2_SCANNER',
+        eventType: 'DIAG_RESULT',
+        jobId: (params.get('job_id') || '').trim(),
+        assetId: (params.get('asset_id') || '').trim(),
+        eventId: `obd2_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        record: {
+          model: currentModel,
+          dtcs: scannedDtcs,
+          live_data: liveData,
+          scan_modules: scanModules,
+          last_scan_time: lastScanTime,
+          plate_or_vin: plateOrVin,
+          technician_note: technicianNote
+        }
+      });
+      if (result.skipped) {
+        setCloudError('ยังไม่ได้ตั้งค่า Unified Sheet (VITE_UNIFIED_GAS_URL / API_KEY)');
+        return;
+      }
+      setCloudError(null);
+    } catch (error) {
+      setCloudError(error instanceof Error ? error.message : 'ส่งผลตรวจเข้าใบงานกลางไม่สำเร็จ');
+    } finally {
+      setIsUnifiedSyncing(false);
+    }
+  }, [
+    currentModel,
+    liveData,
+    lastScanTime,
+    plateOrVin,
+    scannedDtcs,
+    scanModules,
+    technicianNote
+  ]);
+
   const handleReportPhotos = useCallback(async (files: FileList | null) => {
     if (!files) return;
     const selected = Array.from(files).slice(0, 3);
@@ -1495,6 +1544,16 @@ export default function App() {
 
           {/* Right Main Diagnostic Stage */}
           <section className="flex-1 min-w-0 w-full">
+            <div className="mb-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => void handleUnifiedSync()}
+                disabled={isUnifiedSyncing}
+                className="inline-flex items-center justify-center px-4 py-2 rounded-md bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-xs font-semibold text-white transition-colors"
+              >
+                ส่งผลตรวจเข้าใบงานกลาง (Sync to Staff OS)
+              </button>
+            </div>
             {activeTab === 'scan' && (
               <ScanWorkspace
                 model={currentModel}

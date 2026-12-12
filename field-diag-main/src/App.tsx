@@ -40,6 +40,7 @@ import {
   listAnalysisHistory,
 } from './services/firestoreService';
 import { loadVisionHubCache, saveVisionHubCache } from './utils/fieldDraftQueue';
+import { pushToUnifiedSheet } from './utils/unifiedBridge';
 import { apiClient, type SystemHealthResponse } from './services/apiClient';
 import { buildSparePartStoreUrl } from './utils/sparePartStore';
 import { TechnicianSidebar } from './components/TechnicianSidebar';
@@ -397,6 +398,7 @@ function EngineeringWorkspace() {
   } | null>(null);
 
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+  const [isUnifiedSyncing, setIsUnifiedSyncing] = useState(false);
 
   const notify = useCallback((msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type });
@@ -615,6 +617,52 @@ function EngineeringWorkspace() {
     await logout();
   }, [handleNavigate, logout]);
 
+  const handleUnifiedSync = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const latestAnalysis = analyses[0];
+    if (!latestAnalysis) {
+      notify('ยังไม่มีผลวิเคราะห์สำหรับส่งเข้าใบงานกลาง', 'error');
+      return;
+    }
+
+    setIsUnifiedSyncing(true);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const gasUrl =
+        import.meta.env.VITE_UNIFIED_GAS_URL || import.meta.env.VITE_GAS_URL || '';
+      const apiKey =
+        import.meta.env.VITE_UNIFIED_API_KEY || import.meta.env.VITE_GAS_API_KEY || '';
+      const result = await pushToUnifiedSheet(gasUrl, apiKey, {
+        tenantId: import.meta.env.VITE_TENANT_ID || 'default',
+        siteCode: import.meta.env.VITE_SITE_CODE || 'default',
+        sourceApp: 'FIELD_DIAG',
+        eventType: 'DIAG_RESULT',
+        jobId: (params.get('job_id') || '').trim(),
+        assetId: (params.get('asset_id') || '').trim(),
+        eventId: `field_diag_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        record: {
+          analysis_id: latestAnalysis.analysisId,
+          mode: latestAnalysis.mode,
+          category: latestAnalysis.category,
+          title: latestAnalysis.title,
+          input_summary: latestAnalysis.inputSummary,
+          result: latestAnalysis.resultPayload,
+          active_nav: activeNav,
+          industry_context: industryContext
+        }
+      });
+      if (result.skipped) {
+        notify('ยังไม่ได้ตั้งค่า Unified Sheet (VITE_UNIFIED_GAS_URL / API_KEY)', 'error');
+        return;
+      }
+      notify('ส่งผลตรวจเข้าใบงานกลางสำเร็จ');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'ส่งผลตรวจเข้าใบงานกลางไม่สำเร็จ', 'error');
+    } finally {
+      setIsUnifiedSyncing(false);
+    }
+  }, [activeNav, analyses, industryContext, notify]);
+
   if (!authReady) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
@@ -721,6 +769,16 @@ function EngineeringWorkspace() {
             : 'p-4 sm:p-6 lg:p-8 max-w-[1360px]'
         }`}
       >
+        <div className="no-print mb-4 flex justify-end">
+          <button
+            type="button"
+            onClick={() => void handleUnifiedSync()}
+            disabled={isUnifiedSyncing}
+            className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-xs font-semibold text-white transition-colors"
+          >
+            ส่งผลตรวจเข้าใบงานกลาง (Sync to Staff OS)
+          </button>
+        </div>
         {activeNav === 'dashboard' && (
           <DashboardView
             onNavigate={handleNavigate}
