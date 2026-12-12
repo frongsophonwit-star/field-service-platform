@@ -55,7 +55,18 @@ import {
   resolveRolePolicy,
   type OrgRoleCode,
 } from '../../../packages/contracts/src/org-rbac';
-import type { Employee } from '../types';
+import type {
+  AssetRecord,
+  Employee,
+  InventoryMovementRecord,
+  PMSchedule,
+  RepairTicket,
+  StockProduct,
+  StockTransaction,
+} from '../types';
+import type { WorkOrderWorkflowOverlay } from '../services/coreDataAdapter';
+import { RoleKpiPanel } from './RoleKpiPanel';
+import { exportClosedWorkOrderPdf } from '../utils/workOrderPdfReport';
 import { compressImageFile } from '../utils/imageCompressor';
 import { parseSpreadsheetFile } from '../utils/spreadsheetImport';
 import {
@@ -95,11 +106,32 @@ interface TechnicianOSViewProps {
   syncState: OutboxSyncItem['state'];
   workOrderCode: string;
   assetCode: string;
+  authToken?: string;
+  companyName?: string;
+  repairs?: RepairTicket[];
+  pmSchedules?: PMSchedule[];
+  products?: StockProduct[];
+  transactions?: StockTransaction[];
+  assets?: AssetRecord[];
   employees?: Employee[];
   operationalRole?: string;
   currentDepartment?: string;
   currentUserName?: string;
   isAdmin?: boolean;
+  onWithdrawPartForJob?: (payload: {
+    jobId: string;
+    sku: string;
+    qty: number;
+    note?: string;
+    idempotencyKey?: string;
+  }) => Promise<void>;
+  onReturnPartForJob?: (payload: {
+    jobId: string;
+    sku: string;
+    qty: number;
+    note?: string;
+    idempotencyKey?: string;
+  }) => Promise<void>;
   onOpenQuickRepair?: () => void;
   onOpenQuotations?: () => void;
   onNotify?: (message: string, type?: 'success' | 'error') => void;
@@ -737,11 +769,20 @@ export function TechnicianOSView({
   syncState,
   workOrderCode,
   assetCode,
+  authToken = '',
+  companyName = 'Tech Flow',
+  repairs = [],
+  pmSchedules = [],
+  products = [],
+  transactions = [],
+  assets = [],
   employees = [],
   operationalRole,
   currentDepartment = '',
   currentUserName = '',
   isAdmin = false,
+  onWithdrawPartForJob,
+  onReturnPartForJob,
   onOpenQuickRepair,
   onOpenQuotations,
   onNotify,
@@ -754,13 +795,18 @@ export function TechnicianOSView({
     permit_number: '',
   });
   const [workStarted, setWorkStarted] = useState(false);
-  const coreAdapter = useMemo(() => createCoreDataAdapter({ authToken: '' }), []);
+  const coreAdapter = useMemo(() => createCoreDataAdapter({ authToken }), [authToken]);
   const [mandatoryLotoPolicy, setMandatoryLotoPolicy] = useState<MandatoryLotoPolicy>(() =>
     buildDefaultMandatoryLotoPolicy()
   );
   const [smartLotoRecord, setSmartLotoRecord] = useState<SmartLotoRecord | null>(null);
   const [lotoModalMode, setLotoModalMode] = useState<SmartLotoModalMode | null>(null);
   const [phase2Measurements, setPhase2Measurements] = useState<EngineeringMeasurementEntry[]>([]);
+  const [workflowOverlays, setWorkflowOverlays] = useState<
+    Record<string, WorkOrderWorkflowOverlay>
+  >({});
+  const [inventoryMovements, setInventoryMovements] = useState<InventoryMovementRecord[]>([]);
+  const [inventoryActionBusy, setInventoryActionBusy] = useState(false);
   const [diagnostic, setDiagnostic] = useState<DiagnosticInput>(INITIAL_DIAGNOSTIC);
   const [diagnostics, setDiagnostics] = useState<DiagnosticRecord[]>([]);
   const [diagnosticError, setDiagnosticError] = useState<string | null>(null);
@@ -1099,17 +1145,49 @@ export function TechnicianOSView({
     void Promise.all([
       coreAdapter.getMandatoryLotoPolicy(),
       coreAdapter.listEngineeringMeasurements({ limit: 200 }),
+      coreAdapter.listWorkOrderWorkflows(),
+      coreAdapter.listInventoryMovements({ limit: 200 }),
     ])
-      .then(([policy, measRes]) => {
+      .then(([policy, measRes, wfMap, invRes]) => {
         if (!active) return;
         setMandatoryLotoPolicy(policy);
         setPhase2Measurements(measRes.entries);
+        setWorkflowOverlays(wfMap);
+        setInventoryMovements(invRes.movements);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
   }, [coreAdapter]);
+
+  // Phase 3: Unified Inventory — always read canonical stock from `products` (no separate stock balance)
+  const canonicalInventoryParts: InventoryPart[] = useMemo(() => {
+    if (products.length > 0) {
+      return products.map((p) => ({
+        partCode: p.sku,
+        name: p.name,
+        stockQty: Number(p.qty) || 0,
+        reorderPoint: Number(p.min) || 0,
+        unit: p.unit || 'ชิ้น',
+      }));
+    }
+    return inventoryParts;
+  }, [products, inventoryParts]);
+
+  const canonicalLowStockParts = useMemo(
+    () => getLowStockParts(canonicalInventoryParts),
+    [canonicalInventoryParts]
+  );
+
+  useEffect(() => {
+    if (
+      canonicalInventoryParts.length > 0 &&
+      !canonicalInventoryParts.some((p) => p.partCode === selectedPartCode)
+    ) {
+      setSelectedPartCode(canonicalInventoryParts[0].partCode);
+    }
+  }, [canonicalInventoryParts, selectedPartCode]);
 
   const activeHealthAssetId = reportAssetCode.trim() || assetFilter.trim() || assetCode || '';
   const honestAssetHealth = useMemo(
@@ -1286,31 +1364,152 @@ export function TechnicianOSView({
     }
   };
 
-  const handleConsumePart = () => {
+  const handleInventoryMovement = async (action: 'ISSUE' | 'RETURN') => {
     setPartStockError(null);
-    const part = inventoryParts.find((item) => item.partCode === selectedPartCode);
+    const part = canonicalInventoryParts.find((item) => item.partCode === selectedPartCode);
     if (!part) {
-      const message = 'กรุณาเลือกอะไหล่ที่เบิก';
+      const message = 'กรุณาเลือกอะไหล่จากคลังหลัก';
       setPartStockError(message);
       onNotify?.(message, 'error');
       return;
     }
     if (!Number.isFinite(partUsedQty) || partUsedQty <= 0) {
-      const message = 'จำนวนที่เบิกต้องมากกว่า 0';
+      const message = 'จำนวนต้องมากกว่า 0';
       setPartStockError(message);
       onNotify?.(message, 'error');
       return;
     }
-    if (partUsedQty > part.stockQty) {
-      const message = `สต็อก ${part.name} ไม่พอ (คงเหลือ ${part.stockQty} ${part.unit})`;
+    if (action === 'ISSUE' && partUsedQty > part.stockQty) {
+      const message = `สต็อก ${part.name} ไม่พอ (คงเหลือ ${(Number(part.stockQty) || 0).toLocaleString('th-TH')} ${part.unit})`;
       setPartStockError(message);
       onNotify?.(message, 'error');
       return;
     }
-    setInventoryParts((current) =>
-      consumePartStock(current, selectedPartCode, partUsedQty)
+
+    const jobId = workOrderCode || reportWorkOrderCode || 'TECH-OS-JOB';
+    const canonicalProduct = products.find((p) => p.sku === part.partCode);
+    const windowBucket = Math.floor(Date.now() / 5000);
+    const idempotencyKey = `inv:${action}:${jobId}:${part.partCode}:${partUsedQty}:${windowBucket}`;
+
+    setInventoryActionBusy(true);
+    try {
+      const result = await coreAdapter.recordInventoryMovement(
+        {
+          jobId,
+          assetId: reportAssetCode || assetCode || '',
+          sku: part.partCode,
+          partName: part.name,
+          action,
+          qty: partUsedQty,
+          unit: part.unit,
+          unitCostThb: Number(canonicalProduct?.cost ?? canonicalProduct?.price ?? 0) || 0,
+          currentStockQty: part.stockQty,
+          reorderPoint: part.reorderPoint,
+          idempotencyKey,
+          note:
+            action === 'ISSUE'
+              ? `เบิกใช้จาก Technician OS (ใบงาน ${jobId})`
+              : `คืนอะไหล่จาก Technician OS (ใบงาน ${jobId})`,
+        },
+        lotoActor
+      );
+
+      if (result.deduplicated) {
+        onNotify?.('ป้องกันการตัดสต็อกซ้ำแล้ว (idempotency_key ซ้ำภายในรอบเดียวกัน)', 'success');
+        return;
+      }
+
+      setInventoryMovements((prev) => [result.movement, ...prev]);
+
+      if (action === 'ISSUE' && onWithdrawPartForJob && canonicalProduct) {
+        await onWithdrawPartForJob({
+          jobId,
+          sku: part.partCode,
+          qty: partUsedQty,
+          idempotencyKey,
+        });
+      } else if (action === 'RETURN' && onReturnPartForJob && canonicalProduct) {
+        await onReturnPartForJob({
+          jobId,
+          sku: part.partCode,
+          qty: partUsedQty,
+          idempotencyKey,
+        });
+      } else {
+        // Standalone fallback when TechnicianOSView is rendered without main products prop
+        setInventoryParts((current) =>
+          action === 'ISSUE'
+            ? consumePartStock(current, selectedPartCode, partUsedQty)
+            : current.map((p) =>
+                p.partCode === selectedPartCode
+                  ? { ...p, stockQty: p.stockQty + partUsedQty }
+                  : p
+              )
+        );
+      }
+
+      const reorderTag = result.movement.reorder_alert ? ' ⚠ ต่ำกว่าจุดสั่งซื้อ (Reorder Alert)' : '';
+      onNotify?.(
+        `${action === 'ISSUE' ? 'เบิก' : 'คืน'} ${part.name} ${(Number(partUsedQty) || 0).toLocaleString('th-TH')} ${part.unit} ลง 10_billing_inventory แล้ว${reorderTag}`,
+        'success'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ทำรายการสต็อกไม่สำเร็จ';
+      setPartStockError(msg);
+      onNotify?.(msg, 'error');
+    } finally {
+      setInventoryActionBusy(false);
+    }
+  };
+
+  const handleConsumePart = () => {
+    void handleInventoryMovement('ISSUE');
+  };
+
+  const handleExportSummaryPdf = () => {
+    const targetJobId = reportWorkOrderCode.trim() || workOrderCode || 'WO-REPORT';
+    const matchedRepair = repairs.find((r) => r.id === targetJobId);
+    const fallbackJob: RepairTicket = matchedRepair || {
+      id: targetJobId,
+      timestamp: new Date().toISOString(),
+      description: rootCause.trim() || 'รายงานปิดงานซ่อมบำรุง',
+      imageUrls: [],
+      assetId: reportAssetCode.trim() || assetCode || '',
+      assetName: reportAssetCode.trim() || assetCode || '',
+      signedByName: customerSignature.trim() || '',
+      signedAt: reportSummary?.closed_at || new Date().toISOString(),
+      name: customerSignature.trim() || 'ผู้ตรวจรับงาน',
+      department: currentDepartment || 'แผนกช่างอาคาร (MEP)',
+      issueGroup: 'บำรุงรักษา',
+      status: 'ดำเนินการเสร็จสิ้น',
+      technician: currentUserName || 'เจ้าหน้าที่ช่าง',
+      note: rootCause.trim(),
+      completedAt: reportSummary?.closed_at || new Date().toISOString(),
+      history: [],
+      updatedAt: new Date().toISOString(),
+      rootCause: rootCause.trim(),
+      resolutionSummary: rootCause.trim(),
+    };
+    const res = exportClosedWorkOrderPdf({
+      companyName,
+      job: fallbackJob,
+      workflow: workflowOverlays[fallbackJob.id],
+      lotoRecord: smartLotoRecord || workflowOverlays[fallbackJob.id]?.lotoRecord,
+      measurements: phase2Measurements.filter(
+        (m) =>
+          m.jobId === fallbackJob.id ||
+          (fallbackJob.assetId && m.assetId === fallbackJob.assetId)
+      ),
+      stockTransactions: transactions,
+      inventoryMovements,
+      exportedBy: currentUserName || 'เจ้าหน้าที่ช่าง',
+    });
+    onNotify?.(
+      res.mode === 'print'
+        ? `เปิดหน้าต่างพิมพ์ PDF รายงานปิดงาน ${fallbackJob.id} แล้ว`
+        : `ดาวน์โหลดรายงานปิดงาน ${fallbackJob.id} สำหรับพิมพ์เป็น PDF แล้ว`,
+      'success'
     );
-    onNotify?.(`ตัดยอด ${part.name} ${partUsedQty} ${part.unit} แล้ว`, 'success');
   };
 
   const getShiftEntry = (date: string): ShiftEntry =>
@@ -2026,6 +2225,21 @@ export function TechnicianOSView({
 
       {allowedTabs.length > 0 && activeTab === 'dashboard' && (
         <div className="space-y-4">
+          {/* Phase 3: Role-Based KPI Dashboard with Explicit Formulas */}
+          <RoleKpiPanel
+            operationalRole={operationalRole}
+            isAdmin={isAdmin}
+            currentUserName={currentUserName}
+            repairs={repairs}
+            pmSchedules={pmSchedules}
+            products={products}
+            transactions={transactions}
+            assets={assets}
+            measurements={phase2Measurements}
+            workflows={workflowOverlays}
+            inventoryMovements={inventoryMovements}
+          />
+
           <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -2222,44 +2436,54 @@ export function TechnicianOSView({
         </article>
 
         <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="mb-4 flex items-center gap-2">
-            <PackageSearch className="h-5 w-5 text-[#0B3D91]" />
-            <h2 className="text-base font-bold text-slate-900">คลังอะไหล่ & แจ้งเตือน Reorder</h2>
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <PackageSearch className="h-5 w-5 text-[#0B3D91]" />
+              <h2 className="text-base font-bold text-slate-900">
+                เบิก/คืนอะไหล่ (คลังหลัก · 10_billing_inventory)
+              </h2>
+            </div>
+            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-[#0B3D91]">
+              Idempotency Protected
+            </span>
           </div>
-          {lowStockParts.length > 0 ? (
+          {canonicalLowStockParts.length > 0 ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              <p className="font-bold">ต้อง Reorder {lowStockParts.length} รายการ</p>
+              <p className="font-bold">
+                ต้อง Reorder {(Number(canonicalLowStockParts.length) || 0).toLocaleString('th-TH')} รายการ
+              </p>
               <ul className="mt-2 list-disc pl-5 text-xs">
-                {lowStockParts.map((part) => (
+                {canonicalLowStockParts.slice(0, 6).map((part) => (
                   <li key={part.partCode}>
-                    {part.name} ({part.partCode}) คงเหลือ {part.stockQty} / จุดสั่ง {part.reorderPoint} {part.unit}
+                    {part.name} ({part.partCode}) คงเหลือ {(Number(part.stockQty) || 0).toLocaleString('th-TH')} / จุดสั่ง{' '}
+                    {(Number(part.reorderPoint) || 0).toLocaleString('th-TH')} {part.unit}
                   </li>
                 ))}
               </ul>
             </div>
           ) : (
             <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-              สต็อกอะไหล่ทั้งหมดอยู่เหนือจุดสั่งซื้อ
+              สต็อกอะไหล่คลังหลักทั้งหมดอยู่เหนือจุดสั่งซื้อ
             </div>
           )}
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-semibold text-slate-600">
-              อะไหล่ที่เบิก
+              อะไหล่จากคลังหลัก (ยอดคงเหลือเดียวกับระบบสต็อก)
               <select
                 value={selectedPartCode}
                 onChange={(event) => setSelectedPartCode(event.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
               >
-                {inventoryParts.map((part) => (
+                {canonicalInventoryParts.map((part) => (
                   <option key={part.partCode} value={part.partCode}>
-                    {part.name} ({part.stockQty} {part.unit})
+                    {part.partCode} · {part.name} (เหลือ {(Number(part.stockQty) || 0).toLocaleString('th-TH')} {part.unit})
                   </option>
                 ))}
               </select>
             </label>
             <label className="text-xs font-semibold text-slate-600">
-              จำนวนที่เบิก
+              จำนวนที่เบิก / คืน
               <input
                 type="number"
                 min="1"
@@ -2273,13 +2497,24 @@ export function TechnicianOSView({
           {partStockError && (
             <p className="mt-3 text-sm text-rose-700">{partStockError}</p>
           )}
-          <button
-            type="button"
-            onClick={handleConsumePart}
-            className="mt-3 min-h-[44px] rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white"
-          >
-            ตัดยอดอะไหล่เมื่อเบิกซ่อม
-          </button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={inventoryActionBusy}
+              onClick={handleConsumePart}
+              className="min-h-[44px] flex-1 rounded-xl bg-[#0B3D91] px-4 text-sm font-bold text-white hover:bg-[#1565C0] disabled:opacity-50"
+            >
+              {inventoryActionBusy ? 'กำลังบันทึก...' : 'เบิกอะไหล่ (ตัดยอดคลังหลัก)'}
+            </button>
+            <button
+              type="button"
+              disabled={inventoryActionBusy}
+              onClick={() => void handleInventoryMovement('RETURN')}
+              className="min-h-[44px] rounded-xl border border-emerald-300 bg-emerald-50 px-4 text-sm font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+            >
+              คืนอะไหล่เข้าคลัง
+            </button>
+          </div>
         </article>
       </div>
 
@@ -2484,9 +2719,19 @@ export function TechnicianOSView({
           </label>
         </div>
         {reportError && <p className="mt-3 text-sm text-rose-700">{reportError}</p>}
-        <button type="button" onClick={handleCloseReport} className="mt-4 min-h-[44px] rounded-xl bg-emerald-600 px-5 py-2 text-sm font-bold text-white">
-          สรุปรายงานปิดงาน
-        </button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" onClick={handleCloseReport} className="min-h-[44px] rounded-xl bg-emerald-600 px-5 py-2 text-sm font-bold text-white">
+            สรุปรายงานปิดงาน
+          </button>
+          <button
+            type="button"
+            onClick={handleExportSummaryPdf}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0B3D91] px-5 py-2 text-sm font-bold text-white hover:bg-[#1565C0]"
+          >
+            <Download className="h-4 w-4" />
+            <span>Export PDF รายงานปิดงาน</span>
+          </button>
+        </div>
         {reportSummary && (
           <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
             <p className="font-bold">รายงานพร้อมปิดงาน</p>

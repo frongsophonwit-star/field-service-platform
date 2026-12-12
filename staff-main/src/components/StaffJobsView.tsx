@@ -114,6 +114,7 @@ import {
   WORK_ORDER_SUB_STATUSES,
 } from '../utils/workOrderWorkflow';
 import { SmartLotoGateModal, type SmartLotoModalMode } from './SmartLotoGateModal';
+import { exportClosedWorkOrderPdf } from '../utils/workOrderPdfReport';
 import {
   pushGalaxyHistory,
   readGalaxyHistoryState,
@@ -202,6 +203,14 @@ interface StaffJobsViewProps {
     sku: string;
     qty: number;
     note?: string;
+    idempotencyKey?: string;
+  }) => Promise<void>;
+  onReturnPartForJob?: (payload: {
+    jobId: string;
+    sku: string;
+    qty: number;
+    note?: string;
+    idempotencyKey?: string;
   }) => Promise<void>;
   onCreatePm?: (payload: {
     title: string;
@@ -387,6 +396,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   onUploadMedia,
   onSaveSignature,
   onWithdrawPartForJob,
+  onReturnPartForJob,
   onCreatePm,
   onUpdatePm,
   onDeletePm,
@@ -937,31 +947,117 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     }
   };
 
-  const handleWithdrawPart = async (job: RepairTicket) => {
-    if (!onWithdrawPartForJob || !partSku || partQty < 1) return;
+  const handleInventoryAction = async (job: RepairTicket, action: 'ISSUE' | 'RETURN') => {
+    const handler = action === 'ISSUE' ? onWithdrawPartForJob : onReturnPartForJob;
+    if (!handler || !partSku || partQty < 1) return;
+    const selectedProduct = products.find((p) => p.sku === partSku);
+    if (!selectedProduct) {
+      setFeedback({ id: job.id, text: `ไม่พบอะไหล่รหัส ${partSku} ในคลังหลัก`, isError: true });
+      return;
+    }
+
     setWithdrawingPart(true);
     setFeedback(null);
     try {
-      await onWithdrawPartForJob({
+      // Deterministic idempotency key per 5-second window to prevent duplicate click/retry deduction
+      const windowBucket = Math.floor(Date.now() / 5000);
+      const idempotencyKey = `inv:${action}:${job.id}:${selectedProduct.sku}:${partQty}:${windowBucket}`;
+      const dedupResult = await coreAdapter.recordInventoryMovement(
+        {
+          jobId: job.id,
+          assetId: job.assetId,
+          sku: selectedProduct.sku,
+          partName: selectedProduct.name,
+          action,
+          qty: partQty,
+          unit: selectedProduct.unit || 'ชิ้น',
+          unitCostThb: Number(selectedProduct.cost ?? selectedProduct.price ?? 0) || 0,
+          currentStockQty: Number(selectedProduct.qty) || 0,
+          reorderPoint: Number(selectedProduct.min) || 0,
+          idempotencyKey,
+          note:
+            partNote.trim() ||
+            (action === 'ISSUE' ? `เบิกใช้กับใบงาน ${job.id}` : `คืนอะไหล่จากใบงาน ${job.id}`),
+        },
+        lotoActor
+      );
+
+      if (dedupResult.deduplicated) {
+        setFeedback({
+          id: job.id,
+          text: `รายการนี้ถูกบันทึกแล้ว (ป้องกันตัดสต็อกซ้ำด้วย idempotency_key: ${idempotencyKey})`,
+        });
+        return;
+      }
+
+      await handler({
         jobId: job.id,
-        sku: partSku,
+        sku: selectedProduct.sku,
         qty: partQty,
-        note: partNote.trim() || `เบิกใช้กับใบงาน ${job.id}`,
+        note:
+          partNote.trim() ||
+          (action === 'ISSUE' ? `เบิกใช้กับใบงาน ${job.id}` : `คืนอะไหล่จากใบงาน ${job.id}`),
+        idempotencyKey,
       });
+
       setPartQty(1);
       setPartNote('');
+      const reorderSuffix = dedupResult.movement.reorder_alert
+        ? ` ⚠ แจ้งเตือน Reorder (คงเหลือ ${(Number(dedupResult.movement.balance_after) || 0).toLocaleString('th-TH')} ≤ จุดเตือน ${(Number(dedupResult.movement.reorder_point) || 0).toLocaleString('th-TH')})`
+        : '';
       setFeedback({
         id: job.id,
-        text: `เบิกอะไหล่ ${partSku} จำนวน ${partQty} ผูกเข้าใบงาน ${job.id} และตัดสต็อกเรียบร้อยแล้ว`,
+        text: `${action === 'ISSUE' ? 'เบิก' : 'คืน'}อะไหล่ ${selectedProduct.sku} จำนวน ${(Number(partQty) || 0).toLocaleString('th-TH')} ${selectedProduct.unit || 'ชิ้น'} เข้า 10_billing_inventory เรียบร้อยแล้ว${reorderSuffix}`,
       });
     } catch (err) {
       setFeedback({
         id: job.id,
-        text: err instanceof Error ? err.message : 'เบิกอะไหล่ไม่สำเร็จ',
+        text: err instanceof Error ? err.message : 'ทำรายการอะไหล่ไม่สำเร็จ',
         isError: true,
       });
     } finally {
       setWithdrawingPart(false);
+    }
+  };
+
+  const handleWithdrawPart = (job: RepairTicket) => handleInventoryAction(job, 'ISSUE');
+  const handleReturnPart = (job: RepairTicket) => handleInventoryAction(job, 'RETURN');
+
+  const handleExportJobPdf = async (job: RepairTicket) => {
+    try {
+      const [measRes, invRes] = await Promise.all([
+        coreAdapter.listEngineeringMeasurements({
+          jobId: job.id,
+          limit: 50,
+        }),
+        coreAdapter.listInventoryMovements({
+          jobId: job.id,
+          limit: 50,
+        }),
+      ]);
+      const result = exportClosedWorkOrderPdf({
+        companyName: companyName || 'Tech Flow',
+        job,
+        workflow: getEffectiveOverlay(job),
+        lotoRecord: getEffectiveLoto(job),
+        measurements: measRes.entries,
+        stockTransactions: transactions,
+        inventoryMovements: invRes.movements,
+        exportedBy: currentUserName || 'เจ้าหน้าที่ช่าง',
+      });
+      setFeedback({
+        id: job.id,
+        text:
+          result.mode === 'print'
+            ? `เปิดหน้าต่างพิมพ์ PDF รายงานปิดงาน ${job.id} เรียบร้อยแล้ว`
+            : `ดาวน์โหลดไฟล์รายงานปิดงาน ${job.id} สำหรับพิมพ์เป็น PDF แล้ว`,
+      });
+    } catch (err) {
+      setFeedback({
+        id: job.id,
+        text: err instanceof Error ? err.message : 'ส่งออก PDF รายงานปิดงานไม่สำเร็จ',
+        isError: true,
+      });
     }
   };
 
@@ -2620,18 +2716,49 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                   aria-label="จำนวนอะไหล่ที่เบิก"
                   className="sm:col-span-2 min-h-[38px] rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-mono tabular-nums text-slate-900"
                 />
-                <button
-                  type="button"
-                  disabled={!partSku || withdrawingPart}
-                  onClick={() => void handleWithdrawPart(job)}
-                  className="sm:col-span-4 min-h-[38px] rounded-xl bg-[#0B3D91] px-3 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-50 cursor-pointer"
-                >
-                  {withdrawingPart ? 'กำลังตัดสต็อก...' : 'เบิกอะไหล่เข้าใบงาน'}
-                </button>
+                <div className="sm:col-span-4 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!partSku || withdrawingPart}
+                    onClick={() => void handleWithdrawPart(job)}
+                    className="flex-1 min-h-[38px] rounded-xl bg-[#0B3D91] px-3 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-50 cursor-pointer"
+                  >
+                    {withdrawingPart ? 'กำลังบันทึก...' : 'เบิกอะไหล่'}
+                  </button>
+                  {onReturnPartForJob && (
+                    <button
+                      type="button"
+                      disabled={!partSku || withdrawingPart}
+                      onClick={() => void handleReturnPart(job)}
+                      className="min-h-[38px] rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+                    >
+                      คืนคลัง
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
         )}
+
+        {/* Phase 3: Export Closed Work Order PDF Report */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50/50 px-4 py-3">
+          <div className="text-xs text-slate-700">
+            <strong className="text-[#0B3D91]">รายงานปิดใบงาน (PDF Export)</strong>
+            <span className="ml-1.5 text-[11px] text-slate-500">
+              รวมข้อมูลใบงาน, Smart LOTO, ค่าตรวจวัดก่อน/หลังซ่อม, อะไหล่ที่ใช้ และลายเซ็น
+            </span>
+          </div>
+          <button
+            type="button"
+            data-testid={`export-pdf-btn-${job.id}`}
+            onClick={() => void handleExportJobPdf(job)}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#1565C0] cursor-pointer"
+          >
+            <FileCheck2 className="h-4 w-4" />
+            <span>Export PDF รายงานปิดงาน</span>
+          </button>
+        </div>
 
         {/* Phase 1: Before/After Photos & Customer Signature Block (Google Drive) */}
         {(onUploadMedia || onSaveSignature) && (

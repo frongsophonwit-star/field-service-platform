@@ -32,6 +32,7 @@ const TARGET_LABEL: Record<AuditTargetType, string> = {
   LOTO_SAFETY: 'ความปลอดภัย LOTO',
   MEASUREMENT: 'ค่าตรวจวัดวิศวกรรม',
   ASSET_REGISTRY: 'ทะเบียนเครื่องจักร',
+  INVENTORY: 'คลังอะไหล่ / เบิก-คืน',
   SYSTEM: 'ระบบหลัก',
 };
 

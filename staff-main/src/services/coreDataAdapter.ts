@@ -4,6 +4,8 @@ import type {
   AssetRegistryProfile,
   AuditLogEntry,
   EngineeringMeasurementEntry,
+  InventoryMovementInput,
+  InventoryMovementRecord,
   MandatoryLotoPolicy,
   MeasurementGroupId,
   OwnerTenantRecord,
@@ -45,6 +47,7 @@ export type AuditTargetType =
   | 'LOTO_SAFETY'
   | 'MEASUREMENT'
   | 'ASSET_REGISTRY'
+  | 'INVENTORY'
   | 'SYSTEM';
 export type AuditSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
 
@@ -425,6 +428,18 @@ export interface CoreDataAdapter {
     actor: AuditActor,
     idempotencyKey?: string
   ): Promise<AssetRegistryProfile>;
+
+  // 8. Phase 3: Inventory Movement Dedup (Tab 10: 10_billing_inventory)
+  listInventoryMovements(options?: {
+    jobId?: string;
+    sku?: string;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ movements: InventoryMovementRecord[]; fromCache: boolean }>;
+  recordInventoryMovement(
+    input: InventoryMovementInput,
+    actor: AuditActor
+  ): Promise<{ movement: InventoryMovementRecord; deduplicated: boolean }>;
 }
 
 // ============================================================================
@@ -824,6 +839,7 @@ const LOTO_POLICY_STORAGE_PREFIX = 'techflow_mandatory_loto_policy_v1_';
 const WO_WORKFLOW_STORAGE_PREFIX = 'techflow_wo_workflow_overlay_v1_';
 const SAFETY_LOG_STORAGE_PREFIX = 'techflow_safety_measurements_log_v1_';
 const ASSET_REGISTRY_STORAGE_PREFIX = 'techflow_assets_registry_v1_';
+const INVENTORY_MOVEMENT_STORAGE_PREFIX = 'techflow_inventory_movements_v1_';
 
 export class SheetsCoreAdapter implements CoreDataAdapter {
   public readonly kind: CoreAdapterKind = 'GOOGLE_SHEETS';
@@ -2691,6 +2707,181 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
 
     return nextProfile;
   }
+
+  // --------------------------------------------------------------------------
+  // 8. Phase 3: Inventory Movement Dedup (Tab 10: 10_billing_inventory)
+  // --------------------------------------------------------------------------
+
+  private getInventoryMovementStorageKey(): string {
+    return `${INVENTORY_MOVEMENT_STORAGE_PREFIX}${this.envMode}`;
+  }
+
+  public async listInventoryMovements(options?: {
+    jobId?: string;
+    sku?: string;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ movements: InventoryMovementRecord[]; fromCache: boolean }> {
+    const limit = Math.min(500, Math.max(1, Number(options?.limit) || 200));
+    const cacheKey = `inv_movements:${this.envMode}:${options?.jobId || '*'}:${options?.sku || '*'}:${limit}`;
+
+    const res = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const all = readJsonStorage<InventoryMovementRecord[]>(
+          this.storage,
+          this.getInventoryMovementStorageKey(),
+          []
+        );
+        return all
+          .filter((item) => {
+            if (options?.jobId && item.job_id.toUpperCase() !== options.jobId.trim().toUpperCase()) {
+              return false;
+            }
+            if (options?.sku && item.sku.toUpperCase() !== options.sku.trim().toUpperCase()) {
+              return false;
+            }
+            return true;
+          })
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+          .slice(0, limit);
+      },
+      Boolean(options?.forceRefresh)
+    );
+
+    return { movements: res.value, fromCache: res.fromCache };
+  }
+
+  public async recordInventoryMovement(
+    input: InventoryMovementInput,
+    actor: AuditActor
+  ): Promise<{ movement: InventoryMovementRecord; deduplicated: boolean }> {
+    const safeSku = sanitizeOutboundString(input.sku || '', 64);
+    const safeJobId = sanitizeOutboundString(input.jobId || '', 80);
+    const qty = Math.max(0, Math.floor(Number(input.qty) || 0));
+    if (!safeSku || !safeJobId || qty <= 0) {
+      throw new Error('ข้อมูลการเบิก/คืนอะไหล่ไม่ครบถ้วน (ต้องระบุรหัสใบงาน SKU และจำนวนมากกว่า 0)');
+    }
+
+    const idempotencyKey = sanitizeUtf8Strict(input.idempotencyKey || '').trim();
+    if (!idempotencyKey) {
+      throw new Error('IDEMPOTENCY_REQUIRED: ต้องระบุ idempotency_key เพื่อป้องกันการตัดสต็อกซ้ำ');
+    }
+
+    const existing = readJsonStorage<InventoryMovementRecord[]>(
+      this.storage,
+      this.getInventoryMovementStorageKey(),
+      []
+    );
+    const duplicate = existing.find((item) => item.idempotency_key === idempotencyKey);
+    if (duplicate) {
+      return { movement: duplicate, deduplicated: true };
+    }
+
+    const currentStock = Math.max(0, Number(input.currentStockQty) || 0);
+    if (input.action === 'ISSUE' && qty > currentStock) {
+      throw new Error(
+        `สต็อกอะไหล่ ${safeSku} ไม่เพียงพอ (คงเหลือ ${(Number(currentStock) || 0).toLocaleString('th-TH')} แต่ต้องการเบิก ${(Number(qty) || 0).toLocaleString('th-TH')})`
+      );
+    }
+
+    const balanceAfter =
+      input.action === 'ISSUE' ? Math.max(0, currentStock - qty) : currentStock + qty;
+    const reorderPoint = Math.max(0, Number(input.reorderPoint) || 0);
+    const reorderAlert = balanceAfter <= reorderPoint;
+    const unitCost = Math.max(0, Number(input.unitCostThb) || 0);
+    const totalCost = Math.round(unitCost * qty * 100) / 100;
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const actorName = sanitizeOutboundString(actor.name || actor.id || 'Technician', 100);
+    const tenantId = this.resolveCurrentTenantId();
+    const prevForSku = existing.find((item) => item.sku === safeSku);
+    const syncVersion = (Number(prevForSku?.sync_version) || 0) + 1;
+
+    const movement: InventoryMovementRecord = {
+      id: createEventId('INV'),
+      tenant_id: tenantId,
+      job_id: safeJobId,
+      asset_id: input.assetId ? sanitizeOutboundString(input.assetId, 80) : '',
+      sku: safeSku,
+      part_name: sanitizeOutboundString(input.partName || safeSku, 160),
+      action: input.action,
+      qty,
+      unit: sanitizeOutboundString(input.unit || 'ชิ้น', 32),
+      unit_cost_thb: unitCost,
+      total_cost_thb: totalCost,
+      balance_before: currentStock,
+      balance_after: balanceAfter,
+      reorder_point: reorderPoint,
+      reorder_alert: reorderAlert,
+      idempotency_key: idempotencyKey,
+      sync_version: syncVersion,
+      note: input.note ? sanitizeOutboundString(input.note, 300) : '',
+      created_at: nowIso,
+      created_by: actorName,
+      synced_to_remote: false,
+    };
+
+    // Best-effort sync to existing Tab 10: 10_billing_inventory (reuses existing sheet, no new balance tab)
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const gasCfg = readGasModeConfig(this.envMode, window.localStorage);
+        if (gasCfg.gasUrl && gasCfg.gasApiKey) {
+          const client = createGasModeClient(this.envMode, gasCfg);
+          await client.appendLog(
+            '10_billing_inventory',
+            movement.idempotency_key,
+            sanitizeOutboundRecord(
+              {
+                id: movement.id,
+                tenant_id: movement.tenant_id,
+                source_app: 'STAFF_OS',
+                event_type: 'BILLING_STOCK',
+                job_id: movement.job_id,
+                asset_id: movement.asset_id || '',
+                sku: movement.sku,
+                part_name: movement.part_name,
+                action: movement.action,
+                qty: movement.qty,
+                unit: movement.unit,
+                unit_cost_thb: movement.unit_cost_thb,
+                total_cost_thb: movement.total_cost_thb,
+                balance_before: movement.balance_before,
+                balance_after: movement.balance_after,
+                reorder_point: movement.reorder_point,
+                reorder_alert: movement.reorder_alert,
+                idempotency_key: movement.idempotency_key,
+                sync_version: movement.sync_version,
+                note: movement.note || '',
+                created_at: movement.created_at,
+                created_by: movement.created_by,
+              },
+              2000
+            )
+          );
+          movement.synced_to_remote = true;
+        }
+      }
+    } catch {
+      movement.synced_to_remote = false;
+    }
+
+    const nextLedger = [movement, ...existing].slice(0, 1500);
+    writeJsonStorage(this.storage, this.getInventoryMovementStorageKey(), nextLedger);
+    this.cache.invalidatePrefix('inv_movements:');
+
+    await this.appendAuditEvent({
+      actor,
+      action: input.action === 'ISSUE' ? 'INVENTORY_ISSUE' : 'INVENTORY_RETURN',
+      targetType: 'INVENTORY',
+      targetId: `${safeJobId}:${safeSku}`,
+      summary: `${input.action === 'ISSUE' ? 'เบิก' : 'คืน'}อะไหล่ ${movement.sku} (${movement.part_name}) จำนวน ${qty} ${movement.unit} ผูกใบงาน ${safeJobId} (คงเหลือ ${balanceAfter}${reorderAlert ? ' · แจ้งเตือน Reorder' : ''})`,
+      before: String(currentStock),
+      after: String(balanceAfter),
+      severity: reorderAlert ? 'WARNING' : 'INFO',
+    });
+
+    return { movement, deduplicated: false };
+  }
 }
 
 // ============================================================================
@@ -3182,6 +3373,42 @@ export class PostgresCoreAdapter implements CoreDataAdapter {
     return this.pgRequest(`/assets/registry/${encodeURIComponent(safeAssetId)}`, {
       method: 'PUT',
       body: JSON.stringify(sanitizeOutboundRecord({ ...profile, actor, idempotencyKey }, 2000)),
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 8. Phase 3: Inventory Dedup (PostgreSQL Stub Contract)
+  // --------------------------------------------------------------------------
+
+  public async listInventoryMovements(options?: {
+    jobId?: string;
+    sku?: string;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ movements: InventoryMovementRecord[]; fromCache: boolean }> {
+    const limit = Math.min(500, Math.max(1, Number(options?.limit) || 200));
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (options?.jobId) params.set('jobId', sanitizeUtf8Strict(options.jobId));
+    if (options?.sku) params.set('sku', sanitizeUtf8Strict(options.sku));
+    const res = await this.cache.getOrFetch(
+      `pg:inv_movements:${this.envMode}:${params.toString()}`,
+      () =>
+        this.pgRequest<{ movements: InventoryMovementRecord[] }>(
+          `/inventory/movements?${params.toString()}`
+        ),
+      Boolean(options?.forceRefresh)
+    );
+    return { movements: res.value.movements, fromCache: res.fromCache };
+  }
+
+  public async recordInventoryMovement(
+    input: InventoryMovementInput,
+    actor: AuditActor
+  ): Promise<{ movement: InventoryMovementRecord; deduplicated: boolean }> {
+    this.cache.invalidatePrefix('pg:inv_movements:');
+    return this.pgRequest('/inventory/movements', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor }, 2000)),
     });
   }
 }

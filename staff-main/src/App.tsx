@@ -4611,6 +4611,7 @@ export default function App() {
     sku: string;
     qty: number;
     note?: string;
+    idempotencyKey?: string;
   }) => {
     await handleStockTransaction({
       sku: payload.sku,
@@ -4620,9 +4621,35 @@ export default function App() {
       ref: payload.jobId,
       user: loggedInDisplayName,
       note: payload.note || `เบิกใช้อะไหล่สำหรับใบงาน ${payload.jobId}`,
-      clientRequestId: `JOB-${payload.jobId}-${payload.sku}-${Date.now()}`,
+      clientRequestId:
+        payload.idempotencyKey || `JOB-${payload.jobId}-${payload.sku}-${Date.now()}`,
     });
-    showToast(`เบิกอะไหล่ ${payload.sku} จำนวน ${payload.qty} ชิ้น ผูกใบงาน ${payload.jobId} เรียบร้อยแล้ว`);
+    showToast(
+      `เบิกอะไหล่ ${payload.sku} จำนวน ${(Number(payload.qty) || 0).toLocaleString('th-TH')} ชิ้น ผูกใบงาน ${payload.jobId} เรียบร้อยแล้ว`
+    );
+  };
+
+  const handleReturnPartForJob = async (payload: {
+    jobId: string;
+    sku: string;
+    qty: number;
+    note?: string;
+    idempotencyKey?: string;
+  }) => {
+    await handleStockTransaction({
+      sku: payload.sku,
+      type: 'IN',
+      qty: payload.qty,
+      refType: 'JOB',
+      ref: payload.jobId,
+      user: loggedInDisplayName,
+      note: payload.note || `คืนอะไหล่จากใบงาน ${payload.jobId}`,
+      clientRequestId:
+        payload.idempotencyKey || `RET-${payload.jobId}-${payload.sku}-${Date.now()}`,
+    });
+    showToast(
+      `คืนอะไหล่ ${payload.sku} จำนวน ${(Number(payload.qty) || 0).toLocaleString('th-TH')} ชิ้น เข้าคลังหลักเรียบร้อยแล้ว`
+    );
   };
 
   // --- Preventive Maintenance (PM_Schedules) ---
@@ -6809,11 +6836,20 @@ export default function App() {
                           syncState={offlineSyncState}
                           workOrderCode={activeRepair?.id || ''}
                           assetCode={activeRepair?.assetId || ''}
+                          authToken={authToken || ''}
+                          companyName={branding.companyName}
+                          repairs={repairs}
+                          pmSchedules={pmSchedules}
+                          products={products}
+                          transactions={transactions}
+                          assets={assets}
                           employees={employees}
                           operationalRole={effectiveOperationalRole}
                           currentDepartment={effectiveDepartment}
                           currentUserName={loggedInDisplayName}
                           isAdmin={isAdmin}
+                          onWithdrawPartForJob={handleWithdrawPartForJob}
+                          onReturnPartForJob={handleReturnPartForJob}
                           onOpenQuickRepair={() => navigateTo('form')}
                           onOpenQuotations={
                             canAccessView(currentUser, 'quotations')
@@ -6857,6 +6893,7 @@ export default function App() {
                           onUploadMedia={handleUploadRepairMedia}
                           onSaveSignature={handleSaveRepairSignature}
                           onWithdrawPartForJob={handleWithdrawPartForJob}
+                          onReturnPartForJob={handleReturnPartForJob}
                           onCreatePm={handleCreatePm}
                           onUpdatePm={handleUpdatePm}
                           onDeletePm={isAdmin ? handleDeletePm : undefined}

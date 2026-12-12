@@ -601,3 +601,77 @@ export function evaluateHonestAssetHealth(
     computedAt,
   };
 }
+
+// ============================================================================
+// Tech Flow Phase 3 — Inventory Dedup (10_billing_inventory) & Role KPI
+// ============================================================================
+
+export type InventoryMovementAction = 'ISSUE' | 'RETURN';
+
+export interface InventoryMovementRecord {
+  id: string;
+  tenant_id: string;
+  job_id: string;
+  asset_id?: string;
+  sku: string;
+  part_name: string;
+  action: InventoryMovementAction;
+  qty: number;
+  unit: string;
+  unit_cost_thb: number;
+  total_cost_thb: number;
+  balance_before: number;
+  balance_after: number;
+  reorder_point: number;
+  reorder_alert: boolean;
+  idempotency_key: string;
+  sync_version: number;
+  note?: string;
+  created_at: string;
+  created_by: string;
+  synced_to_remote: boolean;
+}
+
+export interface InventoryMovementInput {
+  jobId: string;
+  assetId?: string;
+  sku: string;
+  partName: string;
+  action: InventoryMovementAction;
+  qty: number;
+  unit?: string;
+  unitCostThb?: number;
+  currentStockQty: number;
+  reorderPoint?: number;
+  idempotencyKey: string;
+  note?: string;
+}
+
+export type KpiRoleView = 'TECHNICIAN' | 'CHIEF_ENG' | 'EXECUTIVE';
+
+export interface KpiFormulaMetric {
+  key: string;
+  labelTh: string;
+  displayValue: string;
+  numericValue: number | null;
+  unit?: string;
+  formula: string;
+  status: 'GOOD' | 'WARN' | 'ALERT' | 'NEUTRAL' | 'INSUFFICIENT_DATA';
+  detail?: string;
+}
+
+export interface RoleKpiSummary {
+  roleView: KpiRoleView;
+  titleTh: string;
+  generatedAt: string;
+  metrics: KpiFormulaMetric[];
+  teamWorkload?: Array<{ technician: string; openCount: number; doneCount: number }>;
+  lowStockItems?: Array<{
+    sku: string;
+    name: string;
+    qty: number;
+    reorderPoint: number;
+    unit: string;
+  }>;
+}
+

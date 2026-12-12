@@ -16,6 +16,7 @@ export interface GasModeClient {
     sheet:
       | '05_attendance_log'
       | '08_audit_log'
+      | '10_billing_inventory'
       | '11_assets_registry'
       | '12_safety_measurements_log',
     eventId: string,
