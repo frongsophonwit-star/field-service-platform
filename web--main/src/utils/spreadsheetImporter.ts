@@ -296,13 +296,13 @@ export function formatAffiliatePriceRange(value: unknown): string {
     const low = parseThaiCompactPrice(rangeParts[0]);
     const high = parseThaiCompactPrice(rangeParts[1]);
     if (low !== null && high !== null) {
-      return `฿${low.toLocaleString('th-TH')} - ฿${high.toLocaleString('th-TH')}`;
+      return `฿${(Number(low) || 0).toLocaleString('th-TH')} - ฿${(Number(high) || 0).toLocaleString('th-TH')}`;
     }
   }
 
   const single = parseThaiCompactPrice(raw);
   if (single !== null) {
-    return `฿${single.toLocaleString('th-TH')}`;
+    return `฿${(Number(single) || 0).toLocaleString('th-TH')}`;
   }
 
   return raw;

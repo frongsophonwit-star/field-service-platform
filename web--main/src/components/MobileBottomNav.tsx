@@ -16,7 +16,7 @@ const MOBILE_TABS: Array<{
   labelEn: string;
   icon: typeof User;
 }> = [
-  { id: 'store', labelTh: 'อะไหล่', labelEn: 'Parts', icon: ShoppingBag },
+  { id: 'store', labelTh: 'หน้าแรก', labelEn: 'Home', icon: ShoppingBag },
   { id: 'mep', labelTh: 'งานช่าง', labelEn: 'MEP', icon: Wrench },
   { id: 'showroom', labelTh: 'รถมือ 2', labelEn: 'Bikes', icon: Bike },
   { id: 'software', labelTh: 'โค้ด/เช่า', labelEn: 'Code', icon: Code2 },

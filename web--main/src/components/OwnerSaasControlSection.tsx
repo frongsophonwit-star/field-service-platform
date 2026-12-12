@@ -1,4 +1,4 @@
-﻿import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bike,
@@ -2648,7 +2648,7 @@ export function OwnerSaasControlSection({
                     htmlFor="settings-moto-deposit-input"
                     className="block font-semibold text-slate-700 mb-1"
                   >
-                    ยอดมัดจำจองö (บҷ)
+                    ยอดมัดจำจองรถ (บาท)
                   </label>
                   <input
                     id="settings-moto-deposit-input"
@@ -2676,13 +2676,13 @@ export function OwnerSaasControlSection({
                     } else {
                       setBookingDepositErr(null);
                       setBookingDepositMsg(
-                        `บันทึกยอดมัดจำจองö ฿${Number(bookingDepositInput || 0).toLocaleString('th-TH')} เรียบร้อยแล้ว`
+                        `บันทึกยอดมัดจำจองรถ ฿${(Number(bookingDepositInput) || 0).toLocaleString('th-TH')} เรียบร้อยแล้ว`
                       );
                     }
                   }}
                   className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
                 >
-                  บันทึกยอดมัดจำจองö
+                  บันทึกยอดมัดจำจองรถ
                 </button>
                 {bookingDepositMsg && (
                   <span role="status" className="text-xs font-medium text-emerald-700">

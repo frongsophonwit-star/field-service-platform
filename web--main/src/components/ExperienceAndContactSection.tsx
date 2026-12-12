@@ -360,24 +360,17 @@ export function ExperienceAndContactSection({
             © 2569 {profile.fullName} · Multi-Skilled Building Maintenance Technician
           </p>
 
-          <button
-            type="button"
-            data-testid="footer-owner-entry"
-            onClick={isOwnerMode ? onLockOwnerMode : onOpenOwnerModal}
-            className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-200 transition-colors py-1 px-1.5 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
-          >
-            {isOwnerMode ? (
-              <>
-                <Unlock className="w-3 h-3 text-blue-300" aria-hidden="true" />
-                <span>ออกจากระบบเจ้าของ</span>
-              </>
-            ) : (
-              <>
-                <Lock className="w-3 h-3 opacity-70" aria-hidden="true" />
-                <span>สำหรับเจ้าของระบบ</span>
-              </>
-            )}
-          </button>
+          {isOwnerMode && (
+            <button
+              type="button"
+              data-testid="footer-owner-entry"
+              onClick={onLockOwnerMode}
+              className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-200 transition-colors py-1 px-1.5 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+            >
+              <Unlock className="w-3 h-3 text-blue-300" aria-hidden="true" />
+              <span>ออกจากระบบเจ้าของ</span>
+            </button>
+          )}
         </div>
       </footer>
     </>

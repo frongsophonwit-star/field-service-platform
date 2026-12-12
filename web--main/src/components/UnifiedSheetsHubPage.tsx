@@ -1746,7 +1746,7 @@ export function UnifiedSheetsHubPage({
                                 priceVal !== '' &&
                                 !Number.isNaN(Number(priceVal)) && (
                                   <p className="font-mono text-base font-bold text-blue-800">
-                                    ฿{Number(priceVal).toLocaleString('th-TH')}
+                                    ฿{(Number(priceVal) || 0).toLocaleString('th-TH')}
                                   </p>
                                 )}
 
@@ -1782,7 +1782,7 @@ export function UnifiedSheetsHubPage({
                                               <ExternalLink className="w-3 h-3" aria-hidden="true" />
                                             </a>
                                           ) : kind === 'price' && !Number.isNaN(Number(raw)) ? (
-                                            `฿${Number(raw).toLocaleString('th-TH')}`
+                                            `฿${(Number(raw) || 0).toLocaleString('th-TH')}`
                                           ) : (
                                             raw
                                           )}
@@ -1861,7 +1861,7 @@ export function UnifiedSheetsHubPage({
                                     </span>
                                   ) : kind === 'price' && raw && !Number.isNaN(Number(raw)) ? (
                                     <span className="font-mono font-semibold text-navy-900">
-                                      ฿{Number(raw).toLocaleString('th-TH')}
+                                      ฿{(Number(raw) || 0).toLocaleString('th-TH')}
                                     </span>
                                   ) : kind === 'url' && isSafeDisplayUrl(raw) ? (
                                     <a

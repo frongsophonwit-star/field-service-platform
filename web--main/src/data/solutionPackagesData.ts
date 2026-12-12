@@ -290,7 +290,7 @@ export const SOLUTION_TIER_PACKAGES: SolutionTierPackage[] = [
     includedObd2: false,
     includedScaleCustom: false,
     highlightsTh: [
-      'ระบบหลัก staff-main ครบ: กะงาน/OT, ใบงานซ่อม, Ἱ PM',
+      'ระบบหลัก staff-main ครบ: กะงาน/OT, ใบงานซ่อม, แผน PM',
       'คลังสต็อกอะไหล่เบิก-รับเข้า + แจ้งเตือนของใกล้หมด',
       'เอกสาร A4 และแยกสิทธิ์ผู้ใช้งาน (แอดมิน / หัวหน้าช่าง / พนักงาน)',
       'รองรับการใช้งานผ่านมือถือและคอมพิวเตอร์ 1 ไซต์/สาขา',
@@ -383,7 +383,7 @@ export const SOLUTION_COMPARISON_ROWS: SolutionComparisonRow[] = [
     id: 'row-core-staff',
     categoryTh: 'ระบบหลัก (Core)',
     categoryEn: 'Core System',
-    featureTh: 'staff-main: กะ/OT, ใบงานซ่อม, Ἱ PM, สต็อกอะไหล่, เอกสาร A4 และสิทธิ์ผู้ใช้',
+    featureTh: 'staff-main: กะ/OT, ใบงานซ่อม, แผน PM, สต็อกอะไหล่, เอกสาร A4 และสิทธิ์ผู้ใช้',
     featureEn: 'staff-main: Shifts/OT, Work Orders, PM, Stock, A4 Docs & User Roles',
     starter: { included: true, textTh: 'รวมครบ 6 โมดูล', textEn: 'All 6 modules' },
     pro: { included: true, textTh: 'รวมครบ 6 โมดูล', textEn: 'All 6 modules' },

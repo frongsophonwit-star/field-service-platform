@@ -152,7 +152,7 @@ export function CategoryShortcutCards({
                 <p className="text-xs text-slate-600 leading-relaxed">
                   {isEn
                     ? '5 building systems, PM planning, field photos & 4-step mail-in electronics repair.'
-                    : 'ระบบอาคาร 5 ระบบ Ἱ PM ภาพหน้างานจริง พร้อมรับซ่อมเครื่องใช้ไฟฟ้า/บอร์ดทางพัสดุ 4 ขั้นตอน'}
+                    : 'ระบบอาคาร 5 ระบบ แผน PM ภาพหน้างานจริง พร้อมรับซ่อมเครื่องใช้ไฟฟ้า/บอร์ดทางพัสดุ 4 ขั้นตอน'}
                 </p>
               </div>
               <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">

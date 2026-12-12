@@ -1,4 +1,4 @@
-﻿export interface SiteContent {
+export interface SiteContent {
   shopName: string;
   heroTitle: string;
   heroSubtitle: string;
@@ -160,11 +160,11 @@ export const DEFAULT_AFFILIATE_ITEMS: AffiliateShowcaseItem[] = [
   },
   {
     id: 'affiliate-capacitor-kit-105c',
-    title: 'ชุดคาปาซิเตอร์เกô 105°C',
+    title: 'ชุดคาปาซิเตอร์เกรด 105°C',
     shopName: 'ร้านอะไหล่บอร์ดอิเล็กทรอนิกส์',
     platform: 'LAZADA',
     category: 'อะไหล่อิเล็กทรอนิกส์',
-    specNote: 'คาปาซิเตอร์เกô 105°C ครอบคลุมค่าที่ใช้บ่อยสำหรับบอร์ดแอร์และเพาเวอร์ซัพพลาย',
+    specNote: 'คาปาซิเตอร์เกรด 105°C ครอบคลุมค่าที่ใช้บ่อยสำหรับบอร์ดแอร์และเพาเวอร์ซัพพลาย',
     priceHint: '฿120 – ฿260',
     imageUrl: '',
     affiliateUrl: '',

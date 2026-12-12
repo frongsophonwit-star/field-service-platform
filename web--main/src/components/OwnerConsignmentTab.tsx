@@ -57,7 +57,7 @@ interface OwnerConsignmentTabProps {
 }
 
 function formatThb(amount: number): string {
-  return `฿${Math.round(amount).toLocaleString('th-TH')}`;
+  return `฿${(Number(Math.round(Number(amount) || 0)) || 0).toLocaleString('th-TH')}`;
 }
 
 export function OwnerConsignmentTab({
@@ -976,7 +976,7 @@ export function OwnerConsignmentTab({
                       {item.type === 'MOTORCYCLE' && (
                         <span className="font-mono">
                           ปี {item.year || '—'} · ไมล์{' '}
-                          {(item.mileageKm || 0).toLocaleString('th-TH')} กม. ·{' '}
+                          {(Number(item.mileageKm) || 0).toLocaleString('th-TH')} กม. ·{' '}
                           {item.engineCc || 125} cc ·{' '}
                           {item.hasGreenBook !== false ? 'เล่มพร้อมโอน' : 'สอบถามเอกสาร'}
                         </span>

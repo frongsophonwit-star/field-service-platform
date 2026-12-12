@@ -66,8 +66,7 @@ function formatItemPrice(item: ImportPreviewItem): string {
     return item.priceRange ? String(item.priceRange) : '฿0';
   }
   const raw = 'price' in item ? item.price : item.cashPriceThb;
-  const num = Number(raw);
-  return `฿${(Number.isFinite(num) ? num : 0).toLocaleString('th-TH')}`;
+  return `฿${(Number(raw) || 0).toLocaleString('th-TH')}`;
 }
 
 export function SpreadsheetImportModal({

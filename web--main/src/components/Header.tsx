@@ -29,9 +29,9 @@ const CATEGORY_TABS: Array<{
   {
     id: 'store',
     num: '01',
-    labelTh: '01. คลังอะไหล่ & เครื่องมือช่างแบ่งปัน',
-    shortTh: '01. คลังอะไหล่',
-    labelEn: '01. Parts Store',
+    labelTh: '01. หน้าแรก & คลังอะไหล่',
+    shortTh: 'หน้าแรก & สินค้า',
+    labelEn: 'Home & Catalog',
   },
   {
     id: 'mep',
@@ -284,8 +284,4 @@ export function Header({
       )}
     </header>
   );
-}
-
-function isEnLabel(lang: PortfolioLang): string {
-  return lang === 'en' ? 'Quick category switcher' : 'แถบสลับหมวดหมู่ด่วน';
 }

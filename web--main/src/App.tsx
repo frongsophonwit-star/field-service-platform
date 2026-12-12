@@ -119,7 +119,9 @@ import {
 } from './utils/hubLogic';
 import { prepareStandaloneHtmlWithEmbeddedImages } from './utils/standaloneExport';
 import { Header } from './components/Header';
+import { EarlyAccessStatusBanner } from './components/EarlyAccessStatusBanner';
 import { HeroSection } from './components/HeroSection';
+import { LandingOverviewSection } from './components/LandingOverviewSection';
 import { SkillsMatrixSection } from './components/SkillsMatrixSection';
 import { ServicesAndAppsSection } from './components/ServicesAndAppsSection';
 import { CertificationsSection } from './components/CertificationsSection';
@@ -173,10 +175,7 @@ import {
   updateMotorcycleItem,
   validateMotoApiUrl,
 } from './utils/motorcycleLogic';
-import {
-  CategoryShortcutCards,
-  PublicCategoryId,
-} from './components/CategoryShortcutCards';
+import { type PublicCategoryId } from './components/CategoryShortcutCards';
 import { SiteCmsModal } from './components/SiteCmsModal';
 import { ElectronicsRepairSection } from './components/ElectronicsRepairSection';
 import { SurplusStoreSection } from './components/SurplusStoreSection';
@@ -293,10 +292,6 @@ import {
 import { pushToUnifiedSheet } from './utils/unifiedBridge';
 
 const TECH_FLOW_BRAND_NAME = 'Tech Flow';
-const TECH_FLOW_HERO_TITLE =
-  'Tech Flow (Enterprise Facility & Field Service OS)';
-const TECH_FLOW_HERO_SUBTITLE =
-  'โครงสร้างองค์กร 8 ตำแหน่ง • ทีมช่าง 50 คน';
 
 HEADER_I18N.th.brandName = TECH_FLOW_BRAND_NAME;
 HEADER_I18N.en.brandName = TECH_FLOW_BRAND_NAME;
@@ -423,7 +418,10 @@ export default function App() {
   const [noCodeEditorOpen, setNoCodeEditorOpen] = useState(false);
   const [isOwnerMode, setIsOwnerMode] = useState(false);
   const [ownerSurface, setOwnerSurface] = useState<'workspace' | 'portfolio'>('workspace');
-  const [pinModalMode, setPinModalMode] = useState<'unlock' | 'change' | null>(null);
+  const [pinModalMode, setPinModalMode] = useState<'unlock' | 'change' | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('owner') === '1' ? 'unlock' : null;
+  });
   const [resumeOpen, setResumeOpen] = useState(false);
   const [initialCampaignRoute] = useState(() =>
     parseCampaignFromSearch(typeof window !== 'undefined' ? window.location.search : '')
@@ -717,18 +715,6 @@ export default function App() {
     phoneDisplay: noCodeConfig.phone,
     phoneHref: `tel:${noCodeConfig.phone.replace(/\D/g, '')}`,
   };
-  const noCodeSiteContent: SiteContent = {
-    ...siteContent,
-    heroTitle: TECH_FLOW_HERO_TITLE,
-    heroSubtitle: TECH_FLOW_HERO_SUBTITLE,
-    storeCta: 'Client Portal',
-    repairCta: 'Technician OS',
-    trustItems: [
-      'โครงสร้างองค์กร 8 ตำแหน่ง',
-      'ทีมช่าง 50 คน',
-      'Client Portal / Technician OS',
-    ],
-  };
   const siteConfig: SiteConfig = {
     ...(state.siteConfig ?? DEFAULT_SITE_CONFIG),
     showMep: siteContent.showCategories.repair,
@@ -739,15 +725,30 @@ export default function App() {
     announcementText: siteContent.announcementText,
     repairShopAddress: siteContent.repairShopAddress,
   };
+  const activeAffiliateItemsCount = siteContent.affiliateItems.filter(
+    (item) => item.isVisible && item.status === 'ACTIVE' && Boolean(item.affiliateUrl)
+  ).length;
+  const availableSurplusCount = commerceHub.products.filter(
+    (item) => item.status === 'AVAILABLE' && (Number(item.quantity) || 0) > 0
+  ).length;
+  const hasShowroomItems = motoWorkspace.motorcycles.length > 0;
+  const hasPublicSoftwareItems =
+    state.serviceCatalog.length > 0 ||
+    appsRegistry.some((app) => app.Visibility === 'สาธารณะ');
+  const effectiveSiteConfig: SiteConfig = {
+    ...siteConfig,
+    showShowroom: siteConfig.showShowroom && hasShowroomItems,
+    showSoftware: siteConfig.showSoftware && hasPublicSoftwareItems,
+  };
   const staffAppUrl = resolveStaffAppUrl(
     siteConfig.staffAppUrl,
     import.meta.env.VITE_STAFF_APP_URL
   );
   const resolvedCategory: PublicCategoryId =
-    (activeCategory === 'mep' && !siteConfig.showMep) ||
-    (activeCategory === 'software' && !siteConfig.showSoftware) ||
-    (activeCategory === 'store' && !siteConfig.showStore) ||
-    (activeCategory === 'showroom' && !siteConfig.showShowroom)
+    (activeCategory === 'mep' && !effectiveSiteConfig.showMep) ||
+    (activeCategory === 'software' && !effectiveSiteConfig.showSoftware) ||
+    (activeCategory === 'store' && !effectiveSiteConfig.showStore) ||
+    (activeCategory === 'showroom' && !effectiveSiteConfig.showShowroom)
       ? 'profile'
       : activeCategory;
   const backupReminder = computeBackupReminderStatus(
@@ -3189,7 +3190,7 @@ export default function App() {
           <Header
             lang={lang}
             activeCategory={resolvedCategory}
-            siteConfig={siteConfig}
+            siteConfig={effectiveSiteConfig}
             onSelectCategory={handleSelectCategory}
             onGoContact={handleGoContact}
             onChangeLang={setLang}
@@ -3199,6 +3200,9 @@ export default function App() {
             onToggleLiveEdit={setLiveEditEnabled}
             onOpenCms={() => setCmsModalOpen(true)}
           />
+
+          {/* Zone 1: Early Access (Beta) Status Banner */}
+          <EarlyAccessStatusBanner lang={lang} />
 
           {siteConfig.announcementEnabled &&
             siteConfig.announcementText.trim().length > 0 &&
@@ -3226,80 +3230,78 @@ export default function App() {
             )}
 
           <main className="flex-1">
-            {/* CATEGORY 01: คลังอะไหล่ & เครื่องมือช่างแบ่งปัน (แสดงต่อจาก Hero ทันทีเพื่อปิดการขายไว) */}
+            {/* CATEGORY 01: หน้าแรก 3 โซนหลัก + แคตตาล็อกสินค้า บริการช่าง และขอใบเสนอราคา */}
             {resolvedCategory === 'store' && (
               <>
+                {/* Zone 2: Clean 5-Second Hero with 2 Main Buttons */}
                 <HeroSection
                   profile={profile}
-                  certificationsCount={state.certifications.length}
-                  workStats={workStats}
                   lang={lang}
-                  onGoContact={handleGoContact}
-                  onExploreWork={() => {
+                  onExploreCatalog={() => {
                     document
-                      .getElementById('landing-3zones')
-                      ?.scrollIntoView({ behavior: 'smooth' });
+                      .getElementById('catalog-services')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
-                  onOpenStore={() => handleOpenCustomerTracking('')}
-                  onOpenRepair={() =>
-                    window.open(staffAppUrl, '_blank', 'noopener,noreferrer')
-                  }
-                  onOpenCustomerPortal={() => handleOpenCustomerTracking('')}
-                  content={noCodeSiteContent}
+                  onScrollToRoadmap={() => {
+                    document
+                      .getElementById('platform-roadmap')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
                 />
 
-                <div
-                  data-testid="nocode-brand-strip"
-                  className="bg-white border-b border-slate-200"
-                >
-                  <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <div>
-                      <p className="font-bold text-navy-900">{noCodeConfig.brandName}</p>
-                      <p className="text-xs text-slate-600">{noCodeConfig.tagline}</p>
-                    </div>
-                    <a
-                      href={`tel:${noCodeConfig.phone.replace(/\D/g, '')}`}
-                      className="font-semibold text-sky-700 hover:text-sky-900"
-                    >
-                      {noCodeConfig.phone}
-                    </a>
-                  </div>
+                {/* Zone 3: 2 Core Pillars + 3-Phase Roadmap */}
+                <LandingOverviewSection
+                  lang={lang}
+                  availableProductsCount={availableSurplusCount}
+                  activeAffiliateCount={activeAffiliateItemsCount}
+                  onJumpToCatalog={() => {
+                    document
+                      .getElementById('surplus-store')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  onJumpToRepair={() => {
+                    document
+                      .getElementById('electronics-repair')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  onJumpToPricing={() => {
+                    document
+                      .getElementById('solution-pricing')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  onJumpToRoadmap={() => {
+                    document
+                      .getElementById('platform-roadmap')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                />
+
+                <div id="catalog-services" className="scroll-mt-20">
+                  <SurplusStoreSection
+                    products={commerceHub.products}
+                    profile={profile}
+                    paymentProfile={ownerExtras.paymentProfile}
+                    affiliateItems={siteContent.affiliateItems}
+                    lang={lang}
+                    isOwnerMode={isOwnerMode}
+                    isLoading={isSyncingCommerceGas}
+                    surplusCommissionPct={commerceHub.consignmentRates.surplusCommissionPct}
+                    onPlaceOrder={handlePlaceSurplusOrder}
+                    onOpenCustomerTracking={handleOpenCustomerTracking}
+                    onOpenConsignment={() => setConsignmentModalType('SURPLUS_ITEM')}
+                  />
+
+                  <ElectronicsRepairSection
+                    profile={profile}
+                    lang={lang}
+                    repairShopAddress={siteConfig.repairShopAddress}
+                    requestModalOpen={repairRequestOpen}
+                    onRequestModalOpenChange={setRepairRequestOpen}
+                    onOpenCustomerTracking={handleOpenCustomerTracking}
+                    onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
+                    content={siteContent}
+                  />
                 </div>
-
-                <CategoryShortcutCards
-                  lang={lang}
-                  activeCategory={resolvedCategory}
-                  availableProductsCount={commerceHub.products.length}
-                  availableBikesCount={motoWorkspace.motorcycles.length}
-                  siteConfig={siteConfig}
-                  onSelectCategory={handleSelectCategory}
-                  onOpenElectronicsRepair={handleOpenElectronicsRepair}
-                  onOpenCustomerPortal={handleOpenCustomerPortal}
-                  onOpenCustomerTracking={handleOpenCustomerTracking}
-                />
-
-                <SurplusStoreSection
-                  products={commerceHub.products}
-                  profile={profile}
-                  paymentProfile={ownerExtras.paymentProfile}
-                  affiliateItems={siteContent.affiliateItems}
-                  lang={lang}
-                  surplusCommissionPct={commerceHub.consignmentRates.surplusCommissionPct}
-                  onPlaceOrder={handlePlaceSurplusOrder}
-                  onOpenCustomerTracking={handleOpenCustomerTracking}
-                  onOpenConsignment={() => setConsignmentModalType('SURPLUS_ITEM')}
-                />
-
-                <ElectronicsRepairSection
-                  profile={profile}
-                  lang={lang}
-                  repairShopAddress={siteConfig.repairShopAddress}
-                  requestModalOpen={repairRequestOpen}
-                  onRequestModalOpenChange={setRepairRequestOpen}
-                  onOpenCustomerTracking={handleOpenCustomerTracking}
-                  onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
-                  content={siteContent}
-                />
 
                 {initialCampaignRoute.hasCampaignParams && !campaignBannerDismissed && (
                   <div
@@ -3480,18 +3482,16 @@ export default function App() {
                     >
                       {lang === 'en' ? 'Contact' : 'ช่องทางติดต่อ'}
                     </button>
-                    <button
-                      type="button"
-                      data-testid="footer-owner-entry-btn"
-                      onClick={() =>
-                        showPortfolioEditSurface
-                          ? handleLockOwner()
-                          : setPinModalMode('unlock')
-                      }
-                      className="text-slate-500 hover:text-slate-300 transition-colors"
-                    >
-                      {showPortfolioEditSurface ? 'ออกจากโหมดเจ้าของระบบ' : 'สำหรับเจ้าของระบบ'}
-                    </button>
+                    {isOwnerMode && (
+                      <button
+                        type="button"
+                        data-testid="footer-owner-entry-btn"
+                        onClick={handleLockOwner}
+                        className="text-slate-300 hover:text-white transition-colors"
+                      >
+                        ออกจากโหมดเจ้าของระบบ
+                      </button>
+                    )}
                     {isOwnerMode && (
                       <label className="inline-flex items-center gap-2 text-slate-300">
                         <input
@@ -3508,7 +3508,7 @@ export default function App() {
                         onClick={() => setCmsModalOpen(true)}
                         className="text-blue-300 hover:text-white"
                       >
-                        ✏️ แก้ไขเนื้อหาเว็บ
+                        แก้ไขเนื้อหาเว็บ
                       </button>
                     )}
                   </div>
@@ -3537,20 +3537,22 @@ export default function App() {
           <MobileBottomNav
             lang={lang}
             activeCategory={resolvedCategory}
-            siteConfig={siteConfig}
+            siteConfig={effectiveSiteConfig}
             onSelectCategory={handleSelectCategory}
           />
 
-          <button
-            type="button"
-            data-testid="client-portal-tab"
-            onClick={() => setClientPortalOpen(true)}
-            className="fixed left-0 top-1/2 -translate-y-1/2 -rotate-90 origin-left z-40 inline-flex items-center gap-2 px-4 py-2 rounded-b-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold shadow-lg no-print"
-            aria-label="เปิดพอร์ทัลลูกค้าองค์กร"
-          >
-            <Building2 className="w-4 h-4" aria-hidden="true" />
-            Client Portal
-          </button>
+          {(isOwnerMode || (Boolean(clientPortalTenantId) && Boolean(clientPortalSiteCode))) && (
+            <button
+              type="button"
+              data-testid="client-portal-tab"
+              onClick={() => setClientPortalOpen(true)}
+              className="fixed left-0 top-1/2 -translate-y-1/2 -rotate-90 origin-left z-40 inline-flex items-center gap-2 px-4 py-2 rounded-b-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold shadow-lg no-print"
+              aria-label="เปิดพอร์ทัลลูกค้าองค์กร"
+            >
+              <Building2 className="w-4 h-4" aria-hidden="true" />
+              Client Portal
+            </button>
+          )}
         </>
       )}
 
