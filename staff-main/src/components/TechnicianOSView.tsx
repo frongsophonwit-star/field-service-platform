@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -52,6 +52,24 @@ import {
   getLowStockParts,
   type InventoryPart,
 } from '../utils/assetInventory';
+import {
+  DEFAULT_DEPARTMENT_PM_SEEDS,
+  STANDARD_DEPARTMENT_NAMES,
+  canManageShiftRoster,
+  normalizeOperationalRole,
+  resolveDefaultDepartmentForRole,
+  type DepartmentQuickAction,
+  type QuickActionKind,
+} from '../utils/orgRoleHelper';
+import { DepartmentQuickActionsBar } from './technician-os/DepartmentQuickActionsBar';
+import {
+  ShiftRoster1515Board,
+  type RosterAuditEntryInput,
+} from './technician-os/ShiftRoster1515Board';
+import {
+  MonthlyPmBoard,
+  type MonthlyPmItem,
+} from './technician-os/MonthlyPmBoard';
 
 interface TechnicianOSViewProps {
   syncState: OutboxSyncItem['state'];
@@ -60,19 +78,75 @@ interface TechnicianOSViewProps {
   employees?: Employee[];
   operationalRole?: string;
   currentDepartment?: string;
+  currentUserName?: string;
   isAdmin?: boolean;
+  onOpenQuickRepair?: () => void;
   onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
-function readPmPlanStorage(currentDepartment: string): PmPlanItem[] {
-  const stored = readStorage<PmPlanItem[]>(
-    PM_STORAGE_KEY,
-    DEFAULT_PM_PLAN.map((item) => ({ ...item, department: currentDepartment })),
-    isPmPlanArray
-  );
-  return stored.map((item) =>
-    item.department ? item : { ...item, department: currentDepartment }
-  );
+function formatThaiTimestamp(iso?: string): string {
+  if (!iso) return '-';
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return iso;
+  try {
+    return new Intl.DateTimeFormat('th-TH', {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date(parsed));
+  } catch {
+    return iso;
+  }
+}
+
+function seedMissingDepartmentPmItems(existing: PmPlanItem[], fallbackDepartment: string): PmPlanItem[] {
+  const normalizedExisting = existing.map((item) => ({
+    ...item,
+    department: item.department?.trim() || fallbackDepartment,
+  }));
+  const presentDepts = new Set(normalizedExisting.map((item) => item.department));
+  const additions: PmPlanItem[] = [];
+  for (const seed of DEFAULT_DEPARTMENT_PM_SEEDS) {
+    if (!presentDepts.has(seed.department)) {
+      additions.push({
+        id: seed.id,
+        item: seed.item,
+        equipment: seed.equipment,
+        location: seed.location,
+        code: seed.code,
+        floor: seed.floor,
+        frequency: seed.frequency,
+        days: { ...seed.days },
+        department: seed.department,
+        checklistItems: [...seed.checklistItems],
+        checkedByDay: {},
+        notesByDay: {},
+      });
+    }
+  }
+  return [...normalizedExisting, ...additions];
+}
+
+function readPmPlanStorage(defaultDepartment: string): PmPlanItem[] {
+  const defaultSeeds: PmPlanItem[] = DEFAULT_DEPARTMENT_PM_SEEDS.map((seed) => ({
+    id: seed.id,
+    item: seed.item,
+    equipment: seed.equipment,
+    location: seed.location,
+    code: seed.code,
+    floor: seed.floor,
+    frequency: seed.frequency,
+    days: { ...seed.days },
+    department: seed.department,
+    checklistItems: [...seed.checklistItems],
+    checkedByDay: {},
+    notesByDay: {},
+  }));
+  const stored = readStorage<PmPlanItem[]>(PM_STORAGE_KEY, defaultSeeds, isPmPlanArray);
+  return seedMissingDepartmentPmItems(stored, defaultDepartment);
 }
 
 type DiagnosticRecord = DiagnosticInput & {
@@ -108,21 +182,13 @@ interface ShiftAudit {
   id: string;
   editedAt: string;
   reason: string;
+  actor?: string;
+  targetName?: string;
   before: Pick<ShiftEntry, 'date' | 'checkInAt' | 'checkOutAt'> & { code: string };
   after: Pick<ShiftEntry, 'date' | 'checkInAt' | 'checkOutAt'> & { code: string };
 }
 
-interface PmPlanItem {
-  id: string;
-  item: string;
-  equipment: string;
-  location: string;
-  code: string;
-  floor: string;
-  frequency: PmFrequency;
-  days: Record<number, PmFrequency | ''>;
-  department?: string;
-}
+type PmPlanItem = MonthlyPmItem;
 
 type AttendanceStatus = 'WORKING' | 'COMPLETED' | 'ABSENT' | 'LEAVE';
 
@@ -189,27 +255,47 @@ const ORG_TAB_TO_TECHNICIAN_TAB: Partial<Record<string, TechnicianTab>> = {
   attendance: 'shift',
 };
 
-function buildOperationalRolePolicy(role: OperationalRole): OperationalRolePolicy {
+function buildOperationalRolePolicy(
+  role: OperationalRole,
+  isAdmin = false
+): OperationalRolePolicy {
   const spec = resolveRolePolicy(role);
-  const tabs = Array.from(
-    new Set(
-      spec.allowedTabs
-        .map((tab) => ORG_TAB_TO_TECHNICIAN_TAB[tab])
-        .filter((tab): tab is TechnicianTab => Boolean(tab))
-    )
+  const mappedTabs = spec.allowedTabs
+    .map((tab) => ORG_TAB_TO_TECHNICIAN_TAB[tab])
+    .filter((tab): tab is TechnicianTab => Boolean(tab));
+  const tabsSet = new Set<TechnicianTab>(mappedTabs);
+  // Ensure every operational department can access its own Monthly PM and Shift views
+  tabsSet.add('pm');
+  tabsSet.add('shift');
+  if (role === 'MANAGER' || role === 'VP' || role === 'PRESIDENT' || isAdmin) {
+    tabsSet.add('dashboard');
+    tabsSet.add('work');
+  }
+  if (role === 'CHIEF_ENG' || role === 'TECH' || role === 'HOUSEKEEPING') {
+    tabsSet.add('work');
+  }
+  const orderedTabs: TechnicianTab[] = (['dashboard', 'work', 'shift', 'pm'] as TechnicianTab[]).filter(
+    (tab) => tabsSet.has(tab)
   );
+
+  const canManageShifts = canManageShiftRoster(role, isAdmin);
+  const canOverrideRawTime = spec.canOverrideAttendance || isAdmin;
   const guardrails = [
     spec.canApproveWorkOrder ? 'อนุมัติรายการได้ภายใต้ Maker-Checker' : 'ห้ามอนุมัติรายการตัวเอง',
-    spec.canEditShifts ? 'แก้กะได้เมื่อกรอกเหตุผลและลง Audit Log' : 'ห้ามแก้กะ',
-    spec.canOverrideAttendance ? 'Override เวลาได้เมื่อกรอกเหตุผลและลง Audit Log' : 'ห้ามแก้เวลาเข้า-ออกดิบ',
+    canManageShifts
+      ? 'สร้าง/จัดตารางกะ 15–15 และสลับรหัสกะได้พร้อม Audit Log'
+      : 'ดูตารางกะเท่านั้น (เฉพาะหัวหน้าช่าง/ผู้จัดการจัดกะได้)',
+    canOverrideRawTime
+      ? 'Override เวลาเข้า-ออกดิบได้เมื่อกรอกเหตุผลและลง Override Audit Log'
+      : 'ห้ามแก้เวลาเข้า-ออกดิบโดยไม่มี Override Log',
   ];
   return {
     label: `${spec.labelTh} (${spec.role})`,
     modules: spec.allowedTabs,
-    tabs,
-    canEditShift: spec.canEditShifts,
-    canEditPmFrequency: spec.canEditShifts,
-    canCheckPm: spec.allowedTabs.includes('pm'),
+    tabs: orderedTabs,
+    canEditShift: canManageShifts,
+    canEditPmFrequency: canManageShifts,
+    canCheckPm: true,
     guardrails,
   };
 }
@@ -633,7 +719,9 @@ export function TechnicianOSView({
   employees = [],
   operationalRole,
   currentDepartment = '',
+  currentUserName = '',
   isAdmin = false,
+  onOpenQuickRepair,
   onNotify,
 }: TechnicianOSViewProps) {
   const [gate, setGate] = useState<LotoSafetyGate>({
@@ -688,8 +776,21 @@ export function TechnicianOSView({
   const clockPhotoInputRef = useRef<HTMLInputElement>(null);
   const clockRequestInFlightRef = useRef(false);
   const emergencyDispatchInFlightRef = useRef(false);
+  const role = useMemo<OperationalRole>(
+    () =>
+      normalizeOperationalRole({
+        role: operationalRole,
+        userName: currentUserName,
+        isAdmin,
+      }),
+    [operationalRole, currentUserName, isAdmin]
+  );
+  const resolvedDefaultDepartment = useMemo(
+    () => resolveDefaultDepartmentForRole(role, currentDepartment),
+    [role, currentDepartment]
+  );
   const [pmPlan, setPmPlan] = useState<PmPlanItem[]>(() =>
-    readPmPlanStorage(currentDepartment)
+    readPmPlanStorage(resolvedDefaultDepartment)
   );
   const [attendanceRows, setAttendanceRows] = useState<AttendanceCalendarEntry[]>(() =>
     readStorage<AttendanceCalendarEntry[]>(
@@ -702,35 +803,30 @@ export function TechnicianOSView({
   const [attendanceNameFilter, setAttendanceNameFilter] = useState('');
   const [attendanceShiftFilter, setAttendanceShiftFilter] = useState('');
   const [attendanceStatusFilter, setAttendanceStatusFilter] = useState('');
-  const [departmentFilter, setDepartmentFilter] = useState(currentDepartment);
+  const [departmentFilter, setDepartmentFilter] = useState(() => resolvedDefaultDepartment);
   const [attendanceImportBusy, setAttendanceImportBusy] = useState(false);
   const [attendanceImportError, setAttendanceImportError] = useState<string | null>(null);
   const attendanceFileInputRef = useRef<HTMLInputElement>(null);
   const [deviceId] = useState(() => getOrCreateStorageId(DEVICE_ID_KEY));
   const [sessionId] = useState(() => getOrCreateStorageId(SESSION_ID_KEY, true));
   const gasMode = useMemo(() => getActiveGasMode(), []);
-  const role = useMemo<OperationalRole>(() => {
-    const normalized = operationalRole?.trim();
-    if (normalized) {
-      const alias = ROLE_ALIASES[normalized] || ROLE_ALIASES[normalized.toUpperCase()];
-      if (alias) return alias;
-    }
-    if (isAdmin) return 'MANAGER';
-    return 'TECH';
-  }, [operationalRole, isAdmin]);
-  const rolePolicy = buildOperationalRolePolicy(role);
+  const rolePolicy = useMemo(
+    () => buildOperationalRolePolicy(role, isAdmin),
+    [role, isAdmin]
+  );
   const allowedTabs = rolePolicy.tabs;
-  const departmentLocked = role === 'TECH' || role === 'CHIEF_ENG';
   const canUseBillingPayroll = ['FINANCE', 'MANAGER', 'VP', 'PRESIDENT'].includes(role);
   const departmentOptions = useMemo(
     () =>
       Array.from(
         new Set([
+          ...STANDARD_DEPARTMENT_NAMES,
+          resolvedDefaultDepartment,
           currentDepartment,
           ...employees.map((employee) => employee.department),
         ])
       ).filter(Boolean),
-    [currentDepartment, employees]
+    [resolvedDefaultDepartment, currentDepartment, employees]
   );
 
   useEffect(() => {
@@ -753,12 +849,10 @@ export function TechnicianOSView({
   }, [rolePolicy.canEditShift]);
 
   useEffect(() => {
-    if (departmentLocked) {
-      setDepartmentFilter(currentDepartment);
-    } else if (!departmentFilter && departmentOptions.length > 0) {
-      setDepartmentFilter(departmentOptions[0]);
+    if (!departmentFilter || !departmentOptions.includes(departmentFilter)) {
+      setDepartmentFilter(resolvedDefaultDepartment);
     }
-  }, [currentDepartment, departmentFilter, departmentLocked, departmentOptions]);
+  }, [departmentFilter, departmentOptions, resolvedDefaultDepartment]);
 
   useEffect(() => {
     if (!writeStorage(SHIFT_STORAGE_KEY, shiftEntries)) {
@@ -1198,19 +1292,127 @@ export function TechnicianOSView({
     onNotify?.('แก้ไขกะ/เวลาและบันทึกประวัติแล้ว', 'success');
   };
 
-  const handlePmDayCycle = (id: string, day: number) => {
+  const handleAppendRosterAudit = (entry: RosterAuditEntryInput) => {
+    setShiftAudits((current) => [
+      {
+        id: createStableId('roster-audit'),
+        editedAt: new Date().toISOString(),
+        reason: entry.reason,
+        actor: currentUserName || rolePolicy.label,
+        targetName: entry.targetName,
+        before: {
+          date: entry.date,
+          code: entry.beforeCode,
+        },
+        after: {
+          date: entry.date,
+          code: entry.afterCode,
+        },
+      },
+      ...current,
+    ]);
+  };
+
+  const handleAddPmItem = (input: {
+    equipment: string;
+    location: string;
+    code: string;
+    floor: string;
+    frequency: PmFrequency;
+    checklistItems: string[];
+    department: string;
+  }) => {
+    setPmPlan((current) => {
+      const deptCount = current.filter((i) => i.department === input.department).length;
+      const newItem: PmPlanItem = {
+        id: createStableId('pm'),
+        item: String(deptCount + 1),
+        equipment: input.equipment,
+        location: input.location,
+        code: input.code,
+        floor: input.floor,
+        frequency: input.frequency,
+        days: {},
+        department: input.department,
+        checklistItems: input.checklistItems,
+        checkedByDay: {},
+        notesByDay: {},
+      };
+      return [...current, newItem];
+    });
+    onNotify?.(`เพิ่มรายการ PM "${input.equipment}" ใน ${input.department} แล้ว`, 'success');
+  };
+
+  const handleSavePmDayChecklist = (params: {
+    id: string;
+    day: number;
+    status: PmFrequency | '';
+    checkedItems: string[];
+    note: string;
+  }) => {
     if (!rolePolicy.canCheckPm) {
-      onNotify?.('บทบาทนี้ไม่มีสิทธิ์ติ๊ก PM รายวัน', 'error');
+      onNotify?.('บทบาทนี้ไม่มีสิทธิ์บันทึก Checklist PM', 'error');
       return;
     }
     setPmPlan((current) =>
       current.map((item) => {
-        if (item.id !== id || item.department !== departmentFilter) return item;
-        const currentStatus = item.days[day] || '';
-        const nextIndex = (PM_DAY_STATUSES.indexOf(currentStatus) + 1) % PM_DAY_STATUSES.length;
-        return { ...item, days: { ...item.days, [day]: PM_DAY_STATUSES[nextIndex] } };
+        if (item.id !== params.id) return item;
+        const nextCheckedByDay = { ...(item.checkedByDay || {}) };
+        if (params.checkedItems.length > 0) {
+          nextCheckedByDay[params.day] = params.checkedItems;
+        } else {
+          delete nextCheckedByDay[params.day];
+        }
+        const nextNotesByDay = { ...(item.notesByDay || {}) };
+        if (params.note) {
+          nextNotesByDay[params.day] = params.note;
+        } else {
+          delete nextNotesByDay[params.day];
+        }
+        return {
+          ...item,
+          days: { ...item.days, [params.day]: params.status },
+          checkedByDay: nextCheckedByDay,
+          notesByDay: nextNotesByDay,
+        };
       })
     );
+    onNotify?.(`บันทึกผล PM วันที่ ${params.day} เรียบร้อยแล้ว`, 'success');
+  };
+
+  const handleRestoreDepartmentSeeds = (targetDepartment: string) => {
+    const seedsForDept = DEFAULT_DEPARTMENT_PM_SEEDS.filter(
+      (seed) => seed.department === targetDepartment
+    );
+    if (seedsForDept.length === 0) {
+      onNotify?.(`ยังไม่มีแม่แบบตั้งต้นสำหรับ ${targetDepartment}`, 'error');
+      return;
+    }
+    setPmPlan((current) => {
+      const existingCodes = new Set(
+        current
+          .filter((i) => i.department === targetDepartment)
+          .map((i) => i.code.toUpperCase())
+      );
+      const toAdd: PmPlanItem[] = seedsForDept
+        .filter((s) => !existingCodes.has(s.code.toUpperCase()))
+        .map((seed) => ({
+          id: `${seed.id}-${Date.now()}`,
+          item: seed.item,
+          equipment: seed.equipment,
+          location: seed.location,
+          code: seed.code,
+          floor: seed.floor,
+          frequency: seed.frequency,
+          days: { ...seed.days },
+          department: seed.department,
+          checklistItems: [...seed.checklistItems],
+          checkedByDay: {},
+          notesByDay: {},
+        }));
+      return [...current, ...toAdd];
+    });
+    onNotify?.(`โหลดแผน PM ตั้งต้นสำหรับ ${targetDepartment} เรียบร้อยแล้ว`, 'success');
   };
 
   const handlePmFrequency = (id: string, frequency: PmFrequency) => {
@@ -1494,6 +1696,55 @@ export function TechnicianOSView({
     }
   };
 
+  const handleQuickAction = (kind: QuickActionKind, action: DepartmentQuickAction) => {
+    switch (kind) {
+      case 'OPEN_SHIFT':
+        setActiveTab('shift');
+        break;
+      case 'OPEN_LOTO':
+        setActiveTab('work');
+        onNotify?.('เปิดขั้นตอน LOTO Safety Gate แล้ว กรุณาตรวจ PPE และล็อกกุญแจก่อนเริ่มงาน', 'success');
+        break;
+      case 'OPEN_METER_OCR': {
+        const el = document.getElementById('staff-meter-ocr-section');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          onNotify?.('เลื่อนไปยังส่วนถ่ายรูปมิเตอร์ OCR อัตโนมัติแล้ว', 'success');
+        } else {
+          onNotify?.('กรุณาเปิดแท็บมิเตอร์น้ำ-ไฟด้านล่างเพื่อถ่ายรูปอ่านเลข OCR', 'success');
+        }
+        break;
+      }
+      case 'OPEN_PM':
+        if (action.targetDepartment) {
+          setDepartmentFilter(action.targetDepartment);
+        }
+        setActiveTab('pm');
+        break;
+      case 'OPEN_QUICK_REPAIR':
+        if (onOpenQuickRepair) {
+          onOpenQuickRepair();
+        } else {
+          setActiveTab('work');
+        }
+        break;
+      case 'TRIGGER_SOS':
+        void handleEmergencyAlert();
+        break;
+      case 'EXPORT_OT':
+        handleExportOtCsv();
+        break;
+      case 'ISSUE_INVOICE':
+        handleIssueInvoice();
+        break;
+      case 'OPEN_DASHBOARD':
+        setActiveTab('dashboard');
+        break;
+      default:
+        break;
+    }
+  };
+
   return (
     <section className="min-w-0 overflow-x-clip space-y-4" aria-label="Technician OS">
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -1502,7 +1753,7 @@ export function TechnicianOSView({
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">บทบาทปัจจุบัน</p>
             <p className="mt-1 text-sm font-bold text-slate-900">{rolePolicy.label}</p>
             <p className="mt-1 text-xs text-slate-600">
-              โมดูลอัตโนมัติ: {rolePolicy.modules.join(', ')}
+              แผนกเริ่มต้น: <strong className="text-slate-800">{departmentFilter}</strong> · โมดูล: {rolePolicy.modules.join(', ')}
             </p>
           </div>
           <div className="flex flex-wrap items-start justify-end gap-3">
@@ -1550,6 +1801,13 @@ export function TechnicianOSView({
           </div>
         </div>
       </div>
+
+      {/* Department-Specific Quick Actions & SOP Cards */}
+      <DepartmentQuickActionsBar
+        role={role}
+        onAction={handleQuickAction}
+        onNotify={onNotify}
+      />
 
       {allowedTabs.length === 0 ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -1766,7 +2024,7 @@ export function TechnicianOSView({
                     <p className="font-bold">
                       {item.parameter_name}: {item.measured_value} {item.unit} · {item.result}
                     </p>
-                    <p>{new Date(item.recordedAt).toLocaleString('th-TH')}</p>
+                    <p>{formatThaiTimestamp(item.recordedAt)}</p>
                   </div>
                 ))}
               </div>
@@ -2050,43 +2308,52 @@ export function TechnicianOSView({
       )}
 
       {allowedTabs.length > 0 && activeTab === 'shift' && (
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-[#0B3D91]" />
-              <h2 className="text-base font-bold text-slate-900">ตารางกะ 15-15</h2>
-            </div>
+        <div className="space-y-4">
+          {/* Interactive 15-15 Multi-Technician Shift Roster Builder (Unlocked for CHIEF_ENG / MANAGER / ADMIN) */}
+          <ShiftRoster1515Board
+            department={departmentFilter}
+            employees={employees}
+            canManageRoster={rolePolicy.canEditShift}
+            actorName={currentUserName || rolePolicy.label}
+            onAppendShiftAudit={handleAppendRosterAudit}
+            onNotify={onNotify}
+          />
 
-            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3">
-              <span className="text-xs font-bold text-slate-600">แผนก:</span>
-              {departmentLocked ? (
-                <span className="rounded-full bg-[#0B3D91] px-3 py-1 text-xs font-bold text-white">
-                  {departmentFilter || 'ยังไม่ได้กำหนดแผนก'}
-                </span>
-              ) : (
+          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <CalendarDays className="h-5 w-5 text-[#0B3D91]" />
+                <h2 className="text-base font-bold text-slate-900">ลงเวลาเข้า-ออกกะ & Override Log</h2>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3">
+                <span className="text-xs font-bold text-slate-600">แผนก:</span>
                 <select
                   value={departmentFilter}
                   onChange={(event) => setDepartmentFilter(event.target.value)}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold"
                 >
                   {departmentOptions.map((department) => (
-                    <option key={department}>{department}</option>
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
                   ))}
                 </select>
-              )}
-              <span className="text-[11px] text-slate-500">แสดงเฉพาะคนในแผนกนี้</span>
+                <span className="text-[11px] text-slate-500">
+                  Guardrail: ห้ามแก้เวลาเข้า-ออกดิบโดยไม่มี Override Log
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminMode((current) => !current)}
+                disabled={!rolePolicy.canEditShift}
+                className={`min-h-[44px] rounded-xl px-4 text-sm font-bold ${
+                  adminMode ? 'bg-rose-600 text-white' : 'border border-slate-300 text-slate-700'
+                } disabled:cursor-not-allowed disabled:opacity-50`}
+              >
+                {adminMode ? 'ปิดโหมด Override เวลา' : 'โหมด Override (ต้องใส่เหตุผล)'}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setAdminMode((current) => !current)}
-              disabled={!rolePolicy.canEditShift}
-              className={`min-h-[44px] rounded-xl px-4 text-sm font-bold ${
-                adminMode ? 'bg-rose-600 text-white' : 'border border-slate-300 text-slate-700'
-              } disabled:cursor-not-allowed disabled:opacity-50`}
-            >
-              {adminMode ? 'ออกโหมด Admin' : 'โหมด Admin'}
-            </button>
-          </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
             {SHIFT_CODES.map((code) => (
@@ -2172,7 +2439,7 @@ export function TechnicianOSView({
                             className="rounded-lg border border-slate-300 px-2 py-1"
                           />
                         ) : (
-                          entry.checkInAt ? new Date(entry.checkInAt).toLocaleString('th-TH') : '-'
+                          entry.checkInAt ? formatThaiTimestamp(entry.checkInAt) : '-'
                         )}
                       </td>
                       <td>
@@ -2185,7 +2452,7 @@ export function TechnicianOSView({
                             className="rounded-lg border border-slate-300 px-2 py-1"
                           />
                         ) : (
-                          entry.checkOutAt ? new Date(entry.checkOutAt).toLocaleString('th-TH') : '-'
+                          entry.checkOutAt ? formatThaiTimestamp(entry.checkOutAt) : '-'
                         )}
                       </td>
                       <td>
@@ -2458,120 +2725,46 @@ export function TechnicianOSView({
 
           {shiftAudits.length > 0 && (
             <div className="mt-5">
-              <h3 className="text-sm font-bold text-slate-900">ประวัติแก้ไข Admin (before/after)</h3>
+              <h3 className="text-sm font-bold text-slate-900">
+                ประวัติแก้ไขกะ & Override Audit Log (before → after)
+              </h3>
               <div className="mt-2 space-y-2">
-                {shiftAudits.slice(0, 10).map((audit) => (
-                  <div key={audit.id} className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
-                    <p className="font-bold">{audit.reason}</p>
-                    <p>{audit.before.date}: กะ {audit.before.code} / เข้า {audit.before.checkInAt || '-'} / ออก {audit.before.checkOutAt || '-'}</p>
-                    <p>→ กะ {audit.after.code} / เข้า {audit.after.checkInAt || '-'} / ออก {audit.after.checkOutAt || '-'}</p>
+                {shiftAudits.slice(0, 15).map((audit) => (
+                  <div key={audit.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-bold text-slate-900">
+                        {audit.reason}
+                        {audit.targetName ? ` (${audit.targetName})` : ''}
+                      </p>
+                      <span className="font-mono text-[10px] text-slate-400">
+                        {formatThaiTimestamp(audit.editedAt)}
+                        {audit.actor ? ` · โดย ${audit.actor}` : ''}
+                      </span>
+                    </div>
+                    <p className="mt-1">{audit.before.date}: เดิม กะ {audit.before.code} / เข้า {audit.before.checkInAt ? formatThaiTimestamp(audit.before.checkInAt) : '-'} / ออก {audit.before.checkOutAt ? formatThaiTimestamp(audit.before.checkOutAt) : '-'}</p>
+                    <p className="font-semibold text-[#0B3D91]">→ ใหม่ กะ {audit.after.code} / เข้า {audit.after.checkInAt ? formatThaiTimestamp(audit.after.checkInAt) : '-'} / ออก {audit.after.checkOutAt ? formatThaiTimestamp(audit.after.checkOutAt) : '-'}</p>
                   </div>
                 ))}
               </div>
             </div>
           )}
         </article>
+        </div>
       )}
 
       {allowedTabs.length > 0 && activeTab === 'pm' && (
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center gap-2">
-            <TableProperties className="h-5 w-5 text-[#0B3D91]" />
-            <h2 className="text-base font-bold text-slate-900">แผน PM รายเดือน</h2>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3">
-            <span className="text-xs font-bold text-slate-600">แผนก:</span>
-            {departmentLocked ? (
-              <span className="rounded-full bg-[#0B3D91] px-3 py-1 text-xs font-bold text-white">
-                {departmentFilter || 'ยังไม่ได้กำหนดแผนก'}
-              </span>
-            ) : (
-              <select
-                value={departmentFilter}
-                onChange={(event) => setDepartmentFilter(event.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold"
-              >
-                {departmentOptions.map((department) => (
-                  <option key={department}>{department}</option>
-                ))}
-              </select>
-            )}
-            <span className="text-[11px] text-slate-500">แผน PM แยกตามแผนก</span>
-          </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            <div className="rounded-xl bg-blue-50 px-3 py-2 text-blue-900">
-              <p className="text-[11px] font-bold">รายการ PM</p>
-              <p className="text-xl font-black">{departmentPmPlan.length}</p>
-            </div>
-            <div className="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-900">
-              <p className="text-[11px] font-bold">ช่องที่บันทึกแล้ว</p>
-              <p className="text-xl font-black">{pmScheduledCount}</p>
-            </div>
-            <div className="rounded-xl bg-amber-50 px-3 py-2 text-amber-900">
-              <p className="text-[11px] font-bold">รอทำในเดือนนี้</p>
-              <p className="text-xl font-black">{Math.max(0, departmentPmPlan.length * 31 - pmScheduledCount)}</p>
-            </div>
-          </div>
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-max min-w-full border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 text-slate-600">
-                  {['Item', 'Equipment', 'Location', 'Code', 'Floor', 'Y/M/Q/S/A'].map((header, index) => (
-                    <th
-                      key={header}
-                      className={`${index === 0 ? 'sticky left-0 z-10 bg-slate-50' : ''} border border-slate-200 px-3 py-2 text-left`}
-                    >
-                      {header}
-                    </th>
-                  ))}
-                  {Array.from({ length: 31 }, (_, index) => (
-                    <th key={index} className="min-w-[44px] border border-slate-200 px-2 py-2 text-center">{index + 1}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {departmentPmPlan.map((item) => (
-                  <tr key={item.id}>
-                    <td className="sticky left-0 border border-slate-200 bg-white px-3 py-2">{item.item}</td>
-                    <td className="border border-slate-200 px-3 py-2">{item.equipment}</td>
-                    <td className="border border-slate-200 px-3 py-2">{item.location}</td>
-                    <td className="border border-slate-200 px-3 py-2 font-mono">{item.code}</td>
-                    <td className="border border-slate-200 px-3 py-2">{item.floor}</td>
-                    <td className="border border-slate-200 px-2 py-2">
-                      <select
-                        value={item.frequency}
-                        onChange={(event) => handlePmFrequency(item.id, event.target.value as PmFrequency)}
-                        disabled={!rolePolicy.canEditPmFrequency}
-                        className="rounded-lg border border-slate-300 px-2 py-1"
-                      >
-                        {PM_FREQUENCIES.map((frequency) => <option key={frequency}>{frequency}</option>)}
-                      </select>
-                    </td>
-                    {Array.from({ length: 31 }, (_, index) => {
-                      const day = index + 1;
-                      const status = item.days[day] || '';
-                      return (
-                        <td key={day} className="border border-slate-200 p-1 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handlePmDayCycle(item.id, day)}
-                            disabled={!rolePolicy.canCheckPm}
-                            className={`min-h-[36px] min-w-[36px] rounded-lg font-bold ${
-                              status ? 'bg-[#0B3D91] text-white' : 'bg-slate-100 text-slate-400'
-                            }`}
-                          >
-                            {status || '-'}
-                          </button>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-xs text-slate-500">กดช่องรายวันเพื่อสลับสถานะ: ว่าง → Y → M → Q → S → A</p>
-        </article>
+        <MonthlyPmBoard
+          departmentFilter={departmentFilter}
+          departmentOptions={departmentOptions}
+          items={departmentPmPlan}
+          canEditPmFrequency={rolePolicy.canEditPmFrequency}
+          canCheckPm={rolePolicy.canCheckPm}
+          onSelectDepartment={setDepartmentFilter}
+          onAddPmItem={handleAddPmItem}
+          onUpdatePmFrequency={handlePmFrequency}
+          onSavePmDayChecklist={handleSavePmDayChecklist}
+          onRestoreDepartmentSeeds={handleRestoreDepartmentSeeds}
+        />
       )}
     </section>
   );

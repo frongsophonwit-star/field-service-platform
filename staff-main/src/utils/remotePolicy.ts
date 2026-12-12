@@ -8,6 +8,7 @@ import {
   resolveRolePolicy,
   type OrgRoleCode,
 } from '../../../packages/contracts/src/org-rbac';
+import { normalizeOperationalRole } from './orgRoleHelper';
 
 export interface RemotePolicy {
   role: OrgRoleCode;
@@ -61,10 +62,13 @@ const ORG_TAB_TO_APP_PERMISSION: Partial<Record<string, AppPermissionKey>> = {
 
 function normalizeOrgRole(value: unknown): OrgRoleCode | null {
   if (typeof value !== 'string') return null;
-  const normalized = value.trim().toUpperCase();
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.toUpperCase();
   if (normalized in ORG_ROLE_POLICIES) return normalized as OrgRoleCode;
-  const legacy = value.trim() as UserAccessRole;
-  return LEGACY_ROLE_TO_ORG_ROLE[legacy] || null;
+  const legacy = trimmed as UserAccessRole;
+  if (LEGACY_ROLE_TO_ORG_ROLE[legacy]) return LEGACY_ROLE_TO_ORG_ROLE[legacy];
+  return normalizeOperationalRole({ role: trimmed });
 }
 
 function normalizePolicy(value: unknown): RemotePolicy | null {

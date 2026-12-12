@@ -9,6 +9,7 @@ import {
   Edit3,
   Gauge,
   History,
+  Loader2,
   Plus,
   Sparkles,
   Trash2,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { UtilityMeter, UtilityMeterReading, UtilityMeterType } from '../types';
 import { compressImageFile, formatFileSizeLabel } from '../utils/imageCompressor';
+import { scanMeterImageWithOcr } from '../utils/meterOcrClient';
 import { getTodayBangkokDateKey, REPAIR_DEPARTMENTS } from '../utils/repairLogic';
 import { computeMeterReadingMetrics } from '../utils/utilityPmLogic';
 import { UploadProgressBanner, type UploadProgressState } from './UploadProgressBanner';
@@ -73,35 +75,21 @@ interface UtilityMetersPanelProps {
   currentUserName?: string;
 }
 
-const METER_OCR_ENDPOINT_STORAGE_KEY = 'meter_ocr_endpoint_url';
-
-function resolveMeterOcrEndpoint(): string {
-  if (typeof window !== 'undefined') {
-    try {
-      const stored = window.localStorage.getItem(METER_OCR_ENDPOINT_STORAGE_KEY);
-      if (stored?.trim()) return stored.trim();
-    } catch {
-      // localStorage may be unavailable in privacy mode
-    }
-    const config = (
-      window as unknown as {
-        __STAFF_CONFIG__?: { meterOcrEndpointUrl?: string; METER_OCR_ENDPOINT?: string };
-      }
-    ).__STAFF_CONFIG__;
-    const configured = config?.meterOcrEndpointUrl || config?.METER_OCR_ENDPOINT;
-    if (configured?.trim()) return configured.trim();
+function formatThaiEditTimestamp(iso: string): string {
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return iso;
+  try {
+    return new Intl.DateTimeFormat('th-TH', {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date(parsed));
+  } catch {
+    return iso;
   }
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-  return (
-    env?.VITE_METER_OCR_ENDPOINT?.trim() ||
-    'https://meter-ocr-worker.frongsophonwit.workers.dev'
-  );
-}
-
-function extractOcrNumber(rawText: string): string {
-  const normalized = rawText.replace(/,/g, '');
-  const match = normalized.match(/\d+(?:\.\d+)?/);
-  return match?.[0] || '';
 }
 
 export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
@@ -155,6 +143,8 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [ocrRawReading, setOcrRawReading] = useState('');
   const [ocrStatus, setOcrStatus] = useState('');
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrFallbackPending, setOcrFallbackPending] = useState(false);
   const [editingReading, setEditingReading] = useState<UtilityMeterReading | null>(null);
   const [editReadingValue, setEditReadingValue] = useState('');
   const [editReadingError, setEditReadingError] = useState('');
@@ -270,6 +260,8 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
     setReadingError('');
     setOcrRawReading('');
     setOcrStatus('');
+    setOcrLoading(false);
+    setOcrFallbackPending(false);
   };
 
   const handleMeterSubmit = async (e: React.FormEvent) => {
@@ -309,6 +301,8 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setReadingError('');
+    setOcrFallbackPending(false);
     try {
       setUploadBanner({ stage: 'compressing', percent: 15, label: 'กำลังบีบอัดรูปหน้าปัดมิเตอร์...' });
       const res = await compressImageFile(file, {
@@ -320,42 +314,30 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
       });
       setReadingPhoto(res.dataUrl);
       setOcrRawReading('');
-      setOcrStatus('กำลังเรียก OCR...');
-      const endpoint = resolveMeterOcrEndpoint();
-      if (!endpoint) {
-        setOcrStatus('ยังไม่ได้ตั้ง OCR Endpoint: กรอกเลขมิเตอร์ด้วยมือได้');
-      } else {
-        try {
-          const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              image_base64: res.dataUrl,
-              meter_code: recordingMeter?.code || '',
-              meter_type: recordingMeter?.type || 'ELECTRIC',
-            }),
-          });
-          if (!response.ok) throw new Error(`OCR API error (${response.status})`);
-          const data = (await response.json()) as Record<string, unknown>;
-          const rawValue = data.text ?? data.reading ?? data.value ?? data.meter_reading ?? data.raw_text;
-          const rawText =
-            typeof rawValue === 'string' || typeof rawValue === 'number'
-              ? String(rawValue)
-              : JSON.stringify(rawValue || data);
-          setOcrRawReading(rawText);
-          const parsed = extractOcrNumber(rawText);
-          if (!parsed) {
-            setOcrStatus('OCR อ่านไม่ชัด กรุณาตรวจสอบและกรอกเลขเอง');
-          } else {
-            setReadingValue(parsed);
-            setOcrStatus('OCR เติมตัวเลขแล้ว กรุณาตรวจสอบและแก้ได้');
-          }
-        } catch (error) {
-          setOcrStatus(
-            `OCR ไม่สำเร็จ: ${error instanceof Error ? error.message : 'กรุณากรอกเลขเอง'}`
-          );
-        }
+      setOcrLoading(true);
+      setOcrStatus('กำลังส่งภาพไปอ่านเลขมิเตอร์อัตโนมัติ (OCR Worker)...');
+
+      const ocrResult = await scanMeterImageWithOcr({
+        imageBase64: res.dataUrl,
+        meterCode: recordingMeter?.code || '',
+        meterType: recordingMeter?.type || 'ELECTRIC',
+      });
+
+      if (ocrResult.rawReading) {
+        setOcrRawReading(ocrResult.rawReading);
       }
+
+      if (ocrResult.ok && ocrResult.numericReading) {
+        setReadingValue(ocrResult.numericReading);
+        setOcrFallbackPending(false);
+        setOcrStatus('อ่านเลขมิเตอร์อัตโนมัติสำเร็จ — ตรวจสอบและแก้ไขได้ก่อนยืนยัน');
+      } else {
+        setOcrFallbackPending(true);
+        setOcrStatus(
+          'อ่านเลขไม่ชัดเจนหรือไม่มีสัญญาณเน็ต — พิมพ์ตัวเลขเอง หรือกด "ยืนยัน & บันทึก" เพื่อเก็บเป็น PENDING_OCR ให้หัวหน้าช่างเปิดรูปกรอกย้อนหลังได้'
+        );
+      }
+
       setUploadBanner({
         stage: 'done',
         percent: 100,
@@ -364,7 +346,12 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
       });
     } catch (err) {
       setUploadBanner(null);
-      setReadingError(err instanceof Error ? err.message : 'ไม่สามารถอ่านรูปภาพได้');
+      setOcrFallbackPending(true);
+      setOcrStatus(
+        `ไม่สามารถอ่านภาพอัตโนมัติได้ (${err instanceof Error ? err.message : 'Error'}) — สามารถกรอกเลขเองหรือบันทึกแบบ PENDING_OCR ได้`
+      );
+    } finally {
+      setOcrLoading(false);
     }
   };
 
@@ -1015,7 +1002,12 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                     <tr key={r.id} className={r.anomalyFlag === 'HIGH_SPIKE' ? 'bg-rose-50/40' : 'hover:bg-slate-50/60'}>
                       <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-slate-700">
                         {r.readingDate}
-                        {r.syncState === 'pending' && (
+                        {r.status === 'PENDING_OCR' && (
+                          <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                            PENDING_OCR
+                          </span>
+                        )}
+                        {r.syncState === 'pending' && r.status !== 'PENDING_OCR' && (
                           <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold text-amber-800">
                             รอซิงก์
                           </span>
@@ -1122,7 +1114,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-bold text-slate-800">
-                    เลขมิเตอร์ที่อ่านได้วันนี้ ({recordingMeter.unit}) *
+                    ตัวเลขที่อ่านได้ (แก้ไขได้) · ({recordingMeter.unit})
                   </label>
                   <input
                     type="number"
@@ -1131,16 +1123,33 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                     min="0"
                     autoFocus
                     value={readingValue}
-                    onChange={(e) => setReadingValue(e.target.value)}
-                    placeholder={`กรอกตัวเลข ≥ ${recordingMeter.lastReading}`}
+                    onChange={(e) => {
+                      setReadingValue(e.target.value);
+                      if (e.target.value.trim()) setOcrFallbackPending(false);
+                    }}
+                    placeholder={`ตัวเลขที่อ่านได้ (แก้ไขได้) หรือเว้นว่างเพื่อเก็บเป็น PENDING_OCR`}
                     className="w-full rounded-xl border-2 border-[#0B3D91]/30 bg-white px-4 py-3 font-mono text-xl font-bold text-slate-900 tabular-nums focus:border-[#0B3D91] focus:outline-none"
                   />
-                  {ocrStatus && (
-                    <p className="mt-1 text-[11px] text-slate-600">{ocrStatus}</p>
+                  {ocrLoading && (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[#0B3D91]">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>กำลังส่งภาพให้ OCR Worker อ่านตัวเลข...</span>
+                    </div>
+                  )}
+                  {!ocrLoading && ocrStatus && (
+                    <p
+                      className={`mt-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${
+                        ocrFallbackPending
+                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                          : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      }`}
+                    >
+                      {ocrStatus}
+                    </p>
                   )}
                   {ocrRawReading && (
-                    <p className="mt-1 break-all text-[10px] text-slate-500">
-                      OCR ดิบ: {ocrRawReading}
+                    <p className="mt-1 break-all text-[10px] font-mono text-slate-500">
+                      ค่าดิบ OCR (ocrRawReading): {ocrRawReading}
                     </p>
                   )}
                 </div>
@@ -1249,14 +1258,18 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={savingReading || Boolean(livePreview?.isLower && !allowRollover)}
+                  disabled={savingReading || ocrLoading || Boolean(livePreview?.isLower && !allowRollover)}
                   className="flex-[2] rounded-xl bg-[#0B3D91] py-2.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-50 cursor-pointer"
                 >
                   {savingReading
                     ? 'กำลังบันทึก...'
-                    : isOnline
-                      ? 'บันทึกเลขมิเตอร์'
-                      : 'บันทึกเข้าคิวออฟไลน์'}
+                    : ocrLoading
+                      ? 'กำลังอ่านเลข OCR...'
+                      : readingValue.trim() === ''
+                        ? 'ยืนยัน & บันทึก (PENDING_OCR)'
+                        : isOnline
+                          ? 'ยืนยัน & บันทึก'
+                          : 'ยืนยัน & บันทึก (คิวออฟไลน์)'}
                 </button>
               </div>
             </form>
@@ -1321,8 +1334,8 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                     <p className="font-bold text-slate-800">ประวัติการแก้ล่าสุด</p>
                     {editingReading.editHistory.slice(-3).reverse().map((entry, index) => (
                       <p key={`${entry.timestamp}-${index}`} className="mt-1">
-                        {entry.before} → {entry.after} · {entry.actor} ·{' '}
-                        {new Date(entry.timestamp).toLocaleString('th-TH')}
+                        {(Number(entry.before) || 0).toLocaleString('th-TH')} → {(Number(entry.after) || 0).toLocaleString('th-TH')} · {entry.actor} ·{' '}
+                        {formatThaiEditTimestamp(entry.timestamp)}
                       </p>
                     ))}
                   </div>

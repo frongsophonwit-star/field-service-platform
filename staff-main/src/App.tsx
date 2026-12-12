@@ -1,4 +1,4 @@
-﻿import React, { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 import {
   AlertTriangle,
@@ -190,6 +190,10 @@ import {
   loadRemotePolicy,
   type RemotePolicy,
 } from './utils/remotePolicy';
+import {
+  normalizeOperationalRole,
+  resolveDefaultDepartmentForRole,
+} from './utils/orgRoleHelper';
 
 const CustomerRepairView = lazy(() =>
   import('./components/CustomerRepairView').then((m) => ({ default: m.CustomerRepairView }))
@@ -317,10 +321,12 @@ function resolveApprovalRole(
   remotePolicy: RemotePolicy | null,
   user: AppUser | null
 ): OrgRoleCode {
-  if (remotePolicy) return remotePolicy.role;
-  if (user?.accessRole === 'Admin') return 'PRESIDENT';
-  if (user?.accessRole === 'Dept Head') return 'CHIEF_ENG';
-  return 'TECH';
+  return normalizeOperationalRole({
+    remoteRole: remotePolicy?.role || null,
+    userName: user?.name,
+    accessRole: user?.accessRole,
+    isAdmin: user?.accessRole === 'Admin',
+  });
 }
 
 function resolveOfflineSyncState(
@@ -6659,10 +6665,31 @@ export default function App() {
                         ? matchedEmp.roles
                         : [matchedEmp.role]
                       : [];
+                    const effectiveOperationalRole = normalizeOperationalRole({
+                      role: matchedEmp?.role,
+                      roles: matchedEmpRoles,
+                      userName: currentUser?.name,
+                      accessRole: currentUser?.accessRole,
+                      remoteRole: remotePolicy?.role || null,
+                      isAdmin,
+                    });
+                    const effectiveDepartment = resolveDefaultDepartmentForRole(
+                      effectiveOperationalRole,
+                      matchedEmp?.department
+                    );
                     const canOverrideJobLock =
                       isAdmin ||
                       isDeptHead ||
-                      matchedEmpRoles.some((r) => r === 'ผู้ดูแลระบบ' || r === 'หัวหน้าช่าง');
+                      effectiveOperationalRole === 'CHIEF_ENG' ||
+                      effectiveOperationalRole === 'MANAGER' ||
+                      effectiveOperationalRole === 'PRESIDENT' ||
+                      matchedEmpRoles.some(
+                        (r) =>
+                          r === 'ผู้ดูแลระบบ' ||
+                          r === 'หัวหน้าช่าง' ||
+                          r === 'หัวหน้าช่างอาคาร' ||
+                          r === 'หัวหน้าแผนกช่าง'
+                      );
 
                     return (
                       <div className="space-y-6">
@@ -6671,9 +6698,11 @@ export default function App() {
                           workOrderCode={activeRepair?.id || ''}
                           assetCode={activeRepair?.assetId || ''}
                           employees={employees}
-                          operationalRole={matchedEmp?.role}
-                          currentDepartment={matchedEmp?.department || ''}
+                          operationalRole={effectiveOperationalRole}
+                          currentDepartment={effectiveDepartment}
+                          currentUserName={loggedInDisplayName}
                           isAdmin={isAdmin}
+                          onOpenQuickRepair={() => setActiveView('form')}
                           onNotify={showToast}
                         />
                         <MeterOcrScanner />
