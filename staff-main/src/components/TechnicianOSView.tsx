@@ -6,10 +6,13 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Cloud,
+  Copy,
   Download,
   FileSpreadsheet,
   Filter,
   LayoutDashboard,
+  PackageSearch,
+  QrCode,
   RefreshCw,
   ShieldCheck,
   Stethoscope,
@@ -43,6 +46,12 @@ import {
 import { calcInvoiceTotals, exportPayrollCsv } from '../utils/billingPayroll';
 import { getActiveGasMode } from '../utils/gasModeClient';
 import { dispatchEmergencyAlert } from '../utils/emergencyAlert';
+import {
+  buildAssetQrUrl,
+  consumePartStock,
+  getLowStockParts,
+  type InventoryPart,
+} from '../utils/assetInventory';
 
 interface TechnicianOSViewProps {
   syncState: OutboxSyncItem['state'];
@@ -67,6 +76,7 @@ function readPmPlanStorage(currentDepartment: string): PmPlanItem[] {
 }
 
 type DiagnosticRecord = DiagnosticInput & {
+  assetId: string;
   result: 'NORMAL' | 'WARNING' | 'CRITICAL';
   recordedAt: string;
 };
@@ -592,6 +602,30 @@ const ROOT_CAUSE_TEMPLATES = [
   'สาเหตุจากสิ่งสกปรกสะสม จึงทำความสะอาดและทดสอบ',
 ];
 
+const DEFAULT_INVENTORY_PARTS: InventoryPart[] = [
+  {
+    partCode: 'FILTER-001',
+    name: 'ไส้กรองอากาศ',
+    stockQty: 2,
+    reorderPoint: 5,
+    unit: 'ชิ้น',
+  },
+  {
+    partCode: 'BELT-001',
+    name: 'สายพานมอเตอร์',
+    stockQty: 8,
+    reorderPoint: 3,
+    unit: 'ชิ้น',
+  },
+  {
+    partCode: 'OIL-001',
+    name: 'น้ำมันหล่อลื่น',
+    stockQty: 1,
+    reorderPoint: 4,
+    unit: 'ลิตร',
+  },
+];
+
 export function TechnicianOSView({
   syncState,
   workOrderCode,
@@ -622,6 +656,17 @@ export function TechnicianOSView({
   const [customerSignature, setCustomerSignature] = useState('');
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportSummary, setReportSummary] = useState<DigitalServiceReportPayload | null>(null);
+  const [urlAssetId] = useState(
+    () => new URLSearchParams(window.location.search).get('asset_id')?.trim() || ''
+  );
+  const [assetFilter, setAssetFilter] = useState(() => urlAssetId || assetCode);
+  const [assetQrUrl, setAssetQrUrl] = useState('');
+  const [inventoryParts, setInventoryParts] = useState<InventoryPart[]>(DEFAULT_INVENTORY_PARTS);
+  const [selectedPartCode, setSelectedPartCode] = useState(
+    DEFAULT_INVENTORY_PARTS[0]?.partCode || ''
+  );
+  const [partUsedQty, setPartUsedQty] = useState(1);
+  const [partStockError, setPartStockError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TechnicianTab>('work');
   const [dashboardRange, setDashboardRange] = useState<TechnicianDashboardRange>('today');
   const [shiftDates] = useState(buildShiftDates);
@@ -690,8 +735,10 @@ export function TechnicianOSView({
 
   useEffect(() => {
     setReportWorkOrderCode(workOrderCode);
-    setReportAssetCode(assetCode);
-  }, [workOrderCode, assetCode]);
+    const nextAssetId = urlAssetId || assetCode;
+    setReportAssetCode(nextAssetId);
+    setAssetFilter(nextAssetId);
+  }, [workOrderCode, assetCode, urlAssetId]);
 
   useEffect(() => {
     if (!allowedTabs.includes(activeTab)) {
@@ -882,6 +929,20 @@ export function TechnicianOSView({
     return `#10b981 0 ${normalEnd}%, #f59e0b ${normalEnd}% ${warningEnd}%, #e11d48 ${warningEnd}% ${criticalEnd}%, #2563eb ${criticalEnd}% 100%`;
   }, [dashboardMetrics.statusCounts]);
 
+  const lowStockParts = useMemo(
+    () => getLowStockParts(inventoryParts),
+    [inventoryParts]
+  );
+  const assetHistoryDiagnostics = useMemo(
+    () =>
+      diagnostics.filter(
+        (item) => item.assetId === assetFilter.trim()
+      ),
+    [assetFilter, diagnostics]
+  );
+  const assetReportSummary =
+    reportSummary?.asset_code === assetFilter.trim() ? reportSummary : null;
+
   const updateGate = (field: keyof LotoSafetyGate, value: boolean | string) => {
     setGate((current) => ({ ...current, [field]: value }));
     setWorkStarted(false);
@@ -903,7 +964,12 @@ export function TechnicianOSView({
       const result = evaluateDiagnostic(diagnostic);
       setDiagnostics((current) => [
         ...current,
-        { ...diagnostic, result, recordedAt: new Date().toISOString() },
+        {
+          ...diagnostic,
+          assetId: reportAssetCode.trim() || assetFilter.trim() || assetCode,
+          result,
+          recordedAt: new Date().toISOString(),
+        },
       ]);
       setDiagnostic(INITIAL_DIAGNOSTIC);
       onNotify?.(`บันทึกค่าตรวจวัดแล้ว: ${result}`, 'success');
@@ -923,6 +989,62 @@ export function TechnicianOSView({
       parts_replaced: [],
       customer_signature_data: customerSignature.trim(),
       closed_at: new Date().toISOString(),
+    };
+
+    const handleCreateAssetQrLink = () => {
+      const assetId = assetFilter.trim();
+      if (!assetId) {
+        onNotify?.('กรุณากรอก asset_id ของเครื่องจักร', 'error');
+        return;
+      }
+      const qrUrl = buildAssetQrUrl(window.location.href, assetId);
+      setAssetQrUrl(qrUrl);
+      onNotify?.('สร้างลิงก์ QR เครื่องจักรแล้ว', 'success');
+    };
+
+    const handleCopyAssetQrLink = async () => {
+      const assetId = assetFilter.trim();
+      if (!assetId) {
+        onNotify?.('กรุณากรอก asset_id ของเครื่องจักร', 'error');
+        return;
+      }
+      const qrUrl = assetQrUrl || buildAssetQrUrl(window.location.href, assetId);
+      setAssetQrUrl(qrUrl);
+      try {
+        await navigator.clipboard.writeText(qrUrl);
+        onNotify?.('คัดลอกลิงก์ QR แล้ว', 'success');
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'คัดลอกลิงก์ QR ไม่สำเร็จ';
+        onNotify?.(message, 'error');
+      }
+    };
+
+    const handleConsumePart = () => {
+      setPartStockError(null);
+      const part = inventoryParts.find((item) => item.partCode === selectedPartCode);
+      if (!part) {
+        const message = 'กรุณาเลือกอะไหล่ที่เบิก';
+        setPartStockError(message);
+        onNotify?.(message, 'error');
+        return;
+      }
+      if (!Number.isFinite(partUsedQty) || partUsedQty <= 0) {
+        const message = 'จำนวนที่เบิกต้องมากกว่า 0';
+        setPartStockError(message);
+        onNotify?.(message, 'error');
+        return;
+      }
+      if (partUsedQty > part.stockQty) {
+        const message = `สต็อก ${part.name} ไม่พอ (คงเหลือ ${part.stockQty} ${part.unit})`;
+        setPartStockError(message);
+        onNotify?.(message, 'error');
+        return;
+      }
+      setInventoryParts((current) =>
+        consumePartStock(current, selectedPartCode, partUsedQty)
+      );
+      onNotify?.(`ตัดยอด ${part.name} ${partUsedQty} ${part.unit} แล้ว`, 'success');
     };
     if (!validateServiceReportReady(payload)) {
       const message = 'รายงานยังไม่พร้อมปิดงาน: ต้องมีเลขงาน สรุปสาเหตุอย่างน้อย 5 ตัวอักษร และลายเซ็นลูกค้า';
@@ -1582,6 +1704,138 @@ export function TechnicianOSView({
       <div className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${syncStatus.className}`}>
         <SyncIcon className={`h-4 w-4 ${syncState === 'SYNCING' ? 'animate-spin' : ''}`} />
         <span>{syncStatus.label}</span>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="mb-4 flex items-center gap-2">
+            <QrCode className="h-5 w-5 text-[#0B3D91]" />
+            <h2 className="text-base font-bold text-slate-900">QR เครื่องจักร & ประวัติ</h2>
+          </div>
+          <label className="text-xs font-semibold text-slate-600">
+            asset_id
+            <input
+              value={assetFilter}
+              onChange={(event) => setAssetFilter(event.target.value)}
+              placeholder="รหัสเครื่องจักร"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            />
+          </label>
+          <p className="mt-2 text-xs text-slate-500">
+            รองรับ URL <code>?asset_id=...</code> เพื่อกรองประวัติเครื่อง
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleCreateAssetQrLink}
+              className="min-h-[44px] rounded-xl bg-[#0B3D91] px-4 text-sm font-bold text-white"
+            >
+              สร้างลิงก์ QR
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCopyAssetQrLink()}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-bold text-slate-700"
+            >
+              <Copy className="h-4 w-4" /> คัดลอก
+            </button>
+          </div>
+          {assetQrUrl && (
+            <p className="mt-3 break-all rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700">
+              {assetQrUrl}
+            </p>
+          )}
+
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <p className="text-xs font-bold text-slate-700">
+              ประวัติเครื่อง: {assetFilter.trim() || '-'}
+            </p>
+            {assetReportSummary && (
+              <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                <p className="font-bold">รายงานปิดงาน {assetReportSummary.work_order_code}</p>
+                <p>{assetReportSummary.root_cause_summary}</p>
+              </div>
+            )}
+            {assetHistoryDiagnostics.length > 0 ? (
+              <div className="mt-2 space-y-2">
+                {assetHistoryDiagnostics.slice(-5).reverse().map((item, index) => (
+                  <div
+                    key={`${item.recordedAt}-${index}`}
+                    className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700"
+                  >
+                    <p className="font-bold">
+                      {item.parameter_name}: {item.measured_value} {item.unit} · {item.result}
+                    </p>
+                    <p>{new Date(item.recordedAt).toLocaleString('th-TH')}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-slate-500">ยังไม่มีประวัติตรวจวัดของเครื่องนี้</p>
+            )}
+          </div>
+        </article>
+
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="mb-4 flex items-center gap-2">
+            <PackageSearch className="h-5 w-5 text-[#0B3D91]" />
+            <h2 className="text-base font-bold text-slate-900">คลังอะไหล่ & แจ้งเตือน Reorder</h2>
+          </div>
+          {lowStockParts.length > 0 ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="font-bold">ต้อง Reorder {lowStockParts.length} รายการ</p>
+              <ul className="mt-2 list-disc pl-5 text-xs">
+                {lowStockParts.map((part) => (
+                  <li key={part.partCode}>
+                    {part.name} ({part.partCode}) คงเหลือ {part.stockQty} / จุดสั่ง {part.reorderPoint} {part.unit}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
+              สต็อกอะไหล่ทั้งหมดอยู่เหนือจุดสั่งซื้อ
+            </div>
+          )}
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-semibold text-slate-600">
+              อะไหล่ที่เบิก
+              <select
+                value={selectedPartCode}
+                onChange={(event) => setSelectedPartCode(event.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              >
+                {inventoryParts.map((part) => (
+                  <option key={part.partCode} value={part.partCode}>
+                    {part.name} ({part.stockQty} {part.unit})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-slate-600">
+              จำนวนที่เบิก
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={partUsedQty}
+                onChange={(event) => setPartUsedQty(Number(event.target.value))}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </label>
+          </div>
+          {partStockError && (
+            <p className="mt-3 text-sm text-rose-700">{partStockError}</p>
+          )}
+          <button
+            type="button"
+            onClick={handleConsumePart}
+            className="mt-3 min-h-[44px] rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white"
+          >
+            ตัดยอดอะไหล่เมื่อเบิกซ่อม
+          </button>
+        </article>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
