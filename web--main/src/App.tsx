@@ -625,6 +625,21 @@ export default function App() {
     }));
   };
 
+  const footerTapTimestampsRef = useRef<number[]>([]);
+
+  const handleFooterSecretTap = () => {
+    if (isOwnerMode) return;
+    const now = Date.now();
+    const recentTaps = footerTapTimestampsRef.current.filter((ts) => now - ts <= 3000);
+    recentTaps.push(now);
+    if (recentTaps.length >= 5) {
+      footerTapTimestampsRef.current = [];
+      setPinModalMode('unlock');
+    } else {
+      footerTapTimestampsRef.current = recentTaps;
+    }
+  };
+
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
@@ -3453,7 +3468,7 @@ export default function App() {
             {resolvedCategory !== 'profile' && (
               <footer className="bg-slate-950 text-slate-300 border-t border-slate-700 pt-6 pb-24 lg:pb-6 no-print">
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-                  <p>
+                  <p onClick={handleFooterSecretTap}>
                     {profile.fullName} · {profile.phoneDisplay} · Line: {profile.lineId}
                   </p>
                   <div className="flex items-center gap-4">

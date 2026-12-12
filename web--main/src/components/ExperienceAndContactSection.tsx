@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, Copy, FileText, Lock, Mail, MessageSquare, Phone, Unlock } from 'lucide-react';
 import { ProfileData, WORK_EXPERIENCE } from '../data/portfolioData';
 import { CONTACT_I18N, EXPERIENCE_EN_ITEMS, PortfolioLang } from '../data/portfolioI18n';
@@ -23,9 +23,23 @@ export function ExperienceAndContactSection({
   onLockOwnerMode,
 }: ExperienceAndContactSectionProps) {
   const [copiedField, setCopiedField] = useState<'email' | 'line' | 'phone' | null>(null);
+  const footerTapTimestampsRef = useRef<number[]>([]);
   const isEn = lang === 'en';
   const contactCopy = CONTACT_I18N[lang];
   const experienceItems = isEn ? EXPERIENCE_EN_ITEMS : WORK_EXPERIENCE;
+
+  const handleFooterSecretTap = () => {
+    if (isOwnerMode) return;
+    const now = Date.now();
+    const recentTaps = footerTapTimestampsRef.current.filter((ts) => now - ts <= 3000);
+    recentTaps.push(now);
+    if (recentTaps.length >= 5) {
+      footerTapTimestampsRef.current = [];
+      onOpenOwnerModal();
+    } else {
+      footerTapTimestampsRef.current = recentTaps;
+    }
+  };
 
   const handleCopy = async (text: string, field: 'email' | 'line' | 'phone') => {
     try {
@@ -356,7 +370,7 @@ export function ExperienceAndContactSection({
       {/* Quiet Footer with Discreet Owner Workspace Entry */}
       <footer className="bg-navy-950 text-slate-400 border-t border-white/10 pt-5 pb-24 lg:pb-5 no-print">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          <p className="text-slate-400">
+          <p className="text-slate-400" onClick={handleFooterSecretTap}>
             © 2569 {profile.fullName} · Multi-Skilled Building Maintenance Technician
           </p>
 
