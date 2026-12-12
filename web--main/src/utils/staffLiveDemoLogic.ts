@@ -400,7 +400,7 @@ export function createInitialStaffDemoState(): StaffLiveDemoState {
       status: 'ดำเนินการเสร็จสิ้น',
       assigneeId: 'emp-01',
       assigneeName: 'ช่างสมชาย ใจดี',
-      reportedBy: 'แผน PM ประจำเดือน',
+      reportedBy: 'Ἱ PM ประจำเดือน',
       createdAt: '2 วันที่แล้ว 09:00',
       updatedAt: '2 วันที่แล้ว 13:20',
       logs: [
@@ -1368,7 +1368,7 @@ export function closeWorkOrderWithSignOff(
       ok: false,
       state,
       report: target.closingReport,
-      error: `ใบงาน ${target.id} ปิดงานพร้อมลายเซ็นเรียบร้อยแล้ว (${target.closingReport.reportNo})`,
+      error: `㺧ҹ ${target.id} ปิดงานพร้อมลายเซ็นเรียบร้อยแล้ว (${target.closingReport.reportNo})`,
     };
   }
 

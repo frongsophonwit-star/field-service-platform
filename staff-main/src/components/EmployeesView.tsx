@@ -1600,7 +1600,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       data-testid="emp-individual-passcode-input"
                       type={showPassDraft ? 'text' : 'password'}
                       inputMode="numeric"
-                      maxLength={4}
+                      maxLength={6}
                       value={passDraft}
                       onChange={(e) => setPassDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="กรอกตัวเลข 4 หลัก"
@@ -1858,7 +1858,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           id="emp-passcode-field"
                           type={showPin ? 'text' : 'password'}
                           inputMode="numeric"
-                          maxLength={4}
+                          maxLength={6}
                           value={empPasscode}
                           onChange={(e) => setEmpPasscode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                           placeholder="ตัวเลข 4 หลัก เช่น 1234"

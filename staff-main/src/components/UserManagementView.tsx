@@ -468,7 +468,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                     id="user-pin-input"
                     type={showPin ? 'text' : 'password'}
                     inputMode="numeric"
-                    maxLength={4}
+                    maxLength={6}
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder={editingUser ? 'เว้นว่างหากใช้ PIN เดิม' : 'ตัวเลข 4 หลัก เช่น 1234'}

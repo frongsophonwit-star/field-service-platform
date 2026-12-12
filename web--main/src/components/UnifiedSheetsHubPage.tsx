@@ -1045,7 +1045,7 @@ export function UnifiedSheetsHubPage({
                 <div className="flex items-center gap-2 text-slate-700">
                   <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
                   <span>
-                    เพื่อให้ระบบตรวจจับชีตใหม่ได้อัตโนมัติ ให้นำโค้ด <strong>Code.gs รุ่น Auto-Sheet</strong> ไปวางใน Apps Script แล้ว Deploy แบบ <strong>Who has access: Anyone (ทุกคน)</strong>
+                    เพื่อให้ระบบตรวจจับชีตใหม่ได้อัตโนมัติ ให้นำโค้ด <strong>Code.gs รุ่น Auto-Sheet</strong> ไปวางใน Apps Script แล้ว Deploy Ẻ <strong>Who has access: Anyone (ทุกคน)</strong>
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

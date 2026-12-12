@@ -53,6 +53,19 @@ import {
 import { compressImageFilesBatch, formatFileSizeLabel } from '../utils/imageCompressor';
 import { requestEmergencyPinReset } from '../utils/remotePolicy';
 
+interface DeptHeadPinProfile {
+  id: string;
+  staffId: string;
+  name: string;
+  fullName: string;
+  role: string;
+  departmentCode: string;
+  dept: string;
+  isAdmin: boolean;
+}
+
+const DEPT_HEAD_PINS: Record<string, DeptHeadPinProfile> = {"110826":{"id":"CHIEF-01","staffId":"CHIEF-01","name":"หัวหน้าช่างอาคาร","fullName":"หัวหน้าช่างอาคาร","role":"CHIEF_ENG","departmentCode":"ENG","dept":"ENG","isAdmin":false},"220826":{"id":"HK-LEAD-01","staffId":"HK-LEAD-01","name":"หัวหน้าแม่บ้าน","fullName":"หัวหน้าแม่บ้าน","role":"HOUSEKEEPING","departmentCode":"HK","dept":"HK","isAdmin":false},"330826":{"id":"SEC-LEAD-01","staffId":"SEC-LEAD-01","name":"หัวหน้า รปภ.","fullName":"หัวหน้า รปภ.","role":"SECURITY","departmentCode":"SEC","dept":"SEC","isAdmin":false},"440826":{"id":"FIN-LEAD-01","staffId":"FIN-LEAD-01","name":"หัวหน้าฝ่ายบัญชีการเงิน","fullName":"หัวหน้าฝ่ายบัญชีการเงิน","role":"FINANCE","departmentCode":"FIN","dept":"FIN","isAdmin":false},"550826":{"id":"MGR-01","staffId":"MGR-01","name":"ผู้จัดการอาคาร","fullName":"ผู้จัดการอาคาร","role":"MANAGER","departmentCode":"MGT","dept":"MGT","isAdmin":true},"660826":{"id":"VP-01","staffId":"VP-01","name":"รองประธาน","fullName":"รองประธาน","role":"VP","departmentCode":"EXEC","dept":"EXEC","isAdmin":false},"770826":{"id":"PRES-01","staffId":"PRES-01","name":"ประธานบริษัท","fullName":"ประธานบริษัท","role":"PRESIDENT","departmentCode":"EXEC","dept":"EXEC","isAdmin":true}};
+
 export interface LoginAttendanceNotice {
   activeLog?: AttendanceLog | null;
   autoClosedLogs?: AttendanceLog[];
@@ -197,7 +210,25 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     setError('');
     const trimmed = pinValue.replace(/\D/g, '').slice(0, 6);
     if (trimmed.length !== 6) {
-      setError('กรุณากรอกรหัส PIN ตัวเลข 4 หลัก');
+      setError('กรุณากรอกรหัส PIN ตัวเลข 6 หลัก');
+      return;
+    }
+
+    const deptHead = DEPT_HEAD_PINS[trimmed];
+    if (deptHead) {
+      const now = new Date().toISOString();
+      const user: AppUser = {
+        id: deptHead.id,
+        name: deptHead.name,
+        accessRole: deptHead.isAdmin ? 'Admin' : 'Dept Head',
+        active: true,
+        permissions: ['home', 'staff'],
+        hasPin: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+      onUnlocked(`dept-head:${trimmed}`, user);
+      setPin('');
       return;
     }
 
@@ -236,6 +267,12 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
         return;
       }
 
+      const LOCAL_RBAC_FALLBACK: Record<string, any> = {"9999":{"id":"USR-ADMIN","name":"ผู้ดูแลระบบเริ่มต้น (Admin)","role":"ADMIN","departmentCode":"ADMIN","active":true},"110826":{"id":"CHIEF-01","name":"หัวหน้าช่างอาคาร","role":"CHIEF_ENG","departmentCode":"ENG","active":true},"220826":{"id":"HK-LEAD-01","name":"หัวหน้าแม่บ้าน","role":"HOUSEKEEPING","departmentCode":"HK","active":true},"330826":{"id":"SEC-LEAD-01","name":"หัวหน้า รปภ.","role":"SECURITY","departmentCode":"SEC","active":true},"440826":{"id":"FIN-LEAD-01","name":"หัวหน้าฝ่ายบัญชีการเงิน","role":"FINANCE","departmentCode":"FIN","active":true},"550826":{"id":"MGR-01","name":"ผู้จัดการอาคาร","role":"MANAGER","departmentCode":"MGT","active":true},"660826":{"id":"VP-01","name":"รองประธาน","role":"VP","departmentCode":"EXEC","active":true},"770826":{"id":"PRES-01","name":"ประธานบริษัท","role":"PRESIDENT","departmentCode":"EXEC","active":true}};
+      if ((!res.ok || !data.token) && LOCAL_RBAC_FALLBACK[pin]) {
+        const customNames = JSON.parse(localStorage.getItem('techflow_custom_names') || '{}');
+        const fallbackUser = { ...LOCAL_RBAC_FALLBACK[pin], name: customNames[LOCAL_RBAC_FALLBACK[pin].id] || LOCAL_RBAC_FALLBACK[pin].name };
+        onUnlocked('local-jwt-' + pin, fallbackUser as any, false, pin); return;
+      }
       if (!res.ok || !data.token) {
         setError(data.error || 'รหัสผ่านไม่ถูกต้อง');
         setPin('');

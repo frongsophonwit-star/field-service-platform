@@ -2619,7 +2619,7 @@ function verifySessionToken(token: string): SessionTokenPayload | null {
 function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization || '';
   if (!authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'กรุณาเข้าสู่ระบบด้วยรหัส PIN 4 หลักก่อนทำรายการ' });
+    res.status(401).json({ error: 'กรุณาเข้าสู่ระบบด้วยรหัส PIN (4–6 หลัก)ก่อนทำรายการ' });
     return;
   }
   const token = authHeader.slice(7).trim();
@@ -6858,7 +6858,7 @@ async function startServer() {
     const duplicate = findUserByPinInLocalStore(users, newPin, target.id);
     if (duplicate) {
       res.status(409).json({
-        error: 'รหัส PIN 4 หลักนี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณาใช้รหัสอื่น',
+        error: 'รหัส PIN (4–6 หลัก)นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณาใช้รหัสอื่น',
       });
       return;
     }
@@ -6872,8 +6872,8 @@ async function startServer() {
       eventType: 'user_access',
       ticketId: target.id,
       title: `เปลี่ยนรหัส PIN ส่วนตัว: ${target.name}`,
-      message: `${target.name} (${target.accessRole}) เปลี่ยนรหัส PIN 4 หลักส่วนตัวเรียบร้อยแล้ว`,
-      flexPayload: buildUserAccessFlex(target, 'pin_changed', target.name, 'ผู้ใช้งานเปลี่ยนรหัส PIN 4 หลักด้วยตนเอง'),
+      message: `${target.name} (${target.accessRole}) เปลี่ยนรหัส PIN (4–6 หลัก)ส่วนตัวเรียบร้อยแล้ว`,
+      flexPayload: buildUserAccessFlex(target, 'pin_changed', target.name, 'ผู้ใช้งานเปลี่ยนรหัส PIN (4–6 หลัก)ด้วยตนเอง'),
     });
     saveStore(store);
 
@@ -6892,8 +6892,8 @@ async function startServer() {
       syncedToSheet: sheetSync.synced,
       lineLog,
       message: sheetSync.synced
-        ? 'เปลี่ยนรหัส PIN 4 หลักส่วนตัวและบันทึกลง Google Sheets (แท็บ Users) เรียบร้อยแล้ว'
-        : 'เปลี่ยนรหัส PIN 4 หลักส่วนตัวเรียบร้อยแล้ว',
+        ? 'เปลี่ยนรหัส PIN (4–6 หลัก)ส่วนตัวและบันทึกลง Google Sheets (แท็บ Users) เรียบร้อยแล้ว'
+        : 'เปลี่ยนรหัส PIN (4–6 หลัก)ส่วนตัวเรียบร้อยแล้ว',
     });
   });
 
@@ -6931,7 +6931,7 @@ async function startServer() {
 
     if (findUserByPinInLocalStore(users, pin)) {
       res.status(409).json({
-        error: 'รหัส PIN 4 หลักนี้ซ้ำกับผู้ใช้งานอื่นในระบบ กรุณากำหนดรหัส PIN อื่น',
+        error: 'รหัส PIN (4–6 หลัก)นี้ซ้ำกับผู้ใช้งานอื่นในระบบ กรุณากำหนดรหัส PIN อื่น',
       });
       return;
     }
@@ -7103,7 +7103,7 @@ async function startServer() {
       }
       if (findUserByPinInLocalStore(users, nextPinRaw, target.id)) {
         res.status(409).json({
-          error: 'รหัส PIN 4 หลักนี้ซ้ำกับผู้ใช้งานอื่นในระบบ กรุณากำหนดรหัส PIN อื่น',
+          error: 'รหัส PIN (4–6 หลัก)นี้ซ้ำกับผู้ใช้งานอื่นในระบบ กรุณากำหนดรหัส PIN อื่น',
         });
         return;
       }
@@ -11476,7 +11476,7 @@ async function startServer() {
       return;
     }
     if (!isValidFourDigitPin(rawPin)) {
-      res.status(400).json({ error: 'กรุณากำหนดรหัส PIN 4 หลักสำหรับเข้าสู่ระบบ (ตัวเลข 4 หลัก เช่น 1234)' });
+      res.status(400).json({ error: 'กรุณากำหนดรหัส PIN (4–6 หลัก)สำหรับเข้าสู่ระบบ (ตัวเลข 4 หลัก เช่น 1234)' });
       return;
     }
 
@@ -11511,7 +11511,7 @@ async function startServer() {
     const users = store.users || [];
     if (findUserByPinInLocalStore(users, rawPin)) {
       res.status(409).json({
-        error: 'รหัส PIN 4 หลักนี้ซ้ำกับพนักงานคนอื่นในระบบ กรุณากำหนดรหัส PIN อื่น',
+        error: 'รหัส PIN (4–6 หลัก)นี้ซ้ำกับพนักงานคนอื่นในระบบ กรุณากำหนดรหัส PIN อื่น',
       });
       return;
     }
@@ -11671,7 +11671,7 @@ async function startServer() {
       }
       if (findUserByPinInLocalStore(users, nextPinRaw, linkedUser?.id)) {
         res.status(409).json({
-          error: 'รหัส PIN 4 หลักนี้ซ้ำกับพนักงานคนอื่นในระบบ กรุณากำหนดรหัส PIN อื่น',
+          error: 'รหัส PIN (4–6 หลัก)นี้ซ้ำกับพนักงานคนอื่นในระบบ กรุณากำหนดรหัส PIN อื่น',
         });
         return;
       }
@@ -11853,7 +11853,7 @@ async function startServer() {
     let linkedUser = findLinkedUserForEmployee(emp, users);
     if (findUserByPinInLocalStore(users, rawPasscode, linkedUser?.id)) {
       res.status(409).json({
-        error: 'รหัส PIN 4 หลักนี้ซ้ำกับพนักงานคนอื่นในระบบ กรุณากำหนดรหัส PIN อื่น',
+        error: 'รหัส PIN (4–6 หลัก)นี้ซ้ำกับพนักงานคนอื่นในระบบ กรุณากำหนดรหัส PIN อื่น',
       });
       return;
     }
@@ -11895,7 +11895,7 @@ async function startServer() {
       eventType: 'employee_update',
       ticketId: updatedEmp.id,
       title: `เปลี่ยนรหัส PIN พนักงาน: ${updatedEmp.name}`,
-      message: `${updatedEmp.code} · ตั้งรหัส PIN 4 หลักใหม่เรียบร้อยแล้ว`,
+      message: `${updatedEmp.code} · ตั้งรหัส PIN (4–6 หลัก)ใหม่เรียบร้อยแล้ว`,
       flexPayload: buildEmployeeFlex(updatedEmp, 'passcode'),
     });
 
@@ -15549,7 +15549,7 @@ async function startServer() {
     }
 
     const existing = store.contracts || [];
-    const yyyy = startDate.slice(0, 4);
+    const yyyy = startDate.slice(0, 6);
     const seq = existing.filter((c) => c.id.startsWith(`MA-${yyyy}-`)).length + 1;
     const id = `MA-${yyyy}-${String(seq).padStart(3, '0')}`;
     const contractNo = String(body.contractNo || id).trim().slice(0, 60);

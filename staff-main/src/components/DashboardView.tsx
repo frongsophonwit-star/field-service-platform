@@ -236,7 +236,26 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
       <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h2 className="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            สวัสดี, {activeEmployeeName || 'Admin'}
+            สวัสดี, {activeEmployeeName || 'Admin'}{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  const cur = activeEmployeeName || 'Admin';
+                  const next = window.prompt('กรอกชื่อ-นามสกุล หรือชื่อเล่นใหม่ของคุณ (ตำแหน่งและสิทธิ์ยังคงเดิม):', cur);
+                  if (!next || !next.trim()) return;
+                  const clean = next.trim();
+                  const map = JSON.parse(localStorage.getItem('techflow_custom_names') || '{}');
+                  const sess = JSON.parse(localStorage.getItem('techflow_staff_session') || localStorage.getItem('staff_session') || '{}');
+                  if (sess?.user?.id) map[sess.user.id] = clean;
+                  map[cur] = clean;
+                  localStorage.setItem('techflow_custom_names', JSON.stringify(map));
+                  window.location.reload();
+                }}
+                className="ml-1 inline-flex items-center rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                title="คลิกเพื่อเปลี่ยนชื่อแสดงผล (คงตำแหน่งเดิม)"
+              >
+                ✏️ เปลี่ยนชื่อ
+              </button>
           </h2>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
             <span className={isOnline ? 'font-semibold text-emerald-700' : 'font-semibold text-amber-700'}>

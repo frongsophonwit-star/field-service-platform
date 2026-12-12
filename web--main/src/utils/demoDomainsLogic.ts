@@ -38,7 +38,7 @@ export const DEMO_DOMAIN_CATALOG: DemoDomainConfig[] = [
     id: 'sys-galaxy-staff',
     slug: 'galaxy-staff',
     code: 'SYS-02',
-    name: 'Galaxy STAFF Service — ระบบงานช่างอาคาร & แผน PM',
+    name: 'Galaxy STAFF Service — ระบบงานช่างอาคาร & Ἱ PM',
     shortTitle: 'Galaxy STAFF PM',
     domainLabel: 'galaxy-staff.sophonwit-hub.app',
     category: 'ระบบอาคาร & Facility PM',

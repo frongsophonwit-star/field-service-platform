@@ -354,7 +354,7 @@ interface OwnerSaasControlSectionProps {
   ) => Promise<{ ok: boolean; message: string; appliedSecretKey?: string }>;
   onPushSyncCommerceGas: () => Promise<{ ok: boolean; message: string }>;
   onPullSyncCommerceGas: () => Promise<{ ok: boolean; message: string }>;
-  // Consignment (เธเธฒเธเธเธฒเธข) props
+  // Consignment (เธเธฒเธเธาย) props
   consignments: ConsignmentSubmission[];
   consignmentRates: ConsignmentRatesConfig;
   onUpdateConsignmentRates: (next: ConsignmentRatesConfig) => void;
@@ -423,7 +423,7 @@ function makeEmptyDraft(dealType: DealType = 'ONE_TIME'): SaasAppDraft {
 }
 
 function formatThb(amount: number): string {
-  return `เธฟ${amount.toLocaleString('th-TH')}`;
+  return `฿${amount.toLocaleString('th-TH')}`;
 }
 
 export function OwnerSaasControlSection({
@@ -758,7 +758,7 @@ export function OwnerSaasControlSection({
     setDraft(makeEmptyDraft('ONE_TIME'));
     setBannerError(null);
     setBannerNotice(
-      editingId ? 'เธเธฑเธเธ—เธถเธเธเธฒเธฃเนเธเนเนเธเนเธเธฃเน€เธเธเนเธฅเนเธง' : 'เน€เธเธดเนเธกเธฅเธนเธเธเนเธฒ/เธฃเธฐเธเธเนเธซเธกเนเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง'
+      editingId ? 'เธเธฑเธเธ—เธถเธเธเธฒเธฃเนเธเนเนเธเนเธเธฃเน€เธเธเนเธฅเนว' : 'เน€เธเธดเนเธกเธฅเธนเธเธเนา/เธฃเธฐเธเธเนเธซเธกเนเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว'
     );
   };
 
@@ -766,7 +766,7 @@ export function OwnerSaasControlSection({
     const currentMonth = getCurrentYearMonth();
     setBannerError(null);
     onConfirmPaymentLocal(app.id, currentMonth);
-    setBannerNotice(`เธเธฑเธเธ—เธถเธเธเธฒเธฃเธฃเธฑเธเธเธณเธฃเธฐเน€เธ”เธทเธญเธเธเธตเนเนเธซเน "${app.companyName}" เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง`);
+    setBannerNotice(`เธเธฑเธเธ—เธถเธเธเธฒเธฃเธฃเธฑเธเธเธณเธฃเธฐเน€เธ”เธทเธญเธเธเธตเนเนเธซเน "${app.companyName}" เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว`);
   };
 
   const handleToggleStatus = (app: SaasAppItem) => {
@@ -776,8 +776,8 @@ export function OwnerSaasControlSection({
     onToggleStatusLocal(app.id, nextStatus);
     setBannerNotice(
       nextStatus === 'SUSPENDED'
-        ? `เน€เธเธฅเธตเนเธขเธเธชเธ–เธฒเธเธฐ "${app.appName}" เน€เธเนเธ SUSPENDED เนเธฅเนเธง`
-        : `เน€เธเธดเธ”เธชเธ–เธฒเธเธฐ "${app.appName}" เน€เธเนเธ ACTIVE เนเธฅเนเธง`
+        ? `เน€เธเธฅเธตเนเธขเธเธชเธ–เธฒเธะ "${app.appName}" เน€เธเนเธ SUSPENDED เนเธฅเนว`
+        : `เน€เธเธดเธ”เธชเธ–เธฒเธะ "${app.appName}" เน€เธเนเธ ACTIVE เนเธฅเนว`
     );
   };
 
@@ -819,7 +819,7 @@ export function OwnerSaasControlSection({
     onMarkBackupCompleted();
     setBannerError(null);
     setBannerNotice(
-      'เธชเธณเธฃเธญเธเธเนเธญเธกเธนเธฅเธ—เธฑเนเธเธซเธกเธ” (เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน + เธเธฒเธเธเนเธญเธก + เนเธเธงเนเธฃเธนเธกเธฃเธ–เธกเธทเธญ 2 + เธชเธฑเธเธเธฒ + เธ•เธฑเนเธเธเนเธฒเธซเธเนเธฒเน€เธงเนเธ) เน€เธเนเธเนเธเธฅเน .json เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง'
+      'เธชเธณเธฃเธญเธเธเนเธญเธกเธนเธฅเธ—เธฑเนเธหมด (เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน + เธเธฒเธเธเนอม + เนเธเธงเนรูมรถมือ 2 + เธชเธฑเธเธา + เธ•เธฑเนเธเธเนเธฒเธซเธเนเธฒเน€เธงเนเธ) เน€เธเนเธเนเธเธฅเน .json เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว'
     );
   };
 
@@ -828,7 +828,7 @@ export function OwnerSaasControlSection({
     event.target.value = '';
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      setBannerError('เนเธเธฅเนเธชเธณเธฃเธญเธเธเนเธญเธกเธนเธฅเธกเธตเธเธเธฒเธ”เนเธซเธเนเน€เธเธดเธเนเธ (เธเธณเธเธฑเธ” 5 MB)');
+      setBannerError('เนเธเธฅเนเธชเธณเธฃเธญเธเธเนเธญเธกเธนเธฅเธกเธตเธเธเธฒเธ”เนเธซเธเนเน€เธเธดเธเนเธ (เธเธณเธัด 5 MB)');
       return;
     }
     const reader = new FileReader();
@@ -896,7 +896,7 @@ export function OwnerSaasControlSection({
       );
       setBannerError(null);
       setBannerNotice(
-        `เธเธณเน€เธเนเธฒเธเนเธญเธกเธนเธฅเธชเธณเน€เธฃเนเธ (${parsedApps.value.length} เนเธเธฃเน€เธเธ${importedMoto ? ` ยท เธฃเธ–เธกเธทเธญ 2 ${importedMoto.motorcycles.length} เธเธฑเธ` : ''})`
+        `เธเธณเน€เธเนเธฒเธเนเธญเธกเธนเธฅเธชเธณเน€เธฃเนเธ (${parsedApps.value.length} เนเธเธฃเน€เธเธ${importedMoto ? ` ยท รถมือ 2 ${importedMoto.motorcycles.length} เธเธฑเธ` : ''})`
       );
     };
     reader.readAsText(file);
@@ -930,7 +930,7 @@ export function OwnerSaasControlSection({
       warrantyDays: app.warrantyDays || 30,
       scopeSummary:
         app.projectNotes ||
-        'เธฃเธฐเธเธ Web App เนเธเนเธเธเนเธญเธกเธญเธฒเธเธฒเธฃ, เนเธเธ PM, เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน เนเธฅเธฐเนเธเนเธเน€เธ•เธทเธญเธ LINE OA เธเธฃเนเธญเธกเธ•เธดเธ”เธ•เธฑเนเธเธเธเธเธฑเธเธเธตเธฅเธนเธเธเนเธฒ',
+        'เธฃเธฐเธเธ Web App เนเธเนเธเธเนเธญเธกเธญเธฒเธาร, เนเธเธ PM, เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน เนเธฅเธฐเนเธเนเธเน€เธ•เธทเธญเธ LINE OA เธเธฃเนเธญเธกเธ•เธดเธ”เธ•เธฑเนเธเธเธเธเธฑเธเธเธตเธฅเธนเธเธเนา',
     });
   };
 
@@ -957,20 +957,20 @@ export function OwnerSaasControlSection({
   }> = [
     {
       id: 'sales',
-      label: '1. เธเธฒเธข & เธญเธญเน€เธ”เธญเธฃเน',
+      label: '1. เธาย & เธญเธญเน€เธ”เธญเธฃเน',
       icon: ShoppingBag,
       badgeCount: pendingSurplusCount + pendingConsignmentsCount,
     },
-    { id: 'repairs', label: '2. เธเธฒเธเธเนเธญเธกเธเธฑเธชเธ”เธธ', icon: Wrench, badgeCount: pendingRepairsCount },
+    { id: 'repairs', label: '2. เธเธฒเธเธเนเธญเธกเธัสดุ', icon: Wrench, badgeCount: pendingRepairsCount },
     {
       id: 'vehicles',
-      label: '3. เธฃเธ– & เธชเธกเธฒเธเธดเธ',
+      label: '3. รถ & เธชเธกเธฒเธเธดเธ',
       icon: Bike,
       badgeCount: pendingMotoCount + pendingSubscriptionsCount,
     },
     {
       id: 'cms',
-      label: '4. เนเธเนเนเธเน€เธงเนเธ & เธ•เธฑเนเธเธเนเธฒ',
+      label: '4. เนเธเนเนเธเน€เธงเนเธ & เธ•เธฑเนเธเธเนา',
       icon: Settings,
       badgeCount: pendingLeadQuotationsCount,
     },
@@ -1009,7 +1009,7 @@ export function OwnerSaasControlSection({
               className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap"
             >
               <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">เธเธฑเธ”เธฅเธญเธเนเธเนเธ” Code.gs</span>
+              <span className="hidden sm:inline">เธเธฑเธ”เธฅเธญเธเนเธเนด Code.gs</span>
               <span className="sm:hidden">Code.gs</span>
             </button>
 
@@ -1020,7 +1020,7 @@ export function OwnerSaasControlSection({
               className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
             >
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">เนเธเนเนเธเธซเธเนเธฒ Portfolio</span>
+              <span className="hidden sm:inline">เนเธเนเนเธเธซเธเนา Portfolio</span>
               <span className="sm:hidden">เธซเธเนเธฒเน€เธงเนเธ</span>
             </button>
 
@@ -1039,11 +1039,11 @@ export function OwnerSaasControlSection({
             <div className="flex gap-2 text-xs">
               <button type="button" onClick={() => setSalesSection('surplus')}
                 className={salesSection === 'surplus' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                เธฃเธญเธ•เธฃเธงเธเธชเธฅเธดเธ / เธเธฅเธฑเธเธชเธดเธเธเนเธฒ
+                เธฃเธญเธ•เธฃเธงเธเธชเธฅเธดเธ / เธเธฅเธฑเธเธชเธดเธเธเนา
               </button>
               <button type="button" onClick={() => setSalesSection('consignment')}
                 className={salesSection === 'consignment' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                เธฃเธฑเธเธเธฒเธเธเธฒเธข
+                เธฃเธฑเธเธเธฒเธเธาย
               </button>
             </div>
           )}
@@ -1051,20 +1051,20 @@ export function OwnerSaasControlSection({
             <div className="flex gap-2 text-xs">
               <button type="button" onClick={() => setVehicleSection('motorcycles')}
                 className={vehicleSection === 'motorcycles' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                เธฃเธ– & เธเนเธญเธ
+                รถ & เธเนเธญเธ
               </button>
               <button type="button" onClick={() => setVehicleSection('subscriptions')}
                 className={vehicleSection === 'subscriptions' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                เน€เธเนเธฒเนเธเนเธ” & เธชเธกเธฒเธเธดเธ
+                เน€เธเนเธฒเนเธเนด & เธชเธกเธฒเธเธดเธ
               </button>
             </div>
           )}
           {activeTab === 'cms' && (
             <div className="flex flex-wrap gap-2 text-xs">
               {([
-                ['billing', 'เธญเธญเธเธเธดเธฅ & เน€เธญเธเธชเธฒเธฃ'],
-                ['clients', 'เธฅเธนเธเธเนเธฒ & เธฃเธฐเธเธ'],
-                ['settings', 'เธ•เธฑเนเธเธเนเธฒ & Code.gs'],
+                ['billing', 'เธญเธญเธเธิล & เน€เธญเธสาร'],
+                ['clients', 'เธฅเธนเธเธเนา & เธฃเธฐเธเธ'],
+                ['settings', 'เธ•เธฑเนเธเธเนา & Code.gs'],
               ] as const).map(([id, label]) => (
                 <button key={id} type="button" onClick={() => setCmsSection(id)}
                   className={cmsSection === id ? 'font-semibold text-navy-900' : 'text-slate-500'}>
@@ -1082,7 +1082,7 @@ export function OwnerSaasControlSection({
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>
-                เธเธฒเธขเธเธฒเธ”เธฃเธงเธก{' '}
+                เธเธฒเธขเธาดรวม{' '}
                 <strong className="font-mono text-navy-900 tabular-nums">
                   {formatThb(summary.totalOneTimeSales)}
                 </strong>
@@ -1100,7 +1100,7 @@ export function OwnerSaasControlSection({
                 ยท
               </span>
               <span>
-                เธเธดเธฅเน€เธเนเธเนเธฅเนเธง{' '}
+                เธเธดเธฅเน€เธเนเธเนเธฅเนว{' '}
                 <strong className="font-mono text-emerald-700 tabular-nums">
                   {formatThb(collectedTotal)}
                 </strong>
@@ -1111,7 +1111,7 @@ export function OwnerSaasControlSection({
                     ยท
                   </span>
                   <span className="font-semibold text-amber-700">
-                    เน€เธ•เธทเธญเธเธเธฃเธฐเธเธฑเธ MA {urgentMaCount} เธฃเธฒเธขเธเธฒเธฃ
+                    เน€เธ•เธทเธญเธเธเธฃเธฐเธเธฑเธ MA {urgentMaCount} เธฃเธฒเธขเธาร
                   </span>
                 </>
               )}
@@ -1125,7 +1125,7 @@ export function OwnerSaasControlSection({
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 hover:text-amber-950 underline underline-offset-4 whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>เนเธเธฐเธเธณเธชเธณเธฃเธญเธเนเธเธฅเน .json เธ—เธฑเธเธ—เธต</span>
+                <span>เนเธเธฐเธเธณเธชเธณเธฃเธญเธเนเธเธฅเน .json เธ—เธฑเธที</span>
               </button>
             )}
           </div>
@@ -1181,7 +1181,7 @@ export function OwnerSaasControlSection({
               onClick={() => setBannerNotice(null)}
               className="text-blue-700 hover:text-navy-900 font-semibold"
             >
-              เธเธดเธ”
+              เธิด
             </button>
           </div>
         )}
@@ -1200,13 +1200,13 @@ export function OwnerSaasControlSection({
           <div
             data-testid="ma-renewal-alert-strip"
             role="region"
-            aria-label="เนเธเนเธเน€เธ•เธทเธญเธเธชเธฑเธเธเธฒเธ”เธนเนเธฅเธฃเธฐเธเธ (MA) เนเธเธฅเนเธซเธกเธ”เธญเธฒเธขเธธ"
+            aria-label="เนเธเนเธเน€เธ•เธทเธญเธเธชเธฑเธเธเธฒเธ”เธนเนเธฅเธฃเธฐเธเธ (MA) เนเธเธฅเนหมดอายุ"
             className="bg-amber-50/75 border border-amber-200 rounded-xl px-5 py-4 space-y-3"
           >
             <div className="flex items-center gap-2 text-xs font-semibold text-amber-900">
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
               <span>
-                เนเธเนเธเน€เธ•เธทเธญเธเธชเธฑเธเธเธฒเธ”เธนเนเธฅเธฃเธฐเธเธ (MA) เนเธเธฅเนเธซเธกเธ”เธญเธฒเธขเธธเธซเธฃเธทเธญเธเธฃเธเธเธณเธซเธเธ” ({maRenewalAlerts.length} เธฃเธฒเธขเธเธฒเธฃ)
+                เนเธเนเธเน€เธ•เธทเธญเธเธชเธฑเธเธเธฒเธ”เธนเนเธฅเธฃเธฐเธเธ (MA) เนเธเธฅเนเธซเธกเธ”เธญเธฒเธขเธธเธซเธฃเธทเธญเธเธฃเธเธเธณเธซเธด ({maRenewalAlerts.length} เธฃเธฒเธขเธาร)
               </span>
             </div>
 
@@ -1246,7 +1246,7 @@ export function OwnerSaasControlSection({
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
                     >
                       <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>เธ•เนเธญเธญเธฒเธขเธธ &amp; เธญเธญเธเธเธดเธฅ</span>
+                      <span>เธ•เนออายุ &amp; เธญเธญเธเธิล</span>
                     </button>
                   </div>
                 </div>
@@ -1256,7 +1256,7 @@ export function OwnerSaasControlSection({
         )}
 
         {/* ================================================================
-            TAB 7: เธฅเธนเธเธเนเธฒ & เธฃเธฐเธเธ (เนเธขเธเน€เธกเธเธนเธขเนเธญเธข 4 เธชเนเธงเธเธเธฑเธ”เน€เธเธ)
+            TAB 7: เธฅเธนเธเธเนา & เธฃเธฐเธเธ (เนเธขเธเน€เธกเธเธนเธขเนอย 4 เธชเนเธงเธเธเธฑเธ”เน€เธเธ)
             ================================================================ */}
         {activeTab === 'cms' && cmsSection === 'clients' && (
           <div data-testid="owner-tab-clients" className="space-y-6">
@@ -1268,12 +1268,12 @@ export function OwnerSaasControlSection({
             >
               {(
                 [
-                  { id: 'projects', label: `เนเธเธฃเน€เธเธเธ•เนเธฅเธนเธเธเนเธฒ (${apps.length})` },
+                  { id: 'projects', label: `เนเธเธฃเน€เธเธเธ•เนเธฅเธนเธเธเนา (${apps.length})` },
                   { id: 'apps_registry', label: `เธจเธนเธเธขเนเธฃเธงเธกเนเธญเธ (${appsRegistry.length})` },
                   { id: 'campaigns', label: 'เธชเธฃเนเธฒเธเธฅเธดเธเธเนเนเธเธกเน€เธเธ & UTM' },
                   { id: 'pipeline', label: `เธเธฃเธฐเธ”เธฒเธเธเธดเธงเธเธฒเธ (${hub.pipelineJobs.length})` },
-                  { id: 'support', label: `เน€เธเธชเนเธเนเธเธเนเธญเธก & เธเธฑเนเธ (${hub.supportTickets.length})` },
-                  { id: 'ma', label: `เธเธฃเธฐเธเธฑเธ MA & เนเธเธเธเธฑเธ’เธเธฒ (${extras.futurePlans.length})` },
+                  { id: 'support', label: `เน€เธเธชเนเธเนเธเธเนอม & เธเธฑเนเธ (${hub.supportTickets.length})` },
+                  { id: 'ma', label: `เธเธฃเธฐเธเธฑเธ MA & เนเธเธเธเธฑเธ’เธา (${extras.futurePlans.length})` },
                 ] as const
               ).map((sub) => (
                 <button
@@ -1300,13 +1300,13 @@ export function OwnerSaasControlSection({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div
                 role="group"
-                aria-label="เธเธฃเธญเธเธ•เธฒเธกเธเธฃเธฐเน€เธ เธ—เธ”เธตเธฅ"
+                aria-label="เธเธฃเธญเธเธ•เธฒเธกเธระเภทดีล"
                 className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg"
               >
                 {(
                   [
-                    { id: 'ALL', label: `เธ—เธฑเนเธเธซเธกเธ” (${summary.totalApps})` },
-                    { id: 'ONE_TIME', label: `เธเธฒเธขเธเธฒเธ” (${summary.oneTimeCount})` },
+                    { id: 'ALL', label: `เธ—เธฑเนเธหมด (${summary.totalApps})` },
+                    { id: 'ONE_TIME', label: `เธเธฒเธขเธาด (${summary.oneTimeCount})` },
                     { id: 'MONTHLY_SAAS', label: `เธฃเธฒเธขเน€เธ”เธทเธญเธ (${summary.monthlyCount})` },
                   ] as const
                 ).map((item) => {
@@ -1336,7 +1336,7 @@ export function OwnerSaasControlSection({
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
-                <span>เน€เธเธดเนเธกเธฅเธนเธเธเนเธฒ / เธฃเธฐเธเธเนเธซเธกเน</span>
+                <span>เน€เธเธดเนเธกเธฅเธนเธเธเนา / เธฃเธฐเธเธเนเธซเธกเน</span>
               </button>
             </div>
 
@@ -1375,7 +1375,7 @@ export function OwnerSaasControlSection({
                         : 'text-slate-600 hover:text-navy-900'
                     }`}
                   >
-                    เธเธฒเธขเธเธฒเธ”เธเธญเธฃเนเธชเนเธเนเธ” (One-Time)
+                    เธเธฒเธขเธเธฒเธ”เธเธญเธฃเนเธชเนเธเนด (One-Time)
                   </button>
                   <button
                     type="button"
@@ -1415,7 +1415,7 @@ export function OwnerSaasControlSection({
                       htmlFor="saas-company-name"
                       className="block text-xs font-semibold text-slate-700 mb-1.5"
                     >
-                      เธเธทเนเธญเธฅเธนเธเธเนเธฒ / เธญเธฒเธเธฒเธฃ *
+                      เธเธทเนเธญเธฅเธนเธเธเนา / เธญเธฒเธาร *
                     </label>
                     <input
                       id="saas-company-name"
@@ -1435,7 +1435,7 @@ export function OwnerSaasControlSection({
                           htmlFor="saas-sale-price"
                           className="block text-xs font-semibold text-slate-700 mb-1.5"
                         >
-                          เธฃเธฒเธเธฒเธเธฒเธขเธเธฒเธ” (เธเธฒเธ—) *
+                          เธฃเธฒเธเธฒเธเธฒเธขเธาด (เธาท) *
                         </label>
                         <input
                           id="saas-sale-price"
@@ -1474,7 +1474,7 @@ export function OwnerSaasControlSection({
                           htmlFor="saas-monthly-fee"
                           className="block text-xs font-semibold text-slate-700 mb-1.5"
                         >
-                          เธเนเธฒเธเธฃเธดเธเธฒเธฃเธฃเธฒเธขเน€เธ”เธทเธญเธ (เธเธฒเธ—) *
+                          เธเนเธฒเธเธฃเธดเธเธฒเธฃเธฃเธฒเธขเน€เธ”เธทเธญเธ (เธาท) *
                         </label>
                         <input
                           id="saas-monthly-fee"
@@ -1493,7 +1493,7 @@ export function OwnerSaasControlSection({
                           htmlFor="saas-due-day"
                           className="block text-xs font-semibold text-slate-700 mb-1.5"
                         >
-                          เธเธฃเธเธเธณเธซเธเธ”เธเธณเธฃเธฐเธ—เธธเธเธงเธฑเธเธ—เธตเน (1โ€“31) *
+                          เธเธฃเธเธเธณเธซเธเธ”เธเธณเธฃเธฐเธ—เธธเธเธงเธฑเธเธ—เธตเน (1–31) *
                         </label>
                         <input
                           id="saas-due-day"
@@ -1515,14 +1515,14 @@ export function OwnerSaasControlSection({
                       htmlFor="saas-client-contact"
                       className="block text-xs font-semibold text-slate-700 mb-1.5"
                     >
-                      เธเธนเนเธ•เธดเธ”เธ•เนเธญ / เธ•เธฑเธงเนเธ—เธเธฅเธนเธเธเนเธฒ
+                      เธเธนเนเธ•เธดเธ”เธ•เนอ / เธ•เธฑเธงเนเธ—เธเธฅเธนเธเธเนา
                     </label>
                     <input
                       id="saas-client-contact"
                       type="text"
                       value={draft.clientContact || ''}
                       onChange={(e) => setDraft((p) => ({ ...p, clientContact: e.target.value }))}
-                      placeholder="เน€เธเนเธ เธเธนเนเธเธฑเธ”เธเธฒเธฃเธญเธฒเธเธฒเธฃ / เธเนเธฒเธขเธเธฃเธดเธซเธฒเธฃ"
+                      placeholder="เน€เธเนเธ เธเธนเนเธเธฑเธ”เธเธฒเธฃเธญเธฒเธาร / เธเนเธฒเธขเธริหาร"
                       className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
                     />
                   </div>
@@ -1532,14 +1532,14 @@ export function OwnerSaasControlSection({
                       htmlFor="saas-project-notes"
                       className="block text-xs font-semibold text-slate-700 mb-1.5"
                     >
-                      เธเธญเธเน€เธเธ•เธเธฒเธ / เธซเธกเธฒเธขเน€เธซเธ•เธธ
+                      เธเธญเธเน€เธเธ•เธเธฒเธ / หมายเหตุ
                     </label>
                     <input
                       id="saas-project-notes"
                       type="text"
                       value={draft.projectNotes || ''}
                       onChange={(e) => setDraft((p) => ({ ...p, projectNotes: e.target.value }))}
-                      placeholder="เน€เธเนเธ เธฃเธฐเธเธเนเธเนเธเธเนเธญเธก + เนเธเธ PM + LINE OA"
+                      placeholder="เน€เธเนเธ เธฃเธฐเธเธเนเธเนเธเธเนอม + เนเธเธ PM + LINE OA"
                       className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
                     />
                   </div>
@@ -1548,7 +1548,7 @@ export function OwnerSaasControlSection({
                 {/* Technical & MA Contract Renewal options tucked cleanly in Accordion */}
                 <details className="text-xs text-slate-600 pt-2 border-t border-slate-100">
                   <summary className="cursor-pointer font-semibold text-slate-700 hover:text-navy-900 select-none">
-                    เธ•เธฑเนเธเธเนเธฒเน€เธเธดเนเธกเน€เธ•เธดเธก (เธงเธฑเธเธซเธกเธ”เธญเธฒเธขเธธเธชเธฑเธเธเธฒ MA, เธเนเธฒเธ•เนเธญเธญเธฒเธขเธธ เนเธฅเธฐเธงเธฑเธเธฃเธฑเธเธเธฃเธฐเธเธฑเธ)
+                    เธ•เธฑเนเธเธเนเธฒเน€เธเธดเนมเติม (เธงเธฑเธเธซเธกเธ”เธญเธฒเธขเธธเธชเธฑเธเธา MA, เธเนเธฒเธ•เนออายุ เนเธฅเธฐเธงเธฑเธเธฃเธฑเธเธเธฃเธฐเธเธฑเธ)
                   </summary>
                   <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
@@ -1556,7 +1556,7 @@ export function OwnerSaasControlSection({
                         htmlFor="saas-ma-end-date"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        เธงเธฑเธเธซเธกเธ”เธญเธฒเธขเธธเธชเธฑเธเธเธฒ MA
+                        เธงเธฑเธเธซเธกเธ”เธญเธฒเธขเธธเธชเธฑเธเธา MA
                       </label>
                       <input
                         id="saas-ma-end-date"
@@ -1573,7 +1573,7 @@ export function OwnerSaasControlSection({
                         htmlFor="saas-ma-renewal-fee"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        เธเนเธฒเธ•เนเธญเธญเธฒเธขเธธเธชเธฑเธเธเธฒ MA (เธเธฒเธ—)
+                        เธเนเธฒเธ•เนเธญเธญเธฒเธขเธธเธชเธฑเธเธา MA (เธาท)
                       </label>
                       <input
                         id="saas-ma-renewal-fee"
@@ -1633,7 +1633,7 @@ export function OwnerSaasControlSection({
                     type="submit"
                     className="px-5 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
                   >
-                    {editingId ? 'เธเธฑเธเธ—เธถเธเธเธฒเธฃเนเธเนเนเธ' : 'เธเธฑเธเธ—เธถเธเธเนเธญเธกเธนเธฅ'}
+                    {editingId ? 'เธเธฑเธเธ—เธถเธเธเธฒเธฃเนเธเนเนเธ' : 'เธเธฑเธเธ—เธถเธเธเนอมูล'}
                   </button>
                 </div>
               </form>
@@ -1651,7 +1651,7 @@ export function OwnerSaasControlSection({
                   className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>เน€เธเธดเนเธกเธฅเธนเธเธเนเธฒ / เธฃเธฐเธเธเนเธซเธกเน</span>
+                  <span>เน€เธเธดเนเธกเธฅเธนเธเธเนา / เธฃเธฐเธเธเนเธซเธกเน</span>
                 </button>
               </div>
             ) : (
@@ -1686,7 +1686,7 @@ export function OwnerSaasControlSection({
                                 isOneTime ? 'text-blue-800' : 'text-emerald-700'
                               }`}
                             >
-                              {isOneTime ? 'เธเธฒเธขเธเธฒเธ”เนเธเนเธ”' : 'เธ”เธนเนเธฅเธฃเธฒเธขเน€เธ”เธทเธญเธ'}
+                              {isOneTime ? 'เธเธฒเธขเธเธฒเธ”เนเธเนด' : 'เธ”เธนเนเธฅเธฃเธฒเธขเน€เธ”เธทเธญเธ'}
                             </span>
                             <span aria-hidden="true">ยท</span>
                             <span className="font-semibold text-navy-900">{app.companyName}</span>
@@ -1720,7 +1720,7 @@ export function OwnerSaasControlSection({
 
                           {(app.clientContact || app.projectNotes) && (
                             <p className="text-xs text-slate-600 leading-relaxed">
-                              {app.clientContact ? `เธเธนเนเธ•เธดเธ”เธ•เนเธญ: ${app.clientContact}` : ''}
+                              {app.clientContact ? `เธเธนเนเธ•เธดเธ”เธ•เนอ: ${app.clientContact}` : ''}
                               {app.clientContact && app.projectNotes ? ' ยท ' : ''}
                               {app.projectNotes || ''}
                             </p>
@@ -1731,7 +1731,7 @@ export function OwnerSaasControlSection({
                           <p className="font-mono text-lg font-bold text-navy-900 tabular-nums">
                             {isOneTime
                               ? formatThb(app.salePriceThb)
-                              : `${formatThb(app.monthlyFeeThb)}/เธ”.`}
+                              : `${formatThb(app.monthlyFeeThb)}/ด.`}
                           </p>
                           <div className="flex items-center gap-1">
                             <button
@@ -1800,7 +1800,7 @@ export function OwnerSaasControlSection({
                                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
                               >
                                 <FileCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>เธชเธฑเธเธเธฒ (PDF)</span>
+                                <span>เธชเธฑเธเธา (PDF)</span>
                               </button>
                               <button
                                 type="button"
@@ -1812,7 +1812,7 @@ export function OwnerSaasControlSection({
                                 }`}
                               >
                                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>{isPaid ? 'เธฃเธฑเธเน€เธเธดเธเน€เธ”เธทเธญเธเธเธตเนเนเธฅเนเธง' : 'เธขเธทเธเธขเธฑเธเธฃเธฑเธเน€เธเธดเธ'}</span>
+                                <span>{isPaid ? 'เธฃเธฑเธเน€เธเธดเธเน€เธ”เธทเธญเธเธเธตเนเนเธฅเนว' : 'เธขเธทเธเธขเธฑเธเธฃเธฑเธเน€เธเธดเธ'}</span>
                               </button>
                             </>
                           )}
@@ -1834,7 +1834,7 @@ export function OwnerSaasControlSection({
                             type="button"
                             role="switch"
                             aria-checked={isActive}
-                            aria-label={`เน€เธเธดเธ”-เธเธดเธ”เธชเธดเธ—เธเธดเน ${app.appName}`}
+                            aria-label={`เน€เธิด-เธเธดเธ”เธชเธดเธ—เธเธดเน ${app.appName}`}
                             onClick={() => handleToggleStatus(app)}
                             className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 hover:text-navy-900"
                           >
@@ -1865,7 +1865,7 @@ export function OwnerSaasControlSection({
                           <summary className="cursor-pointer list-none flex items-center justify-between text-xs font-medium text-slate-500 hover:text-navy-900 select-none">
                             <span>
                               เธฃเธฒเธขเธฅเธฐเน€เธญเธตเธขเธ”เน€เธเธดเธเน€เธ—เธเธเธดเธ &amp; เธเธฑเนเธเธ•เธญเธเนเธญเธเธชเธดเธ—เธเธดเน ({progress.completed}/
-                              {progress.total} เธเนเธญ ยท resetForNewClient / Script Properties)
+                              {progress.total} เธเนอ ยท resetForNewClient / Script Properties)
                             </span>
                             <ChevronDown
                               className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180"
@@ -1956,7 +1956,7 @@ export function OwnerSaasControlSection({
         )}
 
         {/* ================================================================
-            TAB 1: เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน & เธญเธญเน€เธ”เธญเธฃเน (เธเธฑเธ”เธเธฒเธฃเธชเธ•เนเธญเธ + เธฃเธซเธฑเธชเธฅเธฑเธ S/N + เธ•เธฃเธงเธเธชเธฅเธดเธ + เน€เธฅเธเธเธฑเธชเธ”เธธ)
+            TAB 1: เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน & เธญเธญเน€เธ”เธญเธฃเน (เธเธฑเธ”เธเธฒเธฃเธชเธ•เนเธญเธ + เธฃเธซเธฑเธชเธฅเธฑเธ S/N + เธ•เธฃเธงเธเธชเธฅเธดเธ + เน€เธฅเธเธัสดุ)
             ================================================================ */}
         {activeTab === 'sales' && salesSection === 'surplus' && (
           <div className="space-y-8">
@@ -1992,7 +1992,7 @@ export function OwnerSaasControlSection({
         )}
 
         {/* ================================================================
-            TAB 2: เธเธฒเธเธเนเธญเธกเธเธฑเธชเธ”เธธ (เธฃเธฑเธเธเธฒเธเธเนเธญเธกเธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเน + เธญเธฑเธเน€เธ”เธ• 4 เธชเธ–เธฒเธเธฐ + เธเธดเธฅ QR)
+            TAB 2: เธเธฒเธเธเนเธญเธกเธัสดุ (เธฃเธฑเธเธเธฒเธเธเนเธญเธกเธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเน + เธญเธฑเธവ 4 เธชเธ–เธฒเธะ + เธิล QR)
             ================================================================ */}
         {activeTab === 'repairs' && (
           <OwnerRepairsTab
@@ -2006,7 +2006,7 @@ export function OwnerSaasControlSection({
         )}
 
         {/* ================================================================
-            TAB 3: เนเธเธงเนเธฃเธนเธกเธฃเธ–เธกเธทเธญ 2 & เธชเธฑเธเธเธฒเธเนเธญเธ (เน€เธเธดเนเธก/เนเธเนเนเธเธฃเธ– + เธ–เนเธฒเธขเธฃเธนเธ + เน€เธเนเธเธชเธฅเธดเธ + เธเธดเธเธเน Google Sheets)
+            TAB 3: เนเธเธงเนรูมรถมือ 2 & เธชเธฑเธเธเธฒเธเนเธญเธ (เน€เธเธดเนม/เนเธเนเนเธรถ + เธ–เนเธฒเธขเธฃเธนเธ + เน€เธเนเธเธชเธฅเธดเธ + เธเธดเธเธเน Google Sheets)
             ================================================================ */}
         {activeTab === 'vehicles' && vehicleSection === 'motorcycles' && (
           <div data-testid="owner-tab-motorcycles-hub">
@@ -2060,7 +2060,7 @@ export function OwnerSaasControlSection({
         )}
 
         {/* ================================================================
-            TAB 4: เธฃเธฑเธเธเธฒเธเธเธฒเธข (เธ•เธฃเธงเธเธฃเธฑเธเธเธณเธเธญ + เธ•เธฑเนเธเธเนเธฒ % เธกเธฒเธ•เธฃเธเธฒเธ + เธเธถเนเธเธเธฒเธขเธซเธเนเธฒเธฃเนเธฒเธเธ—เธฑเธเธ—เธต)
+            TAB 4: เธฃเธฑเธเธเธฒเธเธาย (เธ•เธฃเธงเธเธฃเธฑเธเธเธณเธอ + เธ•เธฑเนเธเธเนา % เธกเธฒเธ•เธฃเธเธฒเธ + เธเธถเนเธเธเธฒเธขเธซเธเนเธฒเธฃเนเธฒเธเธ—เธฑเธที)
             ================================================================ */}
         {activeTab === 'sales' && salesSection === 'consignment' && (
           <OwnerConsignmentTab
@@ -2081,7 +2081,7 @@ export function OwnerSaasControlSection({
         )}
 
         {/* ================================================================
-            TAB 5: เน€เธเนเธฒเนเธเนเธ” & เธชเธกเธฒเธเธดเธ (เธ•เธฃเธงเธเธชเธฅเธดเธ + เธญเธเธธเธกเธฑเธ•เธด +30/+365 เธงเธฑเธ + เธชเธฅเธฑเธเธฃเธฒเธขเน€เธ”เธทเธญเธ/เธฃเธฒเธขเธเธต)
+            TAB 5: เน€เธเนเธฒเนเธเนด & เธชเธกเธฒเธเธดเธ (เธ•เธฃเธงเธเธชเธฅเธดเธ + เธญเธุมัติ +30/+365 เธงเธฑเธ + เธชเธฅเธฑเธเธฃเธฒเธขเน€เธ”เธทเธญเธ/เธฃเธฒเธขเธี)
             ================================================================ */}
         {activeTab === 'vehicles' && vehicleSection === 'subscriptions' &&
           onApproveSubscription &&
@@ -2102,28 +2102,28 @@ export function OwnerSaasControlSection({
           )}
 
         {/* ================================================================
-            TAB 6: เธญเธญเธเธเธดเธฅ & เน€เธญเธเธชเธฒเธฃ (เนเธเน€เธชเธเธญเธฃเธฒเธเธฒ ยท เธเธงเธ”เธเธณเธฃเธฐ/เนเธเนเธเนเธเธซเธเธตเน ยท เธเธฃเนเธญเธกเน€เธเธขเน/เธเธฑเธเธเธต)
+            TAB 6: เธญเธญเธเธิล & เน€เธญเธสาร (เนเธเน€เธชเธเธญเธฃเธฒเธา ยท เธเธงเธ”เธำระ/เนเธเนเธเนเธเธซเธเธตเน ยท เธเธฃเนเธญเธกเน€เธเธขเน/เธเธฑเธเธี)
             ================================================================ */}
         {activeTab === 'cms' && cmsSection === 'billing' && (
           <div data-testid="owner-tab-billing-hub" className="space-y-6">
             <div
               role="tablist"
-              aria-label="เน€เธกเธเธนเธขเนเธญเธขเธญเธญเธเธเธดเธฅเนเธฅเธฐเน€เธญเธเธชเธฒเธฃ"
+              aria-label="เน€เธกเธเธนเธขเนเธญเธขเธญเธญเธเธเธดเธฅเนเธฅเธฐเน€เธญเธสาร"
               className="bg-white border border-slate-200 rounded-xl p-1.5 flex flex-wrap items-center gap-1.5"
             >
               {(
                 [
                   {
                     id: 'quotations',
-                    label: `1. เนเธเน€เธชเธเธญเธฃเธฒเธเธฒ & เธชเธฑเธเธเธฒ (${extras.quotations.length})`,
+                    label: `1. เนเธเน€เธชเธเธญเธฃเธฒเธา & เธชเธฑเธเธา (${extras.quotations.length})`,
                     badge: pendingLeadQuotationsCount,
                   },
                   {
                     id: 'invoices',
-                    label: `2. เนเธเนเธเนเธเธซเธเธตเน & เธเธงเธ”เธเธณเธฃเธฐ (${extras.billingHistory.length + hub.milestones.length})`,
+                    label: `2. เนเธเนเธเนเธเธซเธเธตเน & เธเธงเธ”เธำระ (${extras.billingHistory.length + hub.milestones.length})`,
                     badge: 0,
                   },
-                  { id: 'finance', label: '3. เธ•เธฑเนเธเธเนเธฒเธเธฃเนเธญเธกเน€เธเธขเน & เธเธฑเธเธเธตเธฃเธฒเธขเธฃเธฑเธ-เธฃเธฒเธขเธเนเธฒเธข', badge: 0 },
+                  { id: 'finance', label: '3. เธ•เธฑเนเธเธเนเธฒเธเธฃเนเธญเธกเน€เธเธขเน & เธเธฑเธเธเธตเธฃเธฒเธขเธฃเธฑเธ-เธฃเธฒเธขเธเนาย', badge: 0 },
                 ] as const
               ).map((sec) => (
                 <button
@@ -2200,7 +2200,7 @@ export function OwnerSaasControlSection({
         )}
 
         {/* ================================================================
-            TAB 8: เธ•เธฑเนเธเธเนเธฒ & Code.gs (เธเธฑเธ”เธฃเธฐเน€เธเธตเธขเธเน€เธเนเธ 4 เน€เธกเธเธนเธขเนเธญเธขเธเธฑเธ”เน€เธเธ เนเธเนเธเธฒเธเธเนเธฒเธข)
+            TAB 8: เธ•เธฑเนเธเธเนา & Code.gs (เธเธฑเธ”เธฃเธฐเน€เธเธตเธขเธเน€เธเนเธ 4 เน€เธกเธเธนเธขเนเธญเธขเธเธฑเธ”เน€เธเธ เนเธเนเธเธฒเธเธเนาย)
             ================================================================ */}
         {activeTab === 'cms' && cmsSection === 'settings' && (
           <div data-testid="owner-tab-settings-hub" className="space-y-6">
@@ -2209,7 +2209,7 @@ export function OwnerSaasControlSection({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-sm sm:text-base font-bold text-navy-900">
-                    เธ•เธฑเนเธเธเนเธฒเธฃเธฐเธเธ &amp; เน€เธเธทเนเธญเธกเธ•เนเธญ Google Sheets (Code.gs)
+                    เธ•เธฑเนเธเธเนเธฒเธฃเธฐเธเธ &amp; เน€เธเธทเนเธญเธกเธ•เนอ Google Sheets (Code.gs)
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     เน€เธฅเธทเธญเธเธซเธกเธงเธ”เธขเนเธญเธขเธ”เนเธฒเธเธฅเนเธฒเธเน€เธเธทเนเธญเธ•เธฑเนเธเธเนเธฒเนเธ•เนเธฅเธฐเธชเนเธงเธเธญเธขเนเธฒเธเน€เธเนเธเธฃเธฐเธเธ เนเธกเนเธ•เนเธญเธเน€เธฅเธทเนเธญเธเธซเธฒเธเธฒเธ
@@ -2226,14 +2226,14 @@ export function OwnerSaasControlSection({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-800 rounded-lg hover:bg-blue-900 whitespace-nowrap"
                   >
                     <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>เธเธฑเธ”เธฅเธญเธ Code.gs (8 เธเธตเธ• + LockService)</span>
+                    <span>เธเธฑเธ”เธฅเธญเธ Code.gs (8 เธีต + LockService)</span>
                   </button>
                 </div>
               </div>
 
               <div
                 role="tablist"
-                aria-label="เน€เธกเธเธนเธขเนเธญเธขเธ•เธฑเนเธเธเนเธฒเนเธฅเธฐ Code.gs"
+                aria-label="เน€เธกเธเธนเธขเนเธญเธขเธ•เธฑเนเธเธเนเธฒเนละ Code.gs"
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1"
               >
                 {(
@@ -2247,24 +2247,24 @@ export function OwnerSaasControlSection({
                     {
                       id: 'storefront',
                       title: '2. เธเธงเธเธเธธเธกเธซเธเนเธฒเธฃเนเธฒเธ & เธเนเธญเธกเธนเธฅเธฃเนเธฒเธ',
-                      desc: 'เน€เธเธดเธ”/เธเธดเธ”เธซเธกเธงเธ”, เธเธฃเธฐเธเธฒเธจ, เธ—เธตเนเธญเธขเธนเนเธเนเธญเธก, เธกเธฑเธ”เธเธณ',
+                      desc: 'เน€เธิด/เธิดหมวด, เธเธฃเธฐเธาศ, เธ—เธตเนเธญเธขเธนเนเธเนอม, เธกเธฑเธ”เธำ',
                       icon: Globe,
                     },
                     {
                       id: 'backup_security',
-                      title: '3. เธชเธณเธฃเธญเธเธเนเธญเธกเธนเธฅ & เธเธงเธฒเธกเธเธฅเธญเธ”เธ เธฑเธข',
-                      desc: 'เธชเธณเธฃเธญเธ .json, .html, เธฃเธซเธฑเธชเธเนเธฒเธ, เธฃเธตเน€เธเนเธ•',
+                      title: '3. เธชเธณเธฃเธญเธเธเนอมูล & เธเธงเธฒเธกเธลอดภัย',
+                      desc: 'เธชเธณเธฃเธญเธ .json, .html, เธฃเธซเธฑเธชเธเนเธฒเธ, เธฃเธตเน€เธเนต',
                       icon: ShieldCheck,
                     },
                     {
                       id: 'staff_control',
-                      title: '3.1 เธชเธฑเนเธเธเธฒเธฃ staff-main',
-                      desc: 'เธเธณเธซเธเธ” role, allowedTabs เนเธฅเธฐ PIN เธเธฑเนเธงเธเธฃเธฒเธง',
+                      title: '3.1 เธชเธฑเนเธเธาร staff-main',
+                      desc: 'เธเธณเธซเธด role, allowedTabs เนละ PIN เธเธฑเนเธงเธราว',
                       icon: KeyRound,
                     },
                     {
                       id: 'profile_tools',
-                      title: '4. เนเธเธฃเนเธเธฅเน & เน€เธเธฃเธทเนเธญเธเธกเธทเธญเน€เธชเธฃเธดเธก',
+                      title: '4. เนเธเธฃเนเธเธฅเน & เน€เธเธฃเธทเนเธญเธมือเสริม',
                       desc: 'เธเนเธญเธกเธนเธฅเธซเธเนเธฒเน€เธงเนเธ, App Launcher, เน€เธเนเธเธฅเธดเธชเธ•เน',
                       icon: UserCog,
                     },
@@ -2321,10 +2321,10 @@ export function OwnerSaasControlSection({
                   <Globe className="w-4 h-4 text-blue-800 mt-1 shrink-0" aria-hidden="true" />
                   <div>
                     <h2 className="font-display text-base font-bold text-navy-900">
-                      เธเธงเธเธเธธเธกเธซเธเนเธฒเน€เธงเนเธเนเธเธเนเธกเนเธ•เนเธญเธเนเธเนเนเธเนเธ” (No-Code Storefront Controls)
+                      เธเธงเธเธเธธเธกเธซเธเนเธฒเน€เธงเนเธเนเธเธเนเธกเนเธ•เนเธญเธเนเธเนเนเธเนด (No-Code Storefront Controls)
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      เน€เธเธดเธ”/เธเธดเธ”เธซเธกเธงเธ”เธซเธกเธนเนเธ—เธตเนเนเธชเธ”เธเธเธเธซเธเนเธฒเน€เธงเนเธ เนเธเนเนเธเนเธ–เธเธเธฃเธฐเธเธฒเธจเนเธเธฃเนเธกเธเธฑเนเธ เนเธฅเธฐเธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเธ•เธฃเธเนเธ•เนเธฅเธฐเธซเธเนเธฒเน€เธเธทเนเธญเนเธเธชเธ•เนเธเธฒเธขเนเธ”เนเธ—เธฑเธเธ—เธตเนเธ”เธขเนเธกเนเธ•เนเธญเธเธขเธธเนเธเธเธฑเธเนเธเนเธ”
+                      เน€เธิด/เธเธดเธ”เธซเธกเธงเธ”เธซเธกเธนเนเธ—เธตเนเนเธชเธ”เธเธเธเธซเธเนเธฒเน€เธงเนเธ เนเธเนเนเธเนเธ–เธเธเธฃเธฐเธเธฒเธจเนเธเธฃเนเธกเธเธฑเนเธ เนเธฅเธฐเธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเธ•เธฃเธเนเธ•เนเธฅเธฐเธซเธเนเธฒเน€เธเธทเนเธญเนเธเธชเธ•เนเธเธฒเธขเนเธ”เนเธ—เธฑเธเธ—เธตเนเธ”เธขเนเธกเนเธ•เนเธญเธเธขเธธเนเธเธเธฑเธเนเธเนด
                     </p>
                   </div>
                 </div>
@@ -2332,25 +2332,25 @@ export function OwnerSaasControlSection({
                 {/* Section Visibility Toggles */}
                 <div className="space-y-2.5">
                   <p className="text-xs font-semibold text-slate-700">
-                    เน€เธเธดเธ”/เธเธดเธ”เน€เธกเธเธนเนเธฅเธฐเธเธฒเธฃเนเธ”เนเธ•เนเธฅเธฐเธซเธกเธงเธ”เธซเธกเธนเนเธเธเธซเธเนเธฒเน€เธงเนเธ
+                    เน€เธิด/เธเธดเธ”เน€เธกเธเธนเนเธฅเธฐเธเธฒเธฃเนเธ”เนเธ•เนเธฅเธฐเธซเธกเธงเธ”เธซเธกเธนเนเธเธเธซเธเนเธฒเน€เธงเนเธ
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     {(
                       [
                         {
                           key: 'showShowroom' as const,
-                          label: 'เนเธเธงเนเธฃเธนเธกเธฃเธ–เธกเธทเธญ 2 (เธชเธ” & เธเนเธญเธ)',
+                          label: 'เนเธเธงเนรูมรถมือ 2 (สด & เธเนเธญเธ)',
                           desc: `${motorcycles.length} เธเธฑเธเนเธเธฃเธฐเธเธ`,
                         },
                         {
                           key: 'showStore' as const,
                           label: 'เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน & เน€เธเธฃเธทเนเธญเธเธกเธทเธญเธเนเธฒเธเนเธเนเธเธเธฑเธ',
-                          desc: `${surplusProducts.length} เธฃเธฒเธขเธเธฒเธฃเธชเธดเธเธเนเธฒ`,
+                          desc: `${surplusProducts.length} เธฃเธฒเธขเธเธฒเธฃเธชเธดเธเธเนา`,
                         },
                         {
                           key: 'showMep' as const,
-                          label: 'เธเธฒเธเธเนเธฒเธเธญเธฒเธเธฒเธฃ (MEP) & เธฃเธฑเธเธเนเธญเธกเธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเน',
-                          desc: '5 เธฃเธฐเธเธเธซเธฅเธฑเธ + เธชเนเธเธเนเธญเธกเธเธฑเธชเธ”เธธ',
+                          label: 'เธเธฒเธเธเนเธฒเธเธญเธฒเธาร (MEP) & เธฃเธฑเธเธเนเธญเธกเธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเน',
+                          desc: '5 เธฃเธฐเธเธเธซเธฅเธฑเธ + เธชเนเธเธเนเธญเธกเธัสดุ',
                         },
                         {
                           key: 'showSoftware' as const,
@@ -2379,7 +2379,7 @@ export function OwnerSaasControlSection({
                                 [item.key]: e.target.checked,
                               });
                               setSiteControlNotice(
-                                `${e.target.checked ? 'เน€เธเธดเธ”เนเธชเธ”เธเธเธฅ' : 'เธเนเธญเธเธซเธกเธงเธ”'} "${item.label}" เธเธเธซเธเนเธฒเน€เธงเนเธเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง`
+                                `${e.target.checked ? 'เน€เธเธดเธ”เนเธชเธ”เธเธล' : 'เธเนเธญเธหมวด'} "${item.label}" เธเธเธซเธเนเธฒเน€เธงเนเธเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว`
                               );
                             }}
                             className="w-4 h-4 rounded border-slate-300 text-navy-900 shrink-0"
@@ -2395,7 +2395,7 @@ export function OwnerSaasControlSection({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                       <Megaphone className="w-3.5 h-3.5 text-blue-800" aria-hidden="true" />
-                      <span>เนเธ–เธเธเธฃเธฐเธเธฒเธจ / เนเธเธฃเนเธกเธเธฑเนเธเธ”เนเธฒเธเธเธเธซเธเนเธฒเน€เธงเนเธ (1 เธเธฃเธฃเธ—เธฑเธ”)</span>
+                      <span>เนเธ–เธเธเธฃเธฐเธาศ / เนเธเธฃเนเธกเธเธฑเนเธเธ”เนเธฒเธเธเธเธซเธเนเธฒเน€เธงเนเธ (1 เธรรทัด)</span>
                     </div>
                     <label className="inline-flex items-center gap-2 text-xs font-semibold text-navy-900 cursor-pointer">
                       <input
@@ -2410,13 +2410,13 @@ export function OwnerSaasControlSection({
                           });
                           setSiteControlNotice(
                             e.target.checked
-                              ? 'เน€เธเธดเธ”เนเธชเธ”เธเนเธ–เธเธเธฃเธฐเธเธฒเธจเธซเธเนเธฒเน€เธงเนเธเนเธฅเนเธง'
-                              : 'เธเธดเธ”เนเธ–เธเธเธฃเธฐเธเธฒเธจเธซเธเนเธฒเน€เธงเนเธเนเธฅเนเธง'
+                              ? 'เน€เธเธดเธ”เนเธชเธ”เธเนเธ–เธเธเธฃเธฐเธเธฒเธจเธซเธเนเธฒเน€เธงเนเธเนเธฅเนว'
+                              : 'เธเธดเธ”เนเธ–เธเธเธฃเธฐเธเธฒเธจเธซเธเนเธฒเน€เธงเนเธเนเธฅเนว'
                           );
                         }}
                         className="w-4 h-4 rounded border-slate-300 text-navy-900"
                       />
-                      <span>เน€เธเธดเธ”เนเธชเธ”เธเนเธ–เธเธเธฃเธฐเธเธฒเธจ</span>
+                      <span>เน€เธเธดเธ”เนเธชเธ”เธเนเธ–เธเธเธฃเธฐเธาศ</span>
                     </label>
                   </div>
                   <div className="flex flex-col sm:flex-row gap-2">
@@ -2426,7 +2426,7 @@ export function OwnerSaasControlSection({
                       value={announcementDraft}
                       onChange={(e) => setAnnouncementDraft(e.target.value)}
                       maxLength={180}
-                      placeholder="เน€เธเนเธ เนเธเธฃเน€เธ”เธทเธญเธเธเธตเน: เธญเธญเธเธฃเธ–เธกเธทเธญ 2 เธเธฃเธตเธเนเธฒเนเธญเธ เธซเธฃเธทเธญเธฃเธฑเธเธ•เธฃเธงเธเน€เธเนเธเธ•เธนเนเนเธเธ”เนเธงเธ เธเธ—เธก.-เธเธฃเธดเธกเธ“เธ‘เธฅ"
+                      placeholder="เน€เธเนเธ เนเธเธฃเน€เธ”เธทเธญเธเธเธตเน: เธญเธญเธรถมือ 2 เธเธฃเธตเธเนเธฒเนเธญเธ เธซเธฃเธทเธญเธฃเธฑเธเธ•เธฃเธงเธเน€เธเนเธเธ•เธนเนเนเธเธ”เนเธงเธ เธทม.-เธริมณฑล"
                       className="flex-1 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
                     />
                     <button
@@ -2441,13 +2441,13 @@ export function OwnerSaasControlSection({
                         });
                         setSiteControlNotice(
                           cleanText
-                            ? 'เธเธฑเธเธ—เธถเธเนเธฅเธฐเน€เธเธดเธ”เนเธชเธ”เธเนเธ–เธเธเธฃเธฐเธเธฒเธจเธซเธเนเธฒเน€เธงเนเธเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง'
-                            : 'เธฅเนเธฒเธเธเนเธญเธเธงเธฒเธกเธเธฃเธฐเธเธฒเธจเนเธฅเนเธง'
+                            ? 'เธเธฑเธเธ—เธถเธเนเธฅเธฐเน€เธเธดเธ”เนเธชเธ”เธเนเธ–เธเธเธฃเธฐเธเธฒเธจเธซเธเนเธฒเน€เธงเนเธเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว'
+                            : 'เธฅเนเธฒเธเธเนเธญเธเธงเธฒเธกเธเธฃเธฐเธเธฒเธจเนเธฅเนว'
                         );
                       }}
                       className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 whitespace-nowrap"
                     >
-                      เธเธฑเธเธ—เธถเธเธเธฃเธฐเธเธฒเธจ
+                      เธเธฑเธเธ—เธถเธเธเธฃเธฐเธาศ
                     </button>
                   </div>
                 </div>
@@ -2459,7 +2459,7 @@ export function OwnerSaasControlSection({
                       URL เธชเธณเธซเธฃเธฑเธเธเธธเนเธกเน€เธ”เนเธกเธ เธฒเธขเธเธญเธ Galaxy STAFF
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      เธซเธฒเธเธงเนเธฒเธ เธฃเธฐเธเธเธเธฐเนเธเน VITE_STAFF_APP_URL เนเธฅเธฐเน€เธเธดเธ” Modal เธ•เธฑเธงเธญเธขเนเธฒเธเนเธเน€เธงเนเธเน€เธกเธทเนเธญเนเธกเนเธกเธตเธเนเธฒ
+                      เธซเธฒเธเธงเนเธฒเธ เธฃเธฐเธเธเธเธฐเนเธเน VITE_STAFF_APP_URL เนเธฅเธฐเน€เธิด Modal เธ•เธฑเธงเธญเธขเนเธฒเธเนเธเน€เธงเนเธเน€เธกเธทเนเธญเนเธกเนเธกเธตเธเนา
                     </p>
                   </div>
                   <div className="flex flex-col sm:flex-row gap-2">
@@ -2478,7 +2478,7 @@ export function OwnerSaasControlSection({
                         const cleanUrl = staffAppUrlDraft.trim();
                         if (cleanUrl && !resolveStaffAppUrl(cleanUrl)) {
                           setSiteControlNotice(
-                            'เธเธฃเธธเธ“เธฒเธเธฃเธญเธ URL Galaxy STAFF เธ—เธตเนเธเธถเนเธเธ•เนเธเธ”เนเธงเธข https://'
+                            'เธเธฃเธธเธ“เธฒเธเธฃเธญเธ URL Galaxy STAFF เธ—เธตเนเธเธถเนเธเธ•เนเธเธ”เนวย https://'
                           );
                           return;
                         }
@@ -2489,8 +2489,8 @@ export function OwnerSaasControlSection({
                         });
                         setSiteControlNotice(
                           cleanUrl
-                            ? 'เธเธฑเธเธ—เธถเธ URL Galaxy STAFF เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง'
-                            : 'เธฅเนเธฒเธ URL Galaxy STAFF เนเธฅเนเธง (เธเธฐเนเธเนเธเนเธฒ Environment เธซเธฃเธทเธญ Modal เธ•เธฑเธงเธญเธขเนเธฒเธ)'
+                            ? 'เธเธฑเธเธ—เธถเธ URL Galaxy STAFF เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว'
+                            : 'เธฅเนเธฒเธ URL Galaxy STAFF เนเธฅเนว (เธเธฐเนเธเนเธเนา Environment หรือ Modal เธ•เธฑเธงเธญเธขเนเธฒเธ)'
                         );
                       }}
                       className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 whitespace-nowrap"
@@ -2503,15 +2503,15 @@ export function OwnerSaasControlSection({
                 {/* Direct Category Share Links */}
                 <div className="pt-4 border-t border-slate-100 space-y-2">
                   <p className="text-xs font-semibold text-slate-700">
-                    เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเธ•เธฃเธเนเธ•เนเธฅเธฐเธซเธเนเธฒ (เน€เธญเธฒเนเธเธงเธฒเธเนเธเธชเธ•เน Facebook / TikTok / LINE เนเธ”เนเน€เธฅเธข)
+                    เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเธ•เธฃเธเนเธ•เนเธฅเธฐเธซเธเนา (เน€เธญเธฒเนเธเธงเธฒเธเนเธเธชเธ•เน Facebook / TikTok / LINE เนเธ”เนเลย)
                   </p>
                   <div className="flex flex-wrap gap-2 text-xs">
                     {(
                       [
                         { tab: 'store', label: '01. เธฅเธดเธเธเนเธซเธเนเธฒเธเธฅเธฑเธเธญเธฐเนเธซเธฅเน' },
-                        { tab: 'mep', label: '02. เธฅเธดเธเธเนเธซเธเนเธฒเธเธฒเธเธเนเธฒเธ & เธฃเธฑเธเธเนเธญเธก' },
-                        { tab: 'showroom', label: '03. เธฅเธดเธเธเนเธซเธเนเธฒเนเธเธงเนเธฃเธนเธกเธฃเธ–เธกเธทเธญ 2' },
-                        { tab: 'software', label: '04. เธฅเธดเธเธเนเธซเธเนเธฒเธฃเนเธฒเธเนเธเนเธ” & เน€เธเนเธฒเธฃเธฐเธเธ' },
+                        { tab: 'mep', label: '02. เธฅเธดเธเธเนเธซเธเนเธฒเธเธฒเธเธเนเธฒเธ & เธฃเธฑเธเธเนอม' },
+                        { tab: 'showroom', label: '03. เธฅเธดเธเธเนเธซเธเนเธฒเนเธเธงเนรูมรถมือ 2' },
+                        { tab: 'software', label: '04. เธฅเธดเธเธเนเธซเธเนเธฒเธฃเนเธฒเธเนเธเนด & เน€เธเนเธฒเธฃเธฐเธเธ' },
                         { tab: 'profile', label: '05. เธฅเธดเธเธเนเธซเธเนเธฒเนเธเธฃเนเธเธฅเน & เนเธเธงเนเนเธ”เน€เธกเธ' },
                       ] as const
                     ).map((linkItem) => {
@@ -2531,7 +2531,7 @@ export function OwnerSaasControlSection({
                               // Ignore clipboard errors in headless tests
                             }
                             setCopiedDirectTab(linkItem.tab);
-                            setSiteControlNotice(`เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเนเธฅเนเธง: ${url}`);
+                            setSiteControlNotice(`เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเนเธฅเนว: ${url}`);
                             window.setTimeout(() => {
                               setCopiedDirectTab((cur) => (cur === linkItem.tab ? null : cur));
                             }, 2400);
@@ -2543,7 +2543,7 @@ export function OwnerSaasControlSection({
                           ) : (
                             <Copy className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
                           )}
-                          <span>{isCopied ? 'เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเนเธฅเนเธง' : linkItem.label}</span>
+                          <span>{isCopied ? 'เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเนเธฅเนว' : linkItem.label}</span>
                         </button>
                       );
                     })}
@@ -2570,10 +2570,10 @@ export function OwnerSaasControlSection({
               >
                 <div className="border-b border-slate-100 pb-3">
                   <h3 className="font-display text-base font-bold text-navy-900">
-                    เธ•เธฑเนเธเธเนเธฒเธ—เธตเนเธญเธขเธนเนเธชเธณเธซเธฃเธฑเธเธฃเธฑเธเธเธฑเธชเธ”เธธเธเนเธญเธก (Mail-in Repair Address)
+                    เธ•เธฑเนเธเธเนเธฒเธ—เธตเนเธญเธขเธนเนเธชเธณเธซเธฃเธฑเธเธฃเธฑเธเธเธฑเธชเธ”เธธเธเนอม (Mail-in Repair Address)
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    เธฃเธฐเธเธเธเธฐเนเธชเธ”เธเธ—เธตเนเธญเธขเธนเนเธเธตเนเธเธฃเนเธญเธกเธเธธเนเธกเธเธฑเธ”เธฅเธญเธเนเธซเนเธฅเธนเธเธเนเธฒเน€เธซเนเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเนเธเธซเธเนเธฒเน€เธเนเธเธชเธ–เธฒเธเธฐ เธ—เธฑเธเธ—เธตเธซเธฅเธฑเธเธเธฒเธเธเนเธฒเธเธเธ”เนเธเนเธเธฃเธฒเธเธฒเธเธฃเธฐเน€เธกเธดเธเนเธฅเนเธง
+                    เธฃเธฐเธเธเธเธฐเนเธชเธ”เธเธ—เธตเนเธญเธขเธนเนเธเธตเนเธเธฃเนเธญเธกเธเธธเนเธกเธเธฑเธ”เธฅเธญเธเนเธซเนเธฅเธนเธเธเนเธฒเน€เธซเนเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเนเธเธซเธเนเธฒเน€เธเนเธเธชเธ–เธฒเธะ เธ—เธฑเธเธ—เธตเธซเธฅเธฑเธเธเธฒเธเธเนเธฒเธเธเธ”เนเธเนเธเธฃเธฒเธเธฒเธเธฃเธฐเน€เธกเธดเธเนเธฅเนว
                   </p>
                 </div>
                 <div className="space-y-3 text-xs">
@@ -2582,7 +2582,7 @@ export function OwnerSaasControlSection({
                       htmlFor="settings-repair-shop-address-input"
                       className="block font-semibold text-slate-700 mb-1"
                     >
-                      เธเธทเนเธญเธเธนเนเธฃเธฑเธ เน€เธเธญเธฃเนเนเธ—เธฃ เนเธฅเธฐเธ—เธตเนเธญเธขเธนเนเธเธฅเธฒเธขเธ—เธฒเธเธชเธณเธซเธฃเธฑเธเธชเนเธเธเธฑเธชเธ”เธธเธเนเธญเธก
+                      เธเธทเนเธญเธเธนเนเธฃเธฑเธ เน€เธเธญเธฃเนเนทร เนเธฅเธฐเธ—เธตเนเธญเธขเธนเนเธเธฅเธฒเธขเธ—เธฒเธเธชเธณเธซเธฃเธฑเธเธชเนเธเธเธฑเธชเธ”เธธเธเนอม
                     </label>
                     <textarea
                       id="settings-repair-shop-address-input"
@@ -2591,7 +2591,7 @@ export function OwnerSaasControlSection({
                       maxLength={320}
                       value={repairAddressDraft}
                       onChange={(e) => setRepairAddressDraft(e.target.value)}
-                      placeholder="เน€เธเนเธ เนเธ•เนเธฐเธเนเธฒเธเนเธชเธ เธ“เธงเธดเธเธเน เธชเธธเธเธชเธงเธฑเธชเธ”เธดเน (เนเธ—เธฃ 02-000-TECH (ฝ่ายปฏิบัติการกลาง)) เธเนเธฒเธเน€เธฅเธเธ—เธตเน..."
+                      placeholder="เน€เธเนเธ เนเธ•เนเธฐเธเนเธฒเธเนเธชเธ เธ“เธงเธดเธเธเน เธชเธธเธเธชเธงเธฑเธชเธ”เธดเน (เนทร 02-000-TECH (ฝ่ายปฏิบัติการกลาง)) เธเนเธฒเธเน€เธฅเธเธ—เธตเน..."
                       className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
                     />
                   </div>
@@ -2605,13 +2605,13 @@ export function OwnerSaasControlSection({
                           repairShopAddress: repairAddressDraft,
                         });
                         setRepairAddressNotice(
-                          'เธเธฑเธเธ—เธถเธเธ—เธตเนเธญเธขเธนเนเธชเธณเธซเธฃเธฑเธเธฃเธฑเธเธเธฑเธชเธ”เธธเธเนเธญเธกเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง (เธเธฐเนเธชเธ”เธเนเธซเนเธฅเธนเธเธเนเธฒเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธซเธฅเธฑเธเนเธเนเธเธฃเธฒเธเธฒ)'
+                          'เธเธฑเธเธ—เธถเธเธ—เธตเนเธญเธขเธนเนเธชเธณเธซเธฃเธฑเธเธฃเธฑเธเธเธฑเธชเธ”เธธเธเนเธญเธกเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว (เธเธฐเนเธชเธ”เธเนเธซเนเธฅเธนเธเธเนเธฒเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธซเธฅเธฑเธเนเธเนเธเธฃเธฒเธา)'
                         );
                         window.setTimeout(() => setRepairAddressNotice(null), 3200);
                       }}
                       className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800"
                     >
-                      เธเธฑเธเธ—เธถเธเธ—เธตเนเธญเธขเธนเนเธฃเธฑเธเธเธฑเธชเธ”เธธเธเนเธญเธก
+                      เธเธฑเธเธ—เธถเธเธ—เธตเนเธญเธขเธนเนเธฃเธฑเธเธเธฑเธชเธ”เธธเธเนอม
                     </button>
                     {repairAddressNotice && (
                       <span
@@ -2635,10 +2635,10 @@ export function OwnerSaasControlSection({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div>
                   <h3 className="font-display text-base font-bold text-navy-900">
-                    เธ•เธฑเนเธเธเนเธฒเธขเธญเธ”เธกเธฑเธ”เธเธณเธเธญเธเธฃเธ–เธกเธทเธญ 2 (PromptPay QR)
+                    เธ•เธฑเนเธเธเนเธฒเธขเธญเธ”เธกเธฑเธ”เธเธณเธเธญเธรถมือ 2 (PromptPay QR)
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    เธฃเธฐเธเธเธเธฐเธชเธฃเนเธฒเธ QR Code เธเธฃเนเธญเธกเน€เธเธขเนเธ•เธฒเธกเธขเธญเธ”เธเธตเนเนเธ”เธขเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเน€เธกเธทเนเธญเธฅเธนเธเธเนเธฒเธเธ”เธเธญเธเธฃเธ–เธเธฒเธเธซเธเนเธฒเนเธเธงเนเธฃเธนเธก (เธเธฑเธเธเธตเธฃเธฑเธเนเธญเธ: {extras.paymentProfile.accountName} ยท เธเธฃเนเธญเธกเน€เธเธขเน {extras.paymentProfile.promptPayId})
+                    เธฃเธฐเธเธเธเธฐเธชเธฃเนเธฒเธ QR Code เธเธฃเนเธญเธกเน€เธเธขเนเธ•เธฒเธกเธขเธญเธ”เธเธตเนเนเธ”เธขเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเน€เธกเธทเนเธญเธฅเธนเธเธเนเธฒเธเธ”เธเธญเธเธฃเธ–เธเธฒเธเธซเธเนเธฒเนเธเธงเนรูม (เธเธฑเธเธเธตเธฃเธฑเธเนเธญเธ: {extras.paymentProfile.accountName} ยท เธเธฃเนเธญเธกเน€เธเธขเน {extras.paymentProfile.promptPayId})
                   </p>
                 </div>
               </div>
@@ -2648,7 +2648,7 @@ export function OwnerSaasControlSection({
                     htmlFor="settings-moto-deposit-input"
                     className="block font-semibold text-slate-700 mb-1"
                   >
-                    เธขเธญเธ”เธกเธฑเธ”เธเธณเธเธญเธเธฃเธ– (เธเธฒเธ—)
+                    เธขเธญเธ”เธกเธฑเธ”เธเธณเธเธญเธรถ (เธาท)
                   </label>
                   <input
                     id="settings-moto-deposit-input"
@@ -2676,13 +2676,13 @@ export function OwnerSaasControlSection({
                     } else {
                       setBookingDepositErr(null);
                       setBookingDepositMsg(
-                        `เธเธฑเธเธ—เธถเธเธขเธญเธ”เธกเธฑเธ”เธเธณเธเธญเธเธฃเธ– เธฟ${Number(bookingDepositInput || 0).toLocaleString('th-TH')} เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง`
+                        `เธเธฑเธเธ—เธถเธเธขเธญเธ”เธกเธฑเธ”เธเธณเธเธญเธรถ ฿${Number(bookingDepositInput || 0).toLocaleString('th-TH')} เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว`
                       );
                     }
                   }}
                   className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
                 >
-                  เธเธฑเธเธ—เธถเธเธขเธญเธ”เธกเธฑเธ”เธเธณเธเธญเธเธฃเธ–
+                  เธเธฑเธเธ—เธถเธเธขเธญเธ”เธกเธฑเธ”เธเธณเธเธญเธรถ
                 </button>
                 {bookingDepositMsg && (
                   <span role="status" className="text-xs font-medium text-emerald-700">
@@ -2700,7 +2700,7 @@ export function OwnerSaasControlSection({
             )}
 
             {/* ============================================================
-                SUB 8.1: เน€เธเธทเนเธญเธกเธ•เนเธญ Google Sheets & Code.gs (3 เธชเนเธงเธเธเธฑเธ”เน€เธเธ)
+                SUB 8.1: เน€เธเธทเนเธญเธกเธ•เนอ Google Sheets & Code.gs (3 เธชเนเธงเธเธเธฑเธ”เน€เธเธ)
                 ============================================================ */}
             {settingsSection === 'sheets_codegs' && (
               <div data-testid="settings-panel-sheets-codegs" className="space-y-6">
@@ -2710,7 +2710,7 @@ export function OwnerSaasControlSection({
                     เธชเนเธงเธเธ—เธตเน 1
                   </span>
                   <span>
-                    เน€เธเธทเนเธญเธกเธ•เนเธญ Google Apps Script URL เน€เธ”เธตเธขเธงเธเธธเธกเธ—เธฑเนเธเธฃเธฐเธเธ (My_Hub_Commerce_and_Moto ยท 8 เธเธตเธ•)
+                    เน€เธเธทเนเธญเธกเธ•เนอ Google Apps Script URL เน€เธ”เธตเธขเธงเธเธธเธกเธ—เธฑเนเธเธฃเธฐเธเธ (My_Hub_Commerce_and_Moto ยท 8 เธีต)
                   </span>
                 </div>
 
@@ -2722,10 +2722,10 @@ export function OwnerSaasControlSection({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="font-display text-base font-bold text-navy-900">
-                    เน€เธเธทเนเธญเธกเธ•เนเธญ Google Sheets เนเธเธฅเนเธซเธฅเธฑเธ (URL เน€เธ”เธตเธขเธงเธเธธเธกเธ—เธฑเนเธ 8 เธเธตเธ•เธซเธฅเธฑเธ + เธเธตเธ•เนเธซเธกเน)
+                    เน€เธเธทเนเธญเธกเธ•เนอ Google Sheets เนเธเธฅเนเธซเธฅเธฑเธ (URL เน€เธ”เธตเธขเธงเธเธธเธกเธ—เธฑเนเธ 8 เธเธตเธ•เธซเธฅเธฑเธ + เธเธตเธ•เนเธซเธกเน)
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Products ยท Orders ยท Repair_Jobs ยท Motorcycles ยท Installment_Contracts ยท Subscriptions ยท Consignments ยท Apps_Registry (เธเธฃเนเธญเธก LockService เธเธฑเธเน€เธเธตเธขเธเธเธเธเธฑเธ)
+                    Products ยท Orders ยท Repair_Jobs ยท Motorcycles ยท Installment_Contracts ยท Subscriptions ยท Consignments ยท Apps_Registry (เธเธฃเนอม LockService เธเธฑเธเน€เธเธตเธขเธเธเธเธเธฑเธ)
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -2739,7 +2739,7 @@ export function OwnerSaasControlSection({
                     className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-800 rounded-lg hover:bg-blue-900 whitespace-nowrap"
                   >
                     <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>เธเธฑเธ”เธฅเธญเธเนเธเนเธ” Code.gs (8 เธเธตเธ• Unified)</span>
+                    <span>เธเธฑเธ”เธฅเธญเธเนเธเนด Code.gs (8 เธีต Unified)</span>
                   </button>
 
                   <a
@@ -2769,7 +2769,7 @@ export function OwnerSaasControlSection({
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
                       <span className="truncate max-w-[200px]">
-                        เน€เธเธดเธ”เธเธตเธ•: {commerceSheetNameInput.trim() || 'เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน & เธเธฒเธเธเนเธญเธก'}
+                        เน€เธเธดเธ”เธีต: {commerceSheetNameInput.trim() || 'เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน & เธเธฒเธเธเนอม'}
                       </span>
                       <ExternalLink className="w-3 h-3 text-emerald-700 shrink-0" aria-hidden="true" />
                     </a>
@@ -2816,7 +2816,7 @@ export function OwnerSaasControlSection({
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    เธเธทเนเธญเน€เธฃเธตเธขเธ Google Sheet เธ—เธตเนเธเธนเธเนเธงเน (เนเธชเธ”เธเธเธเธเธธเนเธกเน€เธเธดเธ”เธเธตเธ• โ€” เธญเธฑเธเน€เธ”เธ•เธเธทเนเธญเธเธฃเธดเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเน€เธกเธทเนเธญเน€เธเธทเนเธญเธกเธ•เนเธญ)
+                    เธเธทเนเธญเน€เธฃเธตเธขเธ Google Sheet เธ—เธตเนเธเธนเธเนเธงเน (เนเธชเธ”เธเธเธเธเธธเนเธกเน€เธเธดเธ”เธีต — เธญเธฑเธเน€เธ”เธ•เธเธทเนเธญเธเธฃเธดเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเน€เธกเธทเนเธญเน€เธเธทเนเธญเธกเธ•เนอ)
                   </label>
                   <input
                     type="text"
@@ -2828,13 +2828,13 @@ export function OwnerSaasControlSection({
                       setCommerceSheetNameInput(nextName);
                       onUpdateCommerceSheetMeta(nextName, sheetUrlInput);
                     }}
-                    placeholder="เน€เธเนเธ เธเธตเธ•เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน & เธเธฒเธเธเนเธญเธกเธเธฑเธชเธ”เธธ"
+                    placeholder="เน€เธเนเธ เธเธตเธ•เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน & เธเธฒเธเธเนเธญเธกเธัสดุ"
                     className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
                   />
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    เธฅเธดเธเธเน Google Sheet เน€เธ”เธดเธก (เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน &amp; เธเธฒเธเธเนเธญเธก)
+                    เธฅเธดเธเธเน Google Sheet เดิม (เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน &amp; เธเธฒเธเธเนอม)
                   </label>
                   <input
                     type="url"
@@ -2878,7 +2878,7 @@ export function OwnerSaasControlSection({
                   }}
                   className="px-4 py-2 font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800"
                 >
-                  เธเธฑเธเธ—เธถเธเธเธฒเธฃเน€เธเธทเนเธญเธกเธ•เนเธญ
+                  เธเธฑเธเธ—เธถเธเธเธฒเธฃเน€เธเธทเนเธญเธกเธ•เนอ
                 </button>
                 <button
                   type="button"
@@ -2895,7 +2895,7 @@ export function OwnerSaasControlSection({
                   disabled={isSyncingCommerceGas}
                   onClick={async () => {
                     setConfirmPushGuardOpen(false);
-                    setCommerceSyncMsg('เธเธณเธฅเธฑเธเธ”เธถเธเธเนเธญเธกเธนเธฅเธฅเนเธฒเธชเธธเธ”...');
+                    setCommerceSyncMsg('เธเธณเธฅเธฑเธเธ”เธถเธเธเนเธญเธกเธนเธฅเธฅเนาสุด...');
                     try {
                       if (
                         sheetUrlInput.includes('docs.google.com/spreadsheets') &&
@@ -2912,7 +2912,7 @@ export function OwnerSaasControlSection({
                         const res = onImportGearProducts(analysis.gearItems);
                         setCommerceSyncMsg(
                           res.ok
-                            ? `เธ”เธถเธเธเนเธญเธกเธนเธฅเธฅเนเธฒเธชเธธเธ” ${analysis.gearItems.length} เธฃเธฒเธขเธเธฒเธฃเธเธฒเธ Google Sheets เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง`
+                            ? `เธ”เธถเธเธเนเธญเธกเธนเธฅเธฅเนาสุด ${analysis.gearItems.length} เธฃเธฒเธขเธเธฒเธฃเธเธฒเธ Google Sheets เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว`
                             : res.error || 'เธเธณเธเนเธญเธกเธนเธฅเธเธฒเธ Google Sheets เนเธกเนเธชเธณเน€เธฃเนเธ'
                         );
                         return;
@@ -2945,7 +2945,7 @@ export function OwnerSaasControlSection({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100"
                 >
                   <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>เธ•เธฑเนเธเธเนเธฒ / เน€เธเธฅเธตเนเธขเธ OWNER_SECRET_KEY</span>
+                  <span>เธ•เธฑเนเธเธเนา / เน€เธเธฅเธตเนเธขเธ OWNER_SECRET_KEY</span>
                 </button>
               </div>
 
@@ -2960,8 +2960,8 @@ export function OwnerSaasControlSection({
                     <span>เธเนเธญเธเธเธฑเธเธเธฒเธฃเน€เธเธตเธขเธเธ—เธฑเธเธเนเธญเธกเธนเธฅเธเธฃเธดเธเธเธ Google Sheets (Anti-Overwrite Guard)</span>
                   </p>
                   <p className="text-amber-900 leading-relaxed">
-                    เธฃเธฐเธเธเธเธฐเนเธกเนเธชเนเธเธเนเธญเธกเธนเธฅเธเธณเธฅเธญเธเนเธเน€เธเธฃเธทเนเธญเธเธเธถเนเธเนเธเธ—เธฑเธ Google Sheets เธญเธฑเธ•เนเธเธกเธฑเธ•เธด เธซเธฒเธเน€เธเธดเนเธเน€เธเธดเธ”เน€เธเธฃเธทเนเธญเธเนเธซเธกเนเธซเธฃเธทเธญเธฅเนเธฒเธเนเธเธ เธเธฃเธธเธ“เธฒเธเธ”{' '}
-                    <strong>โ€เธ”เธถเธเธเนเธญเธกเธนเธฅเธเธฒเธ Sheetsโ€</strong> เธเนเธญเธเน€เธชเธกเธญ เน€เธเธทเนเธญเนเธกเนเนเธซเนเธเนเธญเธกเธนเธฅเธเธฃเธดเธเธเธเธเธตเธ•เธ–เธนเธเน€เธเธตเธขเธเธ—เธฑเธ
+                    เธฃเธฐเธเธเธเธฐเนเธกเนเธชเนเธเธเนเธญเธกเธนเธฅเธเธณเธฅเธญเธเนเธเน€เธเธฃเธทเนเธญเธเธเธถเนเธเนเธเธ—เธฑเธ Google Sheets เธญเธฑเธ•เนเธมัติ เธซเธฒเธเน€เธเธดเนเธเน€เธเธดเธ”เน€เธเธฃเธทเนเธญเธเนเธซเธกเนเธซเธฃเธทเธญเธฅเนเธฒเธเนเธเธ เธเธฃเธธเธ“เธฒเธด{' '}
+                    <strong>โ€เธ”เธถเธเธเนเธญเธกเธนเธฅเธเธฒเธ Sheetsโ€</strong> เธเนเธญเธเสมอ เน€เธเธทเนเธญเนเธกเนเนเธซเนเธเนเธญเธกเธนเธฅเธเธฃเธดเธเธเธเธเธตเธ•เธ–เธนเธเน€เธเธตเธขเธเธ—เธฑเธ
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
@@ -2996,10 +2996,10 @@ export function OwnerSaasControlSection({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="font-semibold text-navy-900">
-                        เธ•เธฑเนเธเธเนเธฒเธซเธฃเธทเธญเน€เธเธฅเธตเนเธขเธ OWNER_SECRET_KEY (เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน &amp; เธเธฒเธเธเนเธญเธก)
+                        เธ•เธฑเนเธเธเนเธฒเธซเธฃเธทเธญเน€เธเธฅเธตเนเธขเธ OWNER_SECRET_KEY (เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน &amp; เธเธฒเธเธเนอม)
                       </p>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        เธซเธฒเธเน€เธเธทเนเธญเธก Web App URL เนเธฅเนเธง เธฃเธฐเธเธเธเธฐเธญเธฑเธเน€เธ”เธ•เธเธตเธขเนเนเธซเธกเนเธเธถเนเธ Script Properties เนเธซเนเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธ—เธฑเธเธ—เธต ยท เธซเธฒเธเธ•เธฑเนเธเธเธฃเธฑเนเธเนเธฃเธเธชเธฒเธกเธฒเธฃเธ–เธเธ”เธชเธธเนเธกเนเธฅเนเธงเธเธฑเธ”เธฅเธญเธเนเธเธงเธฒเธเนเธ Apps Script เนเธ”เนเน€เธฅเธข
+                        เธซเธฒเธเน€เธเธทเนอม Web App URL เนเธฅเนว เธฃเธฐเธเธเธเธฐเธญเธฑเธเน€เธ”เธ•เธเธตเธขเนเนเธซเธกเนเธเธถเนเธ Script Properties เนเธซเนเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธ—เธฑเธที ยท เธซเธฒเธเธ•เธฑเนเธเธเธฃเธฑเนเธเนเธฃเธเธชเธฒเธกเธฒเธฃเธ–เธเธ”เธชเธธเนเธกเนเธฅเนเธงเธเธฑเธ”เธฅเธญเธเนเธเธงเธฒเธเนเธ Apps Script เนเธ”เนเลย
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -3011,12 +3011,12 @@ export function OwnerSaasControlSection({
                           setCommerceRotateNew(generated);
                           setCommerceRotateConfirm(generated);
                           setCommerceRotateErr(null);
-                          setCommerceRotateMsg('เธชเธธเนเธกเธฃเธซเธฑเธชเธเธฅเธญเธ”เธ เธฑเธข 18 เธ•เธฑเธงเนเธฅเนเธง เธเธ”เธเธฑเธ”เธฅเธญเธเธซเธฃเธทเธญเธเธฑเธเธ—เธถเธเนเธ”เนเธ—เธฑเธเธ—เธต');
+                          setCommerceRotateMsg('เธชเธธเนเธกเธฃเธซเธฑเธชเธลอดภัย 18 เธ•เธฑเธงเนเธฅเนว เธเธ”เธเธฑเธ”เธฅเธญเธเธซเธฃเธทเธญเธเธฑเธเธ—เธถเธเนเธ”เนเธ—เธฑเธที');
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
                       >
                         <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                        <span>เธชเธธเนเธกเธฃเธซเธฑเธชเธเธฅเธญเธ”เธ เธฑเธข</span>
+                        <span>เธชเธธเนเธกเธฃเธซเธฑเธชเธลอดภัย</span>
                       </button>
                       <button
                         type="button"
@@ -3040,7 +3040,7 @@ export function OwnerSaasControlSection({
                         ) : (
                           <Copy className="w-3 h-3" aria-hidden="true" />
                         )}
-                        <span>{commerceRotateCopied ? 'เธเธฑเธ”เธฅเธญเธเนเธฅเนเธง' : 'เธเธฑเธ”เธฅเธญเธเธฃเธซเธฑเธชเนเธซเธกเน'}</span>
+                        <span>{commerceRotateCopied ? 'เธเธฑเธ”เธฅเธญเธเนเธฅเนว' : 'เธเธฑเธ”เธฅเธญเธเธฃเธซเธฑเธชเนเธซเธกเน'}</span>
                       </button>
                     </div>
                   </div>
@@ -3048,7 +3048,7 @@ export function OwnerSaasControlSection({
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
-                        เธฃเธซเธฑเธชเธฅเธฑเธเน€เธ”เธดเธก (เน€เธงเนเธเธงเนเธฒเธเนเธ”เนเธซเธฒเธเธ•เธฑเนเธเธเธฃเธฑเนเธเนเธฃเธ)
+                        เธฃเธซเธฑเธชเธฅเธฑเธเดิม (เน€เธงเนเธเธงเนเธฒเธเนเธ”เนเธซเธฒเธเธ•เธฑเนเธเธเธฃเธฑเนเธเนเธฃเธ)
                       </label>
                       <input
                         type={showCommerceSecret ? 'text' : 'password'}
@@ -3056,13 +3056,13 @@ export function OwnerSaasControlSection({
                         data-testid="commerce-rotate-current-input"
                         value={commerceRotateCurrent}
                         onChange={(e) => setCommerceRotateCurrent(e.target.value)}
-                        placeholder="OWNER_SECRET_KEY เน€เธ”เธดเธก"
+                        placeholder="OWNER_SECRET_KEY เดิม"
                         className="w-full px-3 py-2 font-mono bg-white border border-slate-300 rounded-lg"
                       />
                     </div>
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
-                        OWNER_SECRET_KEY เนเธซเธกเน (12+ เธ•เธฑเธงเธญเธฑเธเธฉเธฃ)
+                        OWNER_SECRET_KEY เนเธซเธกเน (12+ เธ•เธฑเธงเธญเธฑเธษร)
                       </label>
                       <input
                         type="text"
@@ -3132,7 +3132,7 @@ export function OwnerSaasControlSection({
                       onClick={() => setCommerceRotateOpen(false)}
                       className="px-3 py-2 font-medium text-slate-600 hover:text-navy-900"
                     >
-                      เธเธดเธ”
+                      เธิด
                     </button>
                   </div>
 
@@ -3169,7 +3169,7 @@ export function OwnerSaasControlSection({
                   <span className="px-2 py-0.5 rounded bg-blue-800 text-white font-mono text-[10px]">
                     เธชเนเธงเธเธ—เธตเน 2
                   </span>
-                  <span>เธจเธนเธเธขเนเธฃเธงเธก Google Sheets เธญเธฑเธ•เนเธเธกเธฑเธ•เธด (8 เธเธตเธ•เธซเธฅเธฑเธเน€เธฃเธตเธขเธเธฅเธณเธ”เธฑเธ + เธเธตเธ•เนเธซเธกเนเธ•เนเธญเธ—เนเธฒเธข)</span>
+                  <span>เธจเธนเธเธขเนรวม Google Sheets เธญเธฑเธ•เนเธมัติ (8 เธเธตเธ•เธซเธฅเธฑเธเน€เธฃเธตเธขเธเธฅเธณเธ”เธฑเธ + เธเธตเธ•เนเธซเธกเนเธ•เนเธญเธ—เนาย)</span>
                 </div>
 
             {/* Owner-Only All-in-One web--main & Auto-Sheet Dynamic Hub (hidden from public/customers) */}
@@ -3207,7 +3207,7 @@ export function OwnerSaasControlSection({
                   <span className="px-2 py-0.5 rounded bg-emerald-700 text-white font-mono text-[10px]">
                     เธชเนเธงเธเธ—เธตเน 3
                   </span>
-                  <span>เธชเธ–เธดเธ•เธดเธเธฅเธเธฒเธเธซเธเนเธฒ Portfolio (Read-Only Live Stats Endpoint)</span>
+                  <span>เธชเธ–เธดเธ•เธดเธเธฅเธเธฒเธเธซเธเนา Portfolio (Read-Only Live Stats Endpoint)</span>
                 </div>
 
             <SystemSettingsTab
@@ -3240,7 +3240,7 @@ export function OwnerSaasControlSection({
             )}
 
             {/* ============================================================
-                SUB 8.3: เธชเธณเธฃเธญเธเธเนเธญเธกเธนเธฅ & เธเธงเธฒเธกเธเธฅเธญเธ”เธ เธฑเธข (Backup & Security)
+                SUB 8.3: เธชเธณเธฃเธญเธเธเนอมูล & เธเธงเธฒเธกเธลอดภัย (Backup & Security)
                 ============================================================ */}
             {settingsSection === 'backup_security' && (
               <div data-testid="settings-panel-backup-security" className="space-y-6">
@@ -3275,7 +3275,7 @@ export function OwnerSaasControlSection({
             )}
 
             {/* ============================================================
-                SUB 8.4: เนเธเธฃเนเธเธฅเน & เน€เธเธฃเธทเนเธญเธเธกเธทเธญเน€เธชเธฃเธดเธก (Profile & Utilities)
+                SUB 8.4: เนเธเธฃเนเธเธฅเน & เน€เธเธฃเธทเนเธญเธมือเสริม (Profile & Utilities)
                 ============================================================ */}
             {settingsSection === 'staff_control' && (
               <StaffRemoteControlPanel staffAppUrl={siteConfig.staffAppUrl} />
@@ -3313,10 +3313,10 @@ export function OwnerSaasControlSection({
                 <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
                   <div className="border-b border-slate-100 pb-3">
                     <h3 className="font-display text-base font-semibold text-navy-900">
-                      เธ—เธฒเธเธฅเธฑเธ”เนเธญเธเธชเนเธงเธเธ•เธฑเธง &amp; เน€เธเนเธเธฅเธดเธชเธ•เนเน€เธเนเธ—เธญเธฑเธเธกเธฒเธ•เธฃเธเธฒเธ (App Launcher &amp; Setup Templates)
+                      เธ—เธฒเธเธฅเธฑเธ”เนเธญเธเธชเนเธงเธตัว &amp; เน€เธเนเธเธฅเธดเธชเธ•เนเน€เธเนเธ—เธญเธฑเธเธกเธฒเธ•เธฃเธเธฒเธ (App Launcher &amp; Setup Templates)
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      เธ—เธฒเธเธฅเธฑเธ” {hub.appLinks.length} เธฃเธฒเธขเธเธฒเธฃ ยท เธเธธเธ”เน€เธเนเธเธฅเธดเธชเธ•เน {hub.setupTemplates.length} เธเธธเธ”
+                      เธ—เธฒเธลัด {hub.appLinks.length} เธฃเธฒเธขเธาร ยท เธเธธเธ”เน€เธเนเธเธฅเธดเธชเธ•เน {hub.setupTemplates.length} เธุด
                     </p>
                   </div>
                   <AppLauncherAndTemplatesPanel

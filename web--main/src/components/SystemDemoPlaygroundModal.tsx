@@ -81,14 +81,14 @@ const INITIAL_DEMO_STORE_PRODUCTS: DemoStoreProduct[] = [
     id: 'demo-prd-1',
     sku: 'FLUKE-107',
     name: 'เธ”เธดเธเธดเธ—เธฑเธฅเธกเธฑเธฅเธ•เธดเธกเธดเน€เธ•เธญเธฃเน Fluke 107 (เธกเธทเธญเธชเธญเธเธชเธ เธฒเธ 95%)',
-    category: 'เน€เธเธฃเธทเนเธญเธเธกเธทเธญเธงเธฑเธ”เนเธเธเนเธฒ',
+    category: 'เน€เธเธฃเธทเนเธญเธเธกเธทเธญเธงเธฑเธ”เนเธเธเนา',
     priceThb: 2890,
     status: 'AVAILABLE',
   },
   {
     id: 'demo-prd-2',
     sku: 'RCBO-32A',
-    name: 'เน€เธเธฃเธเน€เธเธญเธฃเนเธเธฑเธเธ”เธนเธ” Schneider RCBO 32A (เธเธญเธเนเธซเธกเนเน€เธซเธฅเธทเธญเนเธเธฃเน€เธเธเธ•เน)',
+    name: 'เน€เธเธฃเธเน€เธเธญเธฃเนเธเธฑเธดูด Schneider RCBO 32A (เธเธญเธเนเธซเธกเนเน€เธซเธฅเธทเธญเนเธเธฃเน€เธเธเธ•เน)',
     category: 'เธญเธฐเนเธซเธฅเนเธ•เธนเนเนเธ',
     priceThb: 790,
     status: 'AVAILABLE',
@@ -96,7 +96,7 @@ const INITIAL_DEMO_STORE_PRODUCTS: DemoStoreProduct[] = [
   {
     id: 'demo-prd-3',
     sku: 'CAP-35UF',
-    name: 'เนเธเธเธฃเธฑเธเนเธญเธฃเนเนเธ—เน 35uF 450V (เนเธเนเธเธเธนเน 2 เธ•เธฑเธง)',
+    name: 'เนเธเธเธฃเธฑเธเนเธญเธฃเนเนเธ—เน 35uF 450V (เนเธเนเธเธเธนเน 2 ตัว)',
     category: 'เธญเธฐเนเธซเธฅเนเนเธญเธฃเน',
     priceThb: 380,
     status: 'AVAILABLE',
@@ -114,7 +114,7 @@ function WebMainCommerceDemo({
 }) {
   const [products, setProducts] = useState<DemoStoreProduct[]>(INITIAL_DEMO_STORE_PRODUCTS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [buyerInput, setBuyerInput] = useState('เธเธธเธ“เธชเธกเธเธฒเธข เธ—เธ”เธชเธญเธเธฃเธฐเธเธ');
+  const [buyerInput, setBuyerInput] = useState('เธเธธเธ“เธชเธกเธาย เธ—เธ”เธชเธญเธเธฃเธฐเธเธ');
   const [activityLog, setActivityLog] = useState<string[]>([
     'เธเธฃเนเธญเธกเธ—เธ”เธชเธญเธเธเธฒเธฃเธฅเนเธญเธเธชเธ•เนเธญเธ PromptPay QR เนเธฅเธฐเธเธฒเธฃเธญเธเธธเธกเธฑเธ•เธดเธขเธญเธ”เธเธฒเธเธเธฑเนเธเน€เธเนเธฒเธเธญเธเธฃเนเธฒเธ',
   ]);
@@ -144,7 +144,7 @@ function WebMainCommerceDemo({
     );
     setSelectedId(id);
     setActivityLog((prev) => [
-      `เธฅเนเธญเธเธชเธ•เนเธญเธ ${target.sku} (${target.priceThb.toLocaleString('th-TH')} เธเธฒเธ—) เนเธฅเธฐเธชเธฃเนเธฒเธ PromptPay QR เนเธฅเนเธง`,
+      `เธฅเนเธญเธเธชเธ•เนเธญเธ ${target.sku} (${target.priceThb.toLocaleString('th-TH')} เธาท) เนเธฅเธฐเธชเธฃเนเธฒเธ PromptPay QR เนเธฅเนว`,
       ...prev,
     ]);
   };
@@ -156,7 +156,7 @@ function WebMainCommerceDemo({
       prev.map((p) => (p.id === id ? { ...p, status: 'PENDING_REVIEW' } : p))
     );
     setActivityLog((prev) => [
-      `เธฅเธนเธเธเนเธฒเนเธเธเธชเธฅเธดเธเธชเธณเธซเธฃเธฑเธ ${target.sku} โ€” เธชเธ–เธฒเธเธฐเน€เธเธฅเธตเนเธขเธเน€เธเนเธ "เธฃเธญเธ•เธฃเธงเธเธชเธญเธเธขเธญเธ”" เธญเธฑเธ•เนเธเธกเธฑเธ•เธด`,
+      `เธฅเธนเธเธเนเธฒเนเธเธเธชเธฅเธดเธเธชเธณเธซเธฃเธฑเธ ${target.sku} — เธชเธ–เธฒเธเธฐเน€เธเธฅเธตเนเธขเธเน€เธเนเธ "เธฃเธญเธ•เธฃเธงเธเธชเธญเธยอด" เธญเธฑเธ•เนเธมัติ`,
       ...prev,
     ]);
   };
@@ -169,7 +169,7 @@ function WebMainCommerceDemo({
       prev.map((p) => (p.id === id ? { ...p, status: 'PAID', trackingNo: track } : p))
     );
     setActivityLog((prev) => [
-      `เน€เธเนเธฒเธเธญเธเธฃเนเธฒเธเธญเธเธธเธกเธฑเธ•เธดเธขเธญเธ” ${target.sku} เน€เธฃเธตเธขเธเธฃเนเธญเธข ยท เธญเธญเธเน€เธฅเธเธเธฑเธชเธ”เธธ ${track}`,
+      `เน€เธเนเธฒเธเธญเธเธฃเนเธฒเธเธญเธุมัติยอด ${target.sku} เน€เธฃเธตเธขเธเธฃเนอย ยท เธญเธญเธเน€เธฅเธเธัสดุ ${track}`,
       ...prev,
     ]);
   };
@@ -177,7 +177,7 @@ function WebMainCommerceDemo({
   const handleResetDemo = () => {
     setProducts(INITIAL_DEMO_STORE_PRODUCTS);
     setSelectedId(null);
-    setActivityLog(['เธฃเธตเน€เธเนเธ•เธเนเธญเธกเธนเธฅเธเธณเธฅเธญเธเธซเธเนเธฒเธฃเนเธฒเธเธเธฅเธฑเธเธชเธนเนเธเนเธฒเน€เธฃเธดเนเธกเธ•เนเธเนเธฅเนเธง']);
+    setActivityLog(['เธฃเธตเน€เธเนเธ•เธเนเธญเธกเธนเธฅเธเธณเธฅเธญเธเธซเธเนเธฒเธฃเนเธฒเธเธเธฅเธฑเธเธชเธนเนเธเนเธฒเน€เธฃเธดเนเธกเธ•เนเธเนเธฅเนว']);
   };
 
   return (
@@ -185,7 +185,7 @@ function WebMainCommerceDemo({
       {/* KPI strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-          <p className="text-xs text-slate-500">เธชเธดเธเธเนเธฒเธเธฃเนเธญเธกเธเธฒเธข</p>
+          <p className="text-xs text-slate-500">เธชเธดเธเธเนเธฒเธเธฃเนเธญเธกเธาย</p>
           <p className="font-mono text-xl font-bold text-navy-900 tabular-nums mt-0.5">
             {products.filter((p) => p.status === 'AVAILABLE').length} / {products.length}
           </p>
@@ -193,13 +193,13 @@ function WebMainCommerceDemo({
         <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200">
           <p className="text-xs text-amber-800">เธ•เธดเธ”เธเธญเธ / เธฃเธญเธ•เธฃเธงเธเธชเธฅเธดเธ</p>
           <p className="font-mono text-xl font-bold text-amber-900 tabular-nums mt-0.5">
-            {lockedCount} เธฃเธฒเธขเธเธฒเธฃ
+            {lockedCount} เธฃเธฒเธขเธาร
           </p>
         </div>
         <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200">
-          <p className="text-xs text-emerald-800">เธขเธญเธ”เธเธฒเธขเธญเธเธธเธกเธฑเธ•เธดเนเธฅเนเธง</p>
+          <p className="text-xs text-emerald-800">เธขเธญเธ”เธเธฒเธขเธญเธเธธเธกเธฑเธ•เธดเนเธฅเนว</p>
           <p className="font-mono text-xl font-bold text-emerald-900 tabular-nums mt-0.5">
-            เธฟ{totalRevenue.toLocaleString('th-TH')}
+            ฿{totalRevenue.toLocaleString('th-TH')}
           </p>
         </div>
         <div className="p-3.5 rounded-lg bg-white border border-slate-200 flex flex-col justify-between gap-2">
@@ -220,7 +220,7 @@ function WebMainCommerceDemo({
             className="inline-flex items-center justify-center gap-1 text-[11px] font-medium text-slate-500 hover:text-navy-900"
           >
             <RotateCcw className="w-3 h-3" aria-hidden="true" />
-            <span>เธฃเธตเน€เธเนเธ•เน€เธ”เนเธก</span>
+            <span>เธฃเธตเน€เธเนเธ•เน€เธ”เนม</span>
           </button>
         </div>
       </div>
@@ -231,7 +231,7 @@ function WebMainCommerceDemo({
         <div className="lg:col-span-7 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-navy-900">
-              1. เธ—เธ”เธฅเธญเธเธเธ”เธชเธฑเนเธเธชเธดเธเธเนเธฒ (เธฅเนเธญเธเธชเธ•เนเธญเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธเนเธญเธเธเธฑเธเธชเธฑเนเธเธเนเธญเธ)
+              1. เธ—เธ”เธฅเธญเธเธเธ”เธชเธฑเนเธเธชเธดเธเธเนา (เธฅเนเธญเธเธชเธ•เนเธญเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธเนเธญเธเธเธฑเธเธชเธฑเนเธเธเนเธญเธ)
             </h3>
             <input
               type="text"
@@ -270,17 +270,17 @@ function WebMainCommerceDemo({
                         }
                       >
                         {item.status === 'AVAILABLE'
-                          ? 'เธเธฃเนเธญเธกเธเธฒเธข'
+                          ? 'เธเธฃเนเธญเธกเธาย'
                           : item.status === 'LOCKED'
-                            ? 'เธฅเนเธญเธเธชเธ•เนเธญเธเนเธฅเนเธง (เธฃเธญเนเธญเธ)'
+                            ? 'เธฅเนเธญเธเธชเธ•เนเธญเธเนเธฅเนว (เธฃเธญเนเธญเธ)'
                             : item.status === 'PENDING_REVIEW'
-                              ? 'เธฃเธญเธ•เธฃเธงเธเธชเธญเธเธขเธญเธ”'
-                              : `เธเธฒเธขเนเธฅเนเธง ยท ${item.trackingNo}`}
+                              ? 'เธฃเธญเธ•เธฃเธงเธเธชเธญเธยอด'
+                              : `เธเธฒเธขเนเธฅเนว ยท ${item.trackingNo}`}
                       </span>
                     </div>
                     <p className="text-sm font-semibold text-navy-900">{item.name}</p>
                     <p className="font-mono text-sm font-bold text-blue-800 tabular-nums">
-                      เธฟ{item.priceThb.toLocaleString('th-TH')}
+                      ฿{item.priceThb.toLocaleString('th-TH')}
                     </p>
                   </div>
 
@@ -299,7 +299,7 @@ function WebMainCommerceDemo({
                         onClick={() => setSelectedId(item.id)}
                         className="px-3 py-2 text-xs font-semibold text-navy-900 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap"
                       >
-                        เน€เธเธดเธ”เธซเธเนเธฒเธเธฑเธ”เธเธฒเธฃ
+                        เน€เธเธดเธ”เธซเธเนเธฒเธเธฑเธ”เธาร
                       </button>
                     )}
                   </div>
@@ -318,15 +318,15 @@ function WebMainCommerceDemo({
           {!selectedProduct ? (
             <div className="py-8 text-center text-xs text-slate-500 space-y-2">
               <ShoppingBag className="w-7 h-7 mx-auto text-slate-400" aria-hidden="true" />
-              <p>เธเธ”เธเธธเนเธก &ldquo;เธเธญเธ &amp; เธชเธฃเนเธฒเธ QR&rdquo; เธเธฒเธเธฃเธฒเธขเธเธฒเธฃเธ”เนเธฒเธเธเนเธฒเธขเน€เธเธทเนเธญเธ—เธ”เธชเธญเธเธฃเธฐเธเธเธเธณเธฃเธฐเน€เธเธดเธ</p>
+              <p>เธเธ”เธเธธเนม &ldquo;เธเธญเธ &amp; เธชเธฃเนเธฒเธ QR&rdquo; เธเธฒเธเธฃเธฒเธขเธเธฒเธฃเธ”เนเธฒเธเธเนเธฒเธขเน€เธเธทเนเธญเธ—เธ”เธชเธญเธเธฃเธฐเธเธเธเธณเธฃเธฐเน€เธเธดเธ</p>
             </div>
           ) : (
             <div className="space-y-3.5">
               <div className="p-3 bg-white border border-slate-200 rounded-lg text-xs space-y-1">
                 <p className="font-semibold text-navy-900">{selectedProduct.name}</p>
-                <p className="text-slate-600">เธเธนเนเธชเธฑเนเธเธเธทเนเธญ: {selectedProduct.buyerName}</p>
+                <p className="text-slate-600">เธเธนเนเธชเธฑเนเธเธเธทเนอ: {selectedProduct.buyerName}</p>
                 <p className="font-mono font-bold text-blue-800 tabular-nums">
-                  เธขเธญเธ”เนเธญเธเธชเธธเธ—เธเธด: เธฟ{selectedProduct.priceThb.toLocaleString('th-TH')}
+                  เธขเธญเธ”เนเธญเธเธชเธธเธ—เธิ: ฿{selectedProduct.priceThb.toLocaleString('th-TH')}
                 </p>
               </div>
 
@@ -338,7 +338,7 @@ function WebMainCommerceDemo({
                     label={`PromptPay QR ${selectedProduct.priceThb} THB`}
                   />
                   <p className="text-[11px] font-mono text-slate-500 mt-2">
-                    PromptPay ID: {promptPayId} ยท เธฅเนเธญเธเธขเธญเธ”เธ•เธฃเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธด
+                    PromptPay ID: {promptPayId} ยท เธฅเนเธญเธเธขเธญเธ”เธ•เธฃเธเธญเธฑเธ•เนเธมัติ
                   </p>
                 </div>
               )}
@@ -350,7 +350,7 @@ function WebMainCommerceDemo({
                     onClick={() => handleAttachSlip(selectedProduct.id)}
                     className="w-full py-2.5 px-3 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 rounded-lg"
                   >
-                    เธเธฑเนเธเธ—เธตเน 1 (เธเธฑเนเธเธฅเธนเธเธเนเธฒ): เธเธณเธฅเธญเธเนเธเธเธชเธฅเธดเธเนเธญเธเน€เธเธดเธ
+                    เธเธฑเนเธเธ—เธตเน 1 (เธเธฑเนเธเธฅเธนเธเธเนา): เธเธณเธฅเธญเธเนเธเธเธชเธฅเธดเธเนเธญเธเน€เธเธดเธ
                   </button>
                 )}
                 {selectedProduct.status === 'PENDING_REVIEW' && (
@@ -359,16 +359,16 @@ function WebMainCommerceDemo({
                     onClick={() => handleOwnerApprove(selectedProduct.id)}
                     className="w-full py-2.5 px-3 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg"
                   >
-                    เธเธฑเนเธเธ—เธตเน 2 (เธเธฑเนเธเน€เธเนเธฒเธเธญเธเธฃเนเธฒเธ): เธญเธเธธเธกเธฑเธ•เธดเธขเธญเธ” &amp; เธญเธญเธเน€เธฅเธเธเธฑเธชเธ”เธธ
+                    เธเธฑเนเธเธ—เธตเน 2 (เธเธฑเนเธเน€เธเนเธฒเธเธญเธเธฃเนเธฒเธ): เธญเธุมัติยอด &amp; เธญเธญเธเน€เธฅเธเธัสดุ
                   </button>
                 )}
                 {selectedProduct.status === 'PAID' && (
                   <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
                     <p className="font-bold flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-                      เธเธดเธ”เธเธฒเธฃเธเธฒเธขเนเธฅเธฐเธญเธญเธเน€เธฅเธเธเธฑเธชเธ”เธธเนเธฅเนเธง
+                      เธเธดเธ”เธเธฒเธฃเธเธฒเธขเนเธฅเธฐเธญเธญเธเน€เธฅเธเธเธฑเธชเธ”เธธเนเธฅเนว
                     </p>
-                    <p className="font-mono">เน€เธฅเธเธเธฑเธชเธ”เธธ: {selectedProduct.trackingNo}</p>
+                    <p className="font-mono">เน€เธฅเธเธัสดุ: {selectedProduct.trackingNo}</p>
                   </div>
                 )}
               </div>
@@ -376,7 +376,7 @@ function WebMainCommerceDemo({
           )}
 
           <div className="pt-3 border-t border-slate-200 space-y-1.5">
-            <p className="text-[11px] font-semibold text-slate-500">เธเธฑเธเธ—เธถเธเธเธฒเธฃเธ—เธณเธเธฒเธเธฅเนเธฒเธชเธธเธ”</p>
+            <p className="text-[11px] font-semibold text-slate-500">เธเธฑเธเธ—เธถเธเธเธฒเธฃเธ—เธณเธเธฒเธเธฅเนาสุด</p>
             <ul className="space-y-1 text-xs text-slate-700 max-h-28 overflow-y-auto">
               {activityLog.slice(0, 4).map((line, i) => (
                 <li key={i} className="leading-snug">
@@ -454,7 +454,7 @@ function MotoDiagEcuDemo({
         dtc_codes: activeBike.initialFaults.map((f) => ({
           code: f.dtc,
           mil_blink: f.milBlink,
-          description: `${f.titleTh} โ€” ${f.causeTh}`,
+          description: `${f.titleTh} — ${f.causeTh}`,
           severity: f.severity,
         })),
         key_metrics: [
@@ -469,16 +469,16 @@ function MotoDiagEcuDemo({
           { label: 'O2 Sensor', value: activeBike.o2Voltage.toFixed(2), unit: 'V', status: 'NORMAL' },
         ],
         inspection_notes:
-          scanMsg || `เธ•เธฃเธงเธเธ”เนเธงเธขเนเธเธฃเนเธ•เธเธญเธฅ ${activeBike.protocol} เธเธ ${activeBike.initialFaults.length} เนเธเนเธ”`,
+          scanMsg || `เธ•เธฃเธงเธเธ”เนเธงเธขเนเธเธฃเนเธ•เธอล ${activeBike.protocol} เธเธ ${activeBike.initialFaults.length} เนเธเนด`,
         recommended_parts: activeBike.initialFaults.map((f) => ({
           part_code: f.dtc,
           part_name: f.fixTh,
           quantity: 1,
-          note: `เธเธฃเธฐเน€เธกเธดเธ เธฟ${f.estimatedThb.toLocaleString('th-TH')}`,
+          note: `เธเธฃเธฐเน€เธกเธดเธ ฿${f.estimatedThb.toLocaleString('th-TH')}`,
         })),
         recommended_checkpoints: [
           'เธ•เธฃเธงเธเธชเธญเธเนเธฃเธเธ”เธฑเธเนเธเธ•เน€เธ•เธญเธฃเธตเนเธเธ“เธฐเธชเธ•เธฒเธฃเนเธ—เนเธฅเธฐเธฃเธฐเธเธเธเธฒเธฃเนเธ',
-          'เธ—เธ”เธชเธญเธเธงเธดเนเธเธเธฃเธดเธเธซเธฅเธฑเธเน€เธเธฅเธตเธขเธฃเนเนเธเนเธ” MIL เนเธฅเธฐเน€เธเนเธเธงเนเธฒเนเธเนเธ”เนเธกเนเธเธฅเธฑเธเธกเธฒเธเนเธณ',
+          'เธ—เธ”เธชเธญเธเธงเธดเนเธเธเธฃเธดเธเธซเธฅเธฑเธเน€เธเธฅเธตเธขเธฃเนเนเธเนด MIL เนเธฅเธฐเน€เธเนเธเธงเนเธฒเนเธเนเธ”เนเธกเนเธเธฅเธฑเธเธกเธฒเธเนำ',
         ],
       },
     });
@@ -498,8 +498,8 @@ function MotoDiagEcuDemo({
     if (enq.ok && enq.value) {
       setBridgeMsg(
         enq.value.duplicate
-          ? 'เน€เธเธช Standalone เธเธตเนเธ–เธนเธเธเธฑเธเธ—เธถเธเนเธงเนเนเธเธเธดเธงเนเธฅเนเธง (Idempotency Check)'
-          : `เธเธฑเธเธ—เธถเธเน€เธเธช Standalone เน€เธฃเธตเธขเธเธฃเนเธญเธข (event: ${built.value.meta.event_id.slice(0, 8)}) เธชเธฒเธกเธฒเธฃเธ–เธเธณเนเธเธเธนเธเนเธเธเธฒเธเนเธ staff-main เนเธ”เนเธ เธฒเธขเธซเธฅเธฑเธ`
+          ? 'เน€เธส Standalone เธเธตเนเธ–เธนเธเธเธฑเธเธ—เธถเธเนเธงเนเนเธเธเธดเธงเนเธฅเนว (Idempotency Check)'
+          : `เธเธฑเธเธ—เธถเธเน€เธส Standalone เน€เธฃเธตเธขเธเธฃเนอย (event: ${built.value.meta.event_id.slice(0, 8)}) เธชเธฒเธกเธฒเธฃเธ–เธเธณเนเธเธเธนเธเนเธเธเธฒเธเนเธ staff-main เนเธ”เนเธ เธฒเธขเธซเธฅเธฑเธ`
       );
     }
   };
@@ -516,7 +516,7 @@ function MotoDiagEcuDemo({
     } catch {
       // Ignore clipboard restriction
     }
-    setBridgeMsg('เธเธฑเธ”เธฅเธญเธ Shared JSON Payload (v1.0) เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง');
+    setBridgeMsg('เธเธฑเธ”เธฅเธญเธ Shared JSON Payload (v1.0) เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว');
   };
 
   const receiptTotal = activeReceiptJob ? computeGarageJobTotal(activeReceiptJob.items) : 0;
@@ -533,8 +533,8 @@ function MotoDiagEcuDemo({
       setIsScanning(false);
       setScanMsg(
         activeBike.initialFaults.length > 0
-          ? `เธชเนเธเธเน€เธชเธฃเนเธเธชเธดเนเธ (${activeBike.protocol}) ยท เธเธเนเธเนเธ”เธเธดเธ”เธเธเธ•เธด ${activeBike.initialFaults.length} เธฃเธฒเธขเธเธฒเธฃ`
-          : `เธชเนเธเธเน€เธชเธฃเนเธเธชเธดเนเธ (${activeBike.protocol}) ยท เนเธกเนเธเธเนเธเนเธ”เธเธดเธ”เธเธเธ•เธด (ECU เธเธเธ•เธด)`
+          ? `เธชเนเธเธเน€เธชเธฃเนเธเธชเธดเนเธ (${activeBike.protocol}) ยท เธเธเนเธเนเธ”เธเธดเธ”เธเธติ ${activeBike.initialFaults.length} เธฃเธฒเธขเธาร`
+          : `เธชเนเธเธเน€เธชเธฃเนเธเธชเธดเนเธ (${activeBike.protocol}) ยท เนเธกเนเธเธเนเธเนเธ”เธเธดเธ”เธเธติ (ECU เธเธติ)`
       );
     }, 450);
   };
@@ -543,7 +543,7 @@ function MotoDiagEcuDemo({
     setBikes((prev) =>
       prev.map((b) => (b.id === activeBike.id ? { ...b, initialFaults: [] } : b))
     );
-    setScanMsg(`เน€เธเธฅเธตเธขเธฃเนเนเธเนเธ” ECU เนเธฅเธฐเธฃเธตเน€เธเนเธ•เนเธ MIL เธชเธณเธซเธฃเธฑเธ ${activeBike.model} เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง`);
+    setScanMsg(`เน€เธเธฅเธตเธขเธฃเนเนเธเนด ECU เนเธฅเธฐเธฃเธตเน€เธเนเธ•เนเธ MIL เธชเธณเธซเธฃเธฑเธ ${activeBike.model} เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว`);
   };
 
   const handleSendFaultsToGarageJob = () => {
@@ -557,7 +557,7 @@ function MotoDiagEcuDemo({
       customerPhone: '089-000-1234',
       symptom: activeBike.initialFaults.map((f) => `${f.dtc} ${f.titleTh}`).join(' / '),
       items: [
-        { label: 'เธเนเธฒเธชเนเธเธเนเธเนเธ” ECU & เธฅเนเธฒเธเธเนเธฒ ECM', priceThb: 250 },
+        { label: 'เธเนเธฒเธชเนเธเธเนเธเนด ECU & เธฅเนเธฒเธเธเนา ECM', priceThb: 250 },
         ...activeBike.initialFaults.map((f) => ({
           label: `${f.dtc}: ${f.fixTh}`,
           priceThb: f.estimatedThb,
@@ -636,10 +636,10 @@ function MotoDiagEcuDemo({
           ) : (
             <>
               <p className="font-bold text-navy-900">
-                เนเธซเธกเธ”เนเธเนเธเธฒเธเธญเธดเธชเธฃเธฐ (Standalone Mode ยท เธฃเธญเธเธฃเธฑเธ PWA/APK เธเธญเธเนเธเธเธฒเธ)
+                เนเธซเธกเธ”เนเธเนเธเธฒเธอิสระ (Standalone Mode ยท เธฃเธญเธเธฃเธฑเธ PWA/APK เธเธญเธเนเธเธเธฒเธ)
               </p>
               <p className="text-slate-600">
-                เธเธฑเธเธ—เธถเธเธเธฅเธฅเธเธเธดเธง Standalone เธซเธฃเธทเธญเธเธฑเธ”เธฅเธญเธ Shared JSON เน€เธเธทเนเธญเธเธณเนเธเธเธนเธเนเธเธเธฒเธเนเธ staff-main เธ เธฒเธขเธซเธฅเธฑเธเนเธ”เน
+                เธเธฑเธเธ—เธถเธเธเธฅเธฅเธเธิว Standalone เธซเธฃเธทเธญเธเธฑเธ”เธฅเธญเธ Shared JSON เน€เธเธทเนเธญเธเธณเนเธเธเธนเธเนเธเธเธฒเธเนเธ staff-main เธ เธฒเธขเธซเธฅเธฑเธเนเธ”เน
               </p>
             </>
           )}
@@ -655,7 +655,7 @@ function MotoDiagEcuDemo({
           >
             {linkedContext?.context.job_id
               ? `เธชเนเธเธเธฅเธเธฅเธฑเธเน€เธเนเธฒเนเธเธเธฒเธ ${linkedContext.context.job_id}`
-              : 'เธเธฑเธเธ—เธถเธเน€เธเธช Standalone'}
+              : 'เธเธฑเธเธ—เธถเธเน€เธส Standalone'}
           </button>
           <button
             type="button"
@@ -680,7 +680,7 @@ function MotoDiagEcuDemo({
       <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
         {(
           [
-            { id: 'ecu', label: '1. เธชเนเธเธเนเธเนเธ” ECU / MIL' },
+            { id: 'ecu', label: '1. เธชเนเธเธเนเธเนด ECU / MIL' },
             { id: 'jobs', label: `2. เธเธฃเธฐเธงเธฑเธ•เธดเธเนเธญเธกเธ•เธฒเธกเธ—เธฐเน€เธเธตเธขเธ (${jobs.length})` },
             { id: 'receipt', label: '3. เนเธเน€เธชเธฃเนเธ & QR เธเธฃเนเธญเธกเน€เธเธขเน' },
           ] as const
@@ -705,7 +705,7 @@ function MotoDiagEcuDemo({
           {/* Bike selector + Scan controls */}
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-slate-50 border border-slate-200 rounded-xl">
             <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs font-semibold text-slate-700">เน€เธฅเธทเธญเธเธฃเธ–เน€เธเธทเนเธญเธกเธ•เนเธญ:</label>
+              <label className="text-xs font-semibold text-slate-700">เน€เธฅเธทเธญเธเธฃเธ–เน€เธเธทเนเธญเธกเธ•เนอ:</label>
               <select
                 value={selectedBikeId}
                 onChange={(e) => {
@@ -729,7 +729,7 @@ function MotoDiagEcuDemo({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg disabled:opacity-50 whitespace-nowrap"
               >
                 <Activity className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{isScanning ? 'เธเธณเธฅเธฑเธเธญเนเธฒเธเธเนเธฒ ECU...' : 'เธชเนเธเธเนเธเนเธ” ECU'}</span>
+                <span>{isScanning ? 'เธเธณเธฅเธฑเธเธญเนเธฒเธเธเนา ECU...' : 'เธชเนเธเธเนเธเนด ECU'}</span>
               </button>
               <button
                 type="button"
@@ -737,7 +737,7 @@ function MotoDiagEcuDemo({
                 onClick={handleClearEcuFaults}
                 className="px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg disabled:opacity-40 whitespace-nowrap"
               >
-                เน€เธเธฅเธตเธขเธฃเนเนเธเนเธ” (Reset MIL)
+                เน€เธเธฅเธตเธขเธฃเนเนเธเนด (Reset MIL)
               </button>
             </div>
           </div>
@@ -755,7 +755,7 @@ function MotoDiagEcuDemo({
               </p>
             </div>
             <div className="p-3 rounded-lg bg-slate-900 text-white">
-              <p className="text-[11px] text-slate-400">เธญเธธเธ“เธซเธ เธนเธกเธดเธเนเธณ</p>
+              <p className="text-[11px] text-slate-400">เธญเธธเธ“เธซเธ เธนเธกเธดเธเนำ</p>
               <p
                 className={`font-mono text-lg font-bold tabular-nums mt-0.5 ${
                   activeBike.coolantTempC >= 100 ? 'text-red-400' : 'text-white'
@@ -771,7 +771,7 @@ function MotoDiagEcuDemo({
               </p>
             </div>
             <div className="p-3 rounded-lg bg-slate-900 text-white">
-              <p className="text-[11px] text-slate-400">เธฃเธญเธเน€เธ”เธดเธเน€เธเธฒ</p>
+              <p className="text-[11px] text-slate-400">เธฃเธญเธเน€เธ”เธดเธเน€เธา</p>
               <p className="font-mono text-lg font-bold tabular-nums mt-0.5">
                 {activeBike.idleRpm} RPM
               </p>
@@ -795,17 +795,17 @@ function MotoDiagEcuDemo({
             <div className="p-6 text-center bg-emerald-50 border border-emerald-200 rounded-xl space-y-1">
               <CheckCircle2 className="w-7 h-7 text-emerald-700 mx-auto" aria-hidden="true" />
               <p className="text-sm font-bold text-emerald-900">
-                เนเธกเนเธเธเนเธเนเธ”เธเธงเธฒเธกเธเธดเธ”เธเธเธ•เธด (System Normal ยท 0 DTCs)
+                เนเธกเนเธเธเนเธเนเธ”เธเธงเธฒเธกเธเธดเธ”เธเธติ (System Normal ยท 0 DTCs)
               </p>
               <p className="text-xs text-emerald-800">
-                เนเธเน€เธ•เธทเธญเธเธซเธฑเธงเธเธตเธ” MIL เธ”เธฑเธเธเธเธ•เธด เธชเธฒเธกเธฒเธฃเธ–เธชเนเธเธกเธญเธเธฃเธ–เนเธซเนเธฅเธนเธเธเนเธฒเนเธ”เนเธ—เธฑเธเธ—เธต
+                เนเธเน€เธ•เธทเธญเธเธซเธฑเธงเธีด MIL เธ”เธฑเธเธเธติ เธชเธฒเธกเธฒเธฃเธ–เธชเนเธเธกเธญเธเธฃเธ–เนเธซเนเธฅเธนเธเธเนเธฒเนเธ”เนเธ—เธฑเธที
               </p>
             </div>
           ) : (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold text-navy-900">
-                  เธเธเนเธเนเธ”เธเธงเธฒเธกเธเธดเธ”เธเธเธ•เธด {activeBike.initialFaults.length} เธฃเธฒเธขเธเธฒเธฃ ({activeBike.protocol})
+                  เธเธเนเธเนเธ”เธเธงเธฒเธกเธเธดเธ”เธเธติ {activeBike.initialFaults.length} เธฃเธฒเธขเธาร ({activeBike.protocol})
                 </p>
                 <button
                   type="button"
@@ -813,7 +813,7 @@ function MotoDiagEcuDemo({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 rounded-lg whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>เธชเนเธเนเธเนเธ”เธ—เธฑเนเธเธซเธกเธ”เน€เธเนเธฒเนเธเธเธฒเธเธเนเธญเธก</span>
+                  <span>เธชเนเธเนเธเนเธ”เธ—เธฑเนเธเธซเธกเธ”เน€เธเนเธฒเนเธเธเธฒเธเธเนอม</span>
                 </button>
               </div>
               {activeBike.initialFaults.map((fault) => (
@@ -832,11 +832,11 @@ function MotoDiagEcuDemo({
                       </span>
                     </div>
                     <span className="font-mono font-bold text-navy-900 tabular-nums">
-                      เธเธฃเธฐเน€เธกเธดเธ เธฟ{fault.estimatedThb.toLocaleString('th-TH')}
+                      เธเธฃเธฐเน€เธกเธดเธ ฿{fault.estimatedThb.toLocaleString('th-TH')}
                     </span>
                   </div>
                   <p className="text-sm font-bold text-navy-900">{fault.titleTh}</p>
-                  <p className="text-xs text-slate-600">เธชเธฒเน€เธซเธ•เธธ: {fault.causeTh}</p>
+                  <p className="text-xs text-slate-600">สาเหตุ: {fault.causeTh}</p>
                   <p className="text-xs text-emerald-800 font-medium">เนเธเธงเธ—เธฒเธเนเธเนเนเธ: {fault.fixTh}</p>
                 </div>
               ))}
@@ -857,7 +857,7 @@ function MotoDiagEcuDemo({
                 type="text"
                 value={plateSearch}
                 onChange={(e) => setPlateSearch(e.target.value)}
-                placeholder="เธเนเธเธซเธฒเธ”เนเธงเธขเน€เธฅเธเธ—เธฐเน€เธเธตเธขเธ เธฃเธธเนเธเธฃเธ– เธซเธฃเธทเธญเธฃเธซเธฑเธชเนเธเธเธฒเธ..."
+                placeholder="เธเนเธเธซเธฒเธ”เนเธงเธขเน€เธฅเธเธ—เธฐเน€เธเธตเธขเธ เธฃเธธเนเธรถ เธซเธฃเธทเธญเธฃเธซเธฑเธชเนเธเธเธฒเธ..."
                 className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
               />
             </div>
@@ -871,28 +871,28 @@ function MotoDiagEcuDemo({
               type="text"
               value={newPlate}
               onChange={(e) => setNewPlate(e.target.value)}
-              placeholder="เธ—เธฐเน€เธเธตเธขเธเธฃเธ– เน€เธเนเธ 2เธเธ 5590 เธเธ—เธก"
+              placeholder="เธ—เธฐเน€เธเธตเธขเธรถ เน€เธเนเธ 2เธเธ 5590 เธทม"
               className="sm:col-span-3 px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg"
             />
             <input
               type="text"
               value={newModel}
               onChange={(e) => setNewModel(e.target.value)}
-              placeholder="เธฃเธธเนเธเธฃเธ– เน€เธเนเธ Forza 350"
+              placeholder="เธฃเธธเนเธรถ เน€เธเนเธ Forza 350"
               className="sm:col-span-3 px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg"
             />
             <input
               type="text"
               value={newSymptom}
               onChange={(e) => setNewSymptom(e.target.value)}
-              placeholder="เธฃเธฒเธขเธเธฒเธฃเธเนเธญเธก เน€เธเนเธ เน€เธเธฅเธตเนเธขเธเธชเธฒเธขเธเธฒเธ+เน€เธกเนเธ”"
+              placeholder="เธฃเธฒเธขเธเธฒเธฃเธเนอม เน€เธเนเธ เน€เธเธฅเธตเนเธขเธเธชเธฒเธขเธเธฒเธ+เน€เธกเนด"
               className="sm:col-span-3 px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg"
             />
             <input
               type="number"
               value={newPrice}
               onChange={(e) => setNewPrice(e.target.value)}
-              placeholder="เธเธฒเธ—"
+              placeholder="เธาท"
               className="sm:col-span-1 px-2 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg"
             />
             <button
@@ -921,7 +921,7 @@ function MotoDiagEcuDemo({
                     </div>
                     <p className="text-xs text-slate-700">{job.symptom}</p>
                     <p className="font-mono text-xs font-bold text-navy-900 tabular-nums">
-                      เธฃเธงเธก {job.items.length} เธฃเธฒเธขเธเธฒเธฃ ยท เธฟ{total.toLocaleString('th-TH')}
+                      รวม {job.items.length} เธฃเธฒเธขเธาร ยท ฿{total.toLocaleString('th-TH')}
                     </p>
                   </div>
 
@@ -930,10 +930,10 @@ function MotoDiagEcuDemo({
                       {job.status === 'CHECKING'
                         ? 'เธฃเธญเธ•เธฃเธงเธเน€เธเนเธ'
                         : job.status === 'REPAIRING'
-                          ? 'เธเธณเธฅเธฑเธเธเนเธญเธก'
+                          ? 'เธเธณเธฅเธฑเธเธเนอม'
                           : job.status === 'READY'
-                            ? 'เธเธฃเนเธญเธกเธฃเธฑเธเธฃเธ–'
-                            : 'เธเธณเธฃเธฐเน€เธเธดเธเนเธฅเนเธง'}
+                            ? 'เธเธฃเนเธญเธกเธฃเธฑเธรถ'
+                            : 'เธเธณเธฃเธฐเน€เธเธดเธเนเธฅเนว'}
                     </span>
                     {job.status !== 'PAID' && (
                       <button
@@ -941,7 +941,7 @@ function MotoDiagEcuDemo({
                         onClick={() => handleAdvanceJobStatus(job.id)}
                         className="px-3 py-1.5 text-xs font-semibold text-navy-900 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap"
                       >
-                        เธเธขเธฑเธเธชเธ–เธฒเธเธฐ
+                        เธเธขเธฑเธเธชเธ–เธฒเธะ
                       </button>
                     )}
                     <button
@@ -967,7 +967,7 @@ function MotoDiagEcuDemo({
           <div className="md:col-span-7 p-5 bg-white border border-slate-200 rounded-xl space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
               <div>
-                <p className="text-xs font-mono text-slate-500">เนเธเน€เธชเธฃเนเธเธฃเธฑเธเน€เธเธดเธ / เธชเธฃเธธเธเธเนเธฒเธเนเธญเธก</p>
+                <p className="text-xs font-mono text-slate-500">เนเธเน€เธชเธฃเนเธเธฃเธฑเธเน€เธเธดเธ / เธชเธฃเธธเธเธเนเธฒเธเนอม</p>
                 <h4 className="text-base font-bold text-navy-900">
                   {activeReceiptJob.id} ยท {activeReceiptJob.plate}
                 </h4>
@@ -992,8 +992,8 @@ function MotoDiagEcuDemo({
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 text-left font-semibold">เธฃเธฒเธขเธเธฒเธฃเธเนเธญเธก / เธญเธฐเนเธซเธฅเน</th>
-                  <th className="py-2 text-right font-semibold">เธเธณเธเธงเธเน€เธเธดเธ (เธเธฒเธ—)</th>
+                  <th className="py-2 text-left font-semibold">เธฃเธฒเธขเธเธฒเธฃเธเนอม / เธญเธฐเนเธซเธฅเน</th>
+                  <th className="py-2 text-right font-semibold">เธเธณเธเธงเธเน€เธเธดเธ (เธาท)</th>
                 </tr>
               </thead>
               <tbody>
@@ -1008,9 +1008,9 @@ function MotoDiagEcuDemo({
               </tbody>
               <tfoot>
                 <tr>
-                  <td className="pt-3 font-bold text-navy-900">เธขเธญเธ”เธฃเธงเธกเธชเธธเธ—เธเธด</td>
+                  <td className="pt-3 font-bold text-navy-900">เธขเธญเธ”เธฃเธงเธกเธชเธธเธ—เธิ</td>
                   <td className="pt-3 text-right font-mono text-base font-bold text-blue-800 tabular-nums">
-                    เธฟ{receiptTotal.toLocaleString('th-TH')}
+                    ฿{receiptTotal.toLocaleString('th-TH')}
                   </td>
                 </tr>
               </tfoot>
@@ -1025,7 +1025,7 @@ function MotoDiagEcuDemo({
               </div>
             )}
             <p className="font-mono text-sm font-bold text-navy-900 tabular-nums">
-              เธฟ{receiptTotal.toLocaleString('th-TH')}
+              ฿{receiptTotal.toLocaleString('th-TH')}
             </p>
             <button
               type="button"
@@ -1043,8 +1043,8 @@ function MotoDiagEcuDemo({
               }`}
             >
               {activeReceiptJob.status === 'PAID'
-                ? 'เธฃเธฑเธเธเธณเธฃเธฐเน€เธเธดเธเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง'
-                : 'เธขเธทเธเธขเธฑเธเธฃเธฑเธเน€เธเธดเธ & เธเธดเธ”เธเธดเธฅ'}
+                ? 'เธฃเธฑเธเธเธณเธฃเธฐเน€เธเธดเธเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว'
+                : 'เธขเธทเธเธขเธฑเธเธฃเธฑเธเน€เธเธดเธ & เธเธดเธ”เธิล'}
             </button>
           </div>
         </div>
@@ -1088,14 +1088,14 @@ function CustomerPortalDemo({
             type="tel"
             value={phoneInput}
             onChange={(e) => setPhoneInput(e.target.value)}
-            placeholder="เธเธฃเธญเธเน€เธเธญเธฃเนเนเธ—เธฃ 10 เธซเธฅเธฑเธ..."
+            placeholder="เธเธฃเธญเธเน€เธเธญเธฃเนเนทร 10 เธซเธฅเธฑเธ..."
             className="px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg w-44"
           />
           <button
             type="submit"
             className="px-3.5 py-2 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 rounded-lg whitespace-nowrap"
           >
-            เธเนเธเธซเธฒเธชเธ–เธฒเธเธฐ
+            เธเนเธเธซเธฒเธชเธ–เธฒเธะ
           </button>
           <button
             type="button"
@@ -1147,22 +1147,22 @@ function CustomerPortalDemo({
             <p className="text-xs font-mono text-slate-500">ORD-2569-018 ยท เธเธฑเธชเธ”เธธเธญเธฐเนเธซเธฅเน</p>
             <h4 className="text-sm font-bold text-navy-900">Fluke 107 Digital Multimeter</h4>
             <p className="text-xs text-slate-600">
-              เธ—เธตเนเธญเธขเธนเนเธเธฑเธ”เธชเนเธ (Privacy Mask): <span className="font-mono">88/1* เธ•.เธเธฒเธ** เธ.เธเธเธ—เธเธธเธฃเธต</span>
+              เธ—เธตเนเธญเธขเธนเนเธเธฑเธ”เธชเนเธ (Privacy Mask): <span className="font-mono">88/1* ต.เธเธฒเธ** เธ.เธเธเธ—เธุรี</span>
             </p>
             <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
-              <p className="font-semibold">เธเธฑเธ”เธชเนเธเนเธฅเนเธง (Flash Express)</p>
+              <p className="font-semibold">เธเธฑเธ”เธชเนเธเนเธฅเนว (Flash Express)</p>
               <p className="font-mono mt-0.5">TH0149827361A</p>
             </div>
           </div>
 
           {/* Motorcycle Installment */}
           <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-2.5">
-            <p className="text-xs font-mono text-slate-500">CNT-2569-005 ยท เธชเธฑเธเธเธฒเธเนเธญเธเธฃเธ–</p>
-            <h4 className="text-sm font-bold text-navy-900">Honda PCX 160 ABS เธเธต 2023</h4>
+            <p className="text-xs font-mono text-slate-500">CNT-2569-005 ยท เธชเธฑเธเธเธฒเธเนเธญเธรถ</p>
+            <h4 className="text-sm font-bold text-navy-900">Honda PCX 160 ABS เธี 2023</h4>
             <p className="text-xs text-slate-600">
-              เธเนเธฒเธเธงเธ” <span className="font-mono font-bold text-navy-900 tabular-nums">เธฟ2,850/เน€เธ”เธทเธญเธ</span> ยท เธเธณเธฃเธฐเนเธฅเนเธง{' '}
+              เธเนเธฒเธวด <span className="font-mono font-bold text-navy-900 tabular-nums">฿2,850/เน€เธ”เธทเธญเธ</span> ยท เธเธณเธฃเธฐเนเธฅเนว{' '}
               <span className="font-mono font-bold text-emerald-700 tabular-nums">
-                {installmentPaidCount}/24 เธเธงเธ”
+                {installmentPaidCount}/24 เธวด
               </span>
             </p>
             <button
@@ -1180,7 +1180,7 @@ function CustomerPortalDemo({
             <p className="text-xs font-mono text-slate-500">SUB-8841 ยท เน€เธเนเธฒเธฃเธฐเธเธเธฃเธฒเธขเน€เธ”เธทเธญเธ</p>
             <h4 className="text-sm font-bold text-navy-900">Galaxy STAFF Service Pro</h4>
             <p className="text-xs text-slate-600">
-              เธงเธฑเธเนเธเนเธเธฒเธเธเธเน€เธซเธฅเธทเธญ:{' '}
+              เธงเธฑเธเนเธเนเธเธฒเธเธเธเหลือ:{' '}
               <span className="font-mono font-bold text-blue-800 tabular-nums">
                 {subDaysLeft} เธงเธฑเธ
               </span>
@@ -1190,7 +1190,7 @@ function CustomerPortalDemo({
               onClick={() => setSubDaysLeft((d) => d + 30)}
               className="w-full py-2 px-3 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 rounded-lg"
             >
-              เธเธณเธฅเธญเธเธ•เนเธญเธญเธฒเธขเธธ +30 เธงเธฑเธเธ—เธฑเธเธ—เธต
+              เธเธณเธฅเธญเธเธ•เนออายุ +30 เธงเธฑเธเธ—เธฑเธที
             </button>
           </div>
         </div>
@@ -1198,36 +1198,36 @@ function CustomerPortalDemo({
         <div className="p-5 bg-white border border-slate-200 rounded-xl space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-mono text-slate-500">REP-2569-024 ยท เธเธฒเธเธเนเธญเธกเธชเนเธเธเธฑเธชเธ”เธธ</p>
+              <p className="text-xs font-mono text-slate-500">REP-2569-024 ยท เธเธฒเธเธเนเธญเธกเธชเนเธเธัสดุ</p>
               <h4 className="text-base font-bold text-navy-900">
-                เธเธญเธฃเนเธ”เนเธญเธฃเน Inverter Daikin เธญเธฒเธเธฒเธฃเนเธเนเธ” E7 เธเธฑเธ”เธฅเธกเธเธญเธขเธฅเนเธฃเนเธญเธเนเธกเนเธซเธกเธธเธ
+                เธเธญเธฃเนเธ”เนเธญเธฃเน Inverter Daikin เธญเธฒเธเธฒเธฃเนเธเนด E7 เธเธฑเธ”เธฅเธกเธเธญเธขเธฅเนเธฃเนเธญเธเนเธกเนเธซเธกเธธเธ
               </h4>
               <p className="text-xs text-slate-600 mt-1">
-                เธเนเธฒเธเนเธเนเธเธฃเธฒเธเธฒเธเธฃเธฐเน€เธกเธดเธเนเธฅเนเธง:{' '}
-                <strong className="font-mono text-blue-800 tabular-nums">เธฟ1,450</strong> (เธฃเธฑเธเธเธฃเธฐเธเธฑเธเธญเธฐเนเธซเธฅเนเธเธธเธ”เน€เธ”เธดเธก 30 เธงเธฑเธ)
+                เธเนเธฒเธเนเธเนเธเธฃเธฒเธเธฒเธเธฃเธฐเน€เธกเธดเธเนเธฅเนว:{' '}
+                <strong className="font-mono text-blue-800 tabular-nums">฿1,450</strong> (เธฃเธฑเธเธเธฃเธฐเธเธฑเธเธญเธฐเนเธซเธฅเนเธุดเดิม 30 เธงเธฑเธ)
               </p>
             </div>
             <span className="text-xs font-semibold text-amber-800">
               {repairDecision === 'WAITING'
-                ? 'เธฃเธญเธฅเธนเธเธเนเธฒเธขเธทเธเธขเธฑเธเธ•เธเธฅเธเธเนเธญเธก'
+                ? 'เธฃเธญเธฅเธนเธเธเนเธฒเธขเธทเธเธขเธฑเธเธ•เธเธฅเธเธเนอม'
                 : repairDecision === 'APPROVED'
-                  ? 'เธ•เธเธฅเธเธเนเธญเธกเนเธฅเนเธง ยท เธเธฑเธเธ—เธถเธเน€เธฅเธเธเธฑเธชเธ”เธธเธเธฒเน€เธเนเธฒเนเธฅเนเธง'
-                  : 'เธขเธเน€เธฅเธดเธเธเธฒเธฃเธเนเธญเธก'}
+                  ? 'เธ•เธเธฅเธเธเนเธญเธกเนเธฅเนว ยท เธเธฑเธเธ—เธถเธเน€เธฅเธเธเธฑเธชเธ”เธธเธเธฒเน€เธเนเธฒเนเธฅเนว'
+                  : 'เธขเธเน€เธฅเธดเธเธเธฒเธฃเธเนอม'}
             </span>
           </div>
 
           {repairDecision === 'WAITING' && (
             <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
               <p className="text-xs text-slate-700">
-                เธ—เธตเนเธญเธขเธนเนเธชเธณเธซเธฃเธฑเธเธชเนเธเธเธฑเธชเธ”เธธเธกเธฒเธเนเธญเธก (เนเธชเธ”เธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธซเธฅเธฑเธเนเธเนเธเธฃเธฒเธเธฒ):{' '}
-                <strong>เธเธฒเธข เนเธชเธ เธ“เธงเธดเธเธเน เธชเธธเธเธชเธงเธฑเธชเธ”เธดเน ยท เธจเธนเธเธขเนเธเนเธญเธกเธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเน เธเธเธ—เธเธธเธฃเธต (เนเธ—เธฃ 02-000-TECH (ฝ่ายปฏิบัติการกลาง))</strong>
+                เธ—เธตเนเธญเธขเธนเนเธชเธณเธซเธฃเธฑเธเธชเนเธเธเธฑเธชเธ”เธธเธกเธฒเธเนอม (เนเธชเธ”เธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธซเธฅเธฑเธเนเธเนเธเธฃเธฒเธา):{' '}
+                <strong>เธาย เนเธชเธ เธ“เธงเธดเธเธเน เธชเธธเธเธชเธงเธฑเธชเธ”เธดเน ยท เธจเธนเธเธขเนเธเนเธญเธกเธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเน เธเธเธ—เธุรี (เนทร 02-000-TECH (ฝ่ายปฏิบัติการกลาง))</strong>
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="text"
                   value={inboundTracking}
                   onChange={(e) => setInboundTracking(e.target.value)}
-                  placeholder="เธเธฃเธญเธเน€เธฅเธเธเธฑเธชเธ”เธธเธเธฒเน€เธเนเธฒ..."
+                  placeholder="เธเธฃเธญเธเน€เธฅเธเธเธฑเธชเธ”เธธเธเธฒเน€เธเนา..."
                   className="px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg flex-1 min-w-[180px]"
                 />
                 <button
@@ -1235,7 +1235,7 @@ function CustomerPortalDemo({
                   onClick={() => setRepairDecision('APPROVED')}
                   className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg whitespace-nowrap"
                 >
-                  เธ•เธเธฅเธเธเนเธญเธก &amp; เธชเนเธเน€เธฅเธเธเธฑเธชเธ”เธธ
+                  เธ•เธเธฅเธเธเนอม &amp; เธชเนเธเน€เธฅเธเธัสดุ
                 </button>
                 <button
                   type="button"
@@ -1252,8 +1252,8 @@ function CustomerPortalDemo({
             <div className="flex items-center justify-between p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
               <span>
                 {repairDecision === 'APPROVED'
-                  ? `เธเธฑเธเธ—เธถเธเธเธฒเธฃเธ•เธเธฅเธเธเนเธญเธกเธเธฃเนเธญเธกเน€เธฅเธเธเธฑเธชเธ”เธธเธเธฒเน€เธเนเธฒ ${inboundTracking} เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง`
-                  : 'เธเธฑเธเธ—เธถเธเธเธฒเธฃเธขเธเน€เธฅเธดเธเธเธณเธเธญเธเนเธญเธกเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง'}
+                  ? `เธเธฑเธเธ—เธถเธเธเธฒเธฃเธ•เธเธฅเธเธเนเธญเธกเธเธฃเนเธญเธกเน€เธฅเธเธเธฑเธชเธ”เธธเธเธฒเน€เธเนา ${inboundTracking} เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว`
+                  : 'เธเธฑเธเธ—เธถเธเธเธฒเธฃเธขเธเน€เธฅเธดเธเธเธณเธเธญเธเนเธญเธกเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนว'}
               </span>
               <button
                 type="button"
@@ -1293,7 +1293,7 @@ function SheetsEngineDemo() {
     const clean = newSheetName.trim().replace(/[^a-zA-Z0-9เธ-เน_-]/g, '_');
     if (!clean) return;
     if (sheets.some((s) => s.name.toLowerCase() === clean.toLowerCase())) {
-      setSheetNotice(`เธกเธตเธเธตเธ•เธเธทเนเธญ "${clean}" เธญเธขเธนเนเนเธฅเนเธง`);
+      setSheetNotice(`เธกเธตเธเธตเธ•เธเธทเนอ "${clean}" เธญเธขเธนเนเนเธฅเนว`);
       return;
     }
     const created: SandboxSheetRecord = {
@@ -1303,7 +1303,7 @@ function SheetsEngineDemo() {
       rows: [
         {
           id: `${clean.slice(0, 3).toUpperCase()}-001`,
-          title: `เธฃเธฒเธขเธเธฒเธฃเธ•เธฑเธงเธญเธขเนเธฒเธเนเธเธเธตเธ• ${clean}`,
+          title: `เธฃเธฒเธขเธเธฒเธฃเธ•เธฑเธงเธญเธขเนเธฒเธเนเธเธีต ${clean}`,
           status: 'ACTIVE',
           createdAt: '2026-12-06',
         },
@@ -1314,7 +1314,7 @@ function SheetsEngineDemo() {
     setActiveSheetName(clean);
     setNewSheetName('');
     setSheetNotice(
-      `เธชเธฃเนเธฒเธเธเธตเธ•เนเธซเธกเน "${clean}" เนเธฅเธฐเธฃเธฑเธ ensureAllSheetsAndSort() เนเธฅเนเธง โ€” 7 เธเธตเธ•เธซเธฅเธฑเธเธญเธขเธนเนเธฅเธณเธ”เธฑเธ 0โ€“6 เนเธฅเธฐเธเธตเธ•เนเธซเธกเนเธ•เนเธญเธ—เนเธฒเธขเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธ—เธตเนเธฅเธณเธ”เธฑเธ ${nextSorted.findIndex((s) => s.name === clean)}`
+      `เธชเธฃเนเธฒเธเธเธตเธ•เนเธซเธกเน "${clean}" เนเธฅเธฐเธฃเธฑเธ ensureAllSheetsAndSort() เนเธฅเนว — 7 เธเธตเธ•เธซเธฅเธฑเธเธญเธขเธนเนเธฅเธณเธ”เธฑเธ 0–6 เนเธฅเธฐเธเธตเธ•เนเธซเธกเนเธ•เนเธญเธ—เนเธฒเธขเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธ—เธตเนเธฅเธณเธ”เธฑเธ ${nextSorted.findIndex((s) => s.name === clean)}`
     );
   };
 
@@ -1329,7 +1329,7 @@ function SheetsEngineDemo() {
         s.name === activeSheet.name ? { ...s, rows: [...s.rows, newRow] } : s
       )
     );
-    setSheetNotice(`เน€เธเธดเนเธกเธเนเธญเธกเธนเธฅเนเธ–เธงเธ—เธตเน ${rowNum} เธฅเธเธเธตเธ• "${activeSheet.name}" เธชเธณเน€เธฃเนเธ`);
+    setSheetNotice(`เน€เธเธดเนเธกเธเนเธญเธกเธนเธฅเนเธ–เธงเธ—เธตเน ${rowNum} เธฅเธเธีต "${activeSheet.name}" เธชเธณเน€เธฃเนเธ`);
   };
 
   const runSimulatedApi = (action: 'getAll' | 'getSheets' | 'ping') => {
@@ -1392,7 +1392,7 @@ function SheetsEngineDemo() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheets.length]);
 
-  const sampleCodeSnippet = `// เธ•เธฑเธงเธญเธขเนเธฒเธเธเธฑเธเธเนเธเธฑเธเธเธฑเธ”เน€เธฃเธตเธขเธ 7 เธเธตเธ•เธซเธฅเธฑเธ + เธฃเธญเธเธฃเธฑเธเธเธตเธ•เนเธซเธกเนเธญเธฑเธ•เนเธเธกเธฑเธ•เธด (Code.gs)
+  const sampleCodeSnippet = `// เธ•เธฑเธงเธญเธขเนเธฒเธเธเธฑเธเธเนเธเธฑเธเธเธฑเธ”เน€เธฃเธตเธขเธ 7 เธเธตเธ•เธซเธฅเธฑเธ + เธฃเธญเธเธฃเธฑเธเธเธตเธ•เนเธซเธกเนเธญเธฑเธ•เนเธมัติ (Code.gs)
 const CORE_SHEETS = [
   'Products', 'Orders', 'Repair_Jobs',
   'Motorcycles', 'Installment_Contracts',
@@ -1415,7 +1415,7 @@ function ensureAllSheetsAndSort(ss) {
       <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
         {(
           [
-            { id: 'sheets', label: `1. เธ•เธฒเธฃเธฒเธ ${sheets.length} เธเธตเธ• & เน€เธเธดเนเธกเธเธตเธ•เนเธซเธกเน` },
+            { id: 'sheets', label: `1. เธ•เธฒเธฃเธฒเธ ${sheets.length} เธีต & เน€เธเธดเนเธกเธเธตเธ•เนเธซเธกเน` },
             { id: 'api', label: '2. เธ—เธ”เธชเธญเธ JSON API (doGet)' },
             { id: 'code', label: '3. เนเธเธฃเธเธชเธฃเนเธฒเธ Code.gs' },
           ] as const
@@ -1445,7 +1445,7 @@ function ensureAllSheetsAndSort(ss) {
               type="text"
               value={newSheetName}
               onChange={(e) => setNewSheetName(e.target.value)}
-              placeholder="เธฅเธญเธเธ•เธฑเนเธเธเธทเนเธญเธเธตเธ•เนเธซเธกเน เน€เธเนเธ Warranty_Claims เธซเธฃเธทเธญ VIP_Members..."
+              placeholder="เธฅเธญเธเธ•เธฑเนเธเธเธทเนเธญเธเธตเธ•เนเธซเธกเน เน€เธเนเธ Warranty_Claims หรือ VIP_Members..."
               className="flex-1 min-w-[220px] px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg"
             />
             <button
@@ -1453,7 +1453,7 @@ function ensureAllSheetsAndSort(ss) {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>เธชเธฃเนเธฒเธเธเธตเธ•เนเธซเธกเน &amp; เธเธฑเธ”เน€เธฃเธตเธขเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธด</span>
+              <span>เธชเธฃเนเธฒเธเธเธตเธ•เนเธซเธกเน &amp; เธเธฑเธ”เน€เธฃเธตเธขเธเธญเธฑเธ•เนเธมัติ</span>
             </button>
           </form>
 
@@ -1487,7 +1487,7 @@ function ensureAllSheetsAndSort(ss) {
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
               <p className="text-xs font-mono font-bold text-navy-900">
-                Sheet: {activeSheet.name} ({activeSheet.rows.length} เนเธ–เธง)
+                Sheet: {activeSheet.name} ({activeSheet.rows.length} เนถว)
               </p>
               <button
                 type="button"
@@ -1577,7 +1577,7 @@ function ensureAllSheetsAndSort(ss) {
               ) : (
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span>{copiedCode ? 'เธเธฑเธ”เธฅเธญเธเนเธฅเนเธง' : 'เธเธฑเธ”เธฅเธญเธเธ•เธฑเธงเธญเธขเนเธฒเธเนเธเนเธ”'}</span>
+              <span>{copiedCode ? 'เธเธฑเธ”เธฅเธญเธเนเธฅเนว' : 'เธเธฑเธ”เธฅเธญเธเธ•เธฑเธงเธญเธขเนเธฒเธเนเธเนด'}</span>
             </button>
           </div>
           <pre className="p-4 rounded-xl bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto leading-relaxed">
@@ -1703,10 +1703,10 @@ export function SystemDemoPlaygroundModal({
                   {copiedUrl
                     ? isEn
                       ? 'Copied Link'
-                      : 'เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเนเธฅเนเธง'
+                      : 'เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเนเธฅเนว'
                     : isEn
                       ? 'Copy Demo Link'
-                      : 'เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเธชเนเธเธฅเธนเธเธเนเธฒ'}
+                      : 'เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเธชเนเธเธฅเธนเธเธเนา'}
                 </span>
               </button>
             </div>
@@ -1770,7 +1770,7 @@ export function SystemDemoPlaygroundModal({
             <p className="text-xs text-slate-600 mt-0.5">{currentConfig.sandboxHint}</p>
           </div>
           <span className="text-[11px] font-mono text-slate-500">
-            Sandbox Mode ยท เธเนเธญเธกเธนเธฅเธเธณเธฅเธญเธเธเธฅเธญเธ”เธ เธฑเธข
+            Sandbox Mode ยท เธเนเธญเธกเธนเธฅเธเธณเธฅเธญเธเธลอดภัย
           </span>
         </div>
 
@@ -1796,7 +1796,7 @@ export function SystemDemoPlaygroundModal({
                         เธเธณเธฅเธฑเธเธงเธดเน€เธเธฃเธฒเธฐเธซเนเธเธฑเธเธซเธฒเธซเธเนเธฒเธเธฒเธเนเธซเนเนเธเธเธฒเธ: {linkedAddonContext.context.job_id} (Linked Mode)
                       </p>
                       <p className="text-slate-700">
-                        เธซเธกเธงเธ”เธเธฒเธ: {linkedAddonContext.context.work_category} ยท เธญเธฒเธเธฒเธฃ: {linkedAddonContext.context.initial_symptom}
+                        เธซเธกเธงเธ”เธเธฒเธ: {linkedAddonContext.context.work_category} ยท เธญเธฒเธาร: {linkedAddonContext.context.initial_symptom}
                       </p>
                     </div>
                     <button
@@ -1835,7 +1835,7 @@ export function SystemDemoPlaygroundModal({
                           เธชเธฒเน€เธซเธ•เธธเน€เธเธทเนเธญเธเธ•เนเธ: {sample.probableCauseTh}
                         </p>
                         <p className="text-slate-600">
-                          เธเธธเธ”เน€เธเนเธเธ•เนเธญ: {sample.checkpointsTh.join(' ยท ')}
+                          เธเธธเธ”เน€เธเนเธเธ•เนอ: {sample.checkpointsTh.join(' ยท ')}
                         </p>
                         <div className="flex flex-wrap items-center gap-2 pt-1">
                           <button
@@ -1915,7 +1915,7 @@ export function SystemDemoPlaygroundModal({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
             >
               <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>เธ”เธนเนเธเนเธเน€เธเธเธเธฒเธขเธเธฒเธ” / เน€เธเนเธฒเธฃเธฐเธเธ</span>
+              <span>เธ”เธนเนเธเนเธเน€เธเธเธเธฒเธขเธาด / เน€เธเนเธฒเธฃเธฐเธเธ</span>
             </button>
           </div>
         </div>

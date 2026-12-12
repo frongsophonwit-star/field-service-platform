@@ -1749,7 +1749,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   id="cur-pin-input"
                   type={showPinText ? 'text' : 'password'}
                   inputMode="numeric"
-                  maxLength={4}
+                  maxLength={6}
                   value={currentPin}
                   onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="กรอก PIN ปัจจุบัน 4 หลัก"
@@ -1764,7 +1764,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   id="new-pin-input"
                   type={showPinText ? 'text' : 'password'}
                   inputMode="numeric"
-                  maxLength={4}
+                  maxLength={6}
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="กรอก PIN ใหม่ 4 หลัก"

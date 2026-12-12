@@ -65,7 +65,7 @@ export const DEFAULT_NO_CODE_CONFIG: NoCodeSiteConfig = {
       id: 'demo-obd2',
       badge: 'Automotive ECU',
       title: 'MotoDiag OBD2 Scanner',
-      description: 'สแกนโค้ดไฟ MIL / DTC และอ่านค่าเซนเซอร์สด (Live PIDs) แบบ Offline-First สำหรับอู่ซ่อมรถ',
+      description: 'สแกนโค้ดไฟ MIL / DTC และอ่านค่าเซนเซอร์สด (Live PIDs) Ẻ Offline-First สำหรับอู่ซ่อมรถ',
       domainUrl: 'https://obd2-staging.pages.dev/?demo=1',
       visibility: 'PUBLIC',
       mode: 'IFRAME_PREVIEW',

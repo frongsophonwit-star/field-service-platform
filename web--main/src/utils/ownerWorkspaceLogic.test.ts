@@ -39,10 +39,10 @@ test('Quotation CRUD validates inputs, generates doc numbers, and updates status
   const ok = addQuotation(
     [],
     {
-      clientName: 'เธเธฃเธดเธฉเธฑเธ— เนเธเธฃเธเธ”เน เธเธญเธเนเธ” เธเธณเธเธฑเธ”',
-      clientContact: 'เธเธธเธ“เธเธเธ”เธฅ',
-      projectTitle: 'เธฃเธฐเธเธเนเธเนเธเธเนเธญเธกเธญเธฒเธเธฒเธฃ + LINE OA',
-      scopeSummary: 'เธฃเธฐเธเธเธเธฒเธเธเนเธฒเธเนเธฅเธฐเธเธฅเธฑเธเธญเธฐเนเธซเธฅเนเธเธฃเธเธงเธเธเธฃ',
+      clientName: 'เธริษัท เนเธเธฃเธเธ”เน เธเธญเธเนด เธเธณเธัด',
+      clientContact: 'เธเธธเธ“เธเธดล',
+      projectTitle: 'เธฃเธฐเธเธเนเธเนเธเธเนเธญเธกเธญเธฒเธาร + LINE OA',
+      scopeSummary: 'เธฃเธฐเธเธเธเธฒเธเธเนเธฒเธเนเธฅเธฐเธเธฅเธฑเธเธญเธฐเนเธซเธฅเนเธเธฃเธเธงเธเธร',
       oneTimePriceThb: 20000,
       monthlyFeeThb: 3500,
       monthlySetupFeeThb: 2000,
@@ -72,7 +72,7 @@ test('Monthly Billing History upserts per app/month, sums collected THB, and rem
     sampleApp,
     '2026-12',
     'INVOICED',
-    'เธชเนเธเนเธเนเธเนเธเธซเธเธตเนเนเธฅเนเธง',
+    'เธชเนเธเนเธเนเธเนเธเธซเธเธตเนเนเธฅเนว',
     '2026-12-01'
   );
   assert.equal(invoiced.length, 1);
@@ -83,7 +83,7 @@ test('Monthly Billing History upserts per app/month, sums collected THB, and rem
     sampleApp,
     '2026-12',
     'PAID',
-    'เธฃเธฑเธเนเธญเธเน€เธฃเธตเธขเธเธฃเนเธญเธข',
+    'เธฃเธฑเธเนเธญเธเน€เธฃเธตเธขเธเธฃเนอย',
     '2026-12-05'
   );
   assert.equal(paid.length, 1);
@@ -199,8 +199,8 @@ test('Finance ledger aggregates One-Time + Recurring income minus expenses and n
 
   const added = addExpense([], {
     date: '2026-12-03',
-    category: 'เธเนเธฒ LINE OA / API',
-    description: '=SUM(A1:A5) เธเนเธฒเนเธเนเธเน€เธเธเธเนเธญเธเธงเธฒเธก',
+    category: 'เธเนา LINE OA / API',
+    description: '=SUM(A1:A5) เธเนเธฒเนเธเนเธเน€เธเธเธเนเธญเธวาม',
     amountThb: 1200,
   });
   assert.equal(added.ok, true);
@@ -239,14 +239,14 @@ test('Preliminary Lead Quotation generates QT-EST-YYYYMMDD-XXX, marks stage LEAD
     [],
     {
       docNumber: docNo,
-      clientName: 'เธเธดเธ•เธดเธเธธเธเธเธฅเธญเธฒเธเธฒเธฃเธเธธเธ” เน€เธ”เธญเธฐ เธชเธเธฒเธข',
+      clientName: 'เธเธดเธ•เธดเธเธธเธเธเธฅเธญเธฒเธเธฒเธฃเธุด เดอะ เธชเธาย',
       clientContact: '089-111-2222',
       packageName: 'Pro Setup (เธ•เธดเธ”เธ•เธฑเนเธเธเธฃเธเธฃเธฐเธเธ)',
-      priceRangeDisplay: 'เธฟ7,500โ€“เธฟ12,000',
+      priceRangeDisplay: '฿7,500–฿12,000',
       estimatedBasePriceThb: 7500,
       estimatedMonthlyThb: 0,
-      scopeItems: ['เธ•เธดเธ”เธ•เธฑเนเธเธฃเธฐเธเธเนเธเนเธเธเนเธญเธก + เนเธเธ PM + LINE OA'],
-      selectedAddons: ['เธเธฃเธดเธเธฒเธฃเน€เธเนเธฒเธชเธณเธฃเธงเธเธซเธเนเธฒเธเธฒเธเนเธฅเธฐเธ•เธดเธ”เธเนเธฒเธข QR Code เธเธทเนเธเธ—เธตเน เธเธ—เธก./เธเธฃเธดเธกเธ“เธ‘เธฅ (+เธฟ2,500/เธงเธฑเธ)'],
+      scopeItems: ['เธ•เธดเธ”เธ•เธฑเนเธเธฃเธฐเธเธเนเธเนเธเธเนอม + เนเธเธ PM + LINE OA'],
+      selectedAddons: ['เธเธฃเธดเธเธฒเธฃเน€เธเนเธฒเธชเธณเธฃเธงเธเธซเธเนเธฒเธเธฒเธเนเธฅเธฐเธ•เธดเธ”เธเนาย QR Code เธเธทเนเธเธ—เธตเน เธทม./เธริมณฑล (+฿2,500/เธงเธฑเธ)'],
       customerNote: 'เธ•เนเธญเธเธเธฒเธฃเน€เธเนเธฒเธชเธณเธฃเธงเธเธงเธฑเธเน€เธชเธฒเธฃเน',
       confirmedByCustomer: true,
     },
@@ -265,7 +265,7 @@ test('Preliminary Lead Quotation generates QT-EST-YYYYMMDD-XXX, marks stage LEAD
     JSON.stringify({ ...INITIAL_OWNER_EXTRAS, quotations: res.value })
   );
   assert.equal(restored.quotations[0].stage, 'LEAD');
-  assert.equal(restored.quotations[0].priceRangeDisplay, 'เธฟ7,500โ€“เธฟ12,000');
+  assert.equal(restored.quotations[0].priceRangeDisplay, '฿7,500–฿12,000');
   assert.equal(restored.quotations[0].leadRequestConfirmed, true);
 });
 
