@@ -167,7 +167,7 @@ const TARGET_SIGNATURES: Record<SpreadsheetImportTarget, string[]> = {
     'spec_note',
     'affiliate_url',
     'is_active',
-  ],
+  , 'รหัสสินค้า', 'ชื่อสินค้า', 'ชื่อร้านค้า', 'ลิงก์ข้อเสนอ', 'ลิงก์สินค้า', 'อัตราค่าคอมมิชชัน', 'คอมมิชชัน'],
   vehicleAffiliate: [
     'vehicle_title',
     'platform',
@@ -410,9 +410,9 @@ function mapMotorcycleRow(row: RawRow): MotorcycleItem {
 
 function mapSoftwareRow(row: RawRow): SoftwareCatalogItem {
   return {
-    id: toText(readRowValue(row, ['ID', 'id'])) || makeId('SOFT'),
+    id: toText(readRowValue(row, ['ID', 'id', 'รหัสสินค้า'])) || makeId('SOFT'),
     title: toText(readRowValue(row, ['Title', 'title'])),
-    category: toText(readRowValue(row, ['Category', 'category'])),
+    category: (() => { const c = toText(readRowValue(row, ['Category', 'category', 'หมวดหมู่', 'ประเภท'])); if (c) return c; const n = toText(readRowValue(row, ['Product_Name', 'product_name', 'ชื่อสินค้า'])); if (/แอร์|พัดลม|ดูดฝุ่น|ปลั๊ก|สวิตช์|หลอดไฟ|ลำโพง|หูฟัง|แบต|สายไฟ/i.test(n)) return 'เครื่องใช้ไฟฟ้า'; if (/ไขควง|บล็อกชุด|ประแจ|ต๊าป|เครื่องมือ|ขัดสี|วัดแรงดัน/i.test(n)) return 'เครื่องมือช่าง'; if (/มอเตอร์ไซค์|จักรยานยนต์|โช๊ค|ยางใน|วาล์วยาง|รถยนต์/i.test(n)) return 'อะไหล่มอเตอร์ไซค์'; return 'สินค้าแนะนำ'; })(),
     licenseType: toText(readRowValue(row, ['License_Type', 'license_type'])),
     price: toNumber(readRowValue(row, ['Price', 'price'])),
     monthlyRent: toNumber(readRowValue(row, ['Monthly_Rent', 'monthly_rent'])),
@@ -426,26 +426,26 @@ function mapSoftwareRow(row: RawRow): SoftwareCatalogItem {
 
 function mapAffiliateRow(row: RawRow): AffiliatePartnerItem {
   return {
-    id: toText(readRowValue(row, ['ID', 'id'])) || makeId('AFF'),
-    productName: toText(readRowValue(row, ['Product_Name', 'product_name'])),
-    shopName: toText(readRowValue(row, ['Shop_Name', 'shop_name'])),
-    platform: toText(readRowValue(row, ['Platform', 'platform'])),
-    category: toText(readRowValue(row, ['Category', 'category'])),
-    priceRange: toText(readRowValue(row, ['Price_Range', 'price_range'])),
+    id: toText(readRowValue(row, ['ID', 'id', 'รหัสสินค้า'])) || makeId('AFF'),
+    productName: toText(readRowValue(row, ['Product_Name', 'product_name', 'ชื่อสินค้า', 'ชื่อ', 'รายการ'])),
+    shopName: toText(readRowValue(row, ['Shop_Name', 'shop_name', 'ชื่อร้านค้า', 'ร้านค้า'])) || 'Shopee Partner',
+    platform: toText(readRowValue(row, ['Platform', 'platform', 'แพลตฟอร์ม'])) || (/lazada/i.test(toText(readRowValue(row, ['Affiliate_Url', 'affiliate_url', 'ลิงก์ข้อเสนอ', 'ลิงก์สินค้า']))) ? 'Lazada' : 'Shopee'),
+    category: (() => { const c = toText(readRowValue(row, ['Category', 'category', 'หมวดหมู่', 'ประเภท'])); if (c) return c; const n = toText(readRowValue(row, ['Product_Name', 'product_name', 'ชื่อสินค้า'])); if (/แอร์|พัดลม|ดูดฝุ่น|ปลั๊ก|สวิตช์|หลอดไฟ|ลำโพง|หูฟัง|แบต|สายไฟ/i.test(n)) return 'เครื่องใช้ไฟฟ้า'; if (/ไขควง|บล็อกชุด|ประแจ|ต๊าป|เครื่องมือ|ขัดสี|วัดแรงดัน/i.test(n)) return 'เครื่องมือช่าง'; if (/มอเตอร์ไซค์|จักรยานยนต์|โช๊ค|ยางใน|วาล์วยาง|รถยนต์/i.test(n)) return 'อะไหล่มอเตอร์ไซค์'; return 'สินค้าแนะนำ'; })(),
+    priceRange: (() => { const raw = toText(readRowValue(row, ['Price_Range', 'price_range', 'ราคา', 'ราคาขาย', 'price'])); const m = raw.match(/^([\d.,]+)\s*พัน$/); if (m) return '฿' + Math.round(parseFloat(m[1].replace(/,/g, '')) * 1000).toLocaleString('en-US'); return /^\d+(\.\d+)?$/.test(raw) ? '฿' + Number(raw).toLocaleString('en-US') : raw; })(),
     specNote: toText(readRowValue(row, ['Spec_Note', 'spec_note'])),
-    affiliateUrl: toText(readRowValue(row, ['Affiliate_Url', 'affiliate_url'])),
+    affiliateUrl: toText(readRowValue(row, ['Affiliate_Url', 'affiliate_url', 'ลิงก์ข้อเสนอ', 'ลิงก์สินค้า', 'ลิงก์'])),
     isActive: toBoolean(readRowValue(row, ['Is_Active', 'is_active'])),
   };
 }
 
 function mapVehicleAffiliateRow(row: RawRow): VehicleAffiliatePartnerItem {
   return {
-    id: toText(readRowValue(row, ['ID', 'id'])) || makeId('VEH'),
+    id: toText(readRowValue(row, ['ID', 'id', 'รหัสสินค้า'])) || makeId('VEH'),
     vehicleTitle: toText(
       readRowValue(row, ['Vehicle_Title', 'vehicle_title', 'Title', 'title'])
     ),
-    platform: toText(readRowValue(row, ['Platform', 'platform'])),
-    category: toText(readRowValue(row, ['Category', 'category'])),
+    platform: toText(readRowValue(row, ['Platform', 'platform', 'แพลตฟอร์ม'])) || (/lazada/i.test(toText(readRowValue(row, ['Affiliate_Url', 'affiliate_url', 'ลิงก์ข้อเสนอ', 'ลิงก์สินค้า']))) ? 'Lazada' : 'Shopee'),
+    category: (() => { const c = toText(readRowValue(row, ['Category', 'category', 'หมวดหมู่', 'ประเภท'])); if (c) return c; const n = toText(readRowValue(row, ['Product_Name', 'product_name', 'ชื่อสินค้า'])); if (/แอร์|พัดลม|ดูดฝุ่น|ปลั๊ก|สวิตช์|หลอดไฟ|ลำโพง|หูฟัง|แบต|สายไฟ/i.test(n)) return 'เครื่องใช้ไฟฟ้า'; if (/ไขควง|บล็อกชุด|ประแจ|ต๊าป|เครื่องมือ|ขัดสี|วัดแรงดัน/i.test(n)) return 'เครื่องมือช่าง'; if (/มอเตอร์ไซค์|จักรยานยนต์|โช๊ค|ยางใน|วาล์วยาง|รถยนต์/i.test(n)) return 'อะไหล่มอเตอร์ไซค์'; return 'สินค้าแนะนำ'; })(),
     priceRange: toText(
       readRowValue(row, ['Price_Range', 'price_range'])
     ),
