@@ -72,6 +72,8 @@ export const AuditAlertsTab: React.FC<AuditAlertsTabProps> = ({
       'ActorRole',
       'Action',
       'TargetType',
+      'TargetUser',
+      'Reason',
       'TenantLabel',
       'TenantID',
       'Summary',
@@ -86,6 +88,8 @@ export const AuditAlertsTab: React.FC<AuditAlertsTabProps> = ({
       ev.actorRole,
       ev.action,
       ev.targetType,
+      ev.targetUserName || ev.targetId,
+      ev.reason || '-',
       ev.tenantLabel || '-',
       ev.tenantId || '-',
       ev.summary,
@@ -218,6 +222,11 @@ export const AuditAlertsTab: React.FC<AuditAlertsTabProps> = ({
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="font-medium text-slate-900">{ev.summary}</div>
+                      {ev.reason && (
+                        <div className="mt-0.5 text-[11px] text-amber-800">
+                          เหตุผล: {ev.reason}
+                        </div>
+                      )}
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-slate-400">
                         <span>{ev.action}</span>
                         {ev.before && <span>· เดิม: {ev.before}</span>}

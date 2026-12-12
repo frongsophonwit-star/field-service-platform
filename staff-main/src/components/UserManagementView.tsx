@@ -27,6 +27,7 @@ import {
 } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
 import { FactoryResetDialog } from './FactoryResetDialog';
+import { getUserPinStatusSummary, isValidPinFormat } from '../utils/pinSecurity';
 
 export interface UserFormPayload {
   name: string;
@@ -192,12 +193,12 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     }
 
     if (!editingUser) {
-      if (!/^\d{4}$/.test(cleanedPin)) {
-        setFormError('กรุณากำหนดรหัส PIN เป็นตัวเลข 4 หลักเท่านั้น (เช่น 1234)');
+      if (!isValidPinFormat(cleanedPin)) {
+        setFormError('กรุณากำหนดรหัส PIN เป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 4829 หรือ 482916)');
         return;
       }
-    } else if (cleanedPin && !/^\d{4}$/.test(cleanedPin)) {
-      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4 หลักเท่านั้น (หรือเว้นว่างไว้หากไม่เปลี่ยน)');
+    } else if (cleanedPin && !isValidPinFormat(cleanedPin)) {
+      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (หรือเว้นว่างไว้หากไม่เปลี่ยน)');
       return;
     }
 
@@ -471,7 +472,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                     maxLength={6}
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder={editingUser ? 'เว้นว่างหากใช้ PIN เดิม' : 'ตัวเลข 4 หลัก เช่น 1234'}
+                    placeholder={editingUser ? 'เว้นว่างหากใช้ PIN เดิม' : 'ตัวเลข 4–6 หลัก เช่น 482916'}
                     className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
                   />
                   <button
@@ -795,10 +796,29 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                         )}
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px]">
-                          <KeyRound className="h-3 w-3 text-slate-400" />
-                          PIN 4 หลัก: ••••
-                        </span>
+                        {(() => {
+                          const pinSummary = getUserPinStatusSummary({
+                            userId: u.id,
+                            hasPin: u.hasPin,
+                            active: u.active,
+                          });
+                          const badgeTone =
+                            pinSummary.kind === 'LOCKED'
+                              ? 'bg-red-50 text-red-700 border-red-200'
+                              : pinSummary.kind === 'TEMPORARY'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : pinSummary.kind === 'SET'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200';
+                          return (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badgeTone}`}
+                            >
+                              <KeyRound className="h-3 w-3" />
+                              PIN: {pinSummary.label}
+                            </span>
+                          );
+                        })()}
                         <span aria-hidden="true">·</span>
                         <span
                           className={`inline-flex items-center gap-1 font-semibold ${

@@ -194,6 +194,15 @@ import {
   normalizeOperationalRole,
   resolveDefaultDepartmentForRole,
 } from './utils/orgRoleHelper';
+import {
+  changeLocalFallbackPin,
+  isLocalFallbackAuthToken,
+  mapPinChangeHttpError,
+  markLocalPinSynced,
+  validatePersonalPinChange,
+  type PinSyncMode,
+} from './utils/pinSecurity';
+import { createCoreDataAdapter } from './services/coreDataAdapter';
 
 const CustomerRepairView = lazy(() =>
   import('./components/CustomerRepairView').then((m) => ({ default: m.CustomerRepairView }))
@@ -262,7 +271,7 @@ const VIEW_TITLES: Record<AppView, string> = {
 };
 
 function isLocalRbacFallbackSession(token?: string | null): boolean {
-  if (token && (token === 'offline-verified' || token.startsWith('local-jwt-'))) {
+  if (isLocalFallbackAuthToken(token)) {
     return true;
   }
   try {
@@ -272,7 +281,7 @@ function isLocalRbacFallbackSession(token?: string | null): boolean {
       '';
     if (
       raw &&
-      /local-jwt-|offline-verified|CHIEF_ENG|HOUSEKEEPING|SECURITY|FINANCE|MANAGER|VP|PRESIDENT/i.test(
+      /local-jwt-|dept-head:|offline-verified|CHIEF_ENG|HOUSEKEEPING|SECURITY|FINANCE|MANAGER|VP|PRESIDENT/i.test(
         raw
       )
     ) {
@@ -286,6 +295,8 @@ function isLocalRbacFallbackSession(token?: string | null): boolean {
 
 function canAccessView(user: AppUser | null, view: AppView): boolean {
   if (!user) return false;
+  // Every authenticated user must be able to open Settings for Self-Service PIN change
+  if (view === 'settings') return true;
   if (view === 'users') {
     if (user.remotePolicyApplied) return user.permissions.includes('employees');
     return user.accessRole === 'Admin';
@@ -3582,37 +3593,187 @@ export default function App() {
     return data.message || 'ลบบัญชีผู้ใช้งานเรียบร้อยแล้ว';
   };
 
-  const handleChangeMyPin = async (currentPin: string, newPin: string): Promise<string> => {
-    if (!isOnline || !authToken || authToken === 'offline-verified') {
-      throw new Error('ไม่สามารถเปลี่ยนรหัส PIN ได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
+  const handleChangeMyPin = async (
+    currentPin: string,
+    newPin: string
+  ): Promise<{ message: string; syncMode: PinSyncMode }> => {
+    const validation = validatePersonalPinChange(currentPin, newPin);
+    if (!validation.ok) {
+      throw new Error(validation.error);
     }
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 18000);
-    const res = await fetch('/api/auth/change-my-pin', {
-      method: 'POST',
-      headers: authHeaders(authToken),
-      body: JSON.stringify({ currentPasscode: currentPin, passcode: newPin }),
-      signal: controller.signal,
-    }).finally(() => window.clearTimeout(timeoutId));
-    const data = (await res.json().catch(() => ({}))) as {
-      token?: string;
-      user?: AppUser;
-      lineLog?: LineNotificationLog;
-      message?: string;
-      error?: string;
-      forceLogout?: boolean;
+    const { currentPin: cleanedCurrent, newPin: cleanedNew } = validation;
+
+    const actorUser = currentUserRef.current || currentUser;
+    if (!actorUser) {
+      throw new Error('ไม่พบข้อมูลบัญชีผู้ใช้งานปัจจุบัน กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
+    }
+
+    const adapter = createCoreDataAdapter({ authToken: authToken || '' });
+    const auditActor = {
+      id: actorUser.id,
+      name: actorUser.name,
+      role: actorUser.orgRole || actorUser.accessRole,
     };
-    if (!res.ok || !data.token) {
-      if (data.forceLogout) handleLogout(data.error);
-      throw new Error(data.error || 'เปลี่ยนรหัส PIN ไม่สำเร็จ');
+
+    const applyLocalFallbackPinChange = async (): Promise<{
+      message: string;
+      syncMode: PinSyncMode;
+    }> => {
+      const localRes = changeLocalFallbackPin({
+        userId: actorUser.id,
+        userName: actorUser.name,
+        currentPin: cleanedCurrent,
+        newPin: cleanedNew,
+      });
+
+      const updatedUser: AppUser = {
+        ...actorUser,
+        hasPin: true,
+        mustChangePin: false,
+        temporaryPinExpiresAt: undefined,
+        pinSyncMode: 'LOCAL_DEVICE_ONLY',
+        updatedAt: localRes.updatedAt,
+      };
+      setAuthToken(localRes.token);
+      setCurrentUser(updatedUser);
+      setAppUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? updatedUser : u)));
+      try {
+        localStorage.setItem(
+          'techflow_staff_session',
+          JSON.stringify({
+            token: localRes.token,
+            user: updatedUser,
+            role: updatedUser.orgRole || updatedUser.accessRole,
+            name: updatedUser.name,
+          })
+        );
+      } catch {
+        // Ignore storage write errors
+      }
+
+      await adapter.recordPersonalPinChangeAudit(
+        {
+          targetUserId: updatedUser.id,
+          targetUserName: updatedUser.name,
+          syncMode: 'LOCAL_DEVICE_ONLY',
+          clearedTemporaryPin: Boolean(actorUser.mustChangePin || localRes.clearedTemporaryPin),
+        },
+        auditActor
+      );
+
+      return {
+        message: 'บันทึกรหัส PIN ใหม่ (4–6 หลัก) เรียบร้อยแล้ว — Local Device Only (ยังไม่ได้เชื่อม Backend Auth)',
+        syncMode: 'LOCAL_DEVICE_ONLY',
+      };
+    };
+
+    const isLocalSession =
+      !authToken || isLocalFallbackAuthToken(authToken) || !isOnline;
+
+    if (isLocalSession) {
+      return applyLocalFallbackPinChange();
     }
-    setAuthToken(data.token);
-    if (data.user) {
-      setCurrentUser(data.user);
-      setAppUsers((prev) => prev.map((u) => (u.id === data.user!.id ? data.user! : u)));
+
+    const isDefaultAdminAccount = actorUser.id === 'USR-ADMIN' || actorUser.id === 'EMP-ADMIN';
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 18000);
+      const res = await fetch('/api/auth/change-my-pin', {
+        method: 'POST',
+        headers: authHeaders(authToken),
+        body: JSON.stringify({ currentPasscode: cleanedCurrent, passcode: cleanedNew }),
+        signal: controller.signal,
+      }).finally(() => window.clearTimeout(timeoutId));
+
+      const data = (await res.json().catch(() => ({}))) as {
+        token?: string;
+        user?: AppUser;
+        lineLog?: LineNotificationLog;
+        message?: string;
+        error?: string;
+        forceLogout?: boolean;
+      };
+
+      if (res.ok && data.token) {
+        const wasTemporary = Boolean(actorUser.mustChangePin);
+        const syncedUser: AppUser = {
+          ...(data.user || actorUser),
+          hasPin: true,
+          mustChangePin: false,
+          temporaryPinExpiresAt: undefined,
+          pinSyncMode: 'SYNCED_BACKEND',
+        };
+        markLocalPinSynced({
+          userId: syncedUser.id,
+          userName: syncedUser.name,
+          newPin: cleanedNew,
+          syncMode: 'SYNCED_BACKEND',
+        });
+        setAuthToken(data.token);
+        setCurrentUser(syncedUser);
+        setAppUsers((prev) => prev.map((u) => (u.id === syncedUser.id ? syncedUser : u)));
+        if (data.lineLog) setLineLogs((prev) => [data.lineLog!, ...prev]);
+
+        await adapter.recordPersonalPinChangeAudit(
+          {
+            targetUserId: syncedUser.id,
+            targetUserName: syncedUser.name,
+            syncMode: 'SYNCED_BACKEND',
+            clearedTemporaryPin: wasTemporary,
+          },
+          auditActor
+        );
+
+        return {
+          message:
+            data.message ||
+            'เปลี่ยนรหัส PIN ส่วนตัว (4–6 หลัก) และซิงก์กับเซิร์ฟเวอร์เรียบร้อยแล้ว (Synced to Server/Worker)',
+          syncMode: 'SYNCED_BACKEND',
+        };
+      }
+
+      // Explicit validation / wrong-current-PIN / duplicate-PIN errors must be reported clearly
+      const serverErr = typeof data.error === 'string' ? data.error.trim() : '';
+      const isWrongCurrentPin =
+        res.status === 401 && /PIN เดิมไม่ถูกต้อง|รหัสผ่านเดิมไม่ถูกต้อง|รหัส PIN เดิม/i.test(serverErr);
+      if (isWrongCurrentPin) {
+        throw new Error('รหัส PIN เดิมไม่ถูกต้อง');
+      }
+      if (res.status === 409) {
+        throw new Error(serverErr || 'รหัส PIN ใหม่นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณาใช้รหัสอื่น');
+      }
+      if (res.status === 400) {
+        throw new Error(serverErr || 'รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลัก');
+      }
+
+      // Allow USR-ADMIN / fallback accounts to save PIN locally when Backend Auth returns 401/403/404/5xx
+      if (isDefaultAdminAccount && (res.status === 401 || res.status === 403 || res.status === 404 || res.status >= 500)) {
+        return applyLocalFallbackPinChange();
+      }
+
+      if (data.forceLogout) handleLogout(serverErr || undefined);
+      throw new Error(mapPinChangeHttpError(res.status, serverErr));
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        /รหัส PIN เดิม|รหัส PIN ใหม่|ถูกใช้งานโดยพนักงานคนอื่น|ถูกระงับ/.test(err.message)
+      ) {
+        throw err;
+      }
+      // Network/Abort fallback for USR-ADMIN or when backend auth endpoint is unavailable
+      if (isDefaultAdminAccount) {
+        return applyLocalFallbackPinChange();
+      }
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new Error('หมดเวลาเชื่อมต่อเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้ง');
+      }
+      throw new Error(
+        err instanceof Error && err.message
+          ? err.message
+          : 'ไม่สามารถเชื่อมต่อ Backend Auth เพื่อเปลี่ยนรหัส PIN ได้'
+      );
     }
-    if (data.lineLog) setLineLogs((prev) => [data.lineLog!, ...prev]);
-    return data.message || 'เปลี่ยนรหัส PIN (4–6 หลัก)ส่วนตัวเรียบร้อยแล้ว';
   };
 
   const handleCreateEmployee = async (input: EmployeeUnifiedCreatePayload) => {
@@ -6548,6 +6709,41 @@ export default function App() {
               </div>
             )}
 
+          {/* Mandatory Temporary Reset PIN Banner */}
+          {currentUser?.mustChangePin && (
+            <div
+              role="alert"
+              data-testid="temporary-pin-mandatory-banner"
+              className="no-print border-b border-amber-300 bg-amber-50 px-3.5 py-2.5 lg:px-8"
+            >
+              <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-2 text-xs text-amber-950">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <div>
+                    <p className="font-bold">
+                      คุณเข้าสู่ระบบด้วยรหัส PIN ชั่วคราว (Temporary Reset PIN) — บังคับตั้งรหัส PIN ถาวร 4–6 หลักใหม่ทันที
+                    </p>
+                    {currentUser.temporaryPinExpiresAt && (
+                      <p className="text-[11px] text-amber-800">
+                        รหัสชั่วคราวหมดอายุเวลา{' '}
+                        {new Date(currentUser.temporaryPinExpiresAt).toLocaleString('th-TH')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {activeView !== 'settings' && (
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('settings')}
+                    className="inline-flex min-h-[34px] shrink-0 items-center justify-center rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-800 whitespace-nowrap"
+                  >
+                    ตั้งรหัส PIN ถาวรใหม่ทันที
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Persistent Offline / Pending Sync Queue Banner */}
           {(!isOnline || pendingOfflineCount > 0 || isFlushingOfflineQueue) && (
             <div
@@ -7036,6 +7232,9 @@ export default function App() {
                     canAccessView(currentUser, 'settings') && (
                       <SettingsCloudView
                         currentUser={currentUser}
+                        currentUserDepartment={
+                          currentEmployeeRecord?.department || currentUser.department || ''
+                        }
                         authToken={authToken || ''}
                         authStatus={authStatus}
                         branding={branding}

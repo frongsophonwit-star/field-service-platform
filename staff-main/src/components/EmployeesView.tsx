@@ -78,6 +78,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { EmployeePerformancePanel } from './EmployeePerformancePanel';
 import { ShiftRosterView } from './ShiftRosterView';
 import { WorkShiftsPanel, type WorkShiftDraftPayload } from './WorkShiftsPanel';
+import { getUserPinStatusSummary, isValidPinFormat } from '../utils/pinSecurity';
 
 function escapeCsvCell(val: unknown): string {
   const s = String(val ?? '').replace(/\r?\n/g, ' ');
@@ -913,12 +914,12 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
 
     const cleanedPin = empPasscode.replace(/\D/g, '').trim();
     if (!editingEmployee) {
-      if (!/^\d{4}$/.test(cleanedPin)) {
-        setFormError('กรุณากำหนดรหัส PIN เข้าสู่ระบบเป็นตัวเลข 4 หลัก (เช่น 1234)');
+      if (!isValidPinFormat(cleanedPin)) {
+        setFormError('กรุณากำหนดรหัส PIN เข้าสู่ระบบเป็นตัวเลข 4–6 หลัก (เช่น 4829 หรือ 482916)');
         return;
       }
-    } else if (cleanedPin && !/^\d{4}$/.test(cleanedPin)) {
-      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4 หลักเท่านั้น (หรือเว้นว่างหากไม่เปลี่ยน)');
+    } else if (cleanedPin && !isValidPinFormat(cleanedPin)) {
+      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (หรือเว้นว่างหากไม่เปลี่ยน)');
       return;
     }
 
@@ -961,7 +962,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           permissions: finalPermissions,
           granular: normalizeGranularPermissions(granular, accessRole),
         });
-        setFeedback(`เพิ่มพนักงาน "${name.trim()}" พร้อมตั้งกะทำงาน PIN 4 หลัก และซิงก์แผนก/สิทธิ์เรียบร้อยแล้ว`);
+        setFeedback(`เพิ่มพนักงาน "${name.trim()}" พร้อมตั้งกะทำงาน PIN 4–6 หลัก และซิงก์แผนก/สิทธิ์เรียบร้อยแล้ว`);
       }
       setFormOpen(false);
       setEditingEmployee(null);
@@ -978,8 +979,8 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     if (!passTarget) return;
     setPassError('');
     const cleaned = passDraft.replace(/\D/g, '').trim();
-    if (!/^\d{4}$/.test(cleaned)) {
-      setPassError('รหัส PIN เข้าสู่ระบบต้องเป็นตัวเลข 4 หลักเท่านั้น (เช่น 1234)');
+    if (!isValidPinFormat(cleaned)) {
+      setPassError('รหัส PIN เข้าสู่ระบบต้องเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 4829 หรือ 482916)');
       return;
     }
 
@@ -1603,7 +1604,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       maxLength={6}
                       value={passDraft}
                       onChange={(e) => setPassDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="กรอกตัวเลข 4 หลัก"
+                      placeholder="กรอกตัวเลข 4–6 หลัก"
                       className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
                     />
                     <button
@@ -1861,7 +1862,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           maxLength={6}
                           value={empPasscode}
                           onChange={(e) => setEmpPasscode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          placeholder="ตัวเลข 4 หลัก เช่น 1234"
+                          placeholder="ตัวเลข 4–6 หลัก เช่น 482916"
                           autoComplete="new-password"
                           className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
                         />
@@ -2169,22 +2170,29 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                                 ? 'Dept Head'
                                 : 'Staff'}
                           </span>
-                          <span
-                            className={`inline-flex items-center gap-1 text-xs font-semibold ${
-                              emp.accountActive === false
-                                ? 'text-red-700'
-                                : emp.hasPasscode
-                                  ? 'text-emerald-700'
-                                  : 'text-amber-700'
-                            }`}
-                          >
-                            <ShieldCheck className="h-3.5 w-3.5" />
-                            {emp.accountActive === false
-                              ? 'ระงับสิทธิ์ล็อกอิน'
-                              : emp.hasPasscode
-                                ? 'ตั้ง PIN 4 หลักแล้ว'
-                                : 'ยังไม่ตั้ง PIN'}
-                          </span>
+                          {(() => {
+                            const pinMeta = getUserPinStatusSummary({
+                              userId: emp.userId || emp.id,
+                              hasPin: Boolean(emp.hasPasscode || emp.hasLoginPin),
+                              active: emp.accountActive !== false,
+                            });
+                            return (
+                              <span
+                                className={`inline-flex items-center gap-1 text-xs font-semibold ${
+                                  pinMeta.kind === 'LOCKED'
+                                    ? 'text-red-700'
+                                    : pinMeta.kind === 'TEMPORARY'
+                                      ? 'text-amber-700'
+                                      : pinMeta.kind === 'SET'
+                                        ? 'text-emerald-700'
+                                        : 'text-slate-500'
+                                }`}
+                              >
+                                <ShieldCheck className="h-3.5 w-3.5" />
+                                {pinMeta.label}
+                              </span>
+                            );
+                          })()}
                         </div>
                         {emp.accessRole === 'Admin' ? (
                           <p className="text-[11px] text-[#0B3D91]">

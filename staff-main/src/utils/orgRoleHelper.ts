@@ -802,3 +802,244 @@ export function getDepartmentQuickActions(role: OrgRoleCode): {
     ],
   };
 }
+
+// ============================================================================
+// Least Privilege Governance Policy Engine (RBAC + PIN Scope)
+// ============================================================================
+
+export type GovernanceTier =
+  | 'OWNER_ADMIN'
+  | 'BUILDING_MANAGER'
+  | 'DEPT_HEAD'
+  | 'OPERATIONAL_STAFF';
+
+export type GovernanceControlRole = 'SUPER_ADMIN' | 'TENANT_ADMIN' | 'STAFF';
+
+export type PinActionMode =
+  | 'SELF_SERVICE'
+  | 'ISSUE_TEMP_PIN'
+  | 'REQUEST_PIN_RESET'
+  | 'NONE';
+
+export interface GovernanceSubject {
+  id?: string | null;
+  name?: string | null;
+  orgRole?: OrgRoleCode | string | null;
+  accessRole?: UserAccessRole | null;
+  controlRole?: GovernanceControlRole | null;
+  department?: string | null;
+}
+
+export function resolveStandardDepartmentId(
+  department?: string | null,
+  fallbackOrgRole?: OrgRoleCode | null
+): StandardDepartmentId | null {
+  const candidate = (department || '').trim();
+  if (candidate) {
+    const upper = candidate.toUpperCase();
+    for (const spec of STANDARD_DEPARTMENTS) {
+      if (
+        spec.name === candidate ||
+        spec.id === upper ||
+        spec.aliases.some((a) => a.toUpperCase() === upper || candidate.includes(a))
+      ) {
+        return spec.id;
+      }
+    }
+  }
+  if (fallbackOrgRole) {
+    switch (fallbackOrgRole) {
+      case 'TECH':
+      case 'CHIEF_ENG':
+        return 'MEP';
+      case 'HOUSEKEEPING':
+        return 'HK';
+      case 'SECURITY':
+        return 'SEC';
+      case 'FINANCE':
+        return 'FIN';
+      case 'MANAGER':
+      case 'VP':
+      case 'PRESIDENT':
+        return 'MGT';
+      default:
+        return null;
+    }
+  }
+  return null;
+}
+
+export function isSameStandardDepartment(
+  deptA?: string | null,
+  deptB?: string | null,
+  roleA?: OrgRoleCode | null,
+  roleB?: OrgRoleCode | null
+): boolean {
+  const idA = resolveStandardDepartmentId(deptA, roleA);
+  const idB = resolveStandardDepartmentId(deptB, roleB);
+  if (idA && idB) return idA === idB;
+  const normA = (deptA || '').trim().toLowerCase();
+  const normB = (deptB || '').trim().toLowerCase();
+  if (!normA || !normB) return false;
+  return normA === normB;
+}
+
+export function resolveGovernanceTier(subject?: GovernanceSubject | null): GovernanceTier {
+  if (!subject) return 'OPERATIONAL_STAFF';
+
+  const idUpper = (subject.id || '').trim().toUpperCase();
+  const nameTrim = (subject.name || '').trim();
+  const rawRole = typeof subject.orgRole === 'string' ? subject.orgRole.trim() : '';
+  const matchedOrg =
+    matchRoleString(rawRole) ||
+    matchRoleString(nameTrim);
+
+  // 1. Explicit OWNER_ADMIN identities (PRESIDENT / SUPER_ADMIN / USR-ADMIN / PRES-01)
+  if (
+    idUpper === 'USR-ADMIN' ||
+    idUpper === 'EMP-ADMIN' ||
+    idUpper === 'PRES-01' ||
+    matchedOrg === 'PRESIDENT'
+  ) {
+    return 'OWNER_ADMIN';
+  }
+
+  // 2. Explicit BUILDING_MANAGER (MANAGER / MGR-01) - must take precedence over generic accessRole='Admin'
+  if (idUpper === 'MGR-01' || matchedOrg === 'MANAGER') {
+    return 'BUILDING_MANAGER';
+  }
+
+  // 3. Explicit VP is read-only executive (never escalates to OWNER_ADMIN or user-admin)
+  if (idUpper === 'VP-01' || matchedOrg === 'VP') {
+    return 'OPERATIONAL_STAFF';
+  }
+
+  // 4. Explicit DEPT_HEAD (CHIEF_ENG, Dept Head, or operational department leads)
+  if (
+    matchedOrg === 'CHIEF_ENG' ||
+    subject.accessRole === 'Dept Head' ||
+    subject.controlRole === 'TENANT_ADMIN' ||
+    /^(CHIEF|HK-LEAD|SEC-LEAD|FIN-LEAD)-/i.test(idUpper) ||
+    /^หัวหน้า/.test(nameTrim)
+  ) {
+    return 'DEPT_HEAD';
+  }
+
+  // 5. Fallback for ControlCenter SUPER_ADMIN or legacy Admin without narrower orgRole
+  if (subject.controlRole === 'SUPER_ADMIN' || subject.accessRole === 'Admin') {
+    return 'OWNER_ADMIN';
+  }
+
+  return 'OPERATIONAL_STAFF';
+}
+
+export function getGovernanceTierLabel(tier: GovernanceTier): string {
+  switch (tier) {
+    case 'OWNER_ADMIN':
+      return 'เจ้าของระบบ / ผู้ดูแลสูงสุด (PRESIDENT / ADMIN)';
+    case 'BUILDING_MANAGER':
+      return 'ผู้จัดการอาคาร (MANAGER)';
+    case 'DEPT_HEAD':
+      return 'หัวหน้าแผนกปฏิบัติการ (DEPT HEAD / CHIEF_ENG)';
+    case 'OPERATIONAL_STAFF':
+    default:
+      return 'ผู้ใช้งานทั่วไป (Self-Service เท่านั้น)';
+  }
+}
+
+export function isProtectedHighRoleTarget(target?: GovernanceSubject | null): boolean {
+  if (!target) return false;
+  if (target.controlRole === 'SUPER_ADMIN') return true;
+  const tier = resolveGovernanceTier(target);
+  return tier === 'OWNER_ADMIN';
+}
+
+export function canActorManageUserProfile(
+  actor: GovernanceSubject,
+  target: GovernanceSubject
+): boolean {
+  const actorTier = resolveGovernanceTier(actor);
+  if (actorTier === 'OWNER_ADMIN') return true;
+
+  if (actorTier === 'BUILDING_MANAGER') {
+    return !isProtectedHighRoleTarget(target);
+  }
+
+  if (actorTier === 'DEPT_HEAD') {
+    if (isProtectedHighRoleTarget(target)) return false;
+    const targetTier = resolveGovernanceTier(target);
+    if (targetTier === 'BUILDING_MANAGER') return false;
+    const actorOrg = matchRoleString(actor.orgRole || actor.name);
+    const targetOrg = matchRoleString(target.orgRole || target.name);
+    return isSameStandardDepartment(actor.department, target.department, actorOrg, targetOrg);
+  }
+
+  return false;
+}
+
+export function canActorChangeTargetRole(
+  actor: GovernanceSubject,
+  target: GovernanceSubject,
+  nextRole?: GovernanceControlRole | OrgRoleCode | UserAccessRole | null
+): boolean {
+  const actorTier = resolveGovernanceTier(actor);
+
+  // DEPT_HEAD & OPERATIONAL_STAFF are strictly forbidden from changing any role (own or others)
+  if (actorTier === 'DEPT_HEAD' || actorTier === 'OPERATIONAL_STAFF') {
+    return false;
+  }
+
+  if (actorTier === 'OWNER_ADMIN') {
+    return true;
+  }
+
+  // BUILDING_MANAGER: can manage operational staff & dept heads, NEVER PRESIDENT / SUPER_ADMIN, never self-escalate
+  if (actorTier === 'BUILDING_MANAGER') {
+    if (isProtectedHighRoleTarget(target)) return false;
+    if (actor.id && target.id && actor.id === target.id) return false;
+    if (nextRole) {
+      const upper = String(nextRole).trim().toUpperCase();
+      if (upper === 'SUPER_ADMIN' || upper === 'PRESIDENT' || upper === 'ADMIN') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  return false;
+}
+
+export function getAssignableControlRoles(actorTier: GovernanceTier): GovernanceControlRole[] {
+  if (actorTier === 'OWNER_ADMIN') {
+    return ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'];
+  }
+  if (actorTier === 'BUILDING_MANAGER') {
+    return ['TENANT_ADMIN', 'STAFF'];
+  }
+  return [];
+}
+
+export function getActorPinActionMode(
+  actor: GovernanceSubject,
+  target: GovernanceSubject
+): PinActionMode {
+  if (actor.id && target.id && actor.id === target.id) {
+    return 'SELF_SERVICE';
+  }
+  const actorTier = resolveGovernanceTier(actor);
+  if (actorTier === 'OWNER_ADMIN') {
+    return 'ISSUE_TEMP_PIN';
+  }
+  if (actorTier === 'BUILDING_MANAGER') {
+    return isProtectedHighRoleTarget(target) ? 'NONE' : 'ISSUE_TEMP_PIN';
+  }
+  if (actorTier === 'DEPT_HEAD') {
+    return canActorManageUserProfile(actor, target) ? 'REQUEST_PIN_RESET' : 'NONE';
+  }
+  return 'NONE';
+}
+
+export function canApprovePinResetRequests(actorTier: GovernanceTier): boolean {
+  return actorTier === 'OWNER_ADMIN';
+}
+

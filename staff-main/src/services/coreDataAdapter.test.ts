@@ -156,3 +156,97 @@ test('createCoreDataAdapter factory switches cleanly between SheetsCoreAdapter a
   assert.equal(ping.ok, false);
   assert.match(ping.message, /Standby\/Stub/);
 });
+
+test('SheetsCoreAdapter PIN Governance & Role Change record Append-Only Audit Logs with zero plaintext PIN leakage', async () => {
+  const storage = createMemoryStorage();
+  const mockFetch = (async () =>
+    new Response(JSON.stringify({ auditLogs: [] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })) as typeof fetch;
+
+  const adapter = new SheetsCoreAdapter({
+    authToken: 'local-jwt-usr-PRES-01',
+    envMode: 'DEV',
+    fetchImpl: mockFetch,
+    storage,
+    nowFn: () => 1_750_000_000_000,
+  });
+
+  // 1. Dept Head creates a staff member WITHOUT setting PIN directly and submits a PIN reset request
+  const chiefActor = { id: 'CHIEF-01', name: 'หัวหน้าช่างอาคาร', role: 'CHIEF_ENG' };
+  const createdStaff = await adapter.createUser(
+    {
+      name: 'ช่างใหม่ แผนกไฟฟ้า',
+      createWithoutPin: true,
+      role: 'STAFF',
+      department: 'แผนกช่างอาคาร (MEP)',
+    },
+    chiefActor
+  );
+  assert.equal(createdStaff.hasPin, false);
+  assert.equal(createdStaff.pinStatus, 'UNSET');
+
+  const req = await adapter.submitPinResetRequest(
+    {
+      targetUserId: createdStaff.id,
+      targetUserName: createdStaff.name,
+      targetDepartment: createdStaff.department,
+      reason: 'พนักงานใหม่เริ่มงานกะเช้า ยังไม่มีรหัส PIN',
+    },
+    chiefActor
+  );
+  assert.equal(req.status, 'PENDING');
+
+  // 2. Owner/President approves request & issues 15-min Temporary Reset PIN
+  const presidentActor = { id: 'PRES-01', name: 'ประธานบริษัท', role: 'PRESIDENT' };
+  const issued = await adapter.issueTemporaryResetPin(
+    {
+      targetUserId: createdStaff.id,
+      targetUserName: createdStaff.name,
+      reason: 'อนุมัติคำขอจากหัวหน้าช่างอาคาร',
+      requestId: req.id,
+    },
+    presidentActor
+  );
+  assert.match(issued.temporaryPin, /^\d{4,6}$/);
+  assert.equal(issued.ttlMinutes, 15);
+
+  // 3. Manager promotes staff to TENANT_ADMIN (records beforeRole -> afterRole)
+  const managerActor = { id: 'MGR-01', name: 'ผู้จัดการอาคาร', role: 'MANAGER' };
+  await adapter.updateUserRoleAndStatus(
+    createdStaff.id,
+    { role: 'TENANT_ADMIN', reason: 'เลื่อนตำแหน่งหัวหน้าชุด' },
+    managerActor
+  );
+
+  // 4. Personal PIN change audit
+  await adapter.recordPersonalPinChangeAudit(
+    {
+      targetUserId: createdStaff.id,
+      targetUserName: createdStaff.name,
+      syncMode: 'LOCAL_DEVICE_ONLY',
+      clearedTemporaryPin: true,
+    },
+    { id: createdStaff.id, name: createdStaff.name, role: 'TECH' }
+  );
+
+  const auditRes = await adapter.listAuditLogs({ forceRefresh: true });
+  const actions = auditRes.logs.map((l) => l.action);
+  assert.equal(actions.includes('PIN_RESET_REQUEST'), true);
+  assert.equal(actions.includes('PIN_RESET_REQUEST_APPROVE'), true);
+  assert.equal(actions.includes('USER_ROLE_UPDATE'), true);
+  assert.equal(actions.includes('PIN_TEMP_REPLACED_SELF'), true);
+
+  const roleUpdateLog = auditRes.logs.find((l) => l.action === 'USER_ROLE_UPDATE');
+  assert.match(roleUpdateLog?.summary || '', /STAFF -> TENANT_ADMIN/);
+  assert.equal(roleUpdateLog?.reason, 'เลื่อนตำแหน่งหัวหน้าชุด');
+
+  // Zero plaintext PIN anywhere in Audit Log!
+  const serializedAudit = JSON.stringify(auditRes.logs);
+  assert.equal(
+    serializedAudit.includes(issued.temporaryPin),
+    false,
+    'Audit logs must NEVER contain plaintext temporary PIN'
+  );
+});

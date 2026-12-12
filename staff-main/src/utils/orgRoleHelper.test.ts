@@ -3,10 +3,16 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_DEPARTMENT_PM_SEEDS,
   STANDARD_DEPARTMENT_NAMES,
+  canActorChangeTargetRole,
+  canActorManageUserProfile,
+  canApprovePinResetRequests,
   canManageShiftRoster,
+  getActorPinActionMode,
+  getAssignableControlRoles,
   getDepartmentQuickActions,
   normalizeOperationalRole,
   resolveDefaultDepartmentForRole,
+  resolveGovernanceTier,
 } from './orgRoleHelper';
 
 test('normalizeOperationalRole maps Thai Chief Engineer titles to CHIEF_ENG instead of TECH', () => {
@@ -55,4 +61,42 @@ test('getDepartmentQuickActions returns tailored Quick Actions for every operati
   assert.ok(getDepartmentQuickActions('SECURITY').actions.length >= 4);
   assert.ok(getDepartmentQuickActions('FINANCE').actions.length >= 4);
   assert.ok(getDepartmentQuickActions('MANAGER').actions.length >= 4);
+});
+
+test('Least Privilege governance matrix strictly separates OWNER_ADMIN, BUILDING_MANAGER, DEPT_HEAD, and STAFF', () => {
+  const president = { id: 'PRES-01', name: 'ประธานบริษัท', orgRole: 'PRESIDENT', accessRole: 'Admin' as const, controlRole: 'SUPER_ADMIN' as const };
+  const manager = { id: 'MGR-01', name: 'ผู้จัดการอาคาร', orgRole: 'MANAGER', accessRole: 'Admin' as const, department: 'ผู้จัดการอาคาร (Manager)' };
+  const chiefEng = { id: 'CHIEF-01', name: 'หัวหน้าช่างอาคาร', orgRole: 'CHIEF_ENG', accessRole: 'Dept Head' as const, department: 'แผนกช่างอาคาร (MEP)' };
+  const mepTech = { id: 'TECH-01', name: 'ช่างสมชาย', orgRole: 'TECH', accessRole: 'Staff' as const, controlRole: 'STAFF' as const, department: 'แผนกช่างอาคาร (MEP)' };
+  const hkStaff = { id: 'HK-01', name: 'แม่บ้านสมหญิง', orgRole: 'HOUSEKEEPING', accessRole: 'Staff' as const, controlRole: 'STAFF' as const, department: 'แผนกแม่บ้าน (Housekeeping)' };
+
+  assert.equal(resolveGovernanceTier(president), 'OWNER_ADMIN');
+  assert.equal(resolveGovernanceTier(manager), 'BUILDING_MANAGER');
+  assert.equal(resolveGovernanceTier(chiefEng), 'DEPT_HEAD');
+  assert.equal(resolveGovernanceTier(mepTech), 'OPERATIONAL_STAFF');
+
+  // DEPT_HEAD (CHIEF_ENG): own dept profile allowed, cross-dept forbidden, role change forbidden, PIN = REQUEST_PIN_RESET
+  assert.equal(canActorManageUserProfile(chiefEng, mepTech), true);
+  assert.equal(canActorManageUserProfile(chiefEng, hkStaff), false);
+  assert.equal(canActorChangeTargetRole(chiefEng, mepTech, 'TENANT_ADMIN'), false);
+  assert.equal(canActorChangeTargetRole(chiefEng, chiefEng, 'SUPER_ADMIN'), false);
+  assert.deepEqual(getAssignableControlRoles('DEPT_HEAD'), []);
+  assert.equal(getActorPinActionMode(chiefEng, mepTech), 'REQUEST_PIN_RESET');
+  assert.equal(getActorPinActionMode(chiefEng, chiefEng), 'SELF_SERVICE');
+  assert.equal(canApprovePinResetRequests('DEPT_HEAD'), false);
+
+  // BUILDING_MANAGER: manage STAFF/DEPT_HEAD, never PRESIDENT/SUPER_ADMIN, can issue 15-min temp PIN
+  assert.equal(canActorChangeTargetRole(manager, mepTech, 'TENANT_ADMIN'), true);
+  assert.equal(canActorChangeTargetRole(manager, mepTech, 'SUPER_ADMIN'), false);
+  assert.equal(canActorChangeTargetRole(manager, president, 'STAFF'), false);
+  assert.deepEqual(getAssignableControlRoles('BUILDING_MANAGER'), ['TENANT_ADMIN', 'STAFF']);
+  assert.equal(getActorPinActionMode(manager, mepTech), 'ISSUE_TEMP_PIN');
+  assert.equal(getActorPinActionMode(manager, president), 'NONE');
+  assert.equal(canApprovePinResetRequests('BUILDING_MANAGER'), false);
+
+  // OWNER_ADMIN: full role management + approves PIN reset requests + emergency temp PIN
+  assert.equal(canActorChangeTargetRole(president, manager, 'SUPER_ADMIN'), true);
+  assert.deepEqual(getAssignableControlRoles('OWNER_ADMIN'), ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF']);
+  assert.equal(getActorPinActionMode(president, mepTech), 'ISSUE_TEMP_PIN');
+  assert.equal(canApprovePinResetRequests('OWNER_ADMIN'), true);
 });

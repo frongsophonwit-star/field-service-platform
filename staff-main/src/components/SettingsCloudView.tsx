@@ -84,9 +84,21 @@ import {
   replaceGalaxyHistory,
   type GalaxyHistoryState,
 } from '../utils/appHistory';
+import {
+  getLocalPinRecord,
+  isLocalFallbackAuthToken,
+  sanitizePinInput,
+  validatePersonalPinChange,
+  type PinSyncMode,
+} from '../utils/pinSecurity';
+import {
+  getGovernanceTierLabel,
+  resolveGovernanceTier,
+} from '../utils/orgRoleHelper';
 
 interface SettingsCloudViewProps {
   currentUser: AppUser;
+  currentUserDepartment?: string;
   authToken?: string;
   authStatus: AuthStatus;
   branding?: CompanyBranding;
@@ -98,7 +110,10 @@ interface SettingsCloudViewProps {
   isInstallable: boolean;
   isInstalled: boolean;
   isIOS: boolean;
-  onChangeMyPin: (currentPin: string, newPin: string) => Promise<string | void>;
+  onChangeMyPin: (
+    currentPin: string,
+    newPin: string
+  ) => Promise<{ message: string; syncMode: PinSyncMode } | string | void>;
   onOpenUserManagement?: () => void;
   onRegisterBiometric: () => Promise<void>;
   onRemoveBiometric: () => Promise<void>;
@@ -184,6 +199,7 @@ interface SettingsCloudViewProps {
 
 export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
   currentUser,
+  currentUserDepartment = '',
   authToken = '',
   authStatus,
   branding = DEFAULT_COMPANY_BRANDING,
@@ -238,7 +254,43 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
   onClearMobileNotifications,
 }) => {
   const isAdmin = currentUser.accessRole === 'Admin';
+  const effectiveDepartment = currentUserDepartment || currentUser.department || '';
+  const governanceTier = resolveGovernanceTier({
+    id: currentUser.id,
+    name: currentUser.name,
+    orgRole: currentUser.orgRole,
+    accessRole: currentUser.accessRole,
+    department: effectiveDepartment,
+  });
+  const canOpenGovernancePanel =
+    governanceTier === 'OWNER_ADMIN' ||
+    governanceTier === 'BUILDING_MANAGER' ||
+    governanceTier === 'DEPT_HEAD';
   const canViewAuditLogs = isAdmin || Boolean(currentUser.granular?.canViewAuditLogs);
+  const localPinMeta = getLocalPinRecord(currentUser.id);
+  const activeLocalTempExpiry =
+    localPinMeta?.isTemporary &&
+    localPinMeta.tempExpiresAt &&
+    Date.parse(localPinMeta.tempExpiresAt) > Date.now()
+      ? localPinMeta.tempExpiresAt
+      : undefined;
+  const mustChangeTempPin = Boolean(currentUser.mustChangePin || activeLocalTempExpiry);
+  const tempPinExpiresAt = currentUser.temporaryPinExpiresAt || activeLocalTempExpiry;
+  const [pinSyncMode, setPinSyncMode] = useState<PinSyncMode>(() => {
+    if (currentUser.pinSyncMode) return currentUser.pinSyncMode;
+    if (isLocalFallbackAuthToken(authToken)) return 'LOCAL_DEVICE_ONLY';
+    if (localPinMeta?.syncMode) return localPinMeta.syncMode;
+    return authToken ? 'SYNCED_BACKEND' : 'LOCAL_DEVICE_ONLY';
+  });
+  useEffect(() => {
+    if (currentUser.pinSyncMode) {
+      setPinSyncMode(currentUser.pinSyncMode);
+    } else if (isLocalFallbackAuthToken(authToken)) {
+      setPinSyncMode('LOCAL_DEVICE_ONLY');
+    } else if (authToken) {
+      setPinSyncMode('SYNCED_BACKEND');
+    }
+  }, [authToken, currentUser.pinSyncMode]);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() =>
     getNativeNotificationPermission()
   );
@@ -421,28 +473,37 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
   const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSecMsg(null);
-    const cleanedCurrent = currentPin.replace(/\D/g, '').trim();
-    const cleanedNew = newPin.replace(/\D/g, '').trim();
-
-    if (!/^\d{4,6}$/.test(cleanedCurrent)) {
-      setSecMsg({ text: 'กรุณากรอกรหัส PIN เดิม 4–6 หลัก', isError: true });
+    const validation = validatePersonalPinChange(currentPin, newPin);
+    if (!validation.ok) {
+      setSecMsg({ text: validation.error, isError: true });
       return;
     }
-    if (!/^\d{4,6}$/.test(cleanedNew)) {
-      setSecMsg({ text: 'รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น', isError: true });
-      return;
-    }
+    const { currentPin: cleanedCurrent, newPin: cleanedNew } = validation;
     setBusySec(true);
     try {
-      const serverMsg = await onChangeMyPin(cleanedCurrent, cleanedNew);
+      const result = await onChangeMyPin(cleanedCurrent, cleanedNew);
       setCurrentPin('');
       setNewPin('');
-      setSecMsg({
-        text: serverMsg || 'เปลี่ยนรหัส PIN (4–6 หลัก)ส่วนตัวเรียบร้อยแล้ว',
-      });
+      if (result && typeof result === 'object') {
+        setPinSyncMode(result.syncMode);
+        setSecMsg({
+          text:
+            result.message ||
+            'เปลี่ยนรหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก) เรียบร้อยแล้ว',
+        });
+      } else {
+        setSecMsg({
+          text:
+            (typeof result === 'string' && result) ||
+            'เปลี่ยนรหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก) เรียบร้อยแล้ว',
+        });
+      }
     } catch (err) {
       setSecMsg({
-        text: err instanceof Error ? err.message : 'เปลี่ยนรหัส PIN ไม่สำเร็จ',
+        text:
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : 'ไม่สามารถเชื่อมต่อระบบเพื่อตรวจสอบหรือบันทึกรหัส PIN ใหม่ได้',
         isError: true,
       });
     } finally {
@@ -984,7 +1045,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               </button>
             )}
 
-            {isAdmin && (
+            {canOpenGovernancePanel && (
               <button
                 type="button"
                 onClick={() => selectSection('owner_console')}
@@ -997,10 +1058,14 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold text-slate-900">
-                    คอนโซลเจ้าของระบบ (SaaS)
+                    {governanceTier === 'DEPT_HEAD'
+                      ? 'จัดการผู้ใช้ในแผนก & คำขอรีเซ็ต PIN'
+                      : 'คอนโซลเจ้าของระบบ & สิทธิ์ผู้ใช้ (RBAC)'}
                   </span>
                   <span className="block truncate text-[11px] text-slate-500">
-                    ควบคุมสิทธิ์ลูกค้าเช่ารายเดือนหลายองค์กร
+                    {governanceTier === 'DEPT_HEAD'
+                      ? 'จัดการรายชื่อแผนกและส่งคำขอรีเซ็ต PIN (Least Privilege)'
+                      : 'ควบคุมบทบาทสิทธิ์ ออก PIN ชั่วคราว 15 นาที และ Audit'}
                   </span>
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
@@ -1691,12 +1756,15 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
           </section>
         )}
 
-        {/* 0B. Admin-Only SaaS Owner Multi-Tenant Console */}
-        {activeSection === 'owner_console' && isAdmin && (
-          <OwnerConsolePanel authToken={authToken} currentUser={currentUser} />
+        {/* 0B. Governance / SaaS Owner Multi-Tenant Console (Least Privilege Scoped) */}
+        {activeSection === 'owner_console' && canOpenGovernancePanel && (
+          <OwnerConsolePanel
+            authToken={authToken}
+            currentUser={{ ...currentUser, department: effectiveDepartment }}
+          />
         )}
 
-      {/* 1. Security: Personal 4-Digit PIN & Biometric + Admin User Management Shortcut */}
+      {/* 1. Security: Personal 4-6 Digit PIN & Biometric + Least Privilege Scope */}
       {activeSection === 'security' && (
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1707,7 +1775,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 ความปลอดภัยบัญชีผู้ใช้ ({currentUser.name} · {currentUser.accessRole})
               </h2>
               <p className="text-xs text-slate-500">
-                เปลี่ยนรหัส PIN (4–6 หลัก)ประจำตัว หรือตั้งค่าสแกนลายนิ้วมือ / ใบหน้าสำหรับบัญชีของคุณ
+                เปลี่ยนรหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก) หรือตั้งค่าสแกนลายนิ้วมือ / ใบหน้าสำหรับบัญชีของคุณเท่านั้น
               </p>
             </div>
           </div>
@@ -1722,13 +1790,35 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
           </button>
         </div>
 
+        {/* Mandatory Temporary Reset PIN Alert Banner */}
+        {mustChangeTempPin && (
+          <div
+            role="alert"
+            data-testid="settings-temp-pin-alert"
+            className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <div>
+              <p className="font-bold">
+                บังคับตั้งรหัส PIN ถาวรใหม่ทันที — คุณล็อกอินด้วย PIN ชั่วคราว (Temporary Reset PIN)
+              </p>
+              <p className="mt-0.5 text-amber-900">
+                กรุณากรอก PIN ชั่วคราวในช่อง &ldquo;รหัส PIN เดิม&rdquo; และตั้งรหัส PIN ถาวรใหม่เป็นตัวเลข 4–6 หลักที่ไม่ซ้ำกับรหัสเดิม
+                {tempPinExpiresAt
+                  ? ` (รหัสชั่วคราวหมดอายุเวลา ${new Date(tempPinExpiresAt).toLocaleString('th-TH')})`
+                  : ''}
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Personal 4-Digit PIN Change */}
+          {/* Personal 4-6 Digit PIN Change (Self-Service) */}
           <div>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <KeyRound className="h-4 w-4 text-slate-600" />
-                เปลี่ยนรหัส PIN (4–6 หลัก)ส่วนตัว
+                เปลี่ยนรหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก)
               </h3>
               <button
                 type="button"
@@ -1740,10 +1830,37 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               </button>
             </div>
 
+            {/* Clear Sync Status Badge */}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span
+                data-testid="pin-sync-mode-badge"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                  pinSyncMode === 'SYNCED_BACKEND'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                }`}
+              >
+                {pinSyncMode === 'SYNCED_BACKEND' ? (
+                  <>
+                    <CheckCircle2 className="h-3 w-3" />
+                    Synced to Server/Worker
+                  </>
+                ) : (
+                  <>
+                    <Smartphone className="h-3 w-3" />
+                    Local Device Only (ยังไม่ได้เชื่อม Backend Auth)
+                  </>
+                )}
+              </span>
+              <span className="text-[11px] text-slate-500">
+                Self-Service · เปลี่ยนได้เฉพาะบัญชีของคุณ
+              </span>
+            </div>
+
             <form onSubmit={handlePinSubmit} className="mt-3 space-y-3">
               <div>
                 <label htmlFor="cur-pin-input" className="block text-xs font-semibold text-slate-600">
-                  รหัส PIN เดิม (4 หลัก)
+                  รหัส PIN เดิม (ตัวเลข 4–6 หลัก)
                 </label>
                 <input
                   id="cur-pin-input"
@@ -1751,14 +1868,14 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   inputMode="numeric"
                   maxLength={6}
                   value={currentPin}
-                  onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="กรอก PIN ปัจจุบัน 4 หลัก"
+                  onChange={(e) => setCurrentPin(sanitizePinInput(e.target.value))}
+                  placeholder="กรอก PIN ปัจจุบัน 4–6 หลัก"
                   className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm tracking-widest placeholder:font-sans placeholder:tracking-normal"
                 />
               </div>
               <div>
                 <label htmlFor="new-pin-input" className="block text-xs font-semibold text-slate-600">
-                  รหัส PIN ใหม่ (ตัวเลข 4 หลัก และต้องไม่ซ้ำกับพนักงานคนอื่น)
+                  รหัส PIN ใหม่ (ตัวเลข 4–6 หลัก และต้องไม่ซ้ำกับรหัสเดิมหรือพนักงานคนอื่น)
                 </label>
                 <input
                   id="new-pin-input"
@@ -1766,8 +1883,8 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   inputMode="numeric"
                   maxLength={6}
                   value={newPin}
-                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="กรอก PIN ใหม่ 4 หลัก"
+                  onChange={(e) => setNewPin(sanitizePinInput(e.target.value))}
+                  placeholder="กรอก PIN ใหม่ 4–6 หลัก"
                   className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm tracking-widest placeholder:font-sans placeholder:tracking-normal"
                 />
               </div>
@@ -1847,30 +1964,50 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
           </p>
         )}
 
-        {/* Admin-Only Shortcut to Multi-User & Menu Permissions Management */}
-        {currentUser.accessRole === 'Admin' && onOpenUserManagement && (
-          <div className="mt-6 flex flex-col gap-3 rounded-xl border border-[#1565C0]/25 bg-blue-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-2.5">
-              <UserCog className="mt-0.5 h-5 w-5 shrink-0 text-[#0B3D91]" />
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  จัดการผู้ใช้งาน รหัส PIN พนักงาน และสิทธิ์เมนู (Admin)
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-600">
-                  เพิ่ม แก้ไข ลบรายชื่อพนักงาน กำหนด PIN 4 หลักไม่ซ้ำกัน สวิตช์เปิด/ปิดสิทธิ์ (Active/Inactive) และติ๊กเลือกเมนูที่อนุญาตให้แต่ละคนเห็น
-                </p>
-              </div>
+        {/* Least Privilege Governance Scope Banner & Shortcut */}
+        <div className="mt-6 flex flex-col gap-3 rounded-xl border border-[#1565C0]/25 bg-blue-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <UserCog className="mt-0.5 h-5 w-5 shrink-0 text-[#0B3D91]" />
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                ขอบเขตสิทธิ์การจัดการผู้ใช้และ PIN: {getGovernanceTierLabel(governanceTier)}
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-600">
+                {governanceTier === 'OWNER_ADMIN'
+                  ? 'จัดการได้ทุกบทบาท อนุมัติคำขอรีเซ็ต PIN จากหัวหน้าแผนก และออก PIN ชั่วคราว 4–6 หลัก (อายุ 15 นาที) แบบ Step-Up Confirmation โดยไม่แสดง PIN สดในตาราง'
+                  : governanceTier === 'BUILDING_MANAGER'
+                    ? 'จัดการบทบาทพนักงานระดับปฏิบัติการและหัวหน้าแผนก (ห้ามแก้ไข PRESIDENT/SUPER_ADMIN) และออก PIN ชั่วคราว 4–6 หลัก (15 นาที) พร้อมเหตุผลและ Step-Up Confirmation'
+                    : governanceTier === 'DEPT_HEAD'
+                      ? 'เพิ่ม/แก้ไขรายชื่อและสถานะพนักงานในแผนกตนเองได้ (ห้ามตั้ง PIN ให้ผู้อื่นโดยตรงและห้ามเปลี่ยน Role) — ส่งคำขอรีเซ็ต PIN ให้ผู้ดูแลพร้อมเหตุผลได้'
+                      : 'บัญชีระดับปฏิบัติการสามารถเปลี่ยนรหัส PIN ส่วนตัว (4–6 หลัก) ของตนเองได้เท่านั้น (Self-Service)'}
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={onOpenUserManagement}
-              className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap"
-            >
-              <UserCog className="h-4 w-4" />
-              เปิดหน้าจัดการผู้ใช้งานและสิทธิ์
-            </button>
           </div>
-        )}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canOpenGovernancePanel && (
+              <button
+                type="button"
+                onClick={() => selectSection('owner_console')}
+                className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                {governanceTier === 'DEPT_HEAD'
+                  ? 'เปิดหน้าจัดการแผนก & ขอรีเซ็ต PIN'
+                  : 'เปิดหน้าจัดการสิทธิ์ & PIN (RBAC)'}
+              </button>
+            )}
+            {governanceTier === 'OWNER_ADMIN' && onOpenUserManagement && (
+              <button
+                type="button"
+                onClick={onOpenUserManagement}
+                className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#1565C0]/30 bg-white px-4 py-2 text-xs font-bold text-[#0B3D91] hover:bg-blue-50 whitespace-nowrap"
+              >
+                <UserCog className="h-4 w-4" />
+                เปิดทะเบียนพนักงาน
+              </button>
+            )}
+          </div>
+        </div>
       </section>
       )}
 

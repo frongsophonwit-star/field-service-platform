@@ -27,6 +27,18 @@ import {
   saveGasModeConfig,
   type GasMode,
 } from '../utils/gasModeClient';
+import {
+  LOCAL_FALLBACK_ACCOUNTS,
+  TEMP_PIN_TTL_MS,
+  getUserPinStatusSummary,
+  isLocalFallbackAuthToken,
+  isValidPinFormat,
+  issueTemporaryResetPinLocal,
+  redactPinFromAuditText,
+  type PinStatusKind,
+  type PinSyncMode,
+} from '../utils/pinSecurity';
+import { normalizeOperationalRole, resolveDepartmentByRole } from '../utils/orgRoleHelper';
 
 // ============================================================================
 // Core Types & Constants (Database-Agnostic Control Center Contract)
@@ -116,13 +128,36 @@ export interface ControlCenterUser {
   name: string;
   role: ControlCenterRole;
   legacyAccessRole: UserAccessRole;
+  orgRole?: string;
+  department?: string;
   active: boolean;
   tenantId?: string;
   tenantLabel?: string;
   hasPin: boolean;
+  pinStatus?: PinStatusKind;
+  tempPinExpiresAt?: string;
+  tempPinRemainingMinutes?: number;
   permissions: AppPermissionKey[];
   createdAt: string;
   updatedAt: string;
+}
+
+export type PinResetRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface PinResetRequestRecord {
+  id: string;
+  targetUserId: string;
+  targetUserName: string;
+  targetDepartment?: string;
+  requestedById: string;
+  requestedByName: string;
+  requestedByRole: string;
+  reason: string;
+  status: PinResetRequestStatus;
+  requestedAt: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+  resolutionNote?: string;
 }
 
 export interface ServiceHealthItem {
@@ -186,6 +221,8 @@ export interface ControlAuditEvent {
   action: string;
   targetType: AuditTargetType;
   targetId: string;
+  targetUserName?: string;
+  reason?: string;
   tenantId?: string;
   tenantLabel?: string;
   envMode: CoreEnvMode;
@@ -201,6 +238,8 @@ export interface ControlAuditInput {
   action: string;
   targetType: AuditTargetType;
   targetId: string;
+  targetUserName?: string;
+  reason?: string;
   tenantId?: string;
   tenantLabel?: string;
   summary: string;
@@ -339,16 +378,18 @@ export interface CoreDataAdapter {
     actor: AuditActor
   ): Promise<TenantAppState>;
 
-  // 3. Users & Roles
+  // 3. Users & Roles + PIN Governance
   listUsers(options?: {
     forceRefresh?: boolean;
   }): Promise<{ users: ControlCenterUser[]; fromCache: boolean }>;
   createUser(
     input: {
       name: string;
-      pin: string;
+      pin?: string;
+      createWithoutPin?: boolean;
       role: ControlCenterRole;
       active?: boolean;
+      department?: string;
       tenantId?: string;
       tenantLabel?: string;
     },
@@ -360,11 +401,58 @@ export interface CoreDataAdapter {
       name?: string;
       role?: ControlCenterRole;
       active?: boolean;
+      department?: string;
       tenantId?: string;
       tenantLabel?: string;
+      reason?: string;
     },
     actor: AuditActor
   ): Promise<ControlCenterUser>;
+  listPinResetRequests(options?: {
+    forceRefresh?: boolean;
+  }): Promise<PinResetRequestRecord[]>;
+  submitPinResetRequest(
+    input: {
+      targetUserId: string;
+      targetUserName: string;
+      targetDepartment?: string;
+      reason: string;
+    },
+    actor: AuditActor
+  ): Promise<PinResetRequestRecord>;
+  issueTemporaryResetPin(
+    input: {
+      targetUserId: string;
+      targetUserName: string;
+      targetRole?: string;
+      reason: string;
+      tempPin?: string;
+      requestId?: string;
+    },
+    actor: AuditActor
+  ): Promise<{
+    temporaryPin: string;
+    expiresAt: string;
+    ttlMinutes: number;
+    syncedToBackend: boolean;
+  }>;
+  rejectPinResetRequest(
+    input: {
+      requestId: string;
+      reason: string;
+    },
+    actor: AuditActor
+  ): Promise<PinResetRequestRecord>;
+  recordPersonalPinChangeAudit(
+    input: {
+      targetUserId: string;
+      targetUserName: string;
+      syncMode: PinSyncMode;
+      clearedTemporaryPin?: boolean;
+      reason?: string;
+    },
+    actor: AuditActor
+  ): Promise<ControlAuditEvent>;
 
   // 4. SystemHealth & Connectors
   getSystemHealth(
@@ -826,7 +914,10 @@ export interface SheetsCoreAdapterOptions {
 }
 
 interface UserRoleOverlay {
+  name?: string;
   role: ControlCenterRole;
+  active?: boolean;
+  department?: string;
   tenantId?: string;
   tenantLabel?: string;
   updatedAt: string;
@@ -835,6 +926,8 @@ interface UserRoleOverlay {
 const TENANT_APPS_STORAGE_PREFIX = 'core_adapter_tenant_apps_v1_';
 const AUDIT_LEDGER_STORAGE_PREFIX = 'core_adapter_audit_ledger_v1_';
 const USER_ROLE_OVERLAY_KEY = 'core_adapter_user_role_overlay_v1';
+const LOCAL_USERS_STORAGE_PREFIX = 'core_adapter_local_users_v1_';
+const PIN_RESET_REQUESTS_STORAGE_PREFIX = 'core_adapter_pin_reset_requests_v1_';
 const LOTO_POLICY_STORAGE_PREFIX = 'techflow_mandatory_loto_policy_v1_';
 const WO_WORKFLOW_STORAGE_PREFIX = 'techflow_wo_workflow_overlay_v1_';
 const SAFETY_LOG_STORAGE_PREFIX = 'techflow_safety_measurements_log_v1_';
@@ -1337,7 +1430,7 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
   }
 
   // --------------------------------------------------------------------------
-  // 3. Users & Roles
+  // 3. Users & Roles + PIN Governance
   // --------------------------------------------------------------------------
 
   private readUserRoleOverlays(): Record<string, UserRoleOverlay> {
@@ -1348,21 +1441,88 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     );
   }
 
+  private getLocalUsersStorageKey(): string {
+    return `${LOCAL_USERS_STORAGE_PREFIX}${this.envMode}`;
+  }
+
+  private getPinResetRequestsStorageKey(): string {
+    return `${PIN_RESET_REQUESTS_STORAGE_PREFIX}${this.envMode}`;
+  }
+
+  private readLocalFallbackUsers(): AppUser[] {
+    const stored = readJsonStorage<AppUser[]>(this.storage, this.getLocalUsersStorageKey(), []);
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const byId = new Map<string, AppUser>();
+    for (const spec of LOCAL_FALLBACK_ACCOUNTS) {
+      byId.set(spec.id, {
+        id: spec.id,
+        name: spec.name,
+        accessRole: spec.accessRole,
+        orgRole: spec.orgRole,
+        department: spec.departmentName,
+        active: true,
+        permissions: [...spec.permissions],
+        hasPin: true,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+    }
+    for (const u of stored) {
+      if (u && u.id) {
+        byId.set(u.id, u);
+      }
+    }
+    return Array.from(byId.values());
+  }
+
+  private writeLocalFallbackUsers(users: AppUser[]): void {
+    writeJsonStorage(this.storage, this.getLocalUsersStorageKey(), users);
+  }
+
   private mapAppUserToControlUser(
     user: AppUser,
     overlays: Record<string, UserRoleOverlay>
   ): ControlCenterUser {
     const overlay = overlays[user.id];
     const role = overlay?.role || mapLegacyRoleToControl(user.accessRole);
+    const active = overlay?.active !== undefined ? overlay.active : user.active !== false;
+    const orgRole =
+      user.orgRole ||
+      normalizeOperationalRole({
+        userName: overlay?.name || user.name,
+        accessRole: user.accessRole,
+      });
+    const department =
+      overlay?.department ||
+      user.department ||
+      resolveDepartmentByRole(
+        normalizeOperationalRole({
+          role: orgRole,
+          userName: overlay?.name || user.name,
+          accessRole: user.accessRole,
+        })
+      );
+    const pinMeta = getUserPinStatusSummary({
+      userId: user.id,
+      hasPin: Boolean(user.hasPin),
+      active,
+      storage: this.storage,
+      nowFn: this.nowFn,
+    });
     return {
       id: user.id,
-      name: user.name,
+      name: overlay?.name || user.name,
       role,
       legacyAccessRole: user.accessRole,
-      active: user.active !== false,
+      orgRole,
+      department,
+      active,
       tenantId: overlay?.tenantId,
       tenantLabel: overlay?.tenantLabel,
       hasPin: Boolean(user.hasPin),
+      pinStatus: pinMeta.kind,
+      tempPinExpiresAt: pinMeta.expiresAt,
+      tempPinRemainingMinutes: pinMeta.remainingMinutes,
       permissions: Array.isArray(user.permissions) ? user.permissions : [],
       createdAt: user.createdAt,
       updatedAt: overlay?.updatedAt || user.updatedAt,
@@ -1376,19 +1536,38 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     const result = await this.cache.getOrFetch(
       cacheKey,
       async () => {
-        const res = await this.fetchImpl(this.endpoint('/api/users'), {
-          headers: this.buildHeaders(false),
-        });
-        const data = (await res.json().catch(() => ({}))) as {
-          users?: AppUser[];
-          error?: string;
-        };
-        if (!res.ok) {
-          throw new Error(data.error || `โหลดรายชื่อผู้ใช้งานไม่สำเร็จ (HTTP ${res.status})`);
-        }
         const overlays = this.readUserRoleOverlays();
-        const rawUsers = Array.isArray(data.users) ? data.users : [];
-        return rawUsers.map((u) => this.mapAppUserToControlUser(u, overlays));
+        if (isLocalFallbackAuthToken(this.authToken)) {
+          return this.readLocalFallbackUsers().map((u) =>
+            this.mapAppUserToControlUser(u, overlays)
+          );
+        }
+        try {
+          const res = await this.fetchImpl(this.endpoint('/api/users'), {
+            headers: this.buildHeaders(false),
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            users?: AppUser[];
+            error?: string;
+          };
+          if (!res.ok) {
+            if (res.status === 401 || res.status === 403 || res.status === 404) {
+              return this.readLocalFallbackUsers().map((u) =>
+                this.mapAppUserToControlUser(u, overlays)
+              );
+            }
+            throw new Error(data.error || `โหลดรายชื่อผู้ใช้งานไม่สำเร็จ (HTTP ${res.status})`);
+          }
+          const rawUsers = Array.isArray(data.users) ? data.users : [];
+          return rawUsers.map((u) => this.mapAppUserToControlUser(u, overlays));
+        } catch (err) {
+          if (err instanceof Error && /โหลดรายชื่อผู้ใช้งานไม่สำเร็จ/.test(err.message)) {
+            throw err;
+          }
+          return this.readLocalFallbackUsers().map((u) =>
+            this.mapAppUserToControlUser(u, overlays)
+          );
+        }
       },
       Boolean(options?.forceRefresh)
     );
@@ -1399,75 +1578,122 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
   public async createUser(
     input: {
       name: string;
-      pin: string;
+      pin?: string;
+      createWithoutPin?: boolean;
       role: ControlCenterRole;
       active?: boolean;
+      department?: string;
       tenantId?: string;
       tenantLabel?: string;
     },
     actor: AuditActor
   ): Promise<ControlCenterUser> {
     const safeName = sanitizeOutboundString(input.name, 80);
-    const safePin = sanitizeUtf8Strict(input.pin).replace(/\D/g, '').slice(0, 6);
+    const safePin = sanitizeUtf8Strict(input.pin || '').replace(/\D/g, '').slice(0, 6);
+    const safeDept = input.department ? sanitizeOutboundString(input.department, 120) : undefined;
     if (!safeName) {
       throw new Error('กรุณาระบุชื่อผู้ใช้งาน');
     }
-    if (!/^\d{4}$/.test(safePin)) {
-      throw new Error('รหัส PIN ต้องเป็นตัวเลข 4 หลักเท่านั้น');
+    if (!input.createWithoutPin && !isValidPinFormat(safePin)) {
+      throw new Error('รหัส PIN ต้องเป็นตัวเลข 4–6 หลักเท่านั้น');
     }
 
     const legacyAccessRole = mapControlRoleToLegacy(input.role);
-    // Existing /api/users POST accepts 'Admin' or 'Staff'; if TENANT_ADMIN, create then patch to Dept Head
-    const createRole: UserAccessRole = legacyAccessRole === 'Admin' ? 'Admin' : 'Staff';
-    const payload = sanitizeOutboundRecord(
-      {
-        name: safeName,
-        pin: safePin,
-        accessRole: createRole,
-        active: input.active !== false,
-        permissions: defaultPermissionsForControlRole(input.role),
-      },
-      120
-    );
+    const nowIso = new Date(this.nowFn()).toISOString();
+    let finalAppUser: AppUser | null = null;
 
-    const res = await this.fetchImpl(this.endpoint('/api/users'), {
-      method: 'POST',
-      headers: this.buildHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      user?: AppUser;
-      error?: string;
-    };
-    if (!res.ok || !data.user) {
-      throw new Error(data.error || `สร้างผู้ใช้งานไม่สำเร็จ (HTTP ${res.status})`);
+    if (!input.createWithoutPin && !isLocalFallbackAuthToken(this.authToken)) {
+      // Existing /api/users POST accepts 'Admin' or 'Staff'; if TENANT_ADMIN, create then patch to Dept Head
+      const createRole: UserAccessRole = legacyAccessRole === 'Admin' ? 'Admin' : 'Staff';
+      const payload = sanitizeOutboundRecord(
+        {
+          name: safeName,
+          pin: safePin,
+          accessRole: createRole,
+          active: input.active !== false,
+          permissions: defaultPermissionsForControlRole(input.role),
+        },
+        120
+      );
+
+      try {
+        const res = await this.fetchImpl(this.endpoint('/api/users'), {
+          method: 'POST',
+          headers: this.buildHeaders(true),
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          user?: AppUser;
+          error?: string;
+        };
+        if (res.ok && data.user) {
+          finalAppUser = data.user;
+          if (legacyAccessRole === 'Dept Head') {
+            const patchRes = await this.fetchImpl(
+              this.endpoint(`/api/users/${encodeURIComponent(data.user.id)}`),
+              {
+                method: 'PATCH',
+                headers: this.buildHeaders(true),
+                body: JSON.stringify({
+                  accessRole: 'Dept Head',
+                  permissions: defaultPermissionsForControlRole('TENANT_ADMIN'),
+                }),
+              }
+            );
+            const patchData = (await patchRes.json().catch(() => ({}))) as { user?: AppUser };
+            if (patchRes.ok && patchData.user) {
+              finalAppUser = patchData.user;
+            }
+          }
+        } else if (res.status !== 401 && res.status !== 403 && res.status !== 404) {
+          throw new Error(data.error || `สร้างผู้ใช้งานไม่สำเร็จ (HTTP ${res.status})`);
+        }
+      } catch (err) {
+        if (err instanceof Error && /สร้างผู้ใช้งานไม่สำเร็จ|ซ้ำ|PIN/i.test(err.message)) {
+          throw err;
+        }
+      }
     }
 
-    let finalAppUser = data.user;
-    if (legacyAccessRole === 'Dept Head') {
-      const patchRes = await this.fetchImpl(
-        this.endpoint(`/api/users/${encodeURIComponent(data.user.id)}`),
-        {
-          method: 'PATCH',
-          headers: this.buildHeaders(true),
-          body: JSON.stringify({
-            accessRole: 'Dept Head',
-            permissions: defaultPermissionsForControlRole('TENANT_ADMIN'),
-          }),
-        }
-      );
-      const patchData = (await patchRes.json().catch(() => ({}))) as { user?: AppUser };
-      if (patchRes.ok && patchData.user) {
-        finalAppUser = patchData.user;
-      }
+    if (!finalAppUser) {
+      const localList = this.readLocalFallbackUsers();
+      finalAppUser = {
+        id: createEventId('USR'),
+        name: safeName,
+        accessRole: legacyAccessRole,
+        department: safeDept,
+        active: input.active !== false,
+        permissions: defaultPermissionsForControlRole(input.role),
+        hasPin: !input.createWithoutPin && Boolean(safePin),
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      this.writeLocalFallbackUsers([...localList, finalAppUser]);
+    }
+
+    // Store initial PIN as a 15-minute temporary credential locally (zero plaintext)
+    if (!input.createWithoutPin && safePin) {
+      issueTemporaryResetPinLocal({
+        targetUserId: finalAppUser.id,
+        targetUserName: safeName,
+        reason: 'ออกรหัส PIN เริ่มต้นสำหรับบัญชีใหม่ (ต้องเปลี่ยนเมื่อเข้าใช้งานครั้งแรก)',
+        issuedBy: actor.name || actor.id,
+        tempPin: safePin,
+        ttlMs: TEMP_PIN_TTL_MS,
+        storage: this.storage,
+        nowFn: this.nowFn,
+      });
     }
 
     const overlays = this.readUserRoleOverlays();
     overlays[finalAppUser.id] = {
+      name: safeName,
       role: input.role,
+      active: input.active !== false,
+      department: safeDept,
       tenantId: input.tenantId ? sanitizeUtf8Strict(input.tenantId).trim() : undefined,
       tenantLabel: input.tenantLabel ? sanitizeOutboundString(input.tenantLabel, 120) : undefined,
-      updatedAt: new Date(this.nowFn()).toISOString(),
+      updatedAt: nowIso,
     };
     writeJsonStorage(this.storage, USER_ROLE_OVERLAY_KEY, overlays);
     this.cache.invalidatePrefix('users:');
@@ -1479,6 +1705,7 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
       action: 'USER_CREATE',
       targetType: 'USER',
       targetId: mapped.id,
+      targetUserName: mapped.name,
       tenantId: mapped.tenantId,
       tenantLabel: mapped.tenantLabel,
       summary: `สร้างบัญชีผู้ใช้ "${mapped.name}" บทบาท ${getControlRoleLabel(mapped.role)}`,
@@ -1495,8 +1722,10 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
       name?: string;
       role?: ControlCenterRole;
       active?: boolean;
+      department?: string;
       tenantId?: string;
       tenantLabel?: string;
+      reason?: string;
     },
     actor: AuditActor
   ): Promise<ControlCenterUser> {
@@ -1505,8 +1734,9 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     const existingUser = existingList.users.find((u) => u.id === safeId);
 
     const body: Record<string, unknown> = {};
+    let safeName: string | undefined;
     if (patch.name !== undefined) {
-      const safeName = sanitizeOutboundString(patch.name, 80);
+      safeName = sanitizeOutboundString(patch.name, 80);
       if (!safeName) throw new Error('ชื่อผู้ใช้งานต้องไม่เป็นค่าว่าง');
       body.name = safeName;
     }
@@ -1518,26 +1748,80 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
       body.active = Boolean(patch.active);
     }
 
-    const res = await this.fetchImpl(
-      this.endpoint(`/api/users/${encodeURIComponent(safeId)}`),
-      {
-        method: 'PATCH',
-        headers: this.buildHeaders(true),
-        body: JSON.stringify(sanitizeOutboundRecord(body, 120)),
+    const nowIso = new Date(this.nowFn()).toISOString();
+    let remoteUser: AppUser | null = null;
+
+    if (!isLocalFallbackAuthToken(this.authToken)) {
+      try {
+        const res = await this.fetchImpl(
+          this.endpoint(`/api/users/${encodeURIComponent(safeId)}`),
+          {
+            method: 'PATCH',
+            headers: this.buildHeaders(true),
+            body: JSON.stringify(sanitizeOutboundRecord(body, 120)),
+          }
+        );
+        const data = (await res.json().catch(() => ({}))) as {
+          user?: AppUser;
+          error?: string;
+        };
+        if (res.ok && data.user) {
+          remoteUser = data.user;
+        } else if (res.status !== 401 && res.status !== 403 && res.status !== 404) {
+          throw new Error(data.error || `อัปเดตสิทธิ์ผู้ใช้งานไม่สำเร็จ (HTTP ${res.status})`);
+        }
+      } catch (err) {
+        if (err instanceof Error && /อัปเดตสิทธิ์ผู้ใช้งานไม่สำเร็จ/.test(err.message)) {
+          throw err;
+        }
       }
-    );
-    const data = (await res.json().catch(() => ({}))) as {
-      user?: AppUser;
-      error?: string;
-    };
-    if (!res.ok || !data.user) {
-      throw new Error(data.error || `อัปเดตสิทธิ์ผู้ใช้งานไม่สำเร็จ (HTTP ${res.status})`);
+    }
+
+    if (!remoteUser) {
+      const localList = this.readLocalFallbackUsers();
+      const idx = localList.findIndex((u) => u.id === safeId);
+      const baseUser: AppUser =
+        idx >= 0
+          ? localList[idx]
+          : {
+              id: safeId,
+              name: safeName || existingUser?.name || safeId,
+              accessRole: existingUser?.legacyAccessRole || 'Staff',
+              department: existingUser?.department,
+              active: existingUser?.active ?? true,
+              permissions: existingUser?.permissions || ['home', 'staff', 'settings'],
+              hasPin: existingUser?.hasPin ?? true,
+              createdAt: existingUser?.createdAt || nowIso,
+              updatedAt: nowIso,
+            };
+      remoteUser = {
+        ...baseUser,
+        name: safeName || baseUser.name,
+        accessRole: patch.role ? mapControlRoleToLegacy(patch.role) : baseUser.accessRole,
+        department: patch.department ? sanitizeOutboundString(patch.department, 120) : baseUser.department,
+        active: patch.active !== undefined ? Boolean(patch.active) : baseUser.active,
+        permissions: patch.role ? defaultPermissionsForControlRole(patch.role) : baseUser.permissions,
+        updatedAt: nowIso,
+      };
+      if (idx >= 0) {
+        localList[idx] = remoteUser;
+      } else {
+        localList.push(remoteUser);
+      }
+      this.writeLocalFallbackUsers(localList);
     }
 
     const overlays = this.readUserRoleOverlays();
-    const nextRole = patch.role || existingUser?.role || mapLegacyRoleToControl(data.user.accessRole);
+    const prevRole = existingUser?.role || mapLegacyRoleToControl(remoteUser.accessRole);
+    const nextRole = patch.role || prevRole;
     overlays[safeId] = {
+      name: safeName || overlays[safeId]?.name || remoteUser.name,
       role: nextRole,
+      active: patch.active !== undefined ? Boolean(patch.active) : overlays[safeId]?.active ?? remoteUser.active,
+      department:
+        patch.department !== undefined
+          ? sanitizeOutboundString(patch.department, 120) || undefined
+          : overlays[safeId]?.department || remoteUser.department,
       tenantId:
         patch.tenantId !== undefined
           ? sanitizeUtf8Strict(patch.tenantId).trim() || undefined
@@ -1546,15 +1830,17 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
         patch.tenantLabel !== undefined
           ? sanitizeOutboundString(patch.tenantLabel, 120) || undefined
           : overlays[safeId]?.tenantLabel,
-      updatedAt: new Date(this.nowFn()).toISOString(),
+      updatedAt: nowIso,
     };
     writeJsonStorage(this.storage, USER_ROLE_OVERLAY_KEY, overlays);
     this.cache.invalidatePrefix('users:');
 
-    const updated = this.mapAppUserToControlUser(data.user, overlays);
+    const updated = this.mapAppUserToControlUser(remoteUser, overlays);
     const isCritical =
       existingUser?.role === 'SUPER_ADMIN' &&
       (updated.role !== 'SUPER_ADMIN' || !updated.active);
+    const safeReason = patch.reason ? sanitizeOutboundString(patch.reason, 240) : undefined;
+    const roleChanged = existingUser && existingUser.role !== updated.role;
 
     await this.appendAuditEvent({
       actor,
@@ -1566,11 +1852,15 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
             : 'USER_ROLE_UPDATE',
       targetType: 'USER',
       targetId: updated.id,
+      targetUserName: updated.name,
+      reason: safeReason,
       tenantId: updated.tenantId,
       tenantLabel: updated.tenantLabel,
-      summary: `อัปเดตบัญชี "${updated.name}" → บทบาท ${getControlRoleLabel(updated.role)} (${
-        updated.active ? 'เปิดใช้งาน' : 'ระงับบัญชี'
-      })`,
+      summary: roleChanged
+        ? `เปลี่ยนบทบาท "${updated.name}" (${prevRole} -> ${updated.role})${safeReason ? ` · เหตุผล: ${safeReason}` : ''}`
+        : `อัปเดตบัญชี "${updated.name}" → บทบาท ${getControlRoleLabel(updated.role)} (${
+            updated.active ? 'เปิดใช้งาน' : 'ระงับบัญชี'
+          })${safeReason ? ` · เหตุผล: ${safeReason}` : ''}`,
       before: existingUser
         ? `role=${existingUser.role}, active=${existingUser.active}`
         : undefined,
@@ -1579,6 +1869,259 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     });
 
     return updated;
+  }
+
+  public async listPinResetRequests(options?: {
+    forceRefresh?: boolean;
+  }): Promise<PinResetRequestRecord[]> {
+    const key = this.getPinResetRequestsStorageKey();
+    if (options?.forceRefresh) {
+      this.cache.invalidatePrefix('pin_reset_reqs:');
+    }
+    const stored = readJsonStorage<PinResetRequestRecord[]>(this.storage, key, []);
+    return stored.sort((a, b) => Date.parse(b.requestedAt) - Date.parse(a.requestedAt));
+  }
+
+  public async submitPinResetRequest(
+    input: {
+      targetUserId: string;
+      targetUserName: string;
+      targetDepartment?: string;
+      reason: string;
+    },
+    actor: AuditActor
+  ): Promise<PinResetRequestRecord> {
+    const safeTargetId = sanitizeUtf8Strict(input.targetUserId).trim();
+    const safeTargetName = sanitizeOutboundString(input.targetUserName, 100);
+    const safeReason = sanitizeOutboundString(input.reason, 240);
+    if (!safeTargetId || !safeTargetName) {
+      throw new Error('กรุณาระบุพนักงานที่ต้องการส่งคำขอรีเซ็ต PIN');
+    }
+    if (safeReason.trim().length < 4) {
+      throw new Error('กรุณาระบุเหตุผลการขอรีเซ็ต PIN อย่างน้อย 4 ตัวอักษร');
+    }
+
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const record: PinResetRequestRecord = {
+      id: createEventId('PINREQ'),
+      targetUserId: safeTargetId,
+      targetUserName: safeTargetName,
+      targetDepartment: input.targetDepartment
+        ? sanitizeOutboundString(input.targetDepartment, 120)
+        : undefined,
+      requestedById: sanitizeOutboundString(actor.id, 64),
+      requestedByName: sanitizeOutboundString(actor.name, 100),
+      requestedByRole: sanitizeOutboundString(actor.role, 40),
+      reason: safeReason,
+      status: 'PENDING',
+      requestedAt: nowIso,
+    };
+
+    const existing = readJsonStorage<PinResetRequestRecord[]>(
+      this.storage,
+      this.getPinResetRequestsStorageKey(),
+      []
+    );
+    writeJsonStorage(
+      this.storage,
+      this.getPinResetRequestsStorageKey(),
+      [record, ...existing].slice(0, 200)
+    );
+    this.cache.invalidatePrefix('pin_reset_reqs:');
+
+    await this.appendAuditEvent({
+      actor,
+      action: 'PIN_RESET_REQUEST',
+      targetType: 'USER',
+      targetId: safeTargetId,
+      targetUserName: safeTargetName,
+      reason: safeReason,
+      summary: `ส่งคำขอรีเซ็ต PIN ให้ผู้ดูแลระบบสำหรับ "${safeTargetName}" · เหตุผล: ${safeReason}`,
+      after: `requestId=${record.id}, status=PENDING`,
+      severity: 'WARNING',
+    });
+
+    return record;
+  }
+
+  public async issueTemporaryResetPin(
+    input: {
+      targetUserId: string;
+      targetUserName: string;
+      targetRole?: string;
+      reason: string;
+      tempPin?: string;
+      requestId?: string;
+    },
+    actor: AuditActor
+  ): Promise<{
+    temporaryPin: string;
+    expiresAt: string;
+    ttlMinutes: number;
+    syncedToBackend: boolean;
+  }> {
+    const safeTargetId = sanitizeUtf8Strict(input.targetUserId).trim();
+    const safeTargetName = sanitizeOutboundString(input.targetUserName, 100);
+    const safeReason = sanitizeOutboundString(input.reason, 240);
+    if (!safeTargetId || !safeTargetName) {
+      throw new Error('กรุณาระบุบัญชีผู้ใช้งานเป้าหมาย');
+    }
+    if (safeReason.trim().length < 4) {
+      throw new Error('กรุณาระบุเหตุผลการออกรหัส PIN ชั่วคราวอย่างน้อย 4 ตัวอักษร');
+    }
+
+    const issued = issueTemporaryResetPinLocal({
+      targetUserId: safeTargetId,
+      targetUserName: safeTargetName,
+      reason: safeReason,
+      issuedBy: actor.name || actor.id,
+      tempPin: input.tempPin,
+      ttlMs: TEMP_PIN_TTL_MS,
+      storage: this.storage,
+      nowFn: this.nowFn,
+    });
+
+    let syncedToBackend = false;
+    if (!isLocalFallbackAuthToken(this.authToken)) {
+      try {
+        const res = await this.fetchImpl(
+          this.endpoint(`/api/users/${encodeURIComponent(safeTargetId)}`),
+          {
+            method: 'PATCH',
+            headers: this.buildHeaders(true),
+            body: JSON.stringify({ pin: issued.temporaryPin }),
+          }
+        );
+        syncedToBackend = res.ok;
+      } catch {
+        syncedToBackend = false;
+      }
+    }
+
+    if (input.requestId) {
+      const existingReqs = readJsonStorage<PinResetRequestRecord[]>(
+        this.storage,
+        this.getPinResetRequestsStorageKey(),
+        []
+      );
+      const updatedReqs = existingReqs.map((r) =>
+        r.id === input.requestId
+          ? {
+              ...r,
+              status: 'APPROVED' as PinResetRequestStatus,
+              resolvedAt: new Date(this.nowFn()).toISOString(),
+              resolvedBy: actor.name || actor.id,
+              resolutionNote: safeReason,
+            }
+          : r
+      );
+      writeJsonStorage(this.storage, this.getPinResetRequestsStorageKey(), updatedReqs);
+      this.cache.invalidatePrefix('pin_reset_reqs:');
+    }
+
+    this.cache.invalidatePrefix('users:');
+
+    // CRITICAL SECURITY RULE: NEVER write temporaryPin digits into Audit Log!
+    await this.appendAuditEvent({
+      actor,
+      action: input.requestId ? 'PIN_RESET_REQUEST_APPROVE' : 'TEMP_PIN_ISSUE',
+      targetType: 'USER',
+      targetId: safeTargetId,
+      targetUserName: safeTargetName,
+      reason: safeReason,
+      summary: input.requestId
+        ? `อนุมัติคำขอรีเซ็ตและออก PIN ชั่วคราว (อายุ 15 นาที) ให้ "${safeTargetName}" · เหตุผล: ${safeReason}`
+        : `ออกรหัส PIN ชั่วคราว (อายุ 15 นาที) ให้ "${safeTargetName}" · เหตุผล: ${safeReason}`,
+      before: input.targetRole ? `role=${input.targetRole}` : undefined,
+      after: `pinStatus=TEMPORARY, ttlMinutes=${issued.ttlMinutes}, expiresAt=${issued.expiresAt}, synced=${syncedToBackend}`,
+      severity: 'CRITICAL',
+    });
+
+    return {
+      ...issued,
+      syncedToBackend,
+    };
+  }
+
+  public async rejectPinResetRequest(
+    input: {
+      requestId: string;
+      reason: string;
+    },
+    actor: AuditActor
+  ): Promise<PinResetRequestRecord> {
+    const safeReason = sanitizeOutboundString(input.reason, 240);
+    if (safeReason.trim().length < 4) {
+      throw new Error('กรุณาระบุเหตุผลการปฏิเสธคำขออย่างน้อย 4 ตัวอักษร');
+    }
+    const existingReqs = readJsonStorage<PinResetRequestRecord[]>(
+      this.storage,
+      this.getPinResetRequestsStorageKey(),
+      []
+    );
+    const target = existingReqs.find((r) => r.id === input.requestId);
+    if (!target) {
+      throw new Error('ไม่พบคำขอรีเซ็ต PIN ที่เลือก');
+    }
+    const resolved: PinResetRequestRecord = {
+      ...target,
+      status: 'REJECTED',
+      resolvedAt: new Date(this.nowFn()).toISOString(),
+      resolvedBy: actor.name || actor.id,
+      resolutionNote: safeReason,
+    };
+    writeJsonStorage(
+      this.storage,
+      this.getPinResetRequestsStorageKey(),
+      existingReqs.map((r) => (r.id === input.requestId ? resolved : r))
+    );
+    this.cache.invalidatePrefix('pin_reset_reqs:');
+
+    await this.appendAuditEvent({
+      actor,
+      action: 'PIN_RESET_REQUEST_REJECT',
+      targetType: 'USER',
+      targetId: resolved.targetUserId,
+      targetUserName: resolved.targetUserName,
+      reason: safeReason,
+      summary: `ปฏิเสธคำขอรีเซ็ต PIN ของ "${resolved.targetUserName}" · เหตุผล: ${safeReason}`,
+      before: 'status=PENDING',
+      after: 'status=REJECTED',
+      severity: 'WARNING',
+    });
+
+    return resolved;
+  }
+
+  public async recordPersonalPinChangeAudit(
+    input: {
+      targetUserId: string;
+      targetUserName: string;
+      syncMode: PinSyncMode;
+      clearedTemporaryPin?: boolean;
+      reason?: string;
+    },
+    actor: AuditActor
+  ): Promise<ControlAuditEvent> {
+    const safeReason = input.reason
+      ? sanitizeOutboundString(input.reason, 240)
+      : input.clearedTemporaryPin
+        ? 'เปลี่ยนจากรหัส PIN ชั่วคราวเป็นรหัส PIN ถาวรด้วยตนเอง'
+        : 'เปลี่ยนรหัส PIN ส่วนตัวด้วยตนเอง (Self-Service)';
+    return this.appendAuditEvent({
+      actor,
+      action: input.clearedTemporaryPin ? 'PIN_TEMP_REPLACED_SELF' : 'PIN_CHANGE_SELF',
+      targetType: 'USER',
+      targetId: sanitizeUtf8Strict(input.targetUserId).trim(),
+      targetUserName: sanitizeOutboundString(input.targetUserName, 100),
+      reason: safeReason,
+      summary: input.clearedTemporaryPin
+        ? `"${sanitizeOutboundString(input.targetUserName, 100)}" ตั้งรหัส PIN ถาวรใหม่แทน PIN ชั่วคราว (${input.syncMode})`
+        : `"${sanitizeOutboundString(input.targetUserName, 100)}" เปลี่ยนรหัส PIN ส่วนตัว (${input.syncMode})`,
+      before: input.clearedTemporaryPin ? 'pinStatus=TEMPORARY' : 'pinStatus=SET',
+      after: `pinStatus=SET, syncMode=${input.syncMode}`,
+      severity: 'INFO',
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -1940,6 +2483,17 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
   }
 
   public async appendAuditEvent(input: ControlAuditInput): Promise<ControlAuditEvent> {
+    const safeSummary = redactPinFromAuditText(sanitizeOutboundString(input.summary, 400));
+    const safeBefore = input.before
+      ? redactPinFromAuditText(sanitizeOutboundString(input.before, 240))
+      : undefined;
+    const safeAfter = input.after
+      ? redactPinFromAuditText(sanitizeOutboundString(input.after, 240))
+      : undefined;
+    const safeReason = input.reason
+      ? redactPinFromAuditText(sanitizeOutboundString(input.reason, 240))
+      : undefined;
+
     const event: ControlAuditEvent = {
       id: createEventId('AUD'),
       timestamp: new Date(this.nowFn()).toISOString(),
@@ -1949,6 +2503,10 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
       action: sanitizeOutboundString(input.action, 80),
       targetType: input.targetType,
       targetId: sanitizeOutboundString(input.targetId, 120),
+      ...(input.targetUserName
+        ? { targetUserName: sanitizeOutboundString(input.targetUserName, 100) }
+        : {}),
+      ...(safeReason ? { reason: safeReason } : {}),
       ...(input.tenantId
         ? { tenantId: sanitizeOutboundString(input.tenantId, 80) }
         : {}),
@@ -1956,9 +2514,9 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
         ? { tenantLabel: sanitizeOutboundString(input.tenantLabel, 120) }
         : {}),
       envMode: this.envMode,
-      summary: sanitizeOutboundString(input.summary, 400),
-      ...(input.before ? { before: sanitizeOutboundString(input.before, 240) } : {}),
-      ...(input.after ? { after: sanitizeOutboundString(input.after, 240) } : {}),
+      summary: safeSummary,
+      ...(safeBefore ? { before: safeBefore } : {}),
+      ...(safeAfter ? { after: safeAfter } : {}),
       severity: input.severity || 'INFO',
       source: 'CONTROL_CENTER',
     };
@@ -1969,7 +2527,7 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     writeJsonStorage(this.storage, this.getAuditLedgerStorageKey(), nextLedger);
     this.cache.invalidatePrefix('audit:');
 
-    // Best-effort forward to GAS 08_audit_log if configured for this envMode
+    // Best-effort forward to GAS 08_audit_log if configured for this envMode (zero new tabs)
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         const gasCfg = readGasModeConfig(this.envMode, window.localStorage);
@@ -1987,6 +2545,8 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
               action: event.action,
               target_type: event.targetType,
               target_id: event.targetId,
+              target_user: event.targetUserName || '',
+              reason: event.reason || '',
               tenant_id: event.tenantId || '',
               tenant_label: event.tenantLabel || '',
               env_mode: event.envMode,
@@ -3104,9 +3664,11 @@ export class PostgresCoreAdapter implements CoreDataAdapter {
   public async createUser(
     input: {
       name: string;
-      pin: string;
+      pin?: string;
+      createWithoutPin?: boolean;
       role: ControlCenterRole;
       active?: boolean;
+      department?: string;
       tenantId?: string;
       tenantLabel?: string;
     },
@@ -3125,8 +3687,10 @@ export class PostgresCoreAdapter implements CoreDataAdapter {
       name?: string;
       role?: ControlCenterRole;
       active?: boolean;
+      department?: string;
       tenantId?: string;
       tenantLabel?: string;
+      reason?: string;
     },
     actor: AuditActor
   ): Promise<ControlCenterUser> {
@@ -3135,6 +3699,100 @@ export class PostgresCoreAdapter implements CoreDataAdapter {
     return this.pgRequest(`/users/${encodeURIComponent(safeId)}`, {
       method: 'PATCH',
       body: JSON.stringify(sanitizeOutboundRecord({ ...patch, actor })),
+    });
+  }
+
+  public async listPinResetRequests(options?: {
+    forceRefresh?: boolean;
+  }): Promise<PinResetRequestRecord[]> {
+    const res = await this.cache.getOrFetch(
+      `pg:pin_reset_reqs:${this.envMode}`,
+      () => this.pgRequest<{ requests: PinResetRequestRecord[] }>('/users/pin-reset-requests'),
+      Boolean(options?.forceRefresh)
+    );
+    return res.value.requests;
+  }
+
+  public async submitPinResetRequest(
+    input: {
+      targetUserId: string;
+      targetUserName: string;
+      targetDepartment?: string;
+      reason: string;
+    },
+    actor: AuditActor
+  ): Promise<PinResetRequestRecord> {
+    this.cache.invalidatePrefix('pg:pin_reset_reqs:');
+    return this.pgRequest('/users/pin-reset-requests', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor })),
+    });
+  }
+
+  public async issueTemporaryResetPin(
+    input: {
+      targetUserId: string;
+      targetUserName: string;
+      targetRole?: string;
+      reason: string;
+      tempPin?: string;
+      requestId?: string;
+    },
+    actor: AuditActor
+  ): Promise<{
+    temporaryPin: string;
+    expiresAt: string;
+    ttlMinutes: number;
+    syncedToBackend: boolean;
+  }> {
+    this.cache.invalidatePrefix('pg:users:');
+    this.cache.invalidatePrefix('pg:pin_reset_reqs:');
+    return this.pgRequest(
+      `/users/${encodeURIComponent(sanitizeUtf8Strict(input.targetUserId).trim())}/temporary-pin`,
+      {
+        method: 'POST',
+        body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor })),
+      }
+    );
+  }
+
+  public async rejectPinResetRequest(
+    input: {
+      requestId: string;
+      reason: string;
+    },
+    actor: AuditActor
+  ): Promise<PinResetRequestRecord> {
+    this.cache.invalidatePrefix('pg:pin_reset_reqs:');
+    return this.pgRequest(
+      `/users/pin-reset-requests/${encodeURIComponent(sanitizeUtf8Strict(input.requestId).trim())}/reject`,
+      {
+        method: 'POST',
+        body: JSON.stringify(sanitizeOutboundRecord({ reason: input.reason, actor })),
+      }
+    );
+  }
+
+  public async recordPersonalPinChangeAudit(
+    input: {
+      targetUserId: string;
+      targetUserName: string;
+      syncMode: PinSyncMode;
+      clearedTemporaryPin?: boolean;
+      reason?: string;
+    },
+    actor: AuditActor
+  ): Promise<ControlAuditEvent> {
+    return this.appendAuditEvent({
+      actor,
+      action: input.clearedTemporaryPin ? 'PIN_TEMP_REPLACED_SELF' : 'PIN_CHANGE_SELF',
+      targetType: 'USER',
+      targetId: input.targetUserId,
+      targetUserName: input.targetUserName,
+      reason: input.reason,
+      summary: `เปลี่ยนรหัส PIN ส่วนตัว (${input.syncMode})`,
+      after: `pinStatus=SET, syncMode=${input.syncMode}`,
+      severity: 'INFO',
     });
   }
 

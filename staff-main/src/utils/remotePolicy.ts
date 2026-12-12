@@ -87,7 +87,7 @@ function normalizePolicy(value: unknown): RemotePolicy | null {
   const policySpec = resolveRolePolicy(role);
   const allowedTabs = policySpec.allowedTabs;
   const temporaryPin =
-    typeof raw.temporaryPin === 'string' && /^\d{4}$/.test(raw.temporaryPin)
+    typeof raw.temporaryPin === 'string' && /^\d{4,6}$/.test(raw.temporaryPin)
       ? raw.temporaryPin
       : undefined;
   const expiresAt =
@@ -186,16 +186,24 @@ export function applyRemotePolicyToUser(
         ? 'Dept Head'
         : 'Staff';
   const permissions = Array.from(
-    new Set(
-      policy.allowedTabs
+    new Set<AppPermissionKey>([
+      ...policy.allowedTabs
         .map((tab) => ORG_TAB_TO_APP_PERMISSION[tab])
-        .filter((tab): tab is AppPermissionKey => Boolean(tab))
-    )
+        .filter((tab): tab is AppPermissionKey => Boolean(tab)),
+      'settings',
+    ])
   );
+  const pinExpiresMs = policy.pinExpiresAt ? Date.parse(policy.pinExpiresAt) : NaN;
+  const hasActiveTempPin =
+    Boolean(policy.pinResetActive) &&
+    (!policy.pinExpiresAt || (Number.isFinite(pinExpiresMs) && pinExpiresMs > Date.now()));
   return {
     ...user,
     accessRole,
+    orgRole: policy.role,
     permissions,
+    mustChangePin: Boolean(user.mustChangePin || hasActiveTempPin),
+    temporaryPinExpiresAt: user.temporaryPinExpiresAt || (hasActiveTempPin ? policy.pinExpiresAt : undefined),
     remotePolicyApplied: true,
   };
 }
@@ -221,11 +229,11 @@ export async function requestEmergencyPinReset(): Promise<EmergencyPinResetResul
         error?: string;
       };
       const temporaryPin = data.temporaryPin || data.pin;
-      if (response.ok && data.ok === true && temporaryPin && /^\d{4}$/.test(temporaryPin)) {
+      if (response.ok && data.ok === true && temporaryPin && /^\d{4,6}$/.test(temporaryPin)) {
         return { ok: true, temporaryPin };
       }
       if (response.ok && data.ok === true) {
-        return { ok: false, error: 'เซิร์ฟเวอร์ไม่ได้ส่ง PIN ชั่วคราว 4 หลักกลับมา' };
+        return { ok: false, error: 'เซิร์ฟเวอร์ไม่ได้ส่ง PIN ชั่วคราว 4–6 หลักกลับมา' };
       }
       return { ok: false, error: data.error || 'กู้คืน PIN ไม่สำเร็จ' };
     } catch {

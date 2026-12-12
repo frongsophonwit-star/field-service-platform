@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   Building2,
+  Check,
   CheckCircle2,
+  Copy,
   Database,
+  KeyRound,
   LayoutDashboard,
   RefreshCw,
   Search,
@@ -31,11 +34,19 @@ import {
   type ControlCenterRole,
   type ControlCenterUser,
   type CoreEnvMode,
+  type PinResetRequestRecord,
   type SubAppKey,
   type SystemHealthSnapshot,
   type TenantAppState,
   type TenantControlPatch,
 } from '../services/coreDataAdapter';
+import {
+  canActorChangeTargetRole,
+  canActorManageUserProfile,
+  canApprovePinResetRequests,
+  resolveGovernanceTier,
+  type GovernanceSubject,
+} from '../utils/orgRoleHelper';
 import {
   StepUpConfirmModal,
   type StepUpConfirmationRequest,
@@ -71,7 +82,42 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
   authToken,
   currentUser,
 }) => {
-  const [activeTab, setActiveTab] = useState<ControlCenterTab>('overview');
+  const actorGovernanceTier = useMemo(
+    () =>
+      resolveGovernanceTier({
+        id: currentUser?.id,
+        name: currentUser?.name,
+        orgRole: currentUser?.orgRole,
+        accessRole: currentUser?.accessRole,
+        department: currentUser?.department,
+      }),
+    [currentUser]
+  );
+
+  const actorSubject: GovernanceSubject = useMemo(
+    () => ({
+      id: currentUser?.id,
+      name: currentUser?.name,
+      orgRole: currentUser?.orgRole,
+      accessRole: currentUser?.accessRole,
+      department: currentUser?.department,
+    }),
+    [currentUser]
+  );
+
+  const visibleNavItems = useMemo(() => {
+    if (actorGovernanceTier === 'DEPT_HEAD') {
+      return NAV_ITEMS.filter((item) => item.id === 'users');
+    }
+    if (actorGovernanceTier === 'BUILDING_MANAGER') {
+      return NAV_ITEMS.filter((item) => item.id === 'users' || item.id === 'audit' || item.id === 'overview');
+    }
+    return NAV_ITEMS;
+  }, [actorGovernanceTier]);
+
+  const [activeTab, setActiveTab] = useState<ControlCenterTab>(() =>
+    actorGovernanceTier === 'OWNER_ADMIN' ? 'overview' : 'users'
+  );
   const [envMode, setEnvMode] = useState<CoreEnvMode>(() => getControlCenterEnvMode());
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -81,11 +127,23 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
   const [ownerKey, setOwnerKey] = useState('');
   const [tenantApps, setTenantApps] = useState<Record<string, TenantAppState>>({});
   const [users, setUsers] = useState<ControlCenterUser[]>([]);
+  const [pinResetRequests, setPinResetRequests] = useState<PinResetRequestRecord[]>([]);
   const [systemHealth, setSystemHealth] = useState<SystemHealthSnapshot | null>(null);
   const [auditLogs, setAuditLogs] = useState<ControlAuditEvent[]>([]);
   const [subscriptionEntitlement, setSubscriptionEntitlement] =
     useState<SubscriptionEntitlement | null>(null);
   const [subscriptionInvoices, setSubscriptionInvoices] = useState<SubscriptionInvoice[]>([]);
+
+  // One-Time Temporary PIN Handoff Receipt Modal (shown once; never stored in tables/logs)
+  const [issuedTempPinReceipt, setIssuedTempPinReceipt] = useState<{
+    targetUserName: string;
+    targetUserId: string;
+    temporaryPin: string;
+    expiresAt: string;
+    ttlMinutes: number;
+    syncedToBackend: boolean;
+  } | null>(null);
+  const [copiedTempPin, setCopiedTempPin] = useState(false);
 
   // Connector ping history
   const [lastPing, setLastPing] = useState<ConnectorPingResult | null>(null);
@@ -110,9 +168,17 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
     () => ({
       id: currentUser?.id || 'OWNER-CONSOLE',
       name: currentUser?.name || 'System Owner',
-      role: currentUser?.accessRole === 'Admin' ? 'SUPER_ADMIN' : currentUser?.accessRole || 'SUPER_ADMIN',
+      role:
+        currentUser?.orgRole ||
+        (actorGovernanceTier === 'OWNER_ADMIN'
+          ? 'PRESIDENT'
+          : actorGovernanceTier === 'BUILDING_MANAGER'
+            ? 'MANAGER'
+            : actorGovernanceTier === 'DEPT_HEAD'
+              ? 'CHIEF_ENG'
+              : currentUser?.accessRole || 'STAFF'),
     }),
-    [currentUser]
+    [currentUser, actorGovernanceTier]
   );
 
   // Single database-agnostic adapter instance (swappable to PostgresCoreAdapter via env/factory)
@@ -169,8 +235,12 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
     async (forceRefresh = false) => {
       setLoadingUsers(true);
       try {
-        const res = await adapter.listUsers({ forceRefresh });
+        const [res, reqs] = await Promise.all([
+          adapter.listUsers({ forceRefresh }),
+          adapter.listPinResetRequests({ forceRefresh }),
+        ]);
         setUsers(res.users);
+        setPinResetRequests(reqs);
       } catch (err) {
         setNotice({
           type: 'err',
@@ -222,9 +292,14 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
 
   useEffect(() => {
     if (!authToken) return;
-    void refreshAllCoreData(false);
+    if (actorGovernanceTier === 'OWNER_ADMIN') {
+      void refreshAllCoreData(false);
+    } else {
+      setLoadingTenants(false);
+      void refreshAuditLogs(false);
+    }
     void refreshUsers(false);
-  }, [authToken, envMode, refreshAllCoreData, refreshUsers]);
+  }, [authToken, envMode, actorGovernanceTier, refreshAllCoreData, refreshAuditLogs, refreshUsers]);
 
   // Filtered tenants driven by top-bar global company search
   const filteredTenants = useMemo(() => {
@@ -551,16 +626,36 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
     });
   };
 
-  // Users & Roles Mutations
+  // Users & Roles + PIN Governance Mutations (Defense-in-Depth Least Privilege)
   const handleCreateUser = async (input: {
     name: string;
-    pin: string;
+    pin?: string;
+    createWithoutPin?: boolean;
     role: ControlCenterRole;
     active: boolean;
+    department?: string;
     tenantId?: string;
     tenantLabel?: string;
   }): Promise<boolean> => {
     setNotice(null);
+    if (actorGovernanceTier === 'OPERATIONAL_STAFF') {
+      setNotice({ type: 'err', text: 'บัญชีระดับปฏิบัติการไม่มีสิทธิ์เพิ่มผู้ใช้งานใหม่' });
+      return false;
+    }
+    if (actorGovernanceTier === 'DEPT_HEAD' && (input.role !== 'STAFF' || !input.createWithoutPin)) {
+      setNotice({
+        type: 'err',
+        text: 'หัวหน้าแผนกไม่สามารถแต่งตั้งบทบาทสูงกว่า Staff หรือตั้งรหัส PIN โดยตรงได้',
+      });
+      return false;
+    }
+    if (actorGovernanceTier === 'BUILDING_MANAGER' && input.role === 'SUPER_ADMIN') {
+      setNotice({
+        type: 'err',
+        text: 'ผู้จัดการอาคารไม่สามารถแต่งตั้งบัญชีระดับ Super Admin / PRESIDENT ได้',
+      });
+      return false;
+    }
     let ok = false;
     await runWithGuard('user:create', async () => {
       try {
@@ -569,7 +664,9 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
         await refreshAuditLogs(true);
         setNotice({
           type: 'ok',
-          text: `สร้างบัญชี "${created.name}" (${getControlRoleLabel(created.role)}) เรียบร้อยแล้ว`,
+          text: input.createWithoutPin
+            ? `เพิ่มรายชื่อ "${created.name}" ในแผนกแล้ว — กรุณากด "ส่งคำขอรีเซ็ต PIN ให้ผู้ดูแล" เพื่อออก PIN ชั่วคราว`
+            : `สร้างบัญชี "${created.name}" (${getControlRoleLabel(created.role)}) เรียบร้อยแล้ว`,
         });
         ok = true;
       } catch (err) {
@@ -584,7 +681,15 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
 
   const executeUpdateUser = async (
     user: ControlCenterUser,
-    patch: { role?: ControlCenterRole; active?: boolean; tenantId?: string; tenantLabel?: string }
+    patch: {
+      name?: string;
+      role?: ControlCenterRole;
+      active?: boolean;
+      department?: string;
+      tenantId?: string;
+      tenantLabel?: string;
+      reason?: string;
+    }
   ) => {
     setNotice(null);
     await runWithGuard(`user:${user.id}`, async () => {
@@ -600,8 +705,44 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
 
   const handleRequestUpdateUser = (
     user: ControlCenterUser,
-    patch: { role?: ControlCenterRole; active?: boolean; tenantId?: string; tenantLabel?: string }
+    patch: {
+      name?: string;
+      role?: ControlCenterRole;
+      active?: boolean;
+      department?: string;
+      tenantId?: string;
+      tenantLabel?: string;
+      reason?: string;
+    }
   ) => {
+    const targetSubject: GovernanceSubject = {
+      id: user.id,
+      name: user.name,
+      orgRole: user.orgRole,
+      accessRole: user.legacyAccessRole,
+      controlRole: user.role,
+      department: user.department,
+    };
+
+    if (patch.role !== undefined && !canActorChangeTargetRole(actorSubject, targetSubject, patch.role)) {
+      setNotice({
+        type: 'err',
+        text: 'คุณไม่มีสิทธิ์เปลี่ยนบทบาท (Role) ของบัญชีนี้ตามหลัก Least Privilege',
+      });
+      return;
+    }
+
+    if (
+      (patch.active !== undefined || patch.name !== undefined) &&
+      !canActorManageUserProfile(actorSubject, targetSubject)
+    ) {
+      setNotice({
+        type: 'err',
+        text: 'คุณไม่มีสิทธิ์แก้ไขข้อมูลหรือสถานะของบัญชีนี้นอกขอบเขตแผนก/สิทธิ์ของคุณ',
+      });
+      return;
+    }
+
     const isCriticalAdminChange =
       user.role === 'SUPER_ADMIN' &&
       ((patch.active === false && user.active) ||
@@ -635,6 +776,194 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
         text: err instanceof Error ? err.message : 'อัปเดตข้อมูลผู้ใช้งานไม่สำเร็จ',
       });
     });
+  };
+
+  const handleSubmitPinResetRequest = async (
+    user: ControlCenterUser,
+    reason: string
+  ): Promise<boolean> => {
+    setNotice(null);
+    let ok = false;
+    await runWithGuard(`pinreq:${user.id}`, async () => {
+      try {
+        await adapter.submitPinResetRequest(
+          {
+            targetUserId: user.id,
+            targetUserName: user.name,
+            targetDepartment: user.department,
+            reason,
+          },
+          actor
+        );
+        const reqs = await adapter.listPinResetRequests({ forceRefresh: true });
+        setPinResetRequests(reqs);
+        await refreshAuditLogs(true);
+        setNotice({
+          type: 'ok',
+          text: `ส่งคำขอรีเซ็ต PIN ของ "${user.name}" ให้ผู้ดูแลระบบสูงสุดเรียบร้อยแล้ว`,
+        });
+        ok = true;
+      } catch (err) {
+        setNotice({
+          type: 'err',
+          text: err instanceof Error ? err.message : 'ส่งคำขอรีเซ็ต PIN ไม่สำเร็จ',
+        });
+      }
+    });
+    return ok;
+  };
+
+  const handleRequestIssueTempPin = (user: ControlCenterUser, reason: string) => {
+    setNotice(null);
+    if (actorGovernanceTier === 'DEPT_HEAD' || actorGovernanceTier === 'OPERATIONAL_STAFF') {
+      setNotice({
+        type: 'err',
+        text: 'สิทธิ์ของคุณไม่สามารถออก PIN ชั่วคราวโดยตรงได้ กรุณาส่งคำขอรีเซ็ต PIN ให้ผู้ดูแลระบบ',
+      });
+      return;
+    }
+    if (
+      actorGovernanceTier === 'BUILDING_MANAGER' &&
+      !canActorManageUserProfile(actorSubject, {
+        id: user.id,
+        name: user.name,
+        orgRole: user.orgRole,
+        accessRole: user.legacyAccessRole,
+        controlRole: user.role,
+        department: user.department,
+      })
+    ) {
+      setNotice({
+        type: 'err',
+        text: 'ผู้จัดการอาคารไม่สามารถออก PIN ชั่วคราวให้บัญชี PRESIDENT / SUPER_ADMIN ได้',
+      });
+      return;
+    }
+
+    setStepUpError(null);
+    setStepUpRequest({
+      title: 'ยืนยันการออกรหัส PIN ชั่วคราว 4–6 หลัก (อายุ 15 นาที)',
+      description: `ระบบจะสร้างรหัส PIN ชั่วคราวอายุ 15 นาทีให้ "${user.name}" โดยไม่บันทึกค่า PIN จริงลงในตารางหรือ Audit Log`,
+      targetLabel: `${user.name} (${user.id}) · เหตุผล: ${reason}`,
+      impactNotes: [
+        'รหัส PIN ชั่วคราวจะแสดงให้คัดลอกเพียงครั้งเดียวเท่านั้นและหมดอายุภายใน 15 นาที',
+        'เมื่อพนักงานล็อกอินด้วย PIN ชั่วคราว ระบบจะบังคับให้ตั้งรหัส PIN ถาวร 4–6 หลักใหม่ทันที',
+        'เหตุผลและชื่อผู้ออกคำสั่งจะถูกบันทึกใน Audit Log แบบ Append-Only (ไม่เก็บค่า PIN จริง)',
+      ],
+      confirmPhrase: 'ISSUE TEMP PIN',
+      confirmButtonLabel: 'ยืนยันออก PIN ชั่วคราว',
+      tone: 'warning',
+      onConfirm: async () => {
+        const res = await adapter.issueTemporaryResetPin(
+          {
+            targetUserId: user.id,
+            targetUserName: user.name,
+            targetRole: user.role,
+            reason,
+          },
+          actor
+        );
+        setCopiedTempPin(false);
+        setIssuedTempPinReceipt({
+          targetUserName: user.name,
+          targetUserId: user.id,
+          temporaryPin: res.temporaryPin,
+          expiresAt: res.expiresAt,
+          ttlMinutes: res.ttlMinutes,
+          syncedToBackend: res.syncedToBackend,
+        });
+        await refreshUsers(true);
+        await refreshAuditLogs(true);
+        setNotice({
+          type: 'ok',
+          text: `ออกรหัส PIN ชั่วคราว (15 นาที) ให้ "${user.name}" เรียบร้อยแล้ว`,
+        });
+      },
+    });
+  };
+
+  const handleApprovePinResetRequest = (req: PinResetRequestRecord, reason: string) => {
+    setNotice(null);
+    if (!canApprovePinResetRequests(actorGovernanceTier)) {
+      setNotice({
+        type: 'err',
+        text: 'เฉพาะเจ้าของระบบ / ผู้ดูแลสูงสุด (PRESIDENT / ADMIN) เท่านั้นที่อนุมัติคำขอรีเซ็ต PIN ได้',
+      });
+      return;
+    }
+
+    setStepUpError(null);
+    setStepUpRequest({
+      title: 'ยืนยันการอนุมัติคำขอรีเซ็ต PIN และออกรหัสชั่วคราว (15 นาที)',
+      description: `อนุมัติคำขอจาก ${req.requestedByName} เพื่อออก PIN ชั่วคราว 4–6 หลักให้ "${req.targetUserName}"`,
+      targetLabel: `${req.targetUserName} (${req.targetUserId}) · เหตุผล: ${reason}`,
+      impactNotes: [
+        'รหัส PIN ชั่วคราวจะหมดอายุอัตโนมัติใน 15 นาทีและบังคับเปลี่ยนเมื่อเข้าสู่ระบบ',
+        'ระบบจะอัปเดตสถานะคำขอเป็นอนุมัติแล้ว และบันทึก Audit Log แบบ Append-Only (ไม่เก็บค่า PIN จริง)',
+      ],
+      confirmPhrase: 'APPROVE PIN RESET',
+      confirmButtonLabel: 'อนุมัติและออก PIN ชั่วคราว',
+      tone: 'warning',
+      onConfirm: async () => {
+        const res = await adapter.issueTemporaryResetPin(
+          {
+            targetUserId: req.targetUserId,
+            targetUserName: req.targetUserName,
+            reason,
+            requestId: req.id,
+          },
+          actor
+        );
+        setCopiedTempPin(false);
+        setIssuedTempPinReceipt({
+          targetUserName: req.targetUserName,
+          targetUserId: req.targetUserId,
+          temporaryPin: res.temporaryPin,
+          expiresAt: res.expiresAt,
+          ttlMinutes: res.ttlMinutes,
+          syncedToBackend: res.syncedToBackend,
+        });
+        await refreshUsers(true);
+        await refreshAuditLogs(true);
+        setNotice({
+          type: 'ok',
+          text: `อนุมัติคำขอและออก PIN ชั่วคราว 15 นาทีให้ "${req.targetUserName}" เรียบร้อยแล้ว`,
+        });
+      },
+    });
+  };
+
+  const handleRejectPinResetRequest = async (
+    req: PinResetRequestRecord,
+    reason: string
+  ): Promise<boolean> => {
+    setNotice(null);
+    if (!canApprovePinResetRequests(actorGovernanceTier)) {
+      setNotice({
+        type: 'err',
+        text: 'เฉพาะเจ้าของระบบ / ผู้ดูแลสูงสุด (PRESIDENT / ADMIN) เท่านั้นที่ปฏิเสธคำขอได้',
+      });
+      return false;
+    }
+    let ok = false;
+    await runWithGuard(`pinreq:reject:${req.id}`, async () => {
+      try {
+        await adapter.rejectPinResetRequest({ requestId: req.id, reason }, actor);
+        await refreshUsers(true);
+        await refreshAuditLogs(true);
+        setNotice({
+          type: 'ok',
+          text: `ปฏิเสธคำขอรีเซ็ต PIN ของ "${req.targetUserName}" และบันทึกใน Audit Log แล้ว`,
+        });
+        ok = true;
+      } catch (err) {
+        setNotice({
+          type: 'err',
+          text: err instanceof Error ? err.message : 'ปฏิเสธคำขอรีเซ็ต PIN ไม่สำเร็จ',
+        });
+      }
+    });
+    return ok;
   };
 
   // Data & Connectors Actions
@@ -815,37 +1144,39 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
               )}
             </div>
 
-            {/* DEV / PROD Switcher */}
-            <div
-              role="group"
-              aria-label="สลับโหมดสภาพแวดล้อม DEV หรือ PROD"
-              className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 self-start sm:self-auto"
-            >
-              <button
-                type="button"
-                onClick={() => handleSelectEnvMode('DEV')}
-                disabled={inFlightKeys.has('env:switch')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  !isProd
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+            {/* DEV / PROD Switcher (Owner/Admin only) */}
+            {actorGovernanceTier === 'OWNER_ADMIN' && (
+              <div
+                role="group"
+                aria-label="สลับโหมดสภาพแวดล้อม DEV หรือ PROD"
+                className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 self-start sm:self-auto"
               >
-                DEV
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectEnvMode('PROD')}
-                disabled={inFlightKeys.has('env:switch')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  isProd
-                    ? 'bg-red-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-red-700'
-                }`}
-              >
-                PROD
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => handleSelectEnvMode('DEV')}
+                  disabled={inFlightKeys.has('env:switch')}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    !isProd
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  DEV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectEnvMode('PROD')}
+                  disabled={inFlightKeys.has('env:switch')}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    isProd
+                      ? 'bg-red-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-red-700'
+                  }`}
+                >
+                  PROD
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
@@ -867,7 +1198,7 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
           aria-label="เมนู Control Center (มือถือ)"
           className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1 pt-2 border-t border-slate-100"
         >
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             const count = navBadgeCount[item.id];
@@ -935,7 +1266,7 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
           aria-label="เมนู Control Center"
           className="hidden lg:block lg:col-span-3 rounded-2xl border border-slate-200 bg-white p-2.5 space-y-1 sticky top-4"
         >
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             const count = navBadgeCount[item.id];
@@ -1025,6 +1356,10 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
             <UsersRolesTab
               users={users}
               tenants={tenants}
+              currentUser={currentUser}
+              actorGovernanceTier={actorGovernanceTier}
+              actorDepartment={currentUser?.department || ''}
+              pinResetRequests={pinResetRequests}
               loading={loadingUsers}
               searchQuery={searchQuery}
               inFlightKeys={inFlightKeys}
@@ -1033,6 +1368,10 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
               }
               onCreateUser={handleCreateUser}
               onRequestUpdateUser={handleRequestUpdateUser}
+              onSubmitPinResetRequest={handleSubmitPinResetRequest}
+              onRequestIssueTempPin={handleRequestIssueTempPin}
+              onApprovePinResetRequest={handleApprovePinResetRequest}
+              onRejectPinResetRequest={handleRejectPinResetRequest}
             />
           )}
 
@@ -1074,6 +1413,93 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({
         }}
         onExecute={executeStepUp}
       />
+
+      {/* One-Time Temporary PIN Handoff Modal (Zero Table/Log Exposure) */}
+      {issuedTempPinReceipt && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="temp-pin-receipt-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-amber-200 bg-white shadow-2xl overflow-hidden">
+            <div className="flex items-start justify-between gap-3 border-b border-amber-200 bg-amber-50 px-5 py-4">
+              <div className="flex items-start gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                  <KeyRound className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 id="temp-pin-receipt-title" className="text-sm font-bold text-slate-900">
+                    ออกรหัส PIN ชั่วคราวสำเร็จ (แสดงครั้งเดียวเท่านั้น)
+                  </h3>
+                  <p className="text-[11px] text-amber-900 mt-0.5">
+                    บัญชีเป้าหมาย: {issuedTempPinReceipt.targetUserName} ({issuedTempPinReceipt.targetUserId})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIssuedTempPinReceipt(null)}
+                aria-label="ปิดหน้าต่างรหัสชั่วคราว"
+                className="rounded-lg p-1 text-slate-500 hover:bg-white/70"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
+                <div className="text-[11px] font-semibold text-slate-500">
+                  รหัส PIN ชั่วคราว (อายุ {formatThaiNumber(issuedTempPinReceipt.ttlMinutes)} นาที)
+                </div>
+                <div className="mt-2 font-mono text-3xl font-extrabold tracking-[0.35em] text-[#0B3D91]">
+                  {issuedTempPinReceipt.temporaryPin}
+                </div>
+                <div className="mt-2 text-[11px] text-slate-500">
+                  หมดอายุเวลา {new Date(issuedTempPinReceipt.expiresAt).toLocaleString('th-TH')}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                      void navigator.clipboard.writeText(issuedTempPinReceipt.temporaryPin);
+                      setCopiedTempPin(true);
+                    }
+                  }}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  {copiedTempPin ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedTempPin ? 'คัดลอกแล้ว' : 'คัดลอกรหัสชั่วคราว'}
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950 space-y-1">
+                <p className="font-bold">คำเตือนความปลอดภัย (Zero Plaintext Exposure):</p>
+                <p>• เมื่อปิดหน้าต่างนี้ ระบบจะไม่แสดงรหัส PIN นี้อีกในตารางผู้ใช้งานหรือ Audit Log</p>
+                <p>• เมื่อพนักงานล็อกอินด้วยรหัสนี้ ระบบจะบังคับให้เปลี่ยนเป็นรหัส PIN ถาวร 4–6 หลักใหม่ทันที</p>
+                <p>
+                  • สถานะการซิงก์:{' '}
+                  <strong>
+                    {issuedTempPinReceipt.syncedToBackend
+                      ? 'Synced to Server/Worker'
+                      : 'Local Device Only (ยังไม่ได้เชื่อม Backend Auth)'}
+                  </strong>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end border-t border-slate-100 bg-slate-50 px-5 py-3.5">
+              <button
+                type="button"
+                onClick={() => setIssuedTempPinReceipt(null)}
+                className="min-h-[40px] rounded-xl bg-[#0B3D91] px-5 py-2 text-xs font-bold text-white hover:bg-[#1565C0]"
+              >
+                รับทราบและปิดหน้าต่าง
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

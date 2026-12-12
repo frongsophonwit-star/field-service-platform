@@ -1036,10 +1036,15 @@ export interface AppUser {
   id: string;
   name: string;
   accessRole: UserAccessRole;
+  orgRole?: string;
+  department?: string;
   active: boolean;
   permissions: AppPermissionKey[];
   granular?: GranularPermissions;
   hasPin: boolean;
+  mustChangePin?: boolean;
+  temporaryPinExpiresAt?: string;
+  pinSyncMode?: 'SYNCED_BACKEND' | 'LOCAL_DEVICE_ONLY';
   createdAt: string;
   updatedAt: string;
   remotePolicyApplied?: boolean;

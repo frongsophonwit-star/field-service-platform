@@ -24,7 +24,6 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
-  ALL_APP_PERMISSIONS,
   DEFAULT_COMPANY_BRANDING,
   type AppUser,
   type AttendanceLog,
@@ -53,19 +52,12 @@ import {
 } from './AssetMaintenanceTimeline';
 import { compressImageFilesBatch, formatFileSizeLabel } from '../utils/imageCompressor';
 import { requestEmergencyPinReset } from '../utils/remotePolicy';
-
-interface DeptHeadPinProfile {
-  id: string;
-  staffId: string;
-  name: string;
-  fullName: string;
-  role: string;
-  departmentCode: string;
-  dept: string;
-  isAdmin: boolean;
-}
-
-const DEPT_HEAD_PINS: Record<string, DeptHeadPinProfile> = {"110826":{"id":"CHIEF-01","staffId":"CHIEF-01","name":"หัวหน้าช่างอาคาร","fullName":"หัวหน้าช่างอาคาร","role":"CHIEF_ENG","departmentCode":"ENG","dept":"ENG","isAdmin":false},"220826":{"id":"HK-LEAD-01","staffId":"HK-LEAD-01","name":"หัวหน้าแม่บ้าน","fullName":"หัวหน้าแม่บ้าน","role":"HOUSEKEEPING","departmentCode":"HK","dept":"HK","isAdmin":false},"330826":{"id":"SEC-LEAD-01","staffId":"SEC-LEAD-01","name":"หัวหน้า รปภ.","fullName":"หัวหน้า รปภ.","role":"SECURITY","departmentCode":"SEC","dept":"SEC","isAdmin":false},"440826":{"id":"FIN-LEAD-01","staffId":"FIN-LEAD-01","name":"หัวหน้าฝ่ายบัญชีการเงิน","fullName":"หัวหน้าฝ่ายบัญชีการเงิน","role":"FINANCE","departmentCode":"FIN","dept":"FIN","isAdmin":false},"550826":{"id":"MGR-01","staffId":"MGR-01","name":"ผู้จัดการอาคาร","fullName":"ผู้จัดการอาคาร","role":"MANAGER","departmentCode":"MGT","dept":"MGT","isAdmin":true},"660826":{"id":"VP-01","staffId":"VP-01","name":"รองประธาน","fullName":"รองประธาน","role":"VP","departmentCode":"EXEC","dept":"EXEC","isAdmin":false},"770826":{"id":"PRES-01","staffId":"PRES-01","name":"ประธานบริษัท","fullName":"ประธานบริษัท","role":"PRESIDENT","departmentCode":"EXEC","dept":"EXEC","isAdmin":true}};
+import {
+  getLocalPinRecord,
+  isValidPinFormat,
+  sanitizePinInput,
+  verifyLocalFallbackLogin,
+} from '../utils/pinSecurity';
 
 export interface LoginAttendanceNotice {
   activeLog?: AttendanceLog | null;
@@ -208,29 +200,64 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     };
   }, []);
 
+  const readCustomNamesMap = (): Record<string, string> => {
+    try {
+      const raw = localStorage.getItem('techflow_custom_names');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return parsed as Record<string, string>;
+        }
+      }
+    } catch {
+      // Ignore storage parse errors
+    }
+    return {};
+  };
+
+  const persistLocalSessionAndUnlock = (
+    token: string,
+    user: AppUser
+  ) => {
+    try {
+      localStorage.setItem(
+        'techflow_staff_session',
+        JSON.stringify({
+          token,
+          user,
+          role: user.orgRole || user.accessRole,
+          name: user.name,
+        })
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+    onUnlocked(token, user, false, undefined);
+    setPin('');
+  };
+
   const submitPin = async (pinValue: string) => {
     setError('');
-    const trimmed = pinValue.replace(/\D/g, '').slice(0, 6);
-    if (trimmed.length < 4 || trimmed.length > 6) {
+    const trimmed = sanitizePinInput(pinValue);
+    if (!isValidPinFormat(trimmed)) {
       setError('กรุณากรอกรหัส PIN ตัวเลข 4–6 หลัก');
       return;
     }
 
-    const deptHead = DEPT_HEAD_PINS[trimmed];
-    if (deptHead) {
-      const now = new Date().toISOString();
-      const user: AppUser = {
-        id: deptHead.id,
-        name: deptHead.name,
-        accessRole: deptHead.isAdmin ? 'Admin' : 'Dept Head',
-        active: true,
-        permissions: ['home', 'staff'],
-        hasPin: true,
-        createdAt: now,
-        updatedAt: now,
-      };
-      onUnlocked(`dept-head:${trimmed}`, user);
+    const customNames = readCustomNamesMap();
+    const localPreCheck = verifyLocalFallbackLogin(trimmed, { customNames });
+
+    // If matched a locked account or expired 15-min Temporary Reset PIN locally, block immediately
+    if (!localPreCheck.ok && localPreCheck.matchedRecord && localPreCheck.error) {
+      setError(localPreCheck.error);
       setPin('');
+      window.setTimeout(() => inputRef.current?.focus(), 0);
+      return;
+    }
+
+    // If matched an active local Temporary Reset PIN or offline local fallback account, unlock directly
+    if (localPreCheck.ok && (localPreCheck.isTemporaryPin || !isOnline)) {
+      persistLocalSessionAndUnlock(localPreCheck.token, localPreCheck.user);
       return;
     }
 
@@ -238,116 +265,6 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
       setError('ไม่สามารถเข้าสู่ระบบได้ เนื่องจากอุปกรณ์ออฟไลน์ กรุณาเชื่อมต่ออินเทอร์เน็ต');
       return;
     }
-
-    const tryLocalRbacFallback = (candidatePin: string): boolean => {
-      const LOCAL_RBAC_FALLBACK: Record<
-        string,
-        {
-          id: string;
-          name: string;
-          role: string;
-          departmentCode: string;
-          accessRole: AppUser['accessRole'];
-        }
-      > = {
-        '9999': {
-          id: 'USR-ADMIN',
-          name: 'ผู้ดูแลระบบเริ่มต้น (Admin)',
-          role: 'ADMIN',
-          departmentCode: 'ADMIN',
-          accessRole: 'Admin',
-        },
-        '110826': {
-          id: 'CHIEF-01',
-          name: 'หัวหน้าช่างอาคาร',
-          role: 'CHIEF_ENG',
-          departmentCode: 'ENG',
-          accessRole: 'Dept Head',
-        },
-        '220826': {
-          id: 'HK-LEAD-01',
-          name: 'หัวหน้าแม่บ้าน',
-          role: 'HOUSEKEEPING',
-          departmentCode: 'HK',
-          accessRole: 'Dept Head',
-        },
-        '330826': {
-          id: 'SEC-LEAD-01',
-          name: 'หัวหน้า รปภ.',
-          role: 'SECURITY',
-          departmentCode: 'SEC',
-          accessRole: 'Dept Head',
-        },
-        '440826': {
-          id: 'FIN-LEAD-01',
-          name: 'หัวหน้าฝ่ายบัญชีการเงิน',
-          role: 'FINANCE',
-          departmentCode: 'FIN',
-          accessRole: 'Dept Head',
-        },
-        '550826': {
-          id: 'MGR-01',
-          name: 'ผู้จัดการอาคาร',
-          role: 'MANAGER',
-          departmentCode: 'MGT',
-          accessRole: 'Admin',
-        },
-        '660826': {
-          id: 'VP-01',
-          name: 'รองประธาน',
-          role: 'VP',
-          departmentCode: 'EXEC',
-          accessRole: 'Admin',
-        },
-        '770826': {
-          id: 'PRES-01',
-          name: 'ประธานบริษัท',
-          role: 'PRESIDENT',
-          departmentCode: 'EXEC',
-          accessRole: 'Admin',
-        },
-      };
-      const entry = LOCAL_RBAC_FALLBACK[candidatePin];
-      if (!entry) return false;
-
-      let customNames: Record<string, string> = {};
-      try {
-        const raw = localStorage.getItem('techflow_custom_names');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            customNames = parsed as Record<string, string>;
-          }
-        }
-      } catch {
-        customNames = {};
-      }
-
-      const nowIso = new Date().toISOString();
-      const fallbackUser: AppUser & { role: string; departmentCode: string } = {
-        id: entry.id,
-        name: customNames[entry.id] || customNames[entry.name] || entry.name,
-        accessRole: entry.accessRole,
-        role: entry.role,
-        departmentCode: entry.departmentCode,
-        active: true,
-        permissions: [...ALL_APP_PERMISSIONS],
-        hasPin: true,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-      const fallbackToken = `local-jwt-${candidatePin}`;
-      try {
-        localStorage.setItem(
-          'techflow_staff_session',
-          JSON.stringify({ token: fallbackToken, user: fallbackUser })
-        );
-      } catch {
-        // Ignore storage write errors
-      }
-      onUnlocked(fallbackToken, fallbackUser, false, undefined);
-      return true;
-    };
 
     setLoading(true);
     try {
@@ -379,19 +296,35 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
         return;
       }
 
-      if ((!res.ok || !data.token) && tryLocalRbacFallback(trimmed)) {
+      if ((!res.ok || !data.token) && localPreCheck.ok) {
+        persistLocalSessionAndUnlock(localPreCheck.token, localPreCheck.user);
         return;
       }
       if (!res.ok || !data.token) {
-        setError(data.error || 'รหัสผ่านไม่ถูกต้อง');
+        setError(data.error || 'รหัส PIN ไม่ถูกต้อง');
         setPin('');
         window.setTimeout(() => inputRef.current?.focus(), 0);
         return;
       }
 
-      onUnlocked(data.token, data.user, data.sheetUsersSynced, data.attendance);
+      const localRec = data.user ? getLocalPinRecord(data.user.id) : null;
+      const expMs = localRec?.tempExpiresAt ? Date.parse(localRec.tempExpiresAt) : NaN;
+      const activeLocalTemp =
+        Boolean(localRec?.isTemporary) && Number.isFinite(expMs) && expMs > Date.now();
+      const enrichedUser: AppUser | undefined = data.user
+        ? {
+            ...data.user,
+            pinSyncMode: 'SYNCED_BACKEND',
+            mustChangePin: Boolean(data.user.mustChangePin || activeLocalTemp),
+            temporaryPinExpiresAt:
+              data.user.temporaryPinExpiresAt || (activeLocalTemp ? localRec?.tempExpiresAt : undefined),
+          }
+        : undefined;
+
+      onUnlocked(data.token, enrichedUser, data.sheetUsersSynced, data.attendance);
     } catch (err) {
-      if (tryLocalRbacFallback(trimmed)) {
+      if (localPreCheck.ok) {
+        persistLocalSessionAndUnlock(localPreCheck.token, localPreCheck.user);
         return;
       }
       if (err instanceof DOMException && err.name === 'AbortError') {
@@ -437,7 +370,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
         return;
       }
       setPin(result.temporaryPin);
-      setError('ได้รับ PIN ชั่วคราว 4 หลักแล้ว กรุณากดเข้าสู่ระบบ');
+      setError('ได้รับ PIN ชั่วคราว 4–6 หลักแล้ว กรุณากดเข้าสู่ระบบ');
       window.setTimeout(() => inputRef.current?.focus(), 0);
     } finally {
       setRecoveryLoading(false);
