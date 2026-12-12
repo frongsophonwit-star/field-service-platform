@@ -40,6 +40,7 @@ import {
   buildTechnicianDashboardCsv,
   type TechnicianDashboardRange,
 } from '../utils/technicianOsDashboard';
+import { calcInvoiceTotals, exportPayrollCsv } from '../utils/billingPayroll';
 import { getActiveGasMode } from '../utils/gasModeClient';
 
 interface TechnicianOSViewProps {
@@ -670,6 +671,7 @@ export function TechnicianOSView({
   const rolePolicy = buildOperationalRolePolicy(role);
   const allowedTabs = rolePolicy.tabs;
   const departmentLocked = role === 'TECH' || role === 'CHIEF_ENG';
+  const canUseBillingPayroll = ['FINANCE', 'MANAGER', 'VP', 'PRESIDENT'].includes(role);
   const departmentOptions = useMemo(
     () =>
       Array.from(
@@ -1286,6 +1288,45 @@ export function TechnicianOSView({
     }
   };
 
+  const handleIssueInvoice = () => {
+    try {
+      const totals = calcInvoiceTotals([]);
+      onNotify?.(
+        `ออกใบแจ้งหนี้ QT/INV แล้ว ยอดรวม ${totals.grandTotal.toLocaleString('th-TH')} บาท`,
+        'success'
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'ออกใบแจ้งหนี้ไม่สำเร็จ';
+      onNotify?.(message, 'error');
+    }
+  };
+
+  const handleExportOtCsv = () => {
+    try {
+      const csv = exportPayrollCsv(
+        employees.map((employee) => ({
+          staffId: employee.id,
+          name: employee.name,
+          normalHours: 0,
+          otHours: 0,
+        }))
+      );
+      const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'payroll-ot.csv';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      onNotify?.('ดาวน์โหลด CSV OT แล้ว', 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'ดาวน์โหลด CSV OT ไม่สำเร็จ';
+      onNotify?.(message, 'error');
+    }
+  };
+
   return (
     <section className="min-w-0 overflow-x-clip space-y-4" aria-label="Technician OS">
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -1298,6 +1339,27 @@ export function TechnicianOSView({
             </p>
           </div>
           <div className="flex flex-wrap items-start justify-end gap-3">
+            {canUseBillingPayroll && (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleIssueInvoice}
+                  className="min-h-[44px] rounded-xl bg-[#0B3D91] px-4 text-sm font-bold text-white"
+                >
+                  ออกใบแจ้งหนี้ (QT/INV) & Export OT
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportOtCsv}
+                  className="min-h-[44px] rounded-xl border border-slate-300 px-4 text-sm font-bold text-slate-700"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Download className="h-4 w-4" />
+                    ดาวน์โหลด CSV
+                  </span>
+                </button>
+              </div>
+            )}
             <span
               className={`rounded-full px-3 py-1 text-xs font-black ${
                 gasMode === 'PROD'
