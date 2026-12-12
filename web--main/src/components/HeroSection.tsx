@@ -196,7 +196,7 @@ export function HeroSection({
               data-testid="hero-stat-repairs"
               className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-navy-900 tabular-nums"
             >
-              {workStats.completedRepairs.toLocaleString('th-TH')} {t.statRepairsUnit}
+              {(Number(workStats.completedRepairs) || 0).toLocaleString('th-TH')} {t.statRepairsUnit}
             </p>
             <p className="hidden sm:block mt-1 text-xs text-slate-600">{t.statRepairsSub}</p>
           </div>
@@ -207,7 +207,7 @@ export function HeroSection({
               data-testid="hero-stat-pm"
               className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-navy-900 tabular-nums"
             >
-              {workStats.pmCompleted.toLocaleString('th-TH')} {t.statPmUnit}
+              {(Number(workStats.pmCompleted) || 0).toLocaleString('th-TH')} {t.statPmUnit}
             </p>
             <p className="hidden sm:block mt-1 text-xs text-slate-600">{t.statPmSub}</p>
           </div>

@@ -210,7 +210,7 @@ export function PreliminaryQuotationModal({
 
   const combinedRangeDisplay = useMemo(() => {
     const parts: string[] = [
-      `แพ็กเกจแนะนำ ${recommendation.tierName}: ฿${recommendation.monthlyPriceThb.toLocaleString('th-TH')}/เดือน (หรือ ฿${recommendation.yearlyPriceThb.toLocaleString('th-TH')}/ปี)`,
+      `แพ็กเกจแนะนำ ${recommendation.tierName}: ฿${(Number(recommendation.monthlyPriceThb) || 0).toLocaleString('th-TH')}/เดือน (หรือ ฿${(Number(recommendation.yearlyPriceThb) || 0).toLocaleString('th-TH')}/ปี)`,
     ];
     if (onboardingNeed !== 'NONE') {
       parts.push(`+ Onboarding แยก: ${recommendation.onboardingPriceDisplayTh}`);
@@ -339,7 +339,7 @@ export function PreliminaryQuotationModal({
     const docNo = generatedDoc?.docNumber || `QT-EST-${todayIso.replaceAll('-', '')}-001`;
     const msg = [
       `สวัสดีครับ ขอสอบถามและยืนยันราคาใบเสนอราคาเบื้องต้นเลขที่ ${docNo}`,
-      `แพ็กเกจแนะนำ: ${recommendation.tierName} (฿${recommendation.monthlyPriceThb.toLocaleString('th-TH')}/เดือน หรือ ฿${recommendation.yearlyPriceThb.toLocaleString('th-TH')}/ปี)`,
+      `แพ็กเกจแนะนำ: ${recommendation.tierName} (฿${(Number(recommendation.monthlyPriceThb) || 0).toLocaleString('th-TH')}/เดือน หรือ ฿${(Number(recommendation.yearlyPriceThb) || 0).toLocaleString('th-TH')}/ปี)`,
       `สายธุรกิจ: ${getBusinessVerticalLabel(businessVertical)} · ทีมงาน ${teamSizeBand} คน`,
       `บริการ Onboarding (แยกต่างหาก): ${recommendation.onboardingLabelTh} (${recommendation.onboardingPriceDisplayTh})`,
       `ผู้ติดต่อ/บริษัท: ${sanitizeLeadText(clientName, 120)} (${sanitizeLeadText(clientContact, 120)})`,
@@ -434,13 +434,13 @@ export function PreliminaryQuotationModal({
                 <div className="p-2.5 rounded-lg bg-white border border-slate-200">
                   <p className="text-slate-500">สิทธิ์ซอฟต์แวร์ (รายเดือน)</p>
                   <p className="font-mono text-base font-bold text-navy-900 tabular-nums mt-0.5">
-                    ฿{recommendation.monthlyPriceThb.toLocaleString('th-TH')} / เดือน
+                    ฿{(Number(recommendation.monthlyPriceThb) || 0).toLocaleString('th-TH')} / เดือน
                   </p>
                 </div>
                 <div className="p-2.5 rounded-lg bg-white border border-slate-200">
                   <p className="text-slate-500">สิทธิ์ซอฟต์แวร์ (รายปี · ประหยัด 2 เดือน)</p>
                   <p className="font-mono text-base font-bold text-emerald-800 tabular-nums mt-0.5">
-                    ฿{recommendation.yearlyPriceThb.toLocaleString('th-TH')} / ปี
+                    ฿{(Number(recommendation.yearlyPriceThb) || 0).toLocaleString('th-TH')} / ปี
                   </p>
                 </div>
                 <div className="p-2.5 rounded-lg bg-white border border-slate-200">
@@ -678,7 +678,7 @@ export function PreliminaryQuotationModal({
               <p className="text-xs text-slate-500">
                 แพ็กเกจแนะนำ:{' '}
                 <strong className="font-mono text-navy-900 tabular-nums">
-                  {recommendation.tierName} (฿{recommendation.monthlyPriceThb.toLocaleString('th-TH')}/เดือน)
+                  {recommendation.tierName} (฿{(Number(recommendation.monthlyPriceThb) || 0).toLocaleString('th-TH')}/เดือน)
                 </strong>
                 {onboardingNeed !== 'NONE' && (
                   <span className="text-blue-800">
@@ -802,9 +802,9 @@ export function PreliminaryQuotationModal({
                           </ul>
                         </td>
                         <td className="py-3 px-3 text-right font-mono font-bold text-navy-900 whitespace-nowrap tabular-nums">
-                          ฿{recommendation.monthlyPriceThb.toLocaleString('th-TH')} / เดือน
+                          ฿{(Number(recommendation.monthlyPriceThb) || 0).toLocaleString('th-TH')} / เดือน
                           <span className="block text-[11px] text-emerald-800 mt-0.5">
-                            หรือ ฿{recommendation.yearlyPriceThb.toLocaleString('th-TH')} / ปี
+                            หรือ ฿{(Number(recommendation.yearlyPriceThb) || 0).toLocaleString('th-TH')} / ปี
                           </span>
                           <span className="block text-[10px] font-sans font-normal text-slate-500 mt-0.5">
                             สิทธิ์ซอฟต์แวร์มาตรฐาน

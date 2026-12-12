@@ -449,8 +449,8 @@ export function MotorcycleShowroomSection({
 
                       <p className="text-xs text-slate-600 font-mono tabular-nums">
                         {isEn
-                          ? `Mileage ${bike.mileageKm.toLocaleString('en-US')} km · ${bike.engineCc} cc`
-                          : `เลขไมล์ ${bike.mileageKm.toLocaleString('th-TH')} กม. · ${bike.engineCc} cc · ${bike.color}`}
+                          ? `Mileage ${(Number(bike.mileageKm) || 0).toLocaleString('en-US')} km · ${bike.engineCc} cc`
+                          : `เลขไมล์ ${(Number(bike.mileageKm) || 0).toLocaleString('th-TH')} กม. · ${bike.engineCc} cc · ${bike.color}`}
                       </p>
 
                       {/* Clean Technician Inspection Note (No Pill Clutter) */}
@@ -468,7 +468,7 @@ export function MotorcycleShowroomSection({
                         {isEn ? 'Cash Price' : 'ราคาเงินสด'}
                       </p>
                       <p className="font-mono text-lg font-bold text-navy-900 tabular-nums mt-0.5">
-                        ฿{bike.cashPriceThb.toLocaleString('th-TH')}
+                        ฿{(Number(bike.cashPriceThb) || 0).toLocaleString('th-TH')}
                       </p>
                     </div>
 
@@ -479,7 +479,7 @@ export function MotorcycleShowroomSection({
                       <p className="font-mono text-sm font-bold text-blue-800 tabular-nums mt-0.5 flex items-center justify-end gap-1">
                         <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>
-                          ฿{startingMonthly.toLocaleString('th-TH')}
+                          ฿{(Number(startingMonthly) || 0).toLocaleString('th-TH')}
                           <span className="text-xs font-sans font-normal text-slate-500">
                             {isEn ? '/mo' : '/เดือน'}
                           </span>

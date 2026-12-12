@@ -144,7 +144,7 @@ function WebMainCommerceDemo({
     );
     setSelectedId(id);
     setActivityLog((prev) => [
-      `ล็อกสต็อก ${target.sku} (${target.priceThb.toLocaleString('th-TH')} บҷ) และสร้าง PromptPay QR แล้ว`,
+      `ล็อกสต็อก ${target.sku} (${(Number(target.priceThb) || 0).toLocaleString('th-TH')} บҷ) และสร้าง PromptPay QR แล้ว`,
       ...prev,
     ]);
   };
@@ -199,7 +199,7 @@ function WebMainCommerceDemo({
         <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200">
           <p className="text-xs text-emerald-800">ยอดขายอนุมัติแล้ว</p>
           <p className="font-mono text-xl font-bold text-emerald-900 tabular-nums mt-0.5">
-            ฿{totalRevenue.toLocaleString('th-TH')}
+            ฿{(Number(totalRevenue) || 0).toLocaleString('th-TH')}
           </p>
         </div>
         <div className="p-3.5 rounded-lg bg-white border border-slate-200 flex flex-col justify-between gap-2">
@@ -280,7 +280,7 @@ function WebMainCommerceDemo({
                     </div>
                     <p className="text-sm font-semibold text-navy-900">{item.name}</p>
                     <p className="font-mono text-sm font-bold text-blue-800 tabular-nums">
-                      ฿{item.priceThb.toLocaleString('th-TH')}
+                      ฿{(Number(item.priceThb) || 0).toLocaleString('th-TH')}
                     </p>
                   </div>
 
@@ -326,7 +326,7 @@ function WebMainCommerceDemo({
                 <p className="font-semibold text-navy-900">{selectedProduct.name}</p>
                 <p className="text-slate-600">ผู้สั่งซื้อ: {selectedProduct.buyerName}</p>
                 <p className="font-mono font-bold text-blue-800 tabular-nums">
-                  ยอดโอนสุทธิ: ฿{selectedProduct.priceThb.toLocaleString('th-TH')}
+                  ยอดโอนสุทธิ: ฿{(Number(selectedProduct.priceThb) || 0).toLocaleString('th-TH')}
                 </p>
               </div>
 
@@ -474,7 +474,7 @@ function MotoDiagEcuDemo({
           part_code: f.dtc,
           part_name: f.fixTh,
           quantity: 1,
-          note: `ประเมิน ฿${f.estimatedThb.toLocaleString('th-TH')}`,
+          note: `ประเมิน ฿${(Number(f.estimatedThb) || 0).toLocaleString('th-TH')}`,
         })),
         recommended_checkpoints: [
           'ตรวจสอบแรงดันแบตเตอรี่ขณะสตาร์ทและระบบชาร์จ',
@@ -832,7 +832,7 @@ function MotoDiagEcuDemo({
                       </span>
                     </div>
                     <span className="font-mono font-bold text-navy-900 tabular-nums">
-                      ประเมิน ฿{fault.estimatedThb.toLocaleString('th-TH')}
+                      ประเมิน ฿{(Number(fault.estimatedThb) || 0).toLocaleString('th-TH')}
                     </span>
                   </div>
                   <p className="text-sm font-bold text-navy-900">{fault.titleTh}</p>
@@ -921,7 +921,7 @@ function MotoDiagEcuDemo({
                     </div>
                     <p className="text-xs text-slate-700">{job.symptom}</p>
                     <p className="font-mono text-xs font-bold text-navy-900 tabular-nums">
-                      รวม {job.items.length} รายการ · ฿{total.toLocaleString('th-TH')}
+                      รวม {job.items.length} รายการ · ฿{(Number(total) || 0).toLocaleString('th-TH')}
                     </p>
                   </div>
 
@@ -1001,7 +1001,7 @@ function MotoDiagEcuDemo({
                   <tr key={idx} className="border-b border-slate-100">
                     <td className="py-2.5 text-slate-800">{it.label}</td>
                     <td className="py-2.5 text-right font-mono font-semibold text-navy-900 tabular-nums">
-                      {it.priceThb.toLocaleString('th-TH')}
+                      {(Number(it.priceThb) || 0).toLocaleString('th-TH')}
                     </td>
                   </tr>
                 ))}
@@ -1010,7 +1010,7 @@ function MotoDiagEcuDemo({
                 <tr>
                   <td className="pt-3 font-bold text-navy-900">ยอดรวมสุทธิ</td>
                   <td className="pt-3 text-right font-mono text-base font-bold text-blue-800 tabular-nums">
-                    ฿{receiptTotal.toLocaleString('th-TH')}
+                    ฿{(Number(receiptTotal) || 0).toLocaleString('th-TH')}
                   </td>
                 </tr>
               </tfoot>
@@ -1025,7 +1025,7 @@ function MotoDiagEcuDemo({
               </div>
             )}
             <p className="font-mono text-sm font-bold text-navy-900 tabular-nums">
-              ฿{receiptTotal.toLocaleString('th-TH')}
+              ฿{(Number(receiptTotal) || 0).toLocaleString('th-TH')}
             </p>
             <button
               type="button"

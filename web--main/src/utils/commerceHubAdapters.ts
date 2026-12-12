@@ -150,8 +150,8 @@ export function motoBookingToCustomerOrderRecord(
 
   const paymentPlanSummary =
     booking.paymentType === 'CASH'
-      ? `ซื้อเงินสด ฿${booking.cashPriceThb.toLocaleString('th-TH')} (มัดจำจอง ฿${booking.depositAmountThb.toLocaleString('th-TH')})`
-      : `ซื้อเงินผ่อน · ดาวน์ ฿${booking.downPaymentThb.toLocaleString('th-TH')} · ${booking.termMonths} งวด (฿${booking.monthlyInstallmentThb.toLocaleString('th-TH')}/ด.) · มัดจำ ฿${booking.depositAmountThb.toLocaleString('th-TH')}`;
+      ? `ซื้อเงินสด ฿${(Number(booking.cashPriceThb) || 0).toLocaleString('th-TH')} (มัดจำจอง ฿${(Number(booking.depositAmountThb) || 0).toLocaleString('th-TH')})`
+      : `ซื้อเงินผ่อน · ดาวน์ ฿${(Number(booking.downPaymentThb) || 0).toLocaleString('th-TH')} · ${booking.termMonths} งวด (฿${(Number(booking.monthlyInstallmentThb) || 0).toLocaleString('th-TH')}/ด.) · มัดจำ ฿${(Number(booking.depositAmountThb) || 0).toLocaleString('th-TH')}`;
 
   return {
     orderId: booking.bookingNo,

@@ -72,7 +72,7 @@ export function parseBulkAffiliatePaste(rawText: string): any[] {
       platform,
       category,
       price: numericPrice,
-      priceRange: priceStr || (numericPrice > 0 ? `฿${numericPrice.toLocaleString()}` : 'ดูราคาหน้าเว็บ'),
+      priceRange: priceStr || (numericPrice > 0 ? `฿${(Number(numericPrice) || 0).toLocaleString()}` : 'ดูราคาหน้าเว็บ'),
       specNote: `นำเข้าแบบกลุ่ม (${platform})`,
       url,
       affiliateUrl: url,

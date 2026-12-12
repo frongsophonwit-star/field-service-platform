@@ -33,7 +33,7 @@ import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPa
 import { QrCodeSvg } from './QrCodeSvg';
 
 function formatThb(amount: number): string {
-  return `฿${amount.toLocaleString('th-TH')}`;
+  return `฿${(Number(amount) || 0).toLocaleString('th-TH')}`;
 }
 
 async function copyText(text: string): Promise<void> {

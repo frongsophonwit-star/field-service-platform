@@ -68,7 +68,7 @@ interface CustomerInstallmentPortalProps {
 }
 
 function formatThb(n: number): string {
-  return `฿${n.toLocaleString('th-TH')}`;
+  return `฿${(Number(n) || 0).toLocaleString('th-TH')}`;
 }
 
 export function CustomerInstallmentPortal({
@@ -965,7 +965,7 @@ export function CustomerInstallmentPortal({
                     <span className="font-mono font-semibold text-blue-800">{svc.date}</span>
                     {typeof svc.mileageKm === 'number' && (
                       <span className="font-mono text-slate-500">
-                        เลขไมล์ {svc.mileageKm.toLocaleString('th-TH')} กม.
+                        เลขไมล์ {(Number(svc.mileageKm) || 0).toLocaleString('th-TH')} กม.
                       </span>
                     )}
                   </div>

@@ -160,7 +160,7 @@ function makeEmptyContractDraft(firstBike?: MotorcycleItem): InstallmentContract
 }
 
 function formatThb(n: number): string {
-  return `฿${n.toLocaleString('th-TH')}`;
+  return `฿${(Number(n) || 0).toLocaleString('th-TH')}`;
 }
 
 function detectVehiclePartnerPlatform(rawUrl: string): string | null {
@@ -1506,7 +1506,7 @@ export function OwnerMotorcyclesTab({
                         {bike.model}
                       </h4>
                       <p className="text-xs font-mono text-slate-500 tabular-nums">
-                        ไมล์ {bike.mileageKm.toLocaleString('th-TH')} กม.
+                        ไมล์ {(Number(bike.mileageKm) || 0).toLocaleString('th-TH')} กม.
                         {bike.plateNumber ? ` · ${bike.plateNumber}` : ''}
                       </p>
                     </div>
@@ -1989,7 +1989,7 @@ export function OwnerMotorcyclesTab({
                                       <p className="font-semibold text-navy-900">
                                         งวดที่ {sub.installmentNo} · ยอด{' '}
                                         <span className="font-mono">
-                                          ฿{sub.amountThb.toLocaleString('th-TH')}
+                                          ฿{(Number(sub.amountThb) || 0).toLocaleString('th-TH')}
                                         </span>
                                       </p>
                                       <p className="text-slate-500">

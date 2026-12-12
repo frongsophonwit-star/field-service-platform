@@ -41,7 +41,7 @@ interface CodeRentalSectionProps {
 }
 
 function formatThb(amount: number): string {
-  return `฿${amount.toLocaleString('th-TH')}`;
+  return `฿${(Number(amount) || 0).toLocaleString('th-TH')}`;
 }
 
 const SUBSCRIPTION_PRODUCTS: CodeRentalProduct[] = SUBSCRIPTION_PLAN_CATALOG.map(
@@ -442,7 +442,7 @@ export function CodeRentalSection({
                       <p className="font-semibold text-navy-900">โควตาที่ได้รับหลังเปิดสิทธิ์</p>
                       <p className="text-slate-700 mt-1">
                         {activeQuota.activeSeats} ช่าง ·{' '}
-                        {activeQuota.aiCallsPerMonth.toLocaleString('th-TH')} วิเคราะห์/เดือน ·{' '}
+                        {(Number(activeQuota.aiCallsPerMonth) || 0).toLocaleString('th-TH')} วิเคราะห์/เดือน ·{' '}
                         {activeQuota.storageGb} GB ·{' '}
                         {activeQuota.obd2Enabled ? 'OBD2 เปิดใช้' : 'OBD2 ไม่รวม'}
                       </p>
@@ -552,7 +552,7 @@ export function CodeRentalSection({
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
                         <span>{activeQuota.activeSeats} ช่าง</span>
                         <span>
-                          {activeQuota.aiCallsPerMonth.toLocaleString('th-TH')} วิเคราะห์/เดือน
+                          {(Number(activeQuota.aiCallsPerMonth) || 0).toLocaleString('th-TH')} วิเคราะห์/เดือน
                         </span>
                         <span>{activeQuota.storageGb} GB</span>
                         <span>{activeQuota.obd2Enabled ? 'OBD2 เปิดใช้' : 'OBD2 ไม่รวม'}</span>

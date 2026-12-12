@@ -638,7 +638,7 @@ export function HandoverDocumentModal({
                     </p>
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono text-sm font-bold text-navy-900 tabular-nums align-top whitespace-nowrap">
-                    ฿{project.salePriceThb.toLocaleString('th-TH')}
+                    ฿{(Number(project.salePriceThb) || 0).toLocaleString('th-TH')}
                   </td>
                 </tr>
                 <tr className="bg-slate-50">
@@ -646,7 +646,7 @@ export function HandoverDocumentModal({
                     ยอดชำระรวมสุทธิ (ได้รับชำระครบถ้วนแล้ว)
                   </td>
                   <td className="py-3 px-4 text-right font-mono text-base font-bold text-navy-900 tabular-nums whitespace-nowrap">
-                    ฿{project.salePriceThb.toLocaleString('th-TH')}
+                    ฿{(Number(project.salePriceThb) || 0).toLocaleString('th-TH')}
                   </td>
                 </tr>
               </tbody>

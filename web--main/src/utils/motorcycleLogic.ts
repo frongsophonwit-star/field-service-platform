@@ -496,10 +496,10 @@ export function buildMotorcycleLineBookingMessage(
 ): string {
   return [
     `ʹ㨨ͧ / สอบถามรถมอเตอร์ไซค์: ${bike.model} (ปี ${bike.year})`,
-    `เลขไมล์: ${bike.mileageKm.toLocaleString('th-TH')} กม. · สี${bike.color}`,
-    `ราคาเงินสด: ฿${plan.cashPriceThb.toLocaleString('th-TH')}`,
-    `แผนผ่อนที่คำนวณไว้: ดาวน์ ฿${plan.downPaymentThb.toLocaleString('th-TH')} · ผ่อน ${plan.termMonths} งวด`,
-    `ค่างวดประมาณ: ฿${plan.monthlyInstallmentThb.toLocaleString('th-TH')} / เดือน (ดอกเบี้ย ${plan.monthlyInterestRatePct}%/เดือน)`,
+    `เลขไมล์: ${(Number(bike.mileageKm) || 0).toLocaleString('th-TH')} กม. · สี${bike.color}`,
+    `ราคาเงินสด: ฿${(Number(plan.cashPriceThb) || 0).toLocaleString('th-TH')}`,
+    `แผนผ่อนที่คำนวณไว้: ดาวน์ ฿${(Number(plan.downPaymentThb) || 0).toLocaleString('th-TH')} · ผ่อน ${plan.termMonths} งวด`,
+    `ค่างวดประมาณ: ฿${(Number(plan.monthlyInstallmentThb) || 0).toLocaleString('th-TH')} / เดือน (ดอกเบี้ย ${plan.monthlyInterestRatePct}%/เดือน)`,
     `รบกวนแจ้งนัดดูรถหรือเงื่อนไขการจองครับ`,
   ].join('\n');
 }
@@ -1458,7 +1458,7 @@ export function buildDailyLineAlertSummary(
     lines.push(`🏍️ งวดผ่อนรถมอเตอร์ไซค์ (${motoAlerts.length} รายการ):`);
     for (const a of motoAlerts) {
       lines.push(
-        `• ${a.contract.buyerName} (${a.contract.contractNo}) — งวด ${a.nextInstallmentNo}/${a.contract.termMonths} ยอด ฿${a.contract.monthlyInstallmentThb.toLocaleString('th-TH')} · ${a.label}`
+        `• ${a.contract.buyerName} (${a.contract.contractNo}) — งวด ${a.nextInstallmentNo}/${a.contract.termMonths} ยอด ฿${(Number(a.contract.monthlyInstallmentThb) || 0).toLocaleString('th-TH')} · ${a.label}`
       );
     }
   }
@@ -1472,7 +1472,7 @@ export function buildDailyLineAlertSummary(
           ? `หมดอายุแล้ว ${Math.abs(m.daysRemaining)} วัน`
           : `เหลือ ${m.daysRemaining} วัน (หมด ${m.maEndDate})`;
       lines.push(
-        `• ${m.clientName} (${m.appName}) — ${statusText} · ค่าต่ออายุ ฿${m.renewalFeeThb.toLocaleString('th-TH')}`
+        `• ${m.clientName} (${m.appName}) — ${statusText} · ค่าต่ออายุ ฿${(Number(m.renewalFeeThb) || 0).toLocaleString('th-TH')}`
       );
     }
   }

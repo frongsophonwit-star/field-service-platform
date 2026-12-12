@@ -423,7 +423,7 @@ function makeEmptyDraft(dealType: DealType = 'ONE_TIME'): SaasAppDraft {
 }
 
 function formatThb(amount: number): string {
-  return `฿${amount.toLocaleString('th-TH')}`;
+  return `฿${(Number(amount) || 0).toLocaleString('th-TH')}`;
 }
 
 export function OwnerSaasControlSection({

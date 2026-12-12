@@ -87,7 +87,7 @@ const INBOUND_CARRIER_OPTIONS = [
 ];
 
 function formatThb(n: number): string {
-  return `฿${n.toLocaleString('th-TH')}`;
+  return `฿${(Number(n) || 0).toLocaleString('th-TH')}`;
 }
 
 async function copyTextSafe(text: string): Promise<void> {

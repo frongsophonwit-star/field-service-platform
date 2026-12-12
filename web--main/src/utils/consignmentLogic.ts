@@ -215,16 +215,16 @@ export function estimateMotorcycleMarketValue(input: {
   // Mileage adjustment vs 6,000 km/year standard
   const expectedKm = Math.max(3000, Math.max(1, ageYears) * 6000);
   let mileageFactor = 1.0;
-  let mileageNote = `ไมล์ ${mileageKm.toLocaleString('th-TH')} กม. (เกณฑ์มาตรฐาน ~${expectedKm.toLocaleString('th-TH')} กม.)`;
+  let mileageNote = `ไมล์ ${(Number(mileageKm) || 0).toLocaleString('th-TH')} กม. (เกณฑ์มาตรฐาน ~${(Number(expectedKm) || 0).toLocaleString('th-TH')} กม.)`;
   if (mileageKm > 0 && mileageKm <= expectedKm * 0.6) {
     mileageFactor = 1.04;
-    mileageNote = `ไมล์น้อยกว่าเกณฑ์เฉลี่ย (${mileageKm.toLocaleString('th-TH')} กม. · +4%)`;
+    mileageNote = `ไมล์น้อยกว่าเกณฑ์เฉลี่ย (${(Number(mileageKm) || 0).toLocaleString('th-TH')} กม. · +4%)`;
   } else if (mileageKm > expectedKm * 2.5) {
     mileageFactor = 0.88;
-    mileageNote = `ไมล์ใช้งานค่อนข้างสูง (${mileageKm.toLocaleString('th-TH')} กม. · -12%)`;
+    mileageNote = `ไมล์ใช้งานค่อนข้างสูง (${(Number(mileageKm) || 0).toLocaleString('th-TH')} กม. · -12%)`;
   } else if (mileageKm > expectedKm * 1.5) {
     mileageFactor = 0.94;
-    mileageNote = `ไมล์สูงกว่าเกณฑ์เฉลี่ยเล็กน้อย (${mileageKm.toLocaleString('th-TH')} กม. · -6%)`;
+    mileageNote = `ไมล์สูงกว่าเกณฑ์เฉลี่ยเล็กน้อย (${(Number(mileageKm) || 0).toLocaleString('th-TH')} กม. · -6%)`;
   }
 
   // Condition grade
@@ -258,7 +258,7 @@ export function estimateMotorcycleMarketValue(input: {
     recommendedThb,
     maxThb,
     factors: [
-      `อ้างอิงราคามือ 1 ฿${safeMsrp.toLocaleString('th-TH')} · อายุรถ ${ageYears} ปี (คงเหลือ ${Math.round(ageFactor * 100)}%)`,
+      `อ้างอิงราคามือ 1 ฿${(Number(safeMsrp) || 0).toLocaleString('th-TH')} · อายุรถ ${ageYears} ปี (คงเหลือ ${Math.round(ageFactor * 100)}%)`,
       mileageNote,
       condNote,
       docNote,
@@ -301,7 +301,7 @@ export function estimateSurplusMarketValue(input: {
     recommendedThb,
     maxThb,
     factors: [
-      `อ้างอิงราคาของใหม่ ฿${safeOriginal.toLocaleString('th-TH')}`,
+      `อ้างอิงราคาของใหม่ ฿${(Number(safeOriginal) || 0).toLocaleString('th-TH')}`,
       `เกณฑ์สภาพ "${condLabel}" (${Math.round(baseRatio * 100)}% ของราคาใหม่)`,
       `หมวด${catLabel} (${catAdjust > 0 ? '+4% เครื่องมือวัดคงมูลค่าดี' : catAdjust < 0 ? '-4% อุปกรณ์อิเล็กทรอนิกส์มือสอง' : 'มาตรฐานตลาด'})`,
     ],
@@ -396,7 +396,7 @@ export function calculateConsignmentBreakdown(
     minFeeApplied: false,
     commissionFeeThb,
     netPayoutThb,
-    formulaText: `฿${askingPriceThb.toLocaleString('th-TH')} × ${appliedRatePct}% = ฿${commissionFeeThb.toLocaleString('th-TH')}`,
+    formulaText: `฿${(Number(askingPriceThb) || 0).toLocaleString('th-TH')} × ${appliedRatePct}% = ฿${(Number(commissionFeeThb) || 0).toLocaleString('th-TH')}`,
   };
 }
 

@@ -233,9 +233,9 @@ export function ServicesAndAppsSection({
   const sliderSummaryText = [
     baseEstimate.summaryText,
     `จำนวนผู้ใช้งาน: ${userCountSlider} คน · โมดูลปรับแต่ง: ${moduleCountSlider} โมดูล`,
-    `ช่วงงบประเมินตามแถบเลื่อน: ฿${sliderEstimateMin.toLocaleString('th-TH')} – ฿${sliderEstimateMax.toLocaleString('th-TH')} (${baseEstimate.unitLabel})`,
+    `ช่วงงบประเมินตามแถบเลื่อน: ฿${(Number(sliderEstimateMin) || 0).toLocaleString('th-TH')} – ฿${(Number(sliderEstimateMax) || 0).toLocaleString('th-TH')} (${baseEstimate.unitLabel})`,
     maMonthsSlider > 0
-      ? `แพ็กเกจดูแล MA เพิ่มเติม: ${maMonthsSlider} เดือน (~฿${maAddonTotal.toLocaleString('th-TH')})`
+      ? `แพ็กเกจดูแล MA เพิ่มเติม: ${maMonthsSlider} เดือน (~฿${(Number(maAddonTotal) || 0).toLocaleString('th-TH')})`
       : '',
   ]
     .filter(Boolean)
@@ -406,7 +406,7 @@ export function ServicesAndAppsSection({
       ...(addPromptPayPdf ? ['ระบบสร้าง QR พร้อมเพย์และพิมพ์เอกสาร PDF A4'] : []),
       ...(addOnsiteTraining ? ['บริการอบรมและเซ็ทอัพหน้างาน'] : []),
       ...(maMonthsSlider > 0
-        ? [`แพ็กเกจดูแลระบบหลังส่งมอบ MA ${maMonthsSlider} เดือน (~฿${maAddonTotal.toLocaleString('th-TH')})`]
+        ? [`แพ็กเกจดูแลระบบหลังส่งมอบ MA ${maMonthsSlider} เดือน (~฿${(Number(maAddonTotal) || 0).toLocaleString('th-TH')})`]
         : []),
     ];
 
@@ -414,7 +414,7 @@ export function ServicesAndAppsSection({
       id: `est-${systemType}`,
       name: `${sysLabels[systemType]} (${dealModel === 'ONE_TIME' ? 'ขายขาดซอร์สโค้ด' : 'ดูแลรายเดือน SaaS'})`,
       subtitle: `ประเมินจากแถบเลื่อนตัวช่วย: ${userCountSlider} ผู้ใช้งาน · ${moduleCountSlider} โมดูล`,
-      priceRangeDisplay: `฿${sliderEstimateMin.toLocaleString('th-TH')} – ฿${sliderEstimateMax.toLocaleString('th-TH')}`,
+      priceRangeDisplay: `฿${(Number(sliderEstimateMin) || 0).toLocaleString('th-TH')} – ฿${(Number(sliderEstimateMax) || 0).toLocaleString('th-TH')}`,
       priceUnit: baseEstimate.unitLabel,
       estimatedBasePriceThb: dealModel === 'ONE_TIME' ? sliderEstimateMin : baseEstimate.setupFeeThb,
       estimatedMonthlyThb: dealModel === 'MONTHLY_SAAS' ? sliderEstimateMin : maMonthsSlider > 0 ? 1500 : 0,
@@ -610,18 +610,18 @@ export function ServicesAndAppsSection({
                               {app.Monthly_Price > 0 && (
                                 <p>
                                   เช่ารายเดือน:{' '}
-                                  <strong>฿{app.Monthly_Price.toLocaleString('th-TH')}/เดือน</strong>
+                                  <strong>฿{(Number(app.Monthly_Price) || 0).toLocaleString('th-TH')}/เดือน</strong>
                                   {app.Yearly_Price > 0 && (
                                     <span className="text-slate-600">
                                       {' '}
-                                      · รายปี ฿{app.Yearly_Price.toLocaleString('th-TH')}
+                                      · รายปี ฿{(Number(app.Yearly_Price) || 0).toLocaleString('th-TH')}
                                     </span>
                                   )}
                                 </p>
                               )}
                               {app.Buyout_Price > 0 && (
                                 <p className="text-blue-800 font-semibold">
-                                  ซื้อขาดซอร์สโค้ด: ฿{app.Buyout_Price.toLocaleString('th-TH')}
+                                  ซื้อขาดซอร์สโค้ด: ฿{(Number(app.Buyout_Price) || 0).toLocaleString('th-TH')}
                                 </p>
                               )}
                             </>
@@ -1381,7 +1381,7 @@ export function ServicesAndAppsSection({
                   <span className="font-mono font-bold text-emerald-700 tabular-nums">
                     {maMonthsSlider === 0
                       ? 'ยังไม่พ่วง MA'
-                      : `${maMonthsSlider} เดือน (+฿${maAddonTotal.toLocaleString('th-TH')})`}
+                      : `${maMonthsSlider} เดือน (+฿${(Number(maAddonTotal) || 0).toLocaleString('th-TH')})`}
                   </span>
                 </div>
                 <input
@@ -1452,19 +1452,19 @@ export function ServicesAndAppsSection({
               data-testid="quote-estimate-range"
               className="font-mono text-2xl sm:text-3xl font-bold text-navy-900 tabular-nums"
             >
-              ฿{sliderEstimateMin.toLocaleString('th-TH')} – ฿
-              {sliderEstimateMax.toLocaleString('th-TH')}
+              ฿{(Number(sliderEstimateMin) || 0).toLocaleString('th-TH')} – ฿
+              {(Number(sliderEstimateMax) || 0).toLocaleString('th-TH')}
             </p>
             <div className="space-y-1 text-xs text-slate-600 font-mono tabular-nums">
               {baseEstimate.setupFeeThb > 0 && (
                 <p>
                   ค่าติดตั้งเซ็ทอัพเริ่มต้นประมาณ ฿
-                  {baseEstimate.setupFeeThb.toLocaleString('th-TH')} (จ่ายครั้งเดียว)
+                  {(Number(baseEstimate.setupFeeThb) || 0).toLocaleString('th-TH')} (จ่ายครั้งเดียว)
                 </p>
               )}
               {maMonthsSlider > 0 && (
                 <p className="text-emerald-800">
-                  + MA ดูแลระบบ {maMonthsSlider} เดือน: ฿{maAddonTotal.toLocaleString('th-TH')}
+                  + MA ดูแลระบบ {maMonthsSlider} เดือน: ฿{(Number(maAddonTotal) || 0).toLocaleString('th-TH')}
                 </p>
               )}
             </div>
@@ -1635,7 +1635,7 @@ export function ServicesAndAppsSection({
                     >
                       <p className="text-[11px] opacity-80">เช่ารายเดือน (30 วัน)</p>
                       <p className="font-mono font-bold tabular-nums mt-0.5">
-                        ฿{checkoutApp.Monthly_Price.toLocaleString('th-TH')}
+                        ฿{(Number(checkoutApp.Monthly_Price) || 0).toLocaleString('th-TH')}
                       </p>
                     </button>
                   )}
@@ -1651,7 +1651,7 @@ export function ServicesAndAppsSection({
                     >
                       <p className="text-[11px] opacity-80">เช่ารายปี (365 วัน)</p>
                       <p className="font-mono font-bold tabular-nums mt-0.5">
-                        ฿{checkoutApp.Yearly_Price.toLocaleString('th-TH')}
+                        ฿{(Number(checkoutApp.Yearly_Price) || 0).toLocaleString('th-TH')}
                       </p>
                     </button>
                   )}
@@ -1667,7 +1667,7 @@ export function ServicesAndAppsSection({
                     >
                       <p className="text-[11px] opacity-80">ซื้อขาด Source Code</p>
                       <p className="font-mono font-bold tabular-nums mt-0.5">
-                        ฿{checkoutApp.Buyout_Price.toLocaleString('th-TH')}
+                        ฿{(Number(checkoutApp.Buyout_Price) || 0).toLocaleString('th-TH')}
                       </p>
                     </button>
                   )}
@@ -1686,7 +1686,7 @@ export function ServicesAndAppsSection({
                     <div className="space-y-1 text-center sm:text-left">
                       <p className="font-semibold text-navy-900">สแกนชำระผ่านพร้อมเพย์</p>
                       <p className="font-mono text-lg font-bold text-blue-800 tabular-nums">
-                        ฿{activeAppPrice.toLocaleString('th-TH')}
+                        ฿{(Number(activeAppPrice) || 0).toLocaleString('th-TH')}
                       </p>
                       <p className="text-[11px] text-slate-600">
                         บัญชี: {paymentProfile.accountName} (

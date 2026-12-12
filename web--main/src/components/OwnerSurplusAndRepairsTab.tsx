@@ -83,7 +83,7 @@ async function copyTextSafe(text: string): Promise<void> {
 }
 
 function formatThb(amount: number): string {
-  return `฿${amount.toLocaleString('th-TH')}`;
+  return `฿${(Number(amount) || 0).toLocaleString('th-TH')}`;
 }
 
 const EMPTY_PRODUCT_DRAFT: SurplusProductDraft = {
@@ -512,7 +512,7 @@ export function OwnerSurplusTab({
                       .filter((p) => p.quantity > 0)
                       .map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.title} (฿{p.priceThb.toLocaleString('th-TH')} · เหลือ {p.quantity})
+                          {p.title} (฿{(Number(p.priceThb) || 0).toLocaleString('th-TH')} · เหลือ {p.quantity})
                         </option>
                       ))}
                   </select>

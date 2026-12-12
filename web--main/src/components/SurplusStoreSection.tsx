@@ -93,7 +93,7 @@ function recordAffiliateClick(source: string): void {
 }
 
 function formatThb(amount: number): string {
-  return `฿${amount.toLocaleString('th-TH')}`;
+  return `฿${(Number(amount) || 0).toLocaleString('th-TH')}`;
 }
 
 export function SurplusStoreSection({
