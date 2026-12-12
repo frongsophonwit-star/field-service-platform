@@ -4,7 +4,6 @@ import {
   GoogleAuthProvider,
   browserLocalPersistence,
   setPersistence,
-  signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   type UserCredential,
@@ -45,13 +44,6 @@ void setPersistence(auth, browserLocalPersistence).catch(() => {
 });
 
 export const GOOGLE_SIGN_IN_TIMEOUT_MS = 12_000;
-
-const POPUP_FALLBACK_ERROR_CODES = new Set([
-  'auth/popup-blocked',
-  'auth/cancelled-popup-request',
-  'auth/operation-not-supported-in-this-environment',
-  'auth/web-storage-unsupported',
-]);
 
 export function isMobileOrStandalonePwa(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
@@ -103,11 +95,6 @@ export function isPermissionDeniedAuthError(error: unknown): boolean {
   return /(?:403|PERMISSION_DENIED)/i.test(message);
 }
 
-export function isPopupFallbackAuthError(error: unknown): boolean {
-  const code = extractFirebaseAuthCode(error);
-  return POPUP_FALLBACK_ERROR_CODES.has(code);
-}
-
 export function formatThaiAuthError(error: unknown): string {
   const code = extractFirebaseAuthCode(error);
   const host = typeof window !== 'undefined' ? window.location.hostname : 'โดเมนนี้';
@@ -134,45 +121,12 @@ export function formatThaiAuthError(error: unknown): string {
   }
 }
 
-export interface SmartGoogleSignInResult {
-  mode: 'popup' | 'redirect';
-  credential: UserCredential | null;
-}
-
 /**
- * Reliable Google Sign-In for Desktop, Mobile, and Standalone PWA:
- * 1. Tries signInWithPopup first with a strict 12s timeout guard.
- * 2. Automatically falls back to signInWithRedirect on popup/mobile/PWA errors
- *    (auth/popup-blocked, auth/cancelled-popup-request, auth/operation-not-supported-in-this-environment).
+ * Uses the full-page redirect flow by default so Cloudflare Pages and
+ * restricted mobile/PWA browsers do not depend on a popup window.
  */
-export async function signInWithGoogleSmart(
-  timeoutMs: number = GOOGLE_SIGN_IN_TIMEOUT_MS
-): Promise<SmartGoogleSignInResult> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeoutPromise = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      const err = new Error('auth/timeout') as Error & { code?: string };
-      err.code = 'auth/timeout';
-      reject(err);
-    }, timeoutMs);
-  });
-
-  try {
-    const credential = await Promise.race([
-      signInWithPopup(auth, googleProvider),
-      timeoutPromise,
-    ]);
-    return { mode: 'popup', credential };
-  } catch (err) {
-    if (isPopupFallbackAuthError(err)) {
-      // Automatically switch to full-page redirect flow for mobile / PWA / popup-blocked browsers
-      await signInWithRedirect(auth, googleProvider);
-      return { mode: 'redirect', credential: null };
-    }
-    throw err;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+export async function signInWithGoogleSmart(): Promise<void> {
+  await signInWithGoogleViaRedirect();
 }
 
 /**

@@ -226,24 +226,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAuthError(formatThaiAuthError({ code: 'auth/timeout' }));
       }, GOOGLE_SIGN_IN_TIMEOUT_MS + 500);
 
-      const res = await signInWithGoogleSmart(GOOGLE_SIGN_IN_TIMEOUT_MS);
+      await signInWithGoogleSmart();
       // Clear watchdog as soon as Firebase Auth returns so Firestore latency cannot trigger a false timeout
       if (safetyTimer) {
         clearTimeout(safetyTimer);
         safetyTimer = undefined;
       }
 
-      if (res.mode === 'popup' && res.credential?.user) {
-        await loadProfile(res.credential.user);
-        void recordAuditLog({
-          action: 'USER_LOGIN',
-          resourceType: 'auth',
-          resourceId: res.credential.user.uid,
-          details: 'Signed in via Google Popup Authentication',
-        }).catch(() => undefined);
-        setSigningIn(false);
-      }
-      // If mode === 'redirect', browser navigates away
+      // Redirect navigation returns to this page; resolveGoogleRedirectResult
+      // processes the result during page startup.
     } catch (err) {
       setAuthError(formatThaiAuthError(err));
       setSigningIn(false);
