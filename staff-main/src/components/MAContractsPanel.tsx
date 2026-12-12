@@ -176,7 +176,7 @@ export const MAContractsPanel: React.FC<MAContractsPanelProps> = ({
           <div className="text-[11px] font-semibold text-slate-500">สัญญา MA ที่ยังมีผล</div>
           <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1">{maStats.active}</div>
           <div className="text-[11px] text-slate-400">
-            มูลค่ารวม ฿{maStats.totalAnnualValue.toLocaleString('th-TH')}/ปี
+            มูลค่ารวม ฿{(Number(maStats.totalAnnualValue) || 0).toLocaleString('th-TH')}/ปี
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
@@ -414,7 +414,7 @@ export const MAContractsPanel: React.FC<MAContractsPanelProps> = ({
                     </div>
                     <div className="text-xs text-slate-600">{c.title}</div>
                     <div className="text-[11px] text-slate-500 font-mono tabular-nums">
-                      ระยะสัญญา {c.startDate} ถึง {c.endDate} · ค่าบริการ ฿{c.annualFee.toLocaleString('th-TH')}/ปี · เข้าตรวจแล้ว {c.visitsUsed}/{c.visitQuota} ครั้ง · SLA {c.slaHours || 24} ชม.
+                      ระยะสัญญา {c.startDate} ถึง {c.endDate} · ค่าบริการ ฿{(Number(c.annualFee) || 0).toLocaleString('th-TH')}/ปี · เข้าตรวจแล้ว {c.visitsUsed}/{c.visitQuota} ครั้ง · SLA {c.slaHours || 24} ชม.
                     </div>
                   </div>
 

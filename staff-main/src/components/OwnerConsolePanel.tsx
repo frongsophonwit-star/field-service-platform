@@ -328,7 +328,7 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({ authToken 
           <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
             <div className="text-[11px] font-medium text-slate-500">รายได้รายเดือน (MRR)</div>
             <div className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
-              ฿{summary.mrr.toLocaleString('th-TH')}
+              ฿{(Number(summary.mrr) || 0).toLocaleString('th-TH')}
             </div>
           </div>
         </div>
@@ -403,7 +403,7 @@ export const OwnerConsolePanel: React.FC<OwnerConsolePanelProps> = ({ authToken 
                 {subscriptionInvoices.slice(0, 5).map((invoice) => (
                   <div key={invoice.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
                     <span className="font-mono text-slate-600">{invoice.id}</span>
-                    <span className="text-slate-500">{invoice.status} · ฿{invoice.amount.toLocaleString('th-TH')}</span>
+                    <span className="text-slate-500">{invoice.status} · ฿{(Number(invoice.amount) || 0).toLocaleString('th-TH')}</span>
                   </div>
                 ))}
               </div>

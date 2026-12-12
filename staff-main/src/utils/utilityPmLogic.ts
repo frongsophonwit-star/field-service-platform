@@ -52,7 +52,7 @@ export function computeMeterReadingMetrics(params: {
   if (anomalyFlag === 'NORMAL' && usage > 0) {
     if (threshold > 0 && usage >= threshold) {
       anomalyFlag = 'HIGH_SPIKE';
-      anomalyReason = `ใช้เกินเกณฑ์เตือน (${threshold.toLocaleString('th-TH')} หน่วย/รอบ)`;
+      anomalyReason = `ใช้เกินเกณฑ์เตือน (${(Number(threshold) || 0).toLocaleString('th-TH')} หน่วย/รอบ)`;
     } else if (Array.isArray(params.recentUsages) && params.recentUsages.length >= 2) {
       const validRecent = params.recentUsages.filter((n) => Number.isFinite(n) && n > 0);
       if (validRecent.length >= 2) {

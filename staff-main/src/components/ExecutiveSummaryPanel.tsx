@@ -244,7 +244,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold text-amber-950 tabular-nums">
-              {summary.electricUsage.toLocaleString('th-TH')}
+              {(Number(summary.electricUsage) || 0).toLocaleString('th-TH')}
             </span>
             <span className="text-xs font-semibold text-amber-800">kWh</span>
           </div>
@@ -261,7 +261,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold text-sky-950 tabular-nums">
-              {summary.waterUsage.toLocaleString('th-TH')}
+              {(Number(summary.waterUsage) || 0).toLocaleString('th-TH')}
             </span>
             <span className="text-xs font-semibold text-sky-800">ลบ.ม.</span>
           </div>
@@ -281,7 +281,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
               <li key={r.id}>
                 • <strong>{r.meterName}</strong> ({r.location}) วันที่ {r.readingDate}: ใช้ไป{' '}
                 <strong>
-                  +{r.usage.toLocaleString('th-TH')} {r.unit}
+                  +{(Number(r.usage) || 0).toLocaleString('th-TH')} {r.unit}
                 </strong>{' '}
                 (~฿{Math.round(r.estimatedCost).toLocaleString('th-TH')}){r.note ? ` — ${r.note}` : ''}
               </li>
@@ -320,7 +320,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
                         <span className="font-normal text-slate-400">({item.location})</span>
                       </span>
                       <span className="shrink-0 font-mono font-bold text-slate-900 tabular-nums">
-                        {item.usage.toLocaleString('th-TH')} {item.unit} · ฿{Math.round(item.cost).toLocaleString('th-TH')}
+                        {(Number(item.usage) || 0).toLocaleString('th-TH')} {item.unit} · ฿{Math.round(item.cost).toLocaleString('th-TH')}
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-slate-100">

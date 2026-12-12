@@ -713,7 +713,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
               </div>
               <p className="mt-1 font-mono text-xl font-bold text-slate-900 tabular-nums sm:text-2xl">
-                {stats.totalUnits.toLocaleString('th-TH')}
+                {(Number(stats.totalUnits) || 0).toLocaleString('th-TH')}
               </p>
             </button>
 
@@ -758,7 +758,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                   <ShieldCheck className="h-3.5 w-3.5 text-[#0B3D91]" />
                 </div>
                 <p className="mt-1 font-mono text-xl font-bold text-[#0B3D91] tabular-nums sm:text-2xl">
-                  ฿{stats.totalValue.toLocaleString('th-TH')}
+                  ฿{(Number(stats.totalValue) || 0).toLocaleString('th-TH')}
                 </p>
               </div>
             )}
@@ -978,7 +978,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="shrink-0 font-mono text-slate-500 tabular-nums">
-                              ทุน ฿{p.cost.toLocaleString('th-TH')} / ขาย ฿{p.price.toLocaleString('th-TH')}
+                              ทุน ฿{(Number(p.cost) || 0).toLocaleString('th-TH')} / ขาย ฿{(Number(p.price) || 0).toLocaleString('th-TH')}
                             </span>
                           </>
                         )}

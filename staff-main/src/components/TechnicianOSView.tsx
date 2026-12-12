@@ -494,7 +494,7 @@ function buildXlsxBlob(rows: string[][]): Blob {
   endView.setUint16(10, entries.length, true);
   endView.setUint32(12, centralSize, true);
   endView.setUint32(16, offset, true);
-  return new Blob([...localParts, ...centralParts, end], {
+  return new Blob([...localParts, ...centralParts, end] as BlobPart[], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
 }
@@ -990,62 +990,6 @@ export function TechnicianOSView({
       customer_signature_data: customerSignature.trim(),
       closed_at: new Date().toISOString(),
     };
-
-    const handleCreateAssetQrLink = () => {
-      const assetId = assetFilter.trim();
-      if (!assetId) {
-        onNotify?.('กรุณากรอก asset_id ของเครื่องจักร', 'error');
-        return;
-      }
-      const qrUrl = buildAssetQrUrl(window.location.href, assetId);
-      setAssetQrUrl(qrUrl);
-      onNotify?.('สร้างลิงก์ QR เครื่องจักรแล้ว', 'success');
-    };
-
-    const handleCopyAssetQrLink = async () => {
-      const assetId = assetFilter.trim();
-      if (!assetId) {
-        onNotify?.('กรุณากรอก asset_id ของเครื่องจักร', 'error');
-        return;
-      }
-      const qrUrl = assetQrUrl || buildAssetQrUrl(window.location.href, assetId);
-      setAssetQrUrl(qrUrl);
-      try {
-        await navigator.clipboard.writeText(qrUrl);
-        onNotify?.('คัดลอกลิงก์ QR แล้ว', 'success');
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : 'คัดลอกลิงก์ QR ไม่สำเร็จ';
-        onNotify?.(message, 'error');
-      }
-    };
-
-    const handleConsumePart = () => {
-      setPartStockError(null);
-      const part = inventoryParts.find((item) => item.partCode === selectedPartCode);
-      if (!part) {
-        const message = 'กรุณาเลือกอะไหล่ที่เบิก';
-        setPartStockError(message);
-        onNotify?.(message, 'error');
-        return;
-      }
-      if (!Number.isFinite(partUsedQty) || partUsedQty <= 0) {
-        const message = 'จำนวนที่เบิกต้องมากกว่า 0';
-        setPartStockError(message);
-        onNotify?.(message, 'error');
-        return;
-      }
-      if (partUsedQty > part.stockQty) {
-        const message = `สต็อก ${part.name} ไม่พอ (คงเหลือ ${part.stockQty} ${part.unit})`;
-        setPartStockError(message);
-        onNotify?.(message, 'error');
-        return;
-      }
-      setInventoryParts((current) =>
-        consumePartStock(current, selectedPartCode, partUsedQty)
-      );
-      onNotify?.(`ตัดยอด ${part.name} ${partUsedQty} ${part.unit} แล้ว`, 'success');
-    };
     if (!validateServiceReportReady(payload)) {
       const message = 'รายงานยังไม่พร้อมปิดงาน: ต้องมีเลขงาน สรุปสาเหตุอย่างน้อย 5 ตัวอักษร และลายเซ็นลูกค้า';
       setReportError(message);
@@ -1054,6 +998,62 @@ export function TechnicianOSView({
     }
     setReportSummary(payload);
     onNotify?.('สรุปรายงานปิดงานพร้อมส่ง', 'success');
+  };
+
+  const handleCreateAssetQrLink = () => {
+    const assetId = assetFilter.trim();
+    if (!assetId) {
+      onNotify?.('กรุณากรอก asset_id ของเครื่องจักร', 'error');
+      return;
+    }
+    const qrUrl = buildAssetQrUrl(window.location.href, assetId);
+    setAssetQrUrl(qrUrl);
+    onNotify?.('สร้างลิงก์ QR เครื่องจักรแล้ว', 'success');
+  };
+
+  const handleCopyAssetQrLink = async () => {
+    const assetId = assetFilter.trim();
+    if (!assetId) {
+      onNotify?.('กรุณากรอก asset_id ของเครื่องจักร', 'error');
+      return;
+    }
+    const qrUrl = assetQrUrl || buildAssetQrUrl(window.location.href, assetId);
+    setAssetQrUrl(qrUrl);
+    try {
+      await navigator.clipboard.writeText(qrUrl);
+      onNotify?.('คัดลอกลิงก์ QR แล้ว', 'success');
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'คัดลอกลิงก์ QR ไม่สำเร็จ';
+      onNotify?.(message, 'error');
+    }
+  };
+
+  const handleConsumePart = () => {
+    setPartStockError(null);
+    const part = inventoryParts.find((item) => item.partCode === selectedPartCode);
+    if (!part) {
+      const message = 'กรุณาเลือกอะไหล่ที่เบิก';
+      setPartStockError(message);
+      onNotify?.(message, 'error');
+      return;
+    }
+    if (!Number.isFinite(partUsedQty) || partUsedQty <= 0) {
+      const message = 'จำนวนที่เบิกต้องมากกว่า 0';
+      setPartStockError(message);
+      onNotify?.(message, 'error');
+      return;
+    }
+    if (partUsedQty > part.stockQty) {
+      const message = `สต็อก ${part.name} ไม่พอ (คงเหลือ ${part.stockQty} ${part.unit})`;
+      setPartStockError(message);
+      onNotify?.(message, 'error');
+      return;
+    }
+    setInventoryParts((current) =>
+      consumePartStock(current, selectedPartCode, partUsedQty)
+    );
+    onNotify?.(`ตัดยอด ${part.name} ${partUsedQty} ${part.unit} แล้ว`, 'success');
   };
 
   const getShiftEntry = (date: string): ShiftEntry =>
@@ -1419,7 +1419,7 @@ export function TechnicianOSView({
     try {
       const totals = calcInvoiceTotals([]);
       onNotify?.(
-        `ออกใบแจ้งหนี้ QT/INV แล้ว ยอดรวม ${totals.grandTotal.toLocaleString('th-TH')} บาท`,
+        `ออกใบแจ้งหนี้ QT/INV แล้ว ยอดรวม ${(Number(totals.grandTotal) || 0).toLocaleString('th-TH')} บาท`,
         'success'
       );
     } catch (error) {

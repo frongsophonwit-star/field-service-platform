@@ -633,7 +633,7 @@ export const SummaryReportView: React.FC<SummaryReportViewProps> = ({
                       มูลค่าใบเสนอราคาทั้งหมด ({quotations.length} ฉบับ)
                     </span>
                     <span className="font-mono text-sm font-extrabold text-[#0B3D91] tabular-nums">
-                      ฿{quotationSummary.totalAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                      ฿{(Number(quotationSummary.totalAmount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
                   {quotationSummary.groups.map((grp) => {
@@ -646,7 +646,7 @@ export const SummaryReportView: React.FC<SummaryReportViewProps> = ({
                             {grp.label} ({grp.count} ฉบับ)
                           </span>
                           <span className="font-mono text-[11px] font-bold text-slate-700 tabular-nums">
-                            ฿{grp.amount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                            ฿{(Number(grp.amount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                           </span>
                         </div>
                         <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">

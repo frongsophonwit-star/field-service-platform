@@ -374,28 +374,28 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-[11px] font-semibold text-slate-500">ยังไม่ถึงกำหนดชำระ</div>
           <div className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-            ฿{aging.current.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            ฿{(Number(aging.current) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">อยู่ในเครดิตเทอมปกติ</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-[11px] font-semibold text-amber-700">เกินกำหนด 1–7 วัน</div>
           <div className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-1">
-            ฿{aging.d1to7.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            ฿{(Number(aging.d1to7) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">ควรเริ่มติดตามชำระ</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-[11px] font-semibold text-orange-700">เกินกำหนด 8–30 วัน</div>
           <div className="text-xl font-bold text-orange-700 font-mono tabular-nums mt-1">
-            ฿{aging.d8to30.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            ฿{(Number(aging.d8to30) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">เร่งรัดวางบิล</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-[11px] font-semibold text-red-700">เกินกำหนด &gt; 30 วัน</div>
           <div className="text-xl font-bold text-red-700 font-mono tabular-nums mt-1">
-            ฿{aging.dOver30.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            ฿{(Number(aging.dOver30) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">ลูกหนี้ค้างนาน ({aging.unpaidCount} ใบค้างรวม)</div>
         </div>
@@ -516,7 +516,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                 <option value="">-- กรอกรายการเอง --</option>
                 {quotations.map((q) => (
                   <option key={q.id} value={q.id}>
-                    {q.id} · {q.customerName} — {q.projectTitle} (฿{q.grandTotal.toLocaleString('th-TH')})
+                    {q.id} · {q.customerName} — {q.projectTitle} (฿{(Number(q.grandTotal) || 0).toLocaleString('th-TH')})
                   </option>
                 ))}
               </select>
@@ -701,11 +701,11 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
             </label>
             <div className="text-right text-xs font-mono tabular-nums space-y-0.5">
               <div className="text-slate-600">
-                รวมสุทธิ: <span className="text-base font-bold text-slate-900">฿{draftTotals.grandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                รวมสุทธิ: <span className="text-base font-bold text-slate-900">฿{(Number(draftTotals.grandTotal) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
               </div>
               {draftTotals.wht > 0 && (
                 <div className="text-slate-500">
-                  หัก ณ ที่จ่าย {whtRate}%: -฿{draftTotals.wht.toLocaleString('th-TH', { minimumFractionDigits: 2 })} · ยอดโอนจริง ฿{draftTotals.netTransfer.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                  หัก ณ ที่จ่าย {whtRate}%: -฿{(Number(draftTotals.wht) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })} · ยอดโอนจริง ฿{(Number(draftTotals.netTransfer) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                 </div>
               )}
             </div>
@@ -774,12 +774,12 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
                     <div className="text-left sm:text-right font-mono tabular-nums">
                       <div className="text-sm font-bold text-slate-900">
-                        ฿{inv.grandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                        ฿{(Number(inv.grandTotal) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        รับแล้ว ฿{inv.paidAmount.toLocaleString('th-TH')} · ค้าง{' '}
+                        รับแล้ว ฿{(Number(inv.paidAmount) || 0).toLocaleString('th-TH')} · ค้าง{' '}
                         <span className={inv.balanceDue > 0 ? 'text-red-600 font-semibold' : 'text-emerald-700'}>
-                          ฿{inv.balanceDue.toLocaleString('th-TH')}
+                          ฿{(Number(inv.balanceDue) || 0).toLocaleString('th-TH')}
                         </span>
                       </div>
                     </div>
@@ -978,10 +978,10 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                         {it.qty} {it.unit}
                       </td>
                       <td className="py-2 px-2.5 text-right font-mono tabular-nums">
-                        {it.unitPrice.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                        {(Number(it.unitPrice) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                       </td>
                       <td className="py-2 px-2.5 text-right font-mono tabular-nums font-semibold">
-                        {(it.qty * it.unitPrice).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                        {((Number(it.qty) || 0) * (Number(it.unitPrice) || 0)).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
                   ))}
@@ -992,18 +992,18 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                 <div className="w-72 text-xs font-mono tabular-nums space-y-1.5">
                   <div className="flex justify-between">
                     <span className="text-slate-600">รวมเป็นเงิน</span>
-                    <span>฿{previewInvoice.subtotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                    <span>฿{(Number(previewInvoice.subtotal) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                   </div>
                   {previewInvoice.discountAmount > 0 && (
                     <div className="flex justify-between">
                       <span className="text-slate-600">ส่วนลด ({previewInvoice.discountPercent}%)</span>
-                      <span>-฿{previewInvoice.discountAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                      <span>-฿{(Number(previewInvoice.discountAmount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                     </div>
                   )}
                   {previewInvoice.vatEnabled && (
                     <div className="flex justify-between">
                       <span className="text-slate-600">ภาษีมูลค่าเพิ่ม VAT 7%</span>
-                      <span>฿{previewInvoice.vatAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                      <span>฿{(Number(previewInvoice.vatAmount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                     </div>
                   )}
                   <div
@@ -1011,21 +1011,21 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                     style={{ borderColor: brandColor, color: brandColor }}
                   >
                     <span>ยอดสุทธิทั้งสิ้น</span>
-                    <span>฿{previewInvoice.grandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                    <span>฿{(Number(previewInvoice.grandTotal) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                   </div>
-                  {(previewInvoice.whtAmount || 0) > 0 && (
+                  {(Number(previewInvoice.whtAmount) || 0) > 0 && (
                     <div className="flex justify-between text-slate-600">
                       <span>หัก ณ ที่จ่าย ({previewInvoice.whtRate}%)</span>
-                      <span>-฿{(previewInvoice.whtAmount || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                      <span>-฿{(Number(previewInvoice.whtAmount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-emerald-700">
                     <span>รับชำระแล้ว</span>
-                    <span>฿{previewInvoice.paidAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                    <span>฿{(Number(previewInvoice.paidAmount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between font-bold text-red-700">
                     <span>ยอดคงค้าง</span>
-                    <span>฿{previewInvoice.balanceDue.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                    <span>฿{(Number(previewInvoice.balanceDue) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                   </div>
                 </div>
               </div>
@@ -1068,7 +1068,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
               <div className="rounded-2xl border border-blue-100 bg-[#F4F7FB] p-4 flex flex-col items-center text-center space-y-3">
                 <div className="text-xs font-bold text-[#0B3D91]">สแกนจ่ายผ่าน Thai PromptPay (ล็อกยอดอัตโนมัติ)</div>
                 <div className="text-xl font-bold text-slate-900 font-mono tabular-nums">
-                  ฿{(qrModalInvoice.balanceDue > 0 ? qrModalInvoice.balanceDue : qrModalInvoice.grandTotal).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                  ฿{(Number(qrModalInvoice.balanceDue) > 0 ? Number(qrModalInvoice.balanceDue) : Number(qrModalInvoice.grandTotal) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                 </div>
                 {qrDataUrl ? (
                   <img
@@ -1164,7 +1164,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                     </div>
                     <div>ธนาคาร: {slipResult.bankName || '-'} · Ref: {slipResult.transactionRef || '-'}</div>
                     <div>
-                      ยอดในสลิป: ฿{(slipResult.extractedAmount || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}{' '}
+                      ยอดในสลิป: ฿{(Number(slipResult.extractedAmount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}{' '}
                       ({slipResult.amountMatch ? 'ตรงตามใบแจ้งหนี้' : 'ไม่ตรงยอดค้าง'})
                     </div>
                     {slipResult.isDuplicateRef && (

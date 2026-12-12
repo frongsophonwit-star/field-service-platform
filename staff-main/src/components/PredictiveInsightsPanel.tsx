@@ -356,19 +356,19 @@ export const PredictiveInsightsPanel: React.FC<PredictiveInsightsPanelProps> = (
                     <div className="bg-white rounded-lg border border-slate-200/60 px-2 py-1.5">
                       <div className="text-slate-400">ล่าสุด</div>
                       <div className="font-bold text-slate-800 tabular-nums">
-                        {f.lastUsage.toLocaleString()} {f.unit}
+                        {(Number(f.lastUsage) || 0).toLocaleString()} {f.unit}
                       </div>
                     </div>
                     <div className="bg-white rounded-lg border border-slate-200/60 px-2 py-1.5">
                       <div className="text-slate-400">ค่าเฉลี่ย</div>
                       <div className="font-bold text-slate-800 tabular-nums">
-                        {f.avgUsage.toLocaleString()} {f.unit}
+                        {(Number(f.avgUsage) || 0).toLocaleString()} {f.unit}
                       </div>
                     </div>
                     <div className="bg-white rounded-lg border border-blue-200/70 px-2 py-1.5">
                       <div className="text-[#0B3D91]">พยากรณ์รอบหน้า</div>
                       <div className="font-bold text-[#0B3D91] tabular-nums">
-                        {f.predictedNextUsage.toLocaleString()} {f.unit}
+                        {(Number(f.predictedNextUsage) || 0).toLocaleString()} {f.unit}
                       </div>
                     </div>
                   </div>

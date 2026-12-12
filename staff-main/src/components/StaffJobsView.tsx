@@ -232,11 +232,19 @@ interface StaffJobsViewProps {
   onDeleteMeter?: (id: string) => Promise<boolean>;
   onRecordReading?: (payload: {
     meterId: string;
-    currentReading: number;
+    currentReading?: number;
     readingDate: string;
     allowRollover?: boolean;
     note?: string;
     photoDataUrl?: string;
+    ocrRawReading?: string;
+    status?: 'PENDING_OCR';
+  }) => Promise<boolean>;
+  onUpdateReading?: (payload: {
+    id: string;
+    currentReading: number;
+    actor: string;
+    timestamp: string;
   }) => Promise<boolean>;
   onDeleteReading?: (id: string) => Promise<boolean>;
   onOpenExecutiveReport?: () => void;
@@ -352,6 +360,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   onUpdateMeter,
   onDeleteMeter,
   onRecordReading,
+  onUpdateReading,
   onDeleteReading,
   onOpenExecutiveReport,
   onCreateAsset,
@@ -2700,8 +2709,10 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
             onUpdateMeter={onUpdateMeter}
             onDeleteMeter={onDeleteMeter}
             onRecordReading={onRecordReading}
+            onUpdateReading={onUpdateReading}
             onDeleteReading={onDeleteReading}
             onOpenExecutiveReport={onOpenExecutiveReport}
+            currentUserName={currentUserName}
           />
         )}
 

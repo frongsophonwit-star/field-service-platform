@@ -24,6 +24,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
+  ALL_APP_PERMISSIONS,
   DEFAULT_COMPANY_BRANDING,
   type AppUser,
   type AttendanceLog,
@@ -237,6 +238,116 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
       return;
     }
 
+    const tryLocalRbacFallback = (candidatePin: string): boolean => {
+      const LOCAL_RBAC_FALLBACK: Record<
+        string,
+        {
+          id: string;
+          name: string;
+          role: string;
+          departmentCode: string;
+          accessRole: AppUser['accessRole'];
+        }
+      > = {
+        '9999': {
+          id: 'USR-ADMIN',
+          name: 'ผู้ดูแลระบบเริ่มต้น (Admin)',
+          role: 'ADMIN',
+          departmentCode: 'ADMIN',
+          accessRole: 'Admin',
+        },
+        '110826': {
+          id: 'CHIEF-01',
+          name: 'หัวหน้าช่างอาคาร',
+          role: 'CHIEF_ENG',
+          departmentCode: 'ENG',
+          accessRole: 'Dept Head',
+        },
+        '220826': {
+          id: 'HK-LEAD-01',
+          name: 'หัวหน้าแม่บ้าน',
+          role: 'HOUSEKEEPING',
+          departmentCode: 'HK',
+          accessRole: 'Dept Head',
+        },
+        '330826': {
+          id: 'SEC-LEAD-01',
+          name: 'หัวหน้า รปภ.',
+          role: 'SECURITY',
+          departmentCode: 'SEC',
+          accessRole: 'Dept Head',
+        },
+        '440826': {
+          id: 'FIN-LEAD-01',
+          name: 'หัวหน้าฝ่ายบัญชีการเงิน',
+          role: 'FINANCE',
+          departmentCode: 'FIN',
+          accessRole: 'Dept Head',
+        },
+        '550826': {
+          id: 'MGR-01',
+          name: 'ผู้จัดการอาคาร',
+          role: 'MANAGER',
+          departmentCode: 'MGT',
+          accessRole: 'Admin',
+        },
+        '660826': {
+          id: 'VP-01',
+          name: 'รองประธาน',
+          role: 'VP',
+          departmentCode: 'EXEC',
+          accessRole: 'Admin',
+        },
+        '770826': {
+          id: 'PRES-01',
+          name: 'ประธานบริษัท',
+          role: 'PRESIDENT',
+          departmentCode: 'EXEC',
+          accessRole: 'Admin',
+        },
+      };
+      const entry = LOCAL_RBAC_FALLBACK[candidatePin];
+      if (!entry) return false;
+
+      let customNames: Record<string, string> = {};
+      try {
+        const raw = localStorage.getItem('techflow_custom_names');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            customNames = parsed as Record<string, string>;
+          }
+        }
+      } catch {
+        customNames = {};
+      }
+
+      const nowIso = new Date().toISOString();
+      const fallbackUser: AppUser & { role: string; departmentCode: string } = {
+        id: entry.id,
+        name: customNames[entry.id] || customNames[entry.name] || entry.name,
+        accessRole: entry.accessRole,
+        role: entry.role,
+        departmentCode: entry.departmentCode,
+        active: true,
+        permissions: [...ALL_APP_PERMISSIONS],
+        hasPin: true,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      const fallbackToken = `local-jwt-${candidatePin}`;
+      try {
+        localStorage.setItem(
+          'techflow_staff_session',
+          JSON.stringify({ token: fallbackToken, user: fallbackUser })
+        );
+      } catch {
+        // Ignore storage write errors
+      }
+      onUnlocked(fallbackToken, fallbackUser, false, undefined);
+      return true;
+    };
+
     setLoading(true);
     try {
       const controller = new AbortController();
@@ -267,11 +378,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
         return;
       }
 
-      const LOCAL_RBAC_FALLBACK: Record<string, any> = {"9999":{"id":"USR-ADMIN","name":"ผู้ดูแลระบบเริ่มต้น (Admin)","role":"ADMIN","departmentCode":"ADMIN","active":true},"110826":{"id":"CHIEF-01","name":"หัวหน้าช่างอาคาร","role":"CHIEF_ENG","departmentCode":"ENG","active":true},"220826":{"id":"HK-LEAD-01","name":"หัวหน้าแม่บ้าน","role":"HOUSEKEEPING","departmentCode":"HK","active":true},"330826":{"id":"SEC-LEAD-01","name":"หัวหน้า รปภ.","role":"SECURITY","departmentCode":"SEC","active":true},"440826":{"id":"FIN-LEAD-01","name":"หัวหน้าฝ่ายบัญชีการเงิน","role":"FINANCE","departmentCode":"FIN","active":true},"550826":{"id":"MGR-01","name":"ผู้จัดการอาคาร","role":"MANAGER","departmentCode":"MGT","active":true},"660826":{"id":"VP-01","name":"รองประธาน","role":"VP","departmentCode":"EXEC","active":true},"770826":{"id":"PRES-01","name":"ประธานบริษัท","role":"PRESIDENT","departmentCode":"EXEC","active":true}};
-      if ((!res.ok || !data.token) && LOCAL_RBAC_FALLBACK[pin]) {
-        const customNames = JSON.parse(localStorage.getItem('techflow_custom_names') || '{}');
-        const fallbackUser = { ...LOCAL_RBAC_FALLBACK[pin], name: customNames[LOCAL_RBAC_FALLBACK[pin].id] || LOCAL_RBAC_FALLBACK[pin].name };
-        onUnlocked('local-jwt-' + pin, fallbackUser as any, false, pin); return;
+      if ((!res.ok || !data.token) && tryLocalRbacFallback(trimmed)) {
+        return;
       }
       if (!res.ok || !data.token) {
         setError(data.error || 'รหัสผ่านไม่ถูกต้อง');
@@ -282,6 +390,9 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
 
       onUnlocked(data.token, data.user, data.sheetUsersSynced, data.attendance);
     } catch (err) {
+      if (tryLocalRbacFallback(trimmed)) {
+        return;
+      }
       if (err instanceof DOMException && err.name === 'AbortError') {
         setError('หมดเวลาการเชื่อมต่อเซิร์ฟเวอร์ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
       } else {

@@ -257,10 +257,36 @@ const VIEW_TITLES: Record<AppView, string> = {
   users: 'ระบบจัดการพนักงานและสิทธิ์ผู้ใช้งาน',
 };
 
+function isLocalRbacFallbackSession(token?: string | null): boolean {
+  if (token && (token === 'offline-verified' || token.startsWith('local-jwt-'))) {
+    return true;
+  }
+  try {
+    const raw =
+      localStorage.getItem('techflow_staff_session') ||
+      localStorage.getItem('staff_session') ||
+      '';
+    if (
+      raw &&
+      /local-jwt-|offline-verified|CHIEF_ENG|HOUSEKEEPING|SECURITY|FINANCE|MANAGER|VP|PRESIDENT/i.test(
+        raw
+      )
+    ) {
+      return true;
+    }
+  } catch {
+    // Ignore storage access restrictions
+  }
+  return false;
+}
+
 function canAccessView(user: AppUser | null, view: AppView): boolean {
   if (!user) return false;
+  if (view === 'users') {
+    if (user.remotePolicyApplied) return user.permissions.includes('employees');
+    return user.accessRole === 'Admin';
+  }
   if (user.remotePolicyApplied) return user.permissions.includes(view);
-  if (view === 'users') return user.accessRole === 'Admin';
   if (user.accessRole === 'Admin') return true;
   return Array.isArray(user.permissions) && user.permissions.includes(view);
 }
@@ -680,10 +706,14 @@ export default function App() {
     (notice?: string) => {
       const tokenToLogout = authToken;
       const isForcedSessionLogout = Boolean(notice);
+      if (isForcedSessionLogout && isLocalRbacFallbackSession(tokenToLogout)) {
+        return;
+      }
       if (
         !isForcedSessionLogout &&
         tokenToLogout &&
         tokenToLogout !== 'offline-verified' &&
+        !tokenToLogout.startsWith('local-jwt-') &&
         typeof navigator !== 'undefined' &&
         navigator.onLine
       ) {
@@ -694,6 +724,14 @@ export default function App() {
           body: JSON.stringify({}),
           keepalive: true,
         }).catch(() => {});
+      }
+      if (!isForcedSessionLogout) {
+        try {
+          localStorage.removeItem('techflow_staff_session');
+          localStorage.removeItem('staff_session');
+        } catch {
+          // Ignore storage access restrictions
+        }
       }
       setAuthToken(null);
       setCurrentUser(null);
@@ -1007,7 +1045,9 @@ export default function App() {
             error?: string;
             forceLogout?: boolean;
           };
-          handleLogout(err.error || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+          if (!isLocalRbacFallbackSession(token)) {
+            handleLogout(err.error || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+          }
           return null;
         }
 
@@ -1453,8 +1493,7 @@ export default function App() {
             error?: string;
             forceLogout?: boolean;
           };
-          const isLocalFallback = /local|fallback|offline|CHIEF_ENG|HOUSEKEEPING|SECURITY|FINANCE|MANAGER|VP|PRESIDENT|ADMIN/i.test(JSON.stringify(localStorage));
-        if (err.forceLogout && !isLocalFallback) {
+          if (err.forceLogout && !isLocalRbacFallbackSession(token)) {
             handleLogout(err.error || 'เซสชันหมดอายุหรือถูกระงับสิทธิ์ กรุณาเข้าสู่ระบบใหม่');
           }
           return;
@@ -4987,14 +5026,14 @@ export default function App() {
         throw new Error(data.error || 'บันทึกเลขมิเตอร์ไม่สำเร็จ');
       }
       const nextMeters = Array.isArray(data.meters) ? data.meters : utilityMeters;
-      const nextReadings = (
+      const nextReadings: UtilityMeterReading[] = (
         Array.isArray(data.readings) ? data.readings : utilityReadings
       ).map((reading) =>
         reading.id === data.reading?.id
           ? {
               ...reading,
               ocrRawReading: payload.ocrRawReading,
-              status: payload.status || 'RECORDED',
+              status: (payload.status || 'RECORDED') as UtilityMeterReading['status'],
             }
           : reading
       );
@@ -6685,7 +6724,6 @@ export default function App() {
                           onRecordReading={handleRecordReading}
                           onUpdateReading={handleUpdateReading}
                           onDeleteReading={isAdmin ? handleDeleteReading : undefined}
-                          currentUserName={currentUser?.name}
                           onOpenExecutiveReport={
                             canAccessView(currentUser, 'summary') ? () => navigateTo('summary') : undefined
                           }

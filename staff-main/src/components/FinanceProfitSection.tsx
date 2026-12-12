@@ -32,7 +32,7 @@ interface FinanceProfitSectionProps {
 }
 
 const formatBaht = (val: number) =>
-  val.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  (Number(val) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const CATEGORY_LABELS: Record<JobExpenseCategory, string> = {
   LABOR: 'ค่าแรงช่างเพิ่มเติม',

@@ -269,7 +269,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-xs font-bold text-[#0B3D91] tabular-nums">
-                        {totalUnitsInWh.toLocaleString()} ชิ้น
+                        {(Number(totalUnitsInWh) || 0).toLocaleString()} ชิ้น
                       </span>
                       {isAdmin && wh.id !== 'WH-MAIN' && (
                         <button
@@ -492,7 +492,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
                           </span>
                         </div>
                         <div className="text-xs font-bold text-[#0B3D91] tabular-nums">
-                          ประมาณการ ฿{pr.totalAmount.toLocaleString()}
+                          ประมาณการ ฿{(Number(pr.totalAmount) || 0).toLocaleString()}
                         </div>
                       </div>
 

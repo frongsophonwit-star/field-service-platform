@@ -244,11 +244,35 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
                   const next = window.prompt('กรอกชื่อ-นามสกุล หรือชื่อเล่นใหม่ของคุณ (ตำแหน่งและสิทธิ์ยังคงเดิม):', cur);
                   if (!next || !next.trim()) return;
                   const clean = next.trim();
-                  const map = JSON.parse(localStorage.getItem('techflow_custom_names') || '{}');
-                  const sess = JSON.parse(localStorage.getItem('techflow_staff_session') || localStorage.getItem('staff_session') || '{}');
+                  let map: Record<string, string> = {};
+                  try {
+                    const parsedMap = JSON.parse(localStorage.getItem('techflow_custom_names') || '{}');
+                    if (parsedMap && typeof parsedMap === 'object') {
+                      map = parsedMap as Record<string, string>;
+                    }
+                  } catch {
+                    map = {};
+                  }
+                  let sess: { user?: { id?: string } } = {};
+                  try {
+                    const parsedSess = JSON.parse(
+                      localStorage.getItem('techflow_staff_session') ||
+                        localStorage.getItem('staff_session') ||
+                        '{}'
+                    );
+                    if (parsedSess && typeof parsedSess === 'object') {
+                      sess = parsedSess as { user?: { id?: string } };
+                    }
+                  } catch {
+                    sess = {};
+                  }
                   if (sess?.user?.id) map[sess.user.id] = clean;
                   map[cur] = clean;
-                  localStorage.setItem('techflow_custom_names', JSON.stringify(map));
+                  try {
+                    localStorage.setItem('techflow_custom_names', JSON.stringify(map));
+                  } catch {
+                    // Ignore storage write errors
+                  }
                   window.location.reload();
                 }}
                 className="ml-1 inline-flex items-center rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
@@ -669,7 +693,7 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
               >
                 <p className="text-xs font-medium text-slate-500">อะไหล่พร้อมใช้</p>
                 <p className="mt-1 font-mono text-2xl font-bold text-[#0B3D91] tabular-nums">
-                  {stockStats.totalUnits.toLocaleString('th-TH')}
+                  {(Number(stockStats.totalUnits) || 0).toLocaleString('th-TH')}
                 </p>
                 <p className="mt-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
                   {stockStats.skuCount} รายการ (SKU)
@@ -683,7 +707,7 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
               >
                 <p className="text-xs font-medium text-slate-500">เบิกใช้สะสม</p>
                 <p className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums">
-                  {stockStats.totalOut.toLocaleString('th-TH')}
+                  {(Number(stockStats.totalOut) || 0).toLocaleString('th-TH')}
                 </p>
                 <p className="mt-0.5 text-[11px] text-slate-400">ชิ้นที่ตัดสต็อกแล้ว</p>
               </button>

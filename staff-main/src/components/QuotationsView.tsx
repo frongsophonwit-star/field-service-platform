@@ -161,7 +161,7 @@ const STATUS_TABS: Array<{ value: QuotationStatus | 'ALL'; label: string }> = [
 ];
 
 const formatCurrency = (val: number) =>
-  val.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  (Number(val) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const QuotationsView: React.FC<QuotationsViewProps> = ({
   quotations,
@@ -689,7 +689,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
           <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 sm:p-3.5">
             <div className="text-[11px] font-semibold text-slate-500">ยอดอนุมัติแล้ว</div>
             <div className="mt-1 truncate font-mono text-base font-bold text-emerald-700 tabular-nums sm:text-2xl">
-              ฿{stats.approvedValue.toLocaleString('th-TH', { maximumFractionDigits: 0 })}
+              ฿{(Number(stats.approvedValue) || 0).toLocaleString('th-TH', { maximumFractionDigits: 0 })}
             </div>
           </div>
         </div>

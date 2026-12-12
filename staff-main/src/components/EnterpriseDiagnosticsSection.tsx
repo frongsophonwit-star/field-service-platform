@@ -201,7 +201,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
     if (auditResult) {
       lines.push(
         '[2] Data Integrity & Capacity Audit:',
-        `  - ชีตหลัก 14 แท็บ: พบ ${auditResult.sheetCapacity.coreTabsPresent}/${auditResult.sheetCapacity.coreTabsTotal} แท็บ · ${auditResult.sheetCapacity.totalRows.toLocaleString()} แถว · ใช้เซลล์ ${auditResult.sheetCapacity.usagePct}%`,
+        `  - ชีตหลัก 14 แท็บ: พบ ${auditResult.sheetCapacity.coreTabsPresent}/${auditResult.sheetCapacity.coreTabsTotal} แท็บ · ${(Number(auditResult.sheetCapacity.totalRows) || 0).toLocaleString()} แถว · ใช้เซลล์ ${auditResult.sheetCapacity.usagePct}%`,
         `  - ความตรงกันสต็อก: ตรวจ ${auditResult.stockConsistency.checkedProducts} รายการ · ไม่ตรง ${auditResult.stockConsistency.mismatchCount} · ติดลบ ${auditResult.stockConsistency.negativeStockCount}`,
         `  - ลงเวลา WORKING ค้างข้ามวัน: ${auditResult.attendanceIntegrity.staleWorkingCount} รายการ`,
         `  - RBAC Simulation (Staff -> Admin API): HTTP ${auditResult.rbacCheck.actualStatus} (${auditResult.rbacCheck.passed ? 'ผ่าน' : 'ไม่ผ่าน'})`,
@@ -396,7 +396,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
                 <div className="rounded-xl border border-slate-200 bg-white p-3.5">
                   <p className="text-[11px] font-semibold text-slate-500">เวลาตอบสนองเฉลี่ย (Avg)</p>
                   <p className="mt-1 font-mono text-xl font-extrabold text-[#0B3D91] tabular-nums">
-                    {loadResult.avgMs.toLocaleString()} ms
+                    {(Number(loadResult.avgMs) || 0).toLocaleString()} ms
                   </p>
                   <p className="mt-0.5 font-mono text-[11px] text-slate-500 tabular-nums">
                     เร็วสุด {loadResult.minMs} ms · รวม {loadResult.totalDurationMs} ms
@@ -406,7 +406,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
                 <div className="rounded-xl border border-slate-200 bg-white p-3.5">
                   <p className="text-[11px] font-semibold text-slate-500">ช้าที่สุด (P95 / Max)</p>
                   <p className="mt-1 font-mono text-xl font-extrabold text-slate-900 tabular-nums">
-                    {loadResult.p95Ms.toLocaleString()} / {loadResult.maxMs.toLocaleString()} ms
+                    {(Number(loadResult.p95Ms) || 0).toLocaleString()} / {(Number(loadResult.maxMs) || 0).toLocaleString()} ms
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-500">
                     เกณฑ์ผ่าน: Express &lt; 500 ms · GAS &lt; 6,000 ms
@@ -490,9 +490,9 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
                       {auditResult.sheetCapacity.coreTabsPresent}/{auditResult.sheetCapacity.coreTabsTotal} แท็บหลัก)
                     </p>
                     <p className="mt-0.5 font-mono text-[11px] text-slate-500 tabular-nums">
-                      รวม {auditResult.sheetCapacity.totalRows.toLocaleString()} แถวข้อมูล · ใช้พื้นที่{' '}
-                      {auditResult.sheetCapacity.totalAllocatedCells.toLocaleString()} /{' '}
-                      {auditResult.sheetCapacity.maxCellLimit.toLocaleString()} เซลล์ (
+                      รวม {(Number(auditResult.sheetCapacity.totalRows) || 0).toLocaleString()} แถวข้อมูล · ใช้พื้นที่{' '}
+                      {(Number(auditResult.sheetCapacity.totalAllocatedCells) || 0).toLocaleString()} /{' '}
+                      {(Number(auditResult.sheetCapacity.maxCellLimit) || 0).toLocaleString()} เซลล์ (
                       {auditResult.sheetCapacity.usagePct}%)
                     </p>
                   </div>
@@ -560,10 +560,10 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
                               </span>
                             </td>
                             <td className="px-3 py-1.5 text-right font-mono tabular-nums text-slate-700">
-                              {tab.rowCount.toLocaleString()}
+                              {(Number(tab.rowCount) || 0).toLocaleString()}
                             </td>
                             <td className="px-3 py-1.5 text-right font-mono tabular-nums text-slate-500">
-                              {tab.usedCells.toLocaleString()}
+                              {(Number(tab.usedCells) || 0).toLocaleString()}
                             </td>
                           </tr>
                         ))}

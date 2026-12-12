@@ -537,10 +537,10 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
               <Zap className="h-3.5 w-3.5" /> ไฟฟ้าเดือนนี้
             </div>
             <div className="mt-0.5 text-lg font-bold text-amber-950 tabular-nums">
-              {monthSummary.electricUsage.toLocaleString('th-TH')} <span className="text-xs font-semibold">kWh</span>
+              {(Number(monthSummary.electricUsage) || 0).toLocaleString('th-TH')} <span className="text-xs font-semibold">kWh</span>
             </div>
             <div className="text-[11px] text-amber-800 tabular-nums">
-              ประมาณ ฿{monthSummary.electricCost.toLocaleString('th-TH')}
+              ประมาณ ฿{(Number(monthSummary.electricCost) || 0).toLocaleString('th-TH')}
             </div>
           </div>
 
@@ -549,10 +549,10 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
               <Droplets className="h-3.5 w-3.5" /> น้ำประปาเดือนนี้
             </div>
             <div className="mt-0.5 text-lg font-bold text-sky-950 tabular-nums">
-              {monthSummary.waterUsage.toLocaleString('th-TH')} <span className="text-xs font-semibold">ลบ.ม.</span>
+              {(Number(monthSummary.waterUsage) || 0).toLocaleString('th-TH')} <span className="text-xs font-semibold">ลบ.ม.</span>
             </div>
             <div className="text-[11px] text-sky-800 tabular-nums">
-              ประมาณ ฿{monthSummary.waterCost.toLocaleString('th-TH')}
+              ประมาณ ฿{(Number(monthSummary.waterCost) || 0).toLocaleString('th-TH')}
             </div>
           </div>
 
@@ -928,7 +928,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                         <div>
                           <div className="text-[10px] font-medium text-slate-500">เลขมิเตอร์ล่าสุด</div>
                           <div className="font-mono text-base font-bold text-slate-900 tabular-nums">
-                            {m.lastReading.toLocaleString('th-TH')} <span className="text-[11px] font-normal text-slate-500">{m.unit}</span>
+                            {(Number(m.lastReading) || 0).toLocaleString('th-TH')} <span className="text-[11px] font-normal text-slate-500">{m.unit}</span>
                           </div>
                           {m.lastReadingDate && (
                             <div className="text-[10px] text-slate-400">อัปเดต {m.lastReadingDate}</div>
@@ -939,10 +939,10 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                           {latestReading ? (
                             <>
                               <div className="font-mono text-base font-bold text-[#0B3D91] tabular-nums">
-                                +{latestReading.usage.toLocaleString('th-TH')} <span className="text-[11px] font-normal text-slate-500">{m.unit}</span>
+                                +{(Number(latestReading.usage) || 0).toLocaleString('th-TH')} <span className="text-[11px] font-normal text-slate-500">{m.unit}</span>
                               </div>
                               <div className="text-[10px] text-slate-500 tabular-nums">
-                                ~฿{latestReading.estimatedCost.toLocaleString('th-TH')} ({latestReading.recordedBy})
+                                ~฿{(Number(latestReading.estimatedCost) || 0).toLocaleString('th-TH')} ({latestReading.recordedBy})
                               </div>
                             </>
                           ) : (
@@ -1031,19 +1031,19 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                         {r.note && <div className="mt-0.5 text-[10px] text-slate-500">{r.note}</div>}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-[11px] text-slate-600 tabular-nums">
-                        {r.previousReading.toLocaleString('th-TH')} →{' '}
-                        <strong className="text-slate-900">{r.currentReading.toLocaleString('th-TH')}</strong>
+                        {(Number(r.previousReading) || 0).toLocaleString('th-TH')} →{' '}
+                        <strong className="text-slate-900">{(Number(r.currentReading) || 0).toLocaleString('th-TH')}</strong>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-bold tabular-nums">
                         <span className={r.anomalyFlag === 'HIGH_SPIKE' ? 'text-rose-700' : 'text-[#0B3D91]'}>
-                          +{r.usage.toLocaleString('th-TH')} {r.unit}
+                          +{(Number(r.usage) || 0).toLocaleString('th-TH')} {r.unit}
                         </span>
                         {r.anomalyFlag === 'HIGH_SPIKE' && (
                           <div className="text-[10px] font-semibold text-rose-600">⚠️ พุ่งผิดปกติ</div>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-semibold text-slate-800 tabular-nums">
-                        ฿{r.estimatedCost.toLocaleString('th-TH')}
+                        ฿{(Number(r.estimatedCost) || 0).toLocaleString('th-TH')}
                       </td>
                       <td className="px-3 py-2.5">
                         <div className="text-[11px] font-medium text-slate-700">{r.recordedBy}</div>
@@ -1115,7 +1115,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
                 <span className="text-xs font-semibold text-slate-600">เลขมิเตอร์ครั้งก่อน</span>
                 <span className="font-mono text-base font-bold text-slate-900 tabular-nums">
-                  {recordingMeter.lastReading.toLocaleString('th-TH')} {recordingMeter.unit}
+                  {(Number(recordingMeter.lastReading) || 0).toLocaleString('th-TH')} {recordingMeter.unit}
                 </span>
               </div>
 
@@ -1183,7 +1183,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                     <div className="space-y-2 text-xs text-amber-900">
                       <div className="flex items-center gap-1.5 font-bold">
                         <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-                        เลขมิเตอร์น้อยกว่าครั้งก่อน ({recordingMeter.lastReading.toLocaleString('th-TH')})
+                        เลขมิเตอร์น้อยกว่าครั้งก่อน ({(Number(recordingMeter.lastReading) || 0).toLocaleString('th-TH')})
                       </div>
                       <label className="flex items-center gap-2 text-[11px] font-semibold cursor-pointer">
                         <input
@@ -1200,13 +1200,13 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-700">หน่วยที่ใช้รอบนี้</span>
                         <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
-                          +{livePreview.usage.toLocaleString('th-TH')} {recordingMeter.unit}
+                          +{(Number(livePreview.usage) || 0).toLocaleString('th-TH')} {recordingMeter.unit}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-700">ค่าใช้จ่ายประมาณการ</span>
                         <span className="font-mono text-sm font-bold text-[#0B3D91] tabular-nums">
-                          ฿{livePreview.estimatedCost.toLocaleString('th-TH')}
+                          ฿{(Number(livePreview.estimatedCost) || 0).toLocaleString('th-TH')}
                         </span>
                       </div>
                       {livePreview.anomalyFlag === 'HIGH_SPIKE' && (
