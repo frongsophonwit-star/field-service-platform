@@ -1,8 +1,11 @@
 import type {
   AppPermissionKey,
   AppUser,
+  AssetRegistryProfile,
   AuditLogEntry,
+  EngineeringMeasurementEntry,
   MandatoryLotoPolicy,
+  MeasurementGroupId,
   OwnerTenantRecord,
   SmartLotoRecord,
   SubscriptionEntitlement,
@@ -11,7 +14,10 @@ import type {
   WorkOrderStage,
   WorkOrderSubStatus,
 } from '../types';
-import { DEFAULT_MANDATORY_LOTO_EQUIPMENT_TYPES } from '@field-service/contracts/technician-os-phase52';
+import {
+  DEFAULT_MANDATORY_LOTO_EQUIPMENT_TYPES,
+  validateEngineeringMeasurementSubmission,
+} from '@field-service/contracts/technician-os-phase52';
 import {
   createGasModeClient,
   getActiveGasMode,
@@ -37,6 +43,8 @@ export type AuditTargetType =
   | 'CONNECTOR'
   | 'WORK_ORDER'
   | 'LOTO_SAFETY'
+  | 'MEASUREMENT'
+  | 'ASSET_REGISTRY'
   | 'SYSTEM';
 export type AuditSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
 
@@ -395,6 +403,28 @@ export interface CoreDataAdapter {
     input: AppendSafetyMeasurementInput,
     actor: AuditActor
   ): Promise<SafetyMeasurementLogRecord>;
+
+  // 7. Phase 2: Smart Engineering Measurements (Tab 12) & Asset Registry (Tab 11)
+  listEngineeringMeasurements(options?: {
+    assetId?: string;
+    jobId?: string;
+    group?: MeasurementGroupId;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ entries: EngineeringMeasurementEntry[]; fromCache: boolean }>;
+  recordEngineeringMeasurement(
+    input: Omit<EngineeringMeasurementEntry, 'id' | 'status' | 'recordedAt' | 'recordedBy'>,
+    actor: AuditActor,
+    idempotencyKey?: string
+  ): Promise<EngineeringMeasurementEntry>;
+  listAssetRegistry(options?: {
+    forceRefresh?: boolean;
+  }): Promise<{ profiles: Record<string, AssetRegistryProfile>; fromCache: boolean }>;
+  upsertAssetRegistryProfile(
+    profile: Omit<AssetRegistryProfile, 'syncVersion' | 'updatedAt' | 'updatedBy'>,
+    actor: AuditActor,
+    idempotencyKey?: string
+  ): Promise<AssetRegistryProfile>;
 }
 
 // ============================================================================
@@ -793,6 +823,7 @@ const USER_ROLE_OVERLAY_KEY = 'core_adapter_user_role_overlay_v1';
 const LOTO_POLICY_STORAGE_PREFIX = 'techflow_mandatory_loto_policy_v1_';
 const WO_WORKFLOW_STORAGE_PREFIX = 'techflow_wo_workflow_overlay_v1_';
 const SAFETY_LOG_STORAGE_PREFIX = 'techflow_safety_measurements_log_v1_';
+const ASSET_REGISTRY_STORAGE_PREFIX = 'techflow_assets_registry_v1_';
 
 export class SheetsCoreAdapter implements CoreDataAdapter {
   public readonly kind: CoreAdapterKind = 'GOOGLE_SHEETS';
@@ -2264,12 +2295,18 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     }
 
     const sanitizedPayload = sanitizeOutboundRecord(input.payload, 2000);
-    // Keep image data URLs untouched if present as evidencePhotoDataUrl (safe data:image/ prefix only)
+    // Keep image data URLs untouched if present as evidencePhotoDataUrl / photoDataUrl (safe data:image/ prefix only)
     if (
       typeof input.payload.evidencePhotoDataUrl === 'string' &&
       input.payload.evidencePhotoDataUrl.startsWith('data:image/')
     ) {
       sanitizedPayload.evidencePhotoDataUrl = input.payload.evidencePhotoDataUrl.slice(0, 120_000);
+    }
+    if (
+      typeof input.payload.photoDataUrl === 'string' &&
+      input.payload.photoDataUrl.startsWith('data:image/')
+    ) {
+      sanitizedPayload.photoDataUrl = input.payload.photoDataUrl.slice(0, 120_000);
     }
 
     const record: SafetyMeasurementLogRecord = {
@@ -2349,6 +2386,310 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     }
 
     return record;
+  }
+
+  // --------------------------------------------------------------------------
+  // 7. Phase 2: Smart Engineering Measurements (Tab 12) & Asset Registry (Tab 11)
+  // --------------------------------------------------------------------------
+
+  private getAssetRegistryStorageKey(): string {
+    return `${ASSET_REGISTRY_STORAGE_PREFIX}${this.envMode}`;
+  }
+
+  public async listEngineeringMeasurements(options?: {
+    assetId?: string;
+    jobId?: string;
+    group?: MeasurementGroupId;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ entries: EngineeringMeasurementEntry[]; fromCache: boolean }> {
+    const limit = Math.min(500, Math.max(1, Number(options?.limit) || 200));
+    const cacheKey = `measurements:${this.envMode}:${options?.assetId || '*'}:${options?.jobId || '*'}:${options?.group || '*'}:${limit}`;
+
+    const res = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const logsRes = await this.listSafetyMeasurementLogs({
+          assetId: options?.assetId,
+          jobId: options?.jobId,
+          recordType: 'MEASUREMENT',
+          forceRefresh: true,
+          limit: 500,
+        });
+        const parsed: EngineeringMeasurementEntry[] = [];
+        for (const rec of logsRes.records) {
+          try {
+            const payload = JSON.parse(rec.payload_json) as Partial<EngineeringMeasurementEntry>;
+            if (!payload || !payload.parameterKey || !payload.group) continue;
+            if (options?.group && payload.group !== options.group) continue;
+            parsed.push({
+              id: rec.id,
+              jobId: rec.job_id || payload.jobId || '',
+              assetId: rec.asset_id || payload.assetId || '',
+              assetName: payload.assetName,
+              group: payload.group,
+              phase: payload.phase === 'AFTER_REPAIR' ? 'AFTER_REPAIR' : 'BEFORE_REPAIR',
+              templateId: payload.templateId,
+              parameterKey: payload.parameterKey,
+              parameterLabel: payload.parameterLabel || payload.parameterKey,
+              measuredValue:
+                payload.measuredValue === null || payload.measuredValue === undefined
+                  ? null
+                  : Number(payload.measuredValue),
+              unit: payload.unit || 'V',
+              threshold: payload.threshold || { normalMin: 0, normalMax: 100 },
+              status: (payload.status || rec.status || 'INSUFFICIENT_DATA') as EngineeringMeasurementEntry['status'],
+              instrumentNameCode: payload.instrumentNameCode || '',
+              testPoint: payload.testPoint || '',
+              preliminaryRootCause: payload.preliminaryRootCause,
+              photoDataUrl: payload.photoDataUrl,
+              recordedBy: rec.created_by || payload.recordedBy || 'Technician',
+              recordedAt: rec.created_at || payload.recordedAt || new Date(this.nowFn()).toISOString(),
+            });
+          } catch {
+            // Skip corrupted JSON safely
+          }
+        }
+        return parsed
+          .sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt))
+          .slice(0, limit);
+      },
+      Boolean(options?.forceRefresh)
+    );
+
+    return { entries: res.value, fromCache: res.fromCache };
+  }
+
+  public async recordEngineeringMeasurement(
+    input: Omit<EngineeringMeasurementEntry, 'id' | 'status' | 'recordedAt' | 'recordedBy'>,
+    actor: AuditActor,
+    idempotencyKey?: string
+  ): Promise<EngineeringMeasurementEntry> {
+    const validation = validateEngineeringMeasurementSubmission({
+      assetId: input.assetId,
+      parameterLabel: input.parameterLabel,
+      measuredValue: input.measuredValue,
+      threshold: input.threshold,
+      instrumentNameCode: input.instrumentNameCode,
+      preliminaryRootCause: input.preliminaryRootCause,
+    });
+    if (!validation.ok) {
+      throw new Error(validation.error || 'ค่าตรวจวัดไม่ถูกต้องตามเกณฑ์วิศวกรรม');
+    }
+
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const actorName = sanitizeOutboundString(actor.name || actor.id || 'Technician', 100);
+    const safeAssetId = sanitizeOutboundString(input.assetId, 80);
+    const safeJobId = sanitizeOutboundString(input.jobId || 'STANDALONE', 80);
+    const entryPayload: Omit<EngineeringMeasurementEntry, 'id'> = {
+      jobId: safeJobId,
+      assetId: safeAssetId,
+      assetName: input.assetName ? sanitizeOutboundString(input.assetName, 160) : undefined,
+      group: input.group,
+      phase: input.phase,
+      templateId: input.templateId ? sanitizeOutboundString(input.templateId, 80) : undefined,
+      parameterKey: sanitizeOutboundString(input.parameterKey, 80),
+      parameterLabel: sanitizeOutboundString(input.parameterLabel, 160),
+      measuredValue:
+        input.measuredValue === null || input.measuredValue === undefined
+          ? null
+          : Number(input.measuredValue),
+      unit: input.unit,
+      threshold: {
+        normalMin: Number(input.threshold.normalMin) || 0,
+        normalMax: Number(input.threshold.normalMax) || 0,
+        ...(input.threshold.warningMin !== undefined
+          ? { warningMin: Number(input.threshold.warningMin) }
+          : {}),
+        ...(input.threshold.warningMax !== undefined
+          ? { warningMax: Number(input.threshold.warningMax) }
+          : {}),
+        ...(input.threshold.criticalMin !== undefined
+          ? { criticalMin: Number(input.threshold.criticalMin) }
+          : {}),
+        ...(input.threshold.criticalMax !== undefined
+          ? { criticalMax: Number(input.threshold.criticalMax) }
+          : {}),
+      },
+      status: validation.status,
+      instrumentNameCode: sanitizeOutboundString(input.instrumentNameCode, 120),
+      testPoint: sanitizeOutboundString(input.testPoint || '-', 160),
+      preliminaryRootCause: input.preliminaryRootCause
+        ? sanitizeOutboundString(input.preliminaryRootCause, 500)
+        : undefined,
+      photoDataUrl:
+        input.photoDataUrl && input.photoDataUrl.startsWith('data:image/')
+          ? input.photoDataUrl.slice(0, 120_000)
+          : undefined,
+      recordedBy: actorName,
+      recordedAt: nowIso,
+    };
+
+    const logRecord = await this.appendSafetyMeasurementLog(
+      {
+        jobId: safeJobId,
+        assetId: safeAssetId,
+        recordType: 'MEASUREMENT',
+        payload: entryPayload as unknown as Record<string, unknown>,
+        status: validation.status,
+        idempotencyKey:
+          idempotencyKey ||
+          `meas:${safeAssetId}:${entryPayload.parameterKey}:${entryPayload.phase}:${nowIso}`,
+      },
+      actor
+    );
+
+    this.cache.invalidatePrefix('measurements:');
+
+    if (validation.status === 'FAIL' || validation.status === 'CRITICAL') {
+      await this.appendAuditEvent({
+        actor,
+        action:
+          validation.status === 'CRITICAL'
+            ? 'MEASUREMENT_CRITICAL_ALERT'
+            : 'MEASUREMENT_FAIL_ALERT',
+        targetType: 'MEASUREMENT',
+        targetId: safeAssetId,
+        summary: `[${validation.status}] ${entryPayload.parameterLabel} = ${entryPayload.measuredValue} ${entryPayload.unit} (สาเหตุ: ${entryPayload.preliminaryRootCause || '-'})`,
+        after: validation.status,
+        severity: validation.status === 'CRITICAL' ? 'CRITICAL' : 'WARNING',
+      });
+    }
+
+    return {
+      id: logRecord.id,
+      ...entryPayload,
+    };
+  }
+
+  public async listAssetRegistry(options?: {
+    forceRefresh?: boolean;
+  }): Promise<{ profiles: Record<string, AssetRegistryProfile>; fromCache: boolean }> {
+    const cacheKey = `assets_registry:${this.envMode}`;
+    const res = await this.cache.getOrFetch(
+      cacheKey,
+      async () =>
+        readJsonStorage<Record<string, AssetRegistryProfile>>(
+          this.storage,
+          this.getAssetRegistryStorageKey(),
+          {}
+        ),
+      Boolean(options?.forceRefresh)
+    );
+    return { profiles: res.value, fromCache: res.fromCache };
+  }
+
+  public async upsertAssetRegistryProfile(
+    profile: Omit<AssetRegistryProfile, 'syncVersion' | 'updatedAt' | 'updatedBy'>,
+    actor: AuditActor,
+    idempotencyKey?: string
+  ): Promise<AssetRegistryProfile> {
+    const safeAssetId = sanitizeOutboundString(profile.assetId || profile.code, 80);
+    if (!safeAssetId) {
+      throw new Error('ต้องระบุรหัสทรัพย์สิน (assetId) ก่อนบันทึกลง 11_assets_registry');
+    }
+
+    const currentRes = await this.listAssetRegistry({ forceRefresh: true });
+    const prev = currentRes.profiles[safeAssetId];
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const nextVersion = (Number(prev?.syncVersion) || 0) + 1;
+    const actorName = sanitizeOutboundString(actor.name || actor.id || 'Technician', 100);
+    const tenantId = this.resolveCurrentTenantId();
+
+    const nextProfile: AssetRegistryProfile = {
+      assetId: safeAssetId,
+      code: sanitizeOutboundString(profile.code || safeAssetId, 80),
+      name: sanitizeOutboundString(profile.name, 160),
+      category: sanitizeOutboundString(profile.category || 'ทั่วไป', 100),
+      department: sanitizeOutboundString(profile.department || 'แผนกช่างอาคาร (MEP)', 120),
+      locationDetail: profile.locationDetail
+        ? sanitizeOutboundString(profile.locationDetail, 160)
+        : undefined,
+      criticality: profile.criticality || 'MEDIUM',
+      mandatoryLoto: Boolean(profile.mandatoryLoto),
+      healthSnapshot: profile.healthSnapshot,
+      qrUrl: profile.qrUrl ? sanitizeUtf8Strict(profile.qrUrl).slice(0, 500) : undefined,
+      syncVersion: nextVersion,
+      updatedAt: nowIso,
+      updatedBy: actorName,
+    };
+
+    const nextMap: Record<string, AssetRegistryProfile> = {
+      ...currentRes.profiles,
+      [safeAssetId]: nextProfile,
+    };
+    writeJsonStorage(this.storage, this.getAssetRegistryStorageKey(), nextMap);
+    this.cache.invalidatePrefix('assets_registry:');
+
+    const eventKey = sanitizeUtf8Strict(
+      idempotencyKey || `asset-reg:${tenantId}:${safeAssetId}:v${nextVersion}`
+    ).trim();
+
+    // Best-effort sync to Tab 11: 11_assets_registry (exact 11 standard columns)
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const gasCfg = readGasModeConfig(this.envMode, window.localStorage);
+        if (gasCfg.gasUrl && gasCfg.gasApiKey) {
+          const client = createGasModeClient(this.envMode, gasCfg);
+          await client.appendLog(
+            '11_assets_registry',
+            eventKey,
+            sanitizeOutboundRecord(
+              {
+                id: createEventId('AST'),
+                tenant_id: tenantId,
+                job_id: '',
+                asset_id: safeAssetId,
+                record_type: 'ASSET_PROFILE',
+                payload_json: JSON.stringify(nextProfile),
+                status: nextProfile.healthSnapshot.status,
+                created_at: prev?.updatedAt || nowIso,
+                created_by: prev?.updatedBy || actorName,
+                updated_at: nowIso,
+                updated_by: actorName,
+              },
+              4000
+            )
+          );
+        }
+      }
+    } catch {
+      // Never block local update if remote GAS is offline
+    }
+
+    // Also append health snapshot history into Tab 12 (12_safety_measurements_log)
+    await this.appendSafetyMeasurementLog(
+      {
+        jobId: 'ASSET-HEALTH',
+        assetId: safeAssetId,
+        recordType: 'ASSET_HEALTH',
+        payload: {
+          criticality: nextProfile.criticality,
+          mandatoryLoto: nextProfile.mandatoryLoto,
+          healthSnapshot: nextProfile.healthSnapshot,
+          syncVersion: nextVersion,
+        },
+        status: nextProfile.healthSnapshot.status,
+        idempotencyKey: `asset-health:${safeAssetId}:v${nextVersion}`,
+        syncVersion: nextVersion,
+      },
+      actor
+    );
+
+    if (!prev || prev.mandatoryLoto !== nextProfile.mandatoryLoto || prev.criticality !== nextProfile.criticality) {
+      await this.appendAuditEvent({
+        actor,
+        action: 'ASSET_REGISTRY_UPDATED',
+        targetType: 'ASSET_REGISTRY',
+        targetId: safeAssetId,
+        summary: `อัปเดตทะเบียนเครื่องจักร ${nextProfile.code} (Criticality: ${nextProfile.criticality}, Mandatory LOTO: ${nextProfile.mandatoryLoto ? 'ON' : 'OFF'})`,
+        before: prev ? `${prev.criticality} / LOTO:${prev.mandatoryLoto}` : undefined,
+        after: `${nextProfile.criticality} / LOTO:${nextProfile.mandatoryLoto}`,
+        severity: nextProfile.mandatoryLoto ? 'WARNING' : 'INFO',
+      });
+    }
+
+    return nextProfile;
   }
 }
 
@@ -2778,6 +3119,69 @@ export class PostgresCoreAdapter implements CoreDataAdapter {
     return this.pgRequest('/safety/measurements-log', {
       method: 'POST',
       body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor }, 2000)),
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 7. Phase 2: Measurements & Asset Registry (PostgreSQL Stub Contract)
+  // --------------------------------------------------------------------------
+
+  public async listEngineeringMeasurements(options?: {
+    assetId?: string;
+    jobId?: string;
+    group?: MeasurementGroupId;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ entries: EngineeringMeasurementEntry[]; fromCache: boolean }> {
+    const limit = Math.min(500, Math.max(1, Number(options?.limit) || 200));
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (options?.assetId) params.set('assetId', sanitizeUtf8Strict(options.assetId));
+    if (options?.jobId) params.set('jobId', sanitizeUtf8Strict(options.jobId));
+    if (options?.group) params.set('group', options.group);
+    const res = await this.cache.getOrFetch(
+      `pg:measurements:${this.envMode}:${params.toString()}`,
+      () =>
+        this.pgRequest<{ entries: EngineeringMeasurementEntry[] }>(
+          `/engineering/measurements?${params.toString()}`
+        ),
+      Boolean(options?.forceRefresh)
+    );
+    return { entries: res.value.entries, fromCache: res.fromCache };
+  }
+
+  public async recordEngineeringMeasurement(
+    input: Omit<EngineeringMeasurementEntry, 'id' | 'status' | 'recordedAt' | 'recordedBy'>,
+    actor: AuditActor,
+    idempotencyKey?: string
+  ): Promise<EngineeringMeasurementEntry> {
+    this.cache.invalidatePrefix('pg:measurements:');
+    return this.pgRequest('/engineering/measurements', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor, idempotencyKey }, 2000)),
+    });
+  }
+
+  public async listAssetRegistry(options?: {
+    forceRefresh?: boolean;
+  }): Promise<{ profiles: Record<string, AssetRegistryProfile>; fromCache: boolean }> {
+    const res = await this.cache.getOrFetch(
+      `pg:assets_registry:${this.envMode}`,
+      () => this.pgRequest<{ profiles: Record<string, AssetRegistryProfile> }>('/assets/registry'),
+      Boolean(options?.forceRefresh)
+    );
+    return { profiles: res.value.profiles, fromCache: res.fromCache };
+  }
+
+  public async upsertAssetRegistryProfile(
+    profile: Omit<AssetRegistryProfile, 'syncVersion' | 'updatedAt' | 'updatedBy'>,
+    actor: AuditActor,
+    idempotencyKey?: string
+  ): Promise<AssetRegistryProfile> {
+    const safeAssetId = sanitizeUtf8Strict(profile.assetId || profile.code).trim();
+    this.cache.invalidatePrefix('pg:assets_registry:');
+    return this.pgRequest(`/assets/registry/${encodeURIComponent(safeAssetId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...profile, actor, idempotencyKey }, 2000)),
     });
   }
 }

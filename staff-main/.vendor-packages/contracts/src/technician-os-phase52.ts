@@ -96,16 +96,13 @@ export interface MandatoryLotoPolicy {
 
 export interface SmartLotoStartCheck {
   decision: LotoDecisionMode;
-  // Branch A: LOTO Required
   ppeChecked: boolean;
   isolatedAndLocked: boolean;
   liveDeadLiveVerified: boolean;
   permitNumber?: string;
   evidencePhotoDataUrl?: string;
-  // Branch B: LOTO Not Required
   nonLotoReasonCode?: string;
   nonLotoReasonNote?: string;
-  // Audit metadata
   assessorName: string;
   assessorId?: string;
   assessedAt: string;
@@ -201,7 +198,6 @@ export function evaluateSmartLotoStartGate(
     return { allowed: true };
   }
 
-  // NOT_REQUIRED branch (only allowed when mandatoryMatched is null)
   if (!check.nonLotoReasonCode || !check.nonLotoReasonCode.trim()) {
     return {
       allowed: false,
@@ -239,3 +235,369 @@ export function evaluateSmartLotoCloseGate(
   return { allowed: true };
 }
 
+// ============================================================================
+// Tech Flow Phase 2 — Smart Engineering Measurement & Honest Asset Health
+// ============================================================================
+
+export type MeasurementGroupId =
+  | 'ELECTRICAL'
+  | 'HVAC'
+  | 'PLUMBING_PUMP'
+  | 'FIRE_PROTECTION';
+
+export type MeasurementPhase = 'BEFORE_REPAIR' | 'AFTER_REPAIR';
+
+export type MeasurementSeverity =
+  | 'PASS'
+  | 'WARNING'
+  | 'FAIL'
+  | 'CRITICAL'
+  | 'INSUFFICIENT_DATA';
+
+export type MeasurementUnit =
+  | 'V'
+  | 'A'
+  | 'Ohm'
+  | 'MOhm'
+  | 'C'
+  | 'Bar'
+  | 'PSI'
+  | 'mm/s'
+  | 'State'
+  | '%';
+
+export interface EngineeringMeasurementThreshold {
+  normalMin: number;
+  normalMax: number;
+  warningMin?: number;
+  warningMax?: number;
+  criticalMin?: number;
+  criticalMax?: number;
+}
+
+export interface EngineeringMeasurementTemplate {
+  id: string;
+  group: MeasurementGroupId;
+  parameterKey: string;
+  parameterLabelTh: string;
+  unit: MeasurementUnit;
+  defaultTestPoint: string;
+  defaultInstrument: string;
+  threshold: EngineeringMeasurementThreshold;
+  helperNote?: string;
+}
+
+export interface EngineeringMeasurementEntry {
+  id: string;
+  jobId: string;
+  assetId: string;
+  assetName?: string;
+  group: MeasurementGroupId;
+  phase: MeasurementPhase;
+  templateId?: string;
+  parameterKey: string;
+  parameterLabel: string;
+  measuredValue: number | null;
+  unit: MeasurementUnit;
+  threshold: EngineeringMeasurementThreshold;
+  status: MeasurementSeverity;
+  instrumentNameCode: string;
+  testPoint: string;
+  preliminaryRootCause?: string;
+  photoDataUrl?: string;
+  recordedBy: string;
+  recordedAt: string;
+}
+
+export function evaluateEngineeringMeasurement(
+  measuredValue: number | null | undefined,
+  threshold?: EngineeringMeasurementThreshold | null
+): MeasurementSeverity {
+  if (
+    measuredValue === null ||
+    measuredValue === undefined ||
+    !Number.isFinite(measuredValue) ||
+    !threshold ||
+    !Number.isFinite(threshold.normalMin) ||
+    !Number.isFinite(threshold.normalMax) ||
+    threshold.normalMax < threshold.normalMin
+  ) {
+    return 'INSUFFICIENT_DATA';
+  }
+
+  if (measuredValue >= threshold.normalMin && measuredValue <= threshold.normalMax) {
+    return 'PASS';
+  }
+
+  const span = Math.max(
+    threshold.normalMax - threshold.normalMin,
+    Math.abs(threshold.normalMax) * 0.1,
+    1
+  );
+  const warnMin =
+    threshold.warningMin !== undefined && Number.isFinite(threshold.warningMin)
+      ? threshold.warningMin
+      : threshold.normalMin - span * 0.15;
+  const warnMax =
+    threshold.warningMax !== undefined && Number.isFinite(threshold.warningMax)
+      ? threshold.warningMax
+      : threshold.normalMax + span * 0.15;
+  const critMin =
+    threshold.criticalMin !== undefined && Number.isFinite(threshold.criticalMin)
+      ? threshold.criticalMin
+      : threshold.normalMin - span * 0.35;
+  const critMax =
+    threshold.criticalMax !== undefined && Number.isFinite(threshold.criticalMax)
+      ? threshold.criticalMax
+      : threshold.normalMax + span * 0.35;
+
+  if (measuredValue < critMin || measuredValue > critMax) {
+    return 'CRITICAL';
+  }
+  if (measuredValue >= warnMin && measuredValue <= warnMax) {
+    return 'WARNING';
+  }
+  return 'FAIL';
+}
+
+export function validateEngineeringMeasurementSubmission(input: {
+  assetId?: string;
+  parameterLabel?: string;
+  measuredValue: number | null | undefined;
+  threshold: EngineeringMeasurementThreshold;
+  instrumentNameCode?: string;
+  preliminaryRootCause?: string;
+}): { ok: boolean; status: MeasurementSeverity; error?: string } {
+  const status = evaluateEngineeringMeasurement(input.measuredValue, input.threshold);
+
+  if (!input.assetId || !input.assetId.trim()) {
+    return { ok: false, status, error: 'กรุณาระบุรหัสเครื่องจักร (Asset ID) ก่อนบันทึกค่าตรวจวัด' };
+  }
+  if (!input.parameterLabel || !input.parameterLabel.trim()) {
+    return { ok: false, status, error: 'กรุณาระบุชื่อพารามิเตอร์ที่ตรวจวัด' };
+  }
+  if (!input.instrumentNameCode || !input.instrumentNameCode.trim()) {
+    return { ok: false, status, error: 'กรุณาระบุชื่อหรือรหัสเครื่องมือวัดที่ใช้' };
+  }
+  if (
+    (status === 'FAIL' || status === 'CRITICAL') &&
+    (!input.preliminaryRootCause || input.preliminaryRootCause.trim().length < 3)
+  ) {
+    return {
+      ok: false,
+      status,
+      error:
+        status === 'CRITICAL'
+          ? 'CRITICAL_ALERT: ค่าตรวจวัดอยู่ในระดับวิกฤต (CRITICAL) — บังคับระบุสาเหตุเบื้องต้นก่อนบันทึก'
+          : 'FAIL_ALERT: ค่าตรวจวัดไม่ผ่านเกณฑ์ (FAIL) — บังคับระบุสาเหตุเบื้องต้นก่อนบันทึก',
+    };
+  }
+
+  return { ok: true, status };
+}
+
+export type AssetCriticality = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export type AssetHealthStatus =
+  | 'HEALTHY'
+  | 'WATCH'
+  | 'DEGRADED'
+  | 'CRITICAL'
+  | 'INSUFFICIENT_DATA';
+
+export interface AssetHealthSnapshot {
+  assetId: string;
+  score: number | null;
+  status: AssetHealthStatus;
+  measurementScore: number | null;
+  failureHistoryScore: number | null;
+  pmComplianceScore: number | null;
+  dataCompletenessPct: number;
+  availableSignals: number;
+  measurementCount: number;
+  failureCount90d: number;
+  openCriticalCount: number;
+  pmCompletedCount: number;
+  pmScheduledCount: number;
+  reason: string;
+  computedAt: string;
+}
+
+export interface HonestAssetHealthInput {
+  assetId: string;
+  measurements: ReadonlyArray<Pick<EngineeringMeasurementEntry, 'status' | 'recordedAt'>>;
+  failureCount90d: number;
+  openCriticalCount: number;
+  totalRepairHistoryCount: number;
+  pmCompletedCount: number;
+  pmScheduledCount: number;
+  overduePmCount?: number;
+  computedAt?: string;
+}
+
+export interface AssetRegistryProfile {
+  assetId: string;
+  code: string;
+  name: string;
+  category: string;
+  department: string;
+  locationDetail?: string;
+  criticality: AssetCriticality;
+  mandatoryLoto: boolean;
+  healthSnapshot: AssetHealthSnapshot;
+  qrUrl?: string;
+  syncVersion: number;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export function evaluateHonestAssetHealth(
+  input: HonestAssetHealthInput
+): AssetHealthSnapshot {
+  const computedAt = input.computedAt || new Date().toISOString();
+  const validMeasurements = input.measurements.filter(
+    (m) => m.status && m.status !== 'INSUFFICIENT_DATA'
+  );
+  const measurementCount = validMeasurements.length;
+  const pmScheduledCount = Math.max(0, Number(input.pmScheduledCount) || 0);
+  const pmCompletedCount = Math.max(0, Number(input.pmCompletedCount) || 0);
+  const overduePmCount = Math.max(0, Number(input.overduePmCount) || 0);
+  const failureCount90d = Math.max(0, Number(input.failureCount90d) || 0);
+  const openCriticalCount = Math.max(0, Number(input.openCriticalCount) || 0);
+  const totalRepairHistoryCount = Math.max(0, Number(input.totalRepairHistoryCount) || 0);
+
+  const hasMeasurements = measurementCount > 0;
+  const hasPmSignal = pmScheduledCount > 0;
+  const hasFailureSignal = totalRepairHistoryCount > 0 || failureCount90d > 0 || openCriticalCount > 0;
+
+  const availableSignals =
+    (hasMeasurements ? 1 : 0) + (hasPmSignal ? 1 : 0) + (hasFailureSignal ? 1 : 0);
+  const dataCompletenessPct = Math.round((availableSignals / 3) * 100);
+
+  // Honest rule: never fabricate 100/100 when real operational data is missing.
+  if (!hasMeasurements && availableSignals < 2) {
+    return {
+      assetId: input.assetId,
+      score: null,
+      status: 'INSUFFICIENT_DATA',
+      measurementScore: null,
+      failureHistoryScore: null,
+      pmComplianceScore: hasPmSignal
+        ? Math.max(
+            0,
+            Math.min(
+              100,
+              Math.round((Math.min(pmCompletedCount, pmScheduledCount) / pmScheduledCount) * 100) -
+                overduePmCount * 15
+            )
+          )
+        : null,
+      dataCompletenessPct,
+      availableSignals,
+      measurementCount,
+      failureCount90d,
+      openCriticalCount,
+      pmCompletedCount,
+      pmScheduledCount,
+      reason:
+        'ข้อมูลไม่เพียงพอสำหรับคำนวณคะแนนสุขภาพ (ต้องมีผลตรวจวัดทางวิศวกรรมอย่างน้อย 1 รายการ หรือมีทั้งประวัติ PM และประวัติซ่อมครบถ้วน)',
+      computedAt,
+    };
+  }
+
+  let measurementScore: number | null = null;
+  if (hasMeasurements) {
+    const sorted = [...validMeasurements].sort(
+      (a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt)
+    );
+    const recent = sorted.slice(0, 6);
+    const severityScoreMap: Record<Exclude<MeasurementSeverity, 'INSUFFICIENT_DATA'>, number> = {
+      PASS: 100,
+      WARNING: 72,
+      FAIL: 38,
+      CRITICAL: 10,
+    };
+    const sum = recent.reduce(
+      (acc, m) =>
+        acc + severityScoreMap[m.status as Exclude<MeasurementSeverity, 'INSUFFICIENT_DATA'>],
+      0
+    );
+    let avg = sum / recent.length;
+    if (recent[0]?.status === 'CRITICAL') avg = Math.min(avg, 25);
+    else if (recent[0]?.status === 'FAIL') avg = Math.min(avg, 50);
+    measurementScore = Math.max(0, Math.min(100, Math.round(avg)));
+  }
+
+  const failureHistoryScore = hasFailureSignal
+    ? Math.max(0, Math.min(100, 100 - failureCount90d * 14 - openCriticalCount * 22))
+    : null;
+
+  const pmComplianceScore = hasPmSignal
+    ? Math.max(
+        0,
+        Math.min(
+          100,
+          Math.round((Math.min(pmCompletedCount, pmScheduledCount) / pmScheduledCount) * 100) -
+            overduePmCount * 15
+        )
+      )
+    : null;
+
+  let weightedSum = 0;
+  let totalWeight = 0;
+  if (measurementScore !== null) {
+    weightedSum += measurementScore * 0.5;
+    totalWeight += 0.5;
+  }
+  if (failureHistoryScore !== null) {
+    weightedSum += failureHistoryScore * 0.25;
+    totalWeight += 0.25;
+  }
+  if (pmComplianceScore !== null) {
+    weightedSum += pmComplianceScore * 0.25;
+    totalWeight += 0.25;
+  }
+
+  const score =
+    totalWeight > 0 ? Math.max(0, Math.min(100, Math.round(weightedSum / totalWeight))) : null;
+  if (score === null) {
+    return {
+      assetId: input.assetId,
+      score: null,
+      status: 'INSUFFICIENT_DATA',
+      measurementScore,
+      failureHistoryScore,
+      pmComplianceScore,
+      dataCompletenessPct,
+      availableSignals,
+      measurementCount,
+      failureCount90d,
+      openCriticalCount,
+      pmCompletedCount,
+      pmScheduledCount,
+      reason: 'ไม่สามารถคำนวณคะแนนได้เนื่องจากไม่มีสัญญาณข้อมูลที่ใช้ได้',
+      computedAt,
+    };
+  }
+
+  const status: AssetHealthStatus =
+    score >= 80 ? 'HEALTHY' : score >= 60 ? 'WATCH' : score >= 40 ? 'DEGRADED' : 'CRITICAL';
+
+  return {
+    assetId: input.assetId,
+    score,
+    status,
+    measurementScore,
+    failureHistoryScore,
+    pmComplianceScore,
+    dataCompletenessPct,
+    availableSignals,
+    measurementCount,
+    failureCount90d,
+    openCriticalCount,
+    pmCompletedCount,
+    pmScheduledCount,
+    reason: `คำนวณจากข้อมูลจริง ${availableSignals}/3 มิติ (ความสมบูรณ์ข้อมูล ${dataCompletenessPct}%)`,
+    computedAt,
+  };
+}

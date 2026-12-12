@@ -93,6 +93,7 @@ import {
   type WorkOrderWorkflowOverlay,
 } from '../services/coreDataAdapter';
 import type {
+  AssetRegistryProfile,
   MandatoryLotoPolicy,
   SmartLotoDeisolationCheck,
   SmartLotoRecord,
@@ -490,6 +491,9 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   const [workflowOverlays, setWorkflowOverlays] = useState<
     Record<string, WorkOrderWorkflowOverlay>
   >({});
+  const [assetRegistryProfiles, setAssetRegistryProfiles] = useState<
+    Record<string, AssetRegistryProfile>
+  >({});
   const [lotoModalState, setLotoModalState] = useState<{
     mode: SmartLotoModalMode;
     job: RepairTicket;
@@ -520,11 +524,13 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     void Promise.all([
       coreAdapter.getMandatoryLotoPolicy(),
       coreAdapter.listWorkOrderWorkflows(),
+      coreAdapter.listAssetRegistry(),
     ])
-      .then(([policy, workflows]) => {
+      .then(([policy, workflows, registryRes]) => {
         if (!active) return;
         setMandatoryLotoPolicy(policy);
         setWorkflowOverlays(workflows);
+        setAssetRegistryProfiles(registryRes.profiles);
       })
       .catch(() => {
         // Keep safe defaults
@@ -533,6 +539,27 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
       active = false;
     };
   }, [coreAdapter]);
+
+  const resolveMandatoryLotoMatchForJob = (
+    job: RepairTicket,
+    extra?: { building?: string; locationDetail?: string }
+  ): string | null => {
+    const assetKey = (job.assetId || '').trim();
+    if (assetKey) {
+      const regById = assetRegistryProfiles[assetKey];
+      const regByCode = Object.values(assetRegistryProfiles).find(
+        (p) => p.code.toLowerCase() === assetKey.toLowerCase()
+      );
+      const matchedProfile = regById || regByCode;
+      if (matchedProfile?.mandatoryLoto) {
+        return `ทะเบียนเครื่องจักร: ${matchedProfile.name || matchedProfile.code}`;
+      }
+    }
+    return getJobMandatoryLotoMatch(
+      { ...job, building: extra?.building, locationDetail: extra?.locationDetail },
+      mandatoryLotoPolicy.equipmentTypes
+    );
+  };
 
   const getEffectiveOverlay = (job: RepairTicket): WorkOrderWorkflowOverlay | undefined =>
     workflowOverlays[job.id];
@@ -802,7 +829,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   const handleQuickCloseJob = async (job: RepairTicket) => {
     const currentStage = getEffectiveStage(job);
     const lotoRecord = getEffectiveLoto(job);
-    const mandatoryMatched = getJobMandatoryLotoMatch(job, mandatoryLotoPolicy.equipmentTypes);
+    const mandatoryMatched = resolveMandatoryLotoMatchForJob(job);
     const transition = validateWorkOrderStageTransition({
       currentStage,
       targetStage: 'DONE',
@@ -1222,10 +1249,10 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     const draft = getDraft(job);
     const currentStage = draft.workflowStage || getEffectiveStage(job);
     const lotoRecord = draft.lotoRecord || getEffectiveLoto(job);
-    const mandatoryMatched = getJobMandatoryLotoMatch(
-      { ...job, building: draft.building, locationDetail: draft.locationDetail },
-      mandatoryLotoPolicy.equipmentTypes
-    );
+    const mandatoryMatched = resolveMandatoryLotoMatchForJob(job, {
+      building: draft.building,
+      locationDetail: draft.locationDetail,
+    });
     const check = validateWorkOrderStageTransition({
       currentStage,
       targetStage,
@@ -1437,10 +1464,10 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     const targetStage = draft.workflowStage || mapLegacyStatusToStage(draft.status);
     const currentStage = getEffectiveStage(job);
     const lotoRecord = draft.lotoRecord || getEffectiveLoto(job);
-    const mandatoryMatched = getJobMandatoryLotoMatch(
-      { ...job, building: draft.building, locationDetail: draft.locationDetail },
-      mandatoryLotoPolicy.equipmentTypes
-    );
+    const mandatoryMatched = resolveMandatoryLotoMatchForJob(job, {
+      building: draft.building,
+      locationDetail: draft.locationDetail,
+    });
     const transition = validateWorkOrderStageTransition({
       currentStage,
       targetStage,
@@ -2886,10 +2913,10 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         {(() => {
           const activeStage = draft.workflowStage || getEffectiveStage(job);
           const activeLoto = draft.lotoRecord || getEffectiveLoto(job);
-          const mandatoryMatched = getJobMandatoryLotoMatch(
-            { ...job, building: draft.building, locationDetail: draft.locationDetail },
-            mandatoryLotoPolicy.equipmentTypes
-          );
+          const mandatoryMatched = resolveMandatoryLotoMatchForJob(job, {
+            building: draft.building,
+            locationDetail: draft.locationDetail,
+          });
           const lotoLockedOpen =
             activeLoto?.startCheck.decision === 'REQUIRED' &&
             activeLoto.status !== 'DEISOLATED_CLOSED';
@@ -3526,7 +3553,11 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         <AssetQrRegistryPanel
           assets={assets}
           repairs={repairs}
+          pmSchedules={pmSchedules}
           isAdmin={isAdmin}
+          authToken={authToken}
+          currentUserName={currentUserName}
+          currentUserRole={currentUserRole}
           companyName={companyName}
           onCreateAsset={onCreateAsset}
           onUpdateAsset={onUpdateAsset}
@@ -4021,14 +4052,10 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
             getDraft(lotoModalState.job).lotoRecord || getEffectiveLoto(lotoModalState.job)
           }
           mandatoryPolicy={mandatoryLotoPolicy}
-          mandatoryPolicyMatched={getJobMandatoryLotoMatch(
-            {
-              ...lotoModalState.job,
-              building: getDraft(lotoModalState.job).building,
-              locationDetail: getDraft(lotoModalState.job).locationDetail,
-            },
-            mandatoryLotoPolicy.equipmentTypes
-          )}
+          mandatoryPolicyMatched={resolveMandatoryLotoMatchForJob(lotoModalState.job, {
+            building: getDraft(lotoModalState.job).building,
+            locationDetail: getDraft(lotoModalState.job).locationDetail,
+          })}
           currentUserName={currentUserName || 'เจ้าหน้าที่ช่าง'}
           currentUserId={currentEmployeeId || currentUserId}
           canManagePolicy={canManageLotoPolicy}

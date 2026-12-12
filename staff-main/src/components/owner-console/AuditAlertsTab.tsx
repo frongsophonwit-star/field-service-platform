@@ -30,6 +30,8 @@ const TARGET_LABEL: Record<AuditTargetType, string> = {
   CONNECTOR: 'ตัวเชื่อมต่อ',
   WORK_ORDER: 'ใบงานซ่อม',
   LOTO_SAFETY: 'ความปลอดภัย LOTO',
+  MEASUREMENT: 'ค่าตรวจวัดวิศวกรรม',
+  ASSET_REGISTRY: 'ทะเบียนเครื่องจักร',
   SYSTEM: 'ระบบหลัก',
 };
 

@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  Activity,
   Check,
   Copy,
   Cpu,
   History,
+  Lock,
   Plus,
   Printer,
   QrCode,
@@ -17,18 +19,36 @@ import {
   AssetMaintenanceTimeline,
   mapRepairTicketsToTimeline,
 } from './AssetMaintenanceTimeline';
+import { SmartMeasurementPanel } from './SmartMeasurementPanel';
+import {
+  createCoreDataAdapter,
+  type AuditActor,
+} from '../services/coreDataAdapter';
 import {
   DEFAULT_COMPANY_BRANDING,
+  type AssetCriticality,
   type AssetRecord,
+  type AssetRegistryProfile,
   type AssetStatus,
+  type EngineeringMeasurementEntry,
+  type PMSchedule,
   type RepairTicket,
 } from '../types';
+import {
+  computeAssetHealthFromRecords,
+  getCriticalityMeta,
+  getHealthStatusMeta,
+} from '../utils/engineeringMeasurement';
 import { REPAIR_DEPARTMENTS, REPAIR_ISSUE_GROUPS } from '../utils/repairLogic';
 
 interface AssetQrRegistryPanelProps {
   assets: AssetRecord[];
   repairs: RepairTicket[];
+  pmSchedules?: PMSchedule[];
   isAdmin: boolean;
+  authToken?: string;
+  currentUserName?: string;
+  currentUserRole?: string;
   companyName?: string;
   onCreateAsset: (payload: {
     code?: string;
@@ -68,12 +88,29 @@ function buildAssetScanUrl(assetId: string): string {
 export const AssetQrRegistryPanel: React.FC<AssetQrRegistryPanelProps> = ({
   assets,
   repairs,
+  pmSchedules = [],
   isAdmin,
+  authToken = '',
+  currentUserName = '',
+  currentUserRole = '',
   companyName = DEFAULT_COMPANY_BRANDING.companyName,
   onCreateAsset,
   onUpdateAsset,
   onDeleteAsset,
 }) => {
+  const coreAdapter = useMemo(
+    () => createCoreDataAdapter({ authToken }),
+    [authToken]
+  );
+  const actor: AuditActor = useMemo(
+    () => ({
+      id: currentUserName || 'ASSET-OPS',
+      name: currentUserName || 'เจ้าหน้าที่ช่าง',
+      role: isAdmin ? 'MANAGER' : currentUserRole || 'TECH',
+    }),
+    [currentUserName, currentUserRole, isAdmin]
+  );
+
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -81,6 +118,60 @@ export const AssetQrRegistryPanel: React.FC<AssetQrRegistryPanelProps> = ({
   const [stickerAsset, setStickerAsset] = useState<AssetRecord | null>(null);
   const [stickerQrUrl, setStickerQrUrl] = useState<string>('');
   const [timelineAsset, setTimelineAsset] = useState<AssetRecord | null>(null);
+  const [healthAsset, setHealthAsset] = useState<AssetRecord | null>(null);
+  const [registryProfiles, setRegistryProfiles] = useState<Record<string, AssetRegistryProfile>>({});
+  const [allMeasurements, setAllMeasurements] = useState<EngineeringMeasurementEntry[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      coreAdapter.listAssetRegistry(),
+      coreAdapter.listEngineeringMeasurements({ limit: 400 }),
+    ])
+      .then(([regRes, measRes]) => {
+        if (!active) return;
+        setRegistryProfiles(regRes.profiles);
+        setAllMeasurements(measRes.entries);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [coreAdapter]);
+
+  const computeHealthForAsset = (ast: AssetRecord) =>
+    computeAssetHealthFromRecords({
+      assetId: ast.id,
+      assetCode: ast.code,
+      measurements: allMeasurements,
+      repairs,
+      pmSchedules,
+    });
+
+  const handleSaveAssetRegistryPolicy = async (
+    ast: AssetRecord,
+    patch: { criticality?: AssetCriticality; mandatoryLoto?: boolean }
+  ) => {
+    const existing = registryProfiles[ast.id];
+    const healthSnapshot = computeHealthForAsset(ast);
+    const saved = await coreAdapter.upsertAssetRegistryProfile(
+      {
+        assetId: ast.id,
+        code: ast.code || ast.id,
+        name: ast.name,
+        category: ast.category,
+        department: ast.department,
+        locationDetail: ast.locationDetail,
+        criticality: patch.criticality ?? existing?.criticality ?? ast.criticality ?? 'MEDIUM',
+        mandatoryLoto:
+          patch.mandatoryLoto ?? existing?.mandatoryLoto ?? Boolean(ast.mandatoryLoto),
+        healthSnapshot,
+        qrUrl: buildAssetScanUrl(ast.id),
+      },
+      actor
+    );
+    setRegistryProfiles((prev) => ({ ...prev, [ast.id]: saved }));
+  };
 
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -398,6 +489,13 @@ export const AssetQrRegistryPanel: React.FC<AssetQrRegistryPanelProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {filteredAssets.map((ast) => {
             const counts = repairCountByAsset.get(ast.id) || { total: 0, open: 0 };
+            const regProfile = registryProfiles[ast.id];
+            const criticality: AssetCriticality =
+              regProfile?.criticality || ast.criticality || 'MEDIUM';
+            const mandatoryLoto = Boolean(regProfile?.mandatoryLoto ?? ast.mandatoryLoto);
+            const health = computeHealthForAsset(ast);
+            const healthMeta = getHealthStatusMeta(health.status);
+            const critMeta = getCriticalityMeta(criticality);
             const statusClass =
               ast.status === 'ACTIVE'
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -452,16 +550,75 @@ export const AssetQrRegistryPanel: React.FC<AssetQrRegistryPanelProps> = ({
                         className="inline-flex items-center gap-1 text-[#0B3D91] bg-blue-50/70 border border-blue-200 px-2 py-0.5 rounded-md font-semibold hover:bg-blue-100/70 tabular-nums cursor-pointer"
                       >
                         <History className="w-3 h-3" />
-                        ประวัติซ่อม {counts.total} ครั้ง
-                        {counts.open > 0 ? ` (ค้าง ${counts.open})` : ''}
+                        ประวัติซ่อม {(Number(counts.total) || 0).toLocaleString('th-TH')} ครั้ง
+                        {counts.open > 0
+                          ? ` (ค้าง ${(Number(counts.open) || 0).toLocaleString('th-TH')})`
+                          : ''}
                       </button>
                       <span className="text-slate-400 tabular-nums">{statusLabel}</span>
+                    </div>
+
+                    {/* Phase 2: Honest Asset Health + Criticality + Per-Asset Mandatory LOTO */}
+                    <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold text-slate-500">
+                          Asset Health (ข้อมูล {health.dataCompletenessPct}%)
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${healthMeta.badgeClass}`}
+                        >
+                          {health.score === null
+                            ? 'INSUFFICIENT_DATA'
+                            : `${(Number(health.score) || 0).toLocaleString('th-TH')}/100 · ${health.status}`}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <select
+                          aria-label={`ระดับความสำคัญ ${ast.name}`}
+                          value={criticality}
+                          onChange={(e) =>
+                            void handleSaveAssetRegistryPolicy(ast, {
+                              criticality: e.target.value as AssetCriticality,
+                            })
+                          }
+                          className={`rounded-lg border px-2 py-1 text-[10px] font-bold cursor-pointer ${critMeta.badgeClass}`}
+                        >
+                          <option value="LOW">ความสำคัญ: ต่ำ (LOW)</option>
+                          <option value="MEDIUM">ความสำคัญ: กลาง (MEDIUM)</option>
+                          <option value="HIGH">ความสำคัญ: สูง (HIGH)</option>
+                          <option value="CRITICAL">ความสำคัญ: วิกฤต (CRITICAL)</option>
+                        </select>
+
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={mandatoryLoto}
+                            onChange={(e) =>
+                              void handleSaveAssetRegistryPolicy(ast, {
+                                mandatoryLoto: e.target.checked,
+                              })
+                            }
+                            className="h-3.5 w-3.5 rounded accent-[#0B3D91]"
+                          />
+                          <Lock className="h-3 w-3 text-rose-600" />
+                          <span>บังคับ LOTO</span>
+                        </label>
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setHealthAsset(ast)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer"
+                    >
+                      <Activity className="w-3.5 h-3.5" />
+                      ตรวจวัด / แนวโน้ม
+                    </button>
                     <button
                       type="button"
                       onClick={() => setTimelineAsset(ast)}
@@ -677,6 +834,131 @@ export const AssetQrRegistryPanel: React.FC<AssetQrRegistryPanelProps> = ({
           </div>
         </div>
       )}
+
+      {/* Phase 2: Asset Measurement, SVG Degradation Trend & Honest Health Modal */}
+      {healthAsset && (() => {
+        const snapshot = computeHealthForAsset(healthAsset);
+        const hMeta = getHealthStatusMeta(snapshot.status);
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`ตรวจวัดและสุขภาพเครื่องจักร ${healthAsset.name}`}
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={() => setHealthAsset(null)}
+          >
+            <div
+              className="bg-slate-50 border border-slate-200 rounded-t-3xl sm:rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-extrabold text-[#0B3D91] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+                      {healthAsset.code || healthAsset.id}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${hMeta.badgeClass}`}
+                    >
+                      {snapshot.score === null
+                        ? 'INSUFFICIENT_DATA'
+                        : `${(Number(snapshot.score) || 0).toLocaleString('th-TH')}/100 · ${hMeta.labelTh}`}
+                    </span>
+                  </div>
+                  <h3 className="mt-1 text-base font-extrabold text-slate-900 truncate">
+                    {healthAsset.name}
+                  </h3>
+                  <p className="text-xs text-slate-500">{snapshot.reason}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHealthAsset(null)}
+                  aria-label="ปิดหน้าต่างตรวจวัด"
+                  className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+                {/* Honest 4-factor Breakdown */}
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div className="rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-[10px] font-bold text-slate-500">Measurement Score</p>
+                    <p className="mt-1 text-lg font-black text-[#0B3D91]">
+                      {snapshot.measurementScore === null
+                        ? 'N/A'
+                        : `${(Number(snapshot.measurementScore) || 0).toLocaleString('th-TH')}`}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-[10px] font-bold text-slate-500">Failure History</p>
+                    <p className="mt-1 text-lg font-black text-slate-900">
+                      {snapshot.failureHistoryScore === null
+                        ? 'N/A'
+                        : `${(Number(snapshot.failureHistoryScore) || 0).toLocaleString('th-TH')}`}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-[10px] font-bold text-slate-500">PM Compliance</p>
+                    <p className="mt-1 text-lg font-black text-emerald-700">
+                      {snapshot.pmComplianceScore === null
+                        ? 'N/A'
+                        : `${(Number(snapshot.pmComplianceScore) || 0).toLocaleString('th-TH')}%`}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-[10px] font-bold text-slate-500">Data Completeness</p>
+                    <p className="mt-1 text-lg font-black text-slate-900">
+                      {(Number(snapshot.dataCompletenessPct) || 0).toLocaleString('th-TH')}%
+                    </p>
+                  </div>
+                </div>
+
+                <SmartMeasurementPanel
+                  authToken={authToken}
+                  jobId={`ASSET-${healthAsset.code || healthAsset.id}`}
+                  assetId={healthAsset.code || healthAsset.id}
+                  assetName={healthAsset.name}
+                  actor={actor}
+                  onMeasurementSaved={(entry) => {
+                    const updatedMeasurements = [entry, ...allMeasurements];
+                    setAllMeasurements(updatedMeasurements);
+                    const nextHealth = computeAssetHealthFromRecords({
+                      assetId: healthAsset.id,
+                      assetCode: healthAsset.code,
+                      measurements: updatedMeasurements,
+                      repairs,
+                      pmSchedules,
+                    });
+                    const existing = registryProfiles[healthAsset.id];
+                    void coreAdapter
+                      .upsertAssetRegistryProfile(
+                        {
+                          assetId: healthAsset.id,
+                          code: healthAsset.code || healthAsset.id,
+                          name: healthAsset.name,
+                          category: healthAsset.category,
+                          department: healthAsset.department,
+                          locationDetail: healthAsset.locationDetail,
+                          criticality: existing?.criticality || healthAsset.criticality || 'MEDIUM',
+                          mandatoryLoto: Boolean(existing?.mandatoryLoto ?? healthAsset.mandatoryLoto),
+                          healthSnapshot: nextHealth,
+                          qrUrl: buildAssetScanUrl(healthAsset.id),
+                        },
+                        actor
+                      )
+                      .then((saved) =>
+                        setRegistryProfiles((prev) => ({ ...prev, [healthAsset.id]: saved }))
+                      )
+                      .catch(() => {});
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

@@ -29,6 +29,7 @@ import {
   validateServiceReportReady,
   type DiagnosticInput,
   type DigitalServiceReportPayload,
+  type EngineeringMeasurementEntry,
   type LotoSafetyGate,
   type MandatoryLotoPolicy,
   type SmartLotoDeisolationCheck,
@@ -43,7 +44,12 @@ import {
   buildDefaultMandatoryLotoPolicy,
   canConfigureMandatoryLotoPolicy,
 } from '../utils/workOrderWorkflow';
+import {
+  computeAssetHealthFromRecords,
+  getHealthStatusMeta,
+} from '../utils/engineeringMeasurement';
 import { SmartLotoGateModal, type SmartLotoModalMode } from './SmartLotoGateModal';
+import { SmartMeasurementPanel } from './SmartMeasurementPanel';
 import type { OutboxSyncItem } from '@field-service/contracts/offline-sync-engine';
 import {
   resolveRolePolicy,
@@ -754,6 +760,7 @@ export function TechnicianOSView({
   );
   const [smartLotoRecord, setSmartLotoRecord] = useState<SmartLotoRecord | null>(null);
   const [lotoModalMode, setLotoModalMode] = useState<SmartLotoModalMode | null>(null);
+  const [phase2Measurements, setPhase2Measurements] = useState<EngineeringMeasurementEntry[]>([]);
   const [diagnostic, setDiagnostic] = useState<DiagnosticInput>(INITIAL_DIAGNOSTIC);
   const [diagnostics, setDiagnostics] = useState<DiagnosticRecord[]>([]);
   const [diagnosticError, setDiagnosticError] = useState<string | null>(null);
@@ -1089,16 +1096,31 @@ export function TechnicianOSView({
 
   useEffect(() => {
     let active = true;
-    void coreAdapter
-      .getMandatoryLotoPolicy()
-      .then((policy) => {
-        if (active) setMandatoryLotoPolicy(policy);
+    void Promise.all([
+      coreAdapter.getMandatoryLotoPolicy(),
+      coreAdapter.listEngineeringMeasurements({ limit: 200 }),
+    ])
+      .then(([policy, measRes]) => {
+        if (!active) return;
+        setMandatoryLotoPolicy(policy);
+        setPhase2Measurements(measRes.entries);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
   }, [coreAdapter]);
+
+  const activeHealthAssetId = reportAssetCode.trim() || assetFilter.trim() || assetCode || '';
+  const honestAssetHealth = useMemo(
+    () =>
+      computeAssetHealthFromRecords({
+        assetId: activeHealthAssetId || 'UNSELECTED_ASSET',
+        measurements: phase2Measurements,
+      }),
+    [activeHealthAssetId, phase2Measurements]
+  );
+  const honestHealthMeta = getHealthStatusMeta(honestAssetHealth.status);
 
   const handleConfirmSmartLotoStart = async (startCheck: SmartLotoStartCheck) => {
     const targetJobId = workOrderCode || reportWorkOrderCode || 'TECH-OS-JOB';
@@ -2346,102 +2368,85 @@ export function TechnicianOSView({
           )}
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="mb-4 flex items-center gap-2">
-            <ClipboardCheck className="h-5 w-5 text-[#0B3D91]" />
-            <h2 className="text-base font-bold text-slate-900">สุขภาพทรัพย์สิน</h2>
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ClipboardCheck className="h-5 w-5 text-[#0B3D91]" />
+              <h2 className="text-base font-bold text-slate-900">
+                Honest Asset Health ({activeHealthAssetId || 'ยังไม่ระบุ Asset ID'})
+              </h2>
+            </div>
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${honestHealthMeta.badgeClass}`}
+            >
+              {honestAssetHealth.status}
+            </span>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="text-xs font-semibold text-slate-600">
-              ชั่วโมงใช้งาน
-              <input type="number" min="0" value={operatingHours} onChange={(event) => setOperatingHours(Number(event.target.value))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-            </label>
-            <label className="text-xs font-semibold text-slate-600">
-              อายุคาดหวัง (ชั่วโมง)
-              <input type="number" min="1" value={expectedLifespanHours} onChange={(event) => setExpectedLifespanHours(Number(event.target.value))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-            </label>
-            <label className="text-xs font-semibold text-slate-600">
-              Fault Critical เปิดอยู่
-              <input type="number" min="0" value={openCriticalFaults} onChange={(event) => setOpenCriticalFaults(Number(event.target.value))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-            </label>
+
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <p className="text-xs font-semibold text-slate-500">คะแนนสุขภาพเครื่องจักรจริง (ห้ามสมมติ 100/100)</p>
+            {honestAssetHealth.score === null ? (
+              <div className="mt-1">
+                <p className="text-xl font-black text-slate-600" data-testid="honest-health-insufficient">
+                  INSUFFICIENT_DATA
+                </p>
+                <p className="mt-1 text-xs text-slate-500">{honestAssetHealth.reason}</p>
+              </div>
+            ) : (
+              <div className="mt-1 flex items-baseline justify-between gap-2">
+                <p className={`text-3xl font-black ${honestHealthMeta.scoreClass}`}>
+                  {(Number(honestAssetHealth.score) || 0).toLocaleString('th-TH')}/100
+                </p>
+                <span className="text-xs font-semibold text-slate-500">
+                  ข้อมูลครบ {(Number(honestAssetHealth.dataCompletenessPct) || 0).toLocaleString('th-TH')}% ({honestAssetHealth.availableSignals}/3 มิติ)
+                </span>
+              </div>
+            )}
           </div>
-          <div className="mt-4 rounded-xl bg-slate-50 p-4">
-            <p className="text-xs text-slate-500">คะแนนสุขภาพทรัพย์สิน</p>
-            <p className="text-3xl font-black text-[#0B3D91]">{assetHealth}/100</p>
+
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+              <p className="text-[10px] font-bold text-slate-500">ค่าตรวจวัด</p>
+              <p className="text-sm font-extrabold text-[#0B3D91]">
+                {honestAssetHealth.measurementScore === null
+                  ? 'N/A'
+                  : (Number(honestAssetHealth.measurementScore) || 0).toLocaleString('th-TH')}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+              <p className="text-[10px] font-bold text-slate-500">ประวัติเสีย</p>
+              <p className="text-sm font-extrabold text-slate-800">
+                {honestAssetHealth.failureHistoryScore === null
+                  ? 'N/A'
+                  : (Number(honestAssetHealth.failureHistoryScore) || 0).toLocaleString('th-TH')}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+              <p className="text-[10px] font-bold text-slate-500">PM Compliance</p>
+              <p className="text-sm font-extrabold text-emerald-700">
+                {honestAssetHealth.pmComplianceScore === null
+                  ? 'N/A'
+                  : `${(Number(honestAssetHealth.pmComplianceScore) || 0).toLocaleString('th-TH')}%`}
+              </p>
+            </div>
           </div>
         </article>
       </div>
 
-      <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-4 flex items-center gap-2">
-          <Stethoscope className="h-5 w-5 text-[#0B3D91]" />
-          <h2 className="text-base font-bold text-slate-900">บันทึกค่าตรวจวัด</h2>
-        </div>
-        <form onSubmit={handleAddDiagnostic} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-xs font-semibold text-slate-600 sm:col-span-2 lg:col-span-4">
-            เลือก Template ด่วน
-            <select
-              defaultValue=""
-              onChange={(event) => handleApplyDiagnosticPreset(event.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-            >
-              <option value="" disabled>เลือกค่ามาตรฐานเพื่อกรอกอัตโนมัติ</option>
-              {DIAGNOSTIC_PRESETS.map((preset) => (
-                <option key={preset.label} value={preset.label}>{preset.label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-slate-600">
-            ชื่อพารามิเตอร์
-            <input required value={diagnostic.parameter_name} onChange={(event) => setDiagnostic((current) => ({ ...current, parameter_name: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-          </label>
-          <label className="text-xs font-semibold text-slate-600">
-            ค่าที่วัด
-            <input required type="number" step="any" value={diagnostic.measured_value} onChange={(event) => setDiagnostic((current) => ({ ...current, measured_value: Number(event.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-          </label>
-          <label className="text-xs font-semibold text-slate-600">
-            หน่วย
-            <select value={diagnostic.unit} onChange={(event) => setDiagnostic((current) => ({ ...current, unit: event.target.value as DiagnosticInput['unit'] }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-              {UNIT_OPTIONS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-slate-600">
-            เครื่องมือวัด
-            <input required value={diagnostic.instrument_used} onChange={(event) => setDiagnostic((current) => ({ ...current, instrument_used: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-          </label>
-          <label className="text-xs font-semibold text-slate-600">
-            จุดวัด
-            <input required value={diagnostic.test_point} onChange={(event) => setDiagnostic((current) => ({ ...current, test_point: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-          </label>
-          <label className="text-xs font-semibold text-slate-600">
-            ค่าปกติขั้นต่ำ
-            <input required type="number" step="any" value={diagnostic.normal_min} onChange={(event) => setDiagnostic((current) => ({ ...current, normal_min: Number(event.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-          </label>
-          <label className="text-xs font-semibold text-slate-600">
-            ค่าปกติสูงสุด
-            <input required type="number" step="any" value={diagnostic.normal_max} onChange={(event) => setDiagnostic((current) => ({ ...current, normal_max: Number(event.target.value) }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-          </label>
-          <button type="submit" className="min-h-[44px] self-end rounded-xl bg-[#0B3D91] px-4 py-2 text-sm font-bold text-white">
-            บันทึกค่าตรวจวัด
-          </button>
-        </form>
-        {diagnosticError && <p className="mt-3 text-sm text-rose-700">{diagnosticError}</p>}
-        {diagnostics.length > 0 && (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead><tr className="border-b text-slate-500"><th className="py-2">พารามิเตอร์</th><th>ค่า</th><th>เครื่องมือ / จุดวัด</th><th>ผล</th></tr></thead>
-              <tbody>{diagnostics.map((item, index) => (
-                <tr key={`${item.parameter_name}-${index}`} className="border-b border-slate-100">
-                  <td className="py-2">{item.parameter_name}</td>
-                  <td>{item.measured_value} {item.unit}</td>
-                  <td>{item.instrument_used} / {item.test_point}</td>
-                  <td className="font-bold">{item.result}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-        )}
-      </article>
+      {/* Phase 2: Smart Engineering Measurement (4 Groups + Before/After + SVG Trend Chart) */}
+      <SmartMeasurementPanel
+        jobId={workOrderCode || reportWorkOrderCode || 'TECH-OS-JOB'}
+        assetId={activeHealthAssetId}
+        actor={lotoActor}
+        onAssetIdChange={(nextId) => {
+          setReportAssetCode(nextId);
+          setAssetFilter(nextId);
+        }}
+        onMeasurementSaved={(entry) => {
+          setPhase2Measurements((prev) => [entry, ...prev]);
+        }}
+        onNotify={onNotify}
+      />
 
       <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-4 flex items-center gap-2">

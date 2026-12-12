@@ -1,13 +1,35 @@
 import type { IndustryPackId } from '@field-service/contracts';
 import type {
+  AssetCriticality,
+  AssetHealthSnapshot,
+  AssetHealthStatus,
+  AssetRegistryProfile,
+  EngineeringMeasurementEntry,
+  EngineeringMeasurementTemplate,
+  EngineeringMeasurementThreshold,
   MandatoryLotoPolicy,
+  MeasurementGroupId,
+  MeasurementPhase,
+  MeasurementSeverity,
+  MeasurementUnit,
   SmartLotoRecord,
   WorkOrderStage,
   WorkOrderSubStatus,
 } from '@field-service/contracts/technician-os-phase52';
 
 export type {
+  AssetCriticality,
+  AssetHealthSnapshot,
+  AssetHealthStatus,
+  AssetRegistryProfile,
+  EngineeringMeasurementEntry,
+  EngineeringMeasurementTemplate,
+  EngineeringMeasurementThreshold,
   MandatoryLotoPolicy,
+  MeasurementGroupId,
+  MeasurementPhase,
+  MeasurementSeverity,
+  MeasurementUnit,
   SmartLotoRecord,
   WorkOrderStage,
   WorkOrderSubStatus,
@@ -237,6 +259,9 @@ export interface AssetRecord {
   installedDate?: string;
   warrantyUntil?: string;
   status: AssetStatus;
+  criticality?: AssetCriticality;
+  mandatoryLoto?: boolean;
+  healthSnapshot?: AssetHealthSnapshot;
   notes?: string;
   createdAt: string;
   updatedAt: string;
