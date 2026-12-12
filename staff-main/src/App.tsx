@@ -1625,7 +1625,7 @@ export default function App() {
 
   const refreshSharedStock = useCallback(
     async (token: string) => {
-      if (!navigator.onLine || token === 'offline-verified') return;
+      if (!navigator.onLine || !token || token === 'offline-verified' || isLocalFallbackAuthToken(token)) return;
       try {
         const res = await fetch('/api/stock', {
           headers: { Authorization: `Bearer ${token}` },
@@ -2660,37 +2660,43 @@ export default function App() {
   const handleSaveStockProduct = async (
     product: StockProduct,
     originalSku?: string,
-    adjustReason?: string
-  ) => {
-    if (!authToken || authToken === 'offline-verified') {
-      throw new Error('กรุณาเชื่อมต่อออนไลน์เพื่อจัดการคลังอะไหล่');
-    }
-    const res = await fetch('/api/stock/products', {
-      method: 'POST',
-      headers: authHeaders(authToken),
-      body: JSON.stringify({ ...product, originalSku, adjustReason }),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      products?: StockProduct[];
-      transactions?: StockTransaction[];
-      lineLog?: LineNotificationLog | null;
-      error?: string;
-      forceLogout?: boolean;
+    adjustReason?: string,
+    idempotencyKey?: string
+  ): Promise<{ mode: 'BACKEND' | 'LOCAL_FALLBACK'; deduplicated: boolean }> => {
+    const adapter = createCoreDataAdapter({ authToken: authToken || '' });
+    const actor = {
+      id: currentUser?.id || 'ADMIN',
+      name: loggedInDisplayName || currentUser?.name || 'Admin',
+      role: currentUser?.accessRole || 'Admin',
     };
-    if (!res.ok || !data.products) {
-      if (data.forceLogout) handleLogout(data.error);
-      throw new Error(data.error || 'บันทึกข้อมูลอะไหล่ไม่สำเร็จ');
+
+    try {
+      const result = await adapter.upsertStockProduct(
+        {
+          product,
+          existingProducts: products,
+          existingTransactions: transactions,
+          originalSku,
+          adjustReason,
+          idempotencyKey,
+        },
+        actor
+      );
+      setProducts(result.products);
+      setTransactions(result.transactions);
+      if (result.lineLog) {
+        setLineLogs((prev) => [result.lineLog!, ...prev]);
+      }
+      await cacheStockOffline(result.products, result.transactions);
+      maybeAutoBackup(repairs, result.products, result.transactions, employees, quotations);
+      return { mode: result.mode, deduplicated: result.deduplicated };
+    } catch (err) {
+      const apiErr = err as Error & { forceLogout?: boolean };
+      if (apiErr?.forceLogout) {
+        handleLogout(apiErr.message);
+      }
+      throw err;
     }
-    const nextTxs = Array.isArray(data.transactions) ? data.transactions : transactions;
-    setProducts(data.products);
-    if (Array.isArray(data.transactions)) {
-      setTransactions(data.transactions);
-    }
-    if (data.lineLog) {
-      setLineLogs((prev) => [data.lineLog!, ...prev]);
-    }
-    await cacheStockOffline(data.products, nextTxs);
-    maybeAutoBackup(repairs, data.products, nextTxs, employees, quotations);
   };
 
   const handleDeleteStockProduct = async (sku: string) => {
@@ -7697,7 +7703,11 @@ export default function App() {
                       transactions={transactions}
                       repairs={repairs}
                       employees={employees}
+                      assets={assets}
+                      authToken={authToken || ''}
+                      activeUserId={currentUser?.id}
                       activeUserName={loggedInDisplayName}
+                      activeUserRole={currentUser?.accessRole}
                       isAdmin={isAdmin}
                       canViewFinancials={canViewFinancials}
                       warehouses={warehouses}
@@ -7711,6 +7721,7 @@ export default function App() {
                       onSaveProduct={handleSaveStockProduct}
                       onDeleteProduct={handleDeleteStockProduct}
                       onSubmitTransaction={handleStockTransaction}
+                      onNotify={showToast}
                       onVoidTransaction={isAdmin ? handleVoidStockTransaction : undefined}
                       onEditTransaction={isAdmin ? handleEditStockTransaction : undefined}
                       onSendStockDigest={isAdmin ? handleSendStockDigest : undefined}

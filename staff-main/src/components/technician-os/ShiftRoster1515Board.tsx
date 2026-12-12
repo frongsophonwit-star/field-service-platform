@@ -1,16 +1,37 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CalendarPlus,
+  Clock,
   Lock,
+  Moon,
   Plus,
+  RotateCcw,
   ShieldCheck,
   Trash2,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import type { Employee } from '../../types';
+import {
+  DEFAULT_ROSTER_SHIFT_TIMES,
+  computeShiftRangeMinutes,
+  formatRosterShiftTimeRange,
+  isOvernightShiftRange,
+  isValidHHmm,
+  resolveRosterShiftTimeRange,
+  type Roster1515ShiftCode,
+  type RosterShiftTimeSlot,
+} from '../../utils/shiftOtLogic';
 
-export type RosterShiftCode = 'M' | 'A' | 'A1' | 'B' | 'B1' | 'O' | 'HD' | 'PL' | 'SL';
+export type RosterShiftCode = Roster1515ShiftCode;
+export type { RosterShiftTimeSlot };
+export {
+  DEFAULT_ROSTER_SHIFT_TIMES,
+  formatRosterShiftTimeRange,
+  isOvernightShiftRange,
+  resolveRosterShiftTimeRange,
+};
 
 export const ROSTER_SHIFT_CODES: readonly RosterShiftCode[] = [
   'M',
@@ -43,13 +64,18 @@ export interface RosterMemberRow {
   roleLabel: string;
   department: string;
   shifts: Record<string, RosterShiftCode>;
+  /** Optional default start/end time (HH:mm) for this member; falls back to shift-code default when omitted */
+  startTime?: string;
+  endTime?: string;
+  /** Optional per-date time overrides (HH:mm); omitted on legacy stored rosters without breaking them */
+  shiftTimes?: Record<string, RosterShiftTimeSlot>;
 }
 
 export interface RosterCycleData {
   id: string;
   title: string;
   startDate: string; // YYYY-MM-DD (typically 15th)
-  endDate: string;   // YYYY-MM-DD (typically 15th next month)
+  endDate: string; // YYYY-MM-DD (typically 15th next month)
   dates: string[];
   department: string;
   members: RosterMemberRow[];
@@ -63,6 +89,8 @@ export interface RosterAuditEntryInput {
   beforeCode: string;
   afterCode: string;
   targetName: string;
+  startTime?: string;
+  endTime?: string;
 }
 
 const ROSTER_STORAGE_KEY = 'technician_os_shift_roster_1515_v1';
@@ -114,12 +142,20 @@ function buildDefaultShiftsForMember(dates: string[], offset: number): Record<st
   return map;
 }
 
+function formatDurationHours(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0) return '-';
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return mins > 0 ? `${hrs} ชม. ${mins} น.` : `${hrs} ชม.`;
+}
+
 function readStoredRoster(department: string, employees: Employee[], actorName: string): RosterCycleData {
   try {
     const raw = localStorage.getItem(ROSTER_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as RosterCycleData;
       if (parsed && Array.isArray(parsed.dates) && Array.isArray(parsed.members)) {
+        // Legacy records without startTime/endTime/shiftTimes remain 100% valid
         return parsed;
       }
     }
@@ -187,6 +223,15 @@ interface ShiftRoster1515BoardProps {
   onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
+interface ActiveTimeEditorTarget {
+  memberId: string;
+  memberName: string;
+  date: string;
+  code: RosterShiftCode;
+  startTime: string;
+  endTime: string;
+}
+
 export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
   department,
   employees,
@@ -203,12 +248,22 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
   const [newStartDate, setNewStartDate] = useState(() => buildCycle1515Dates().startDate);
   const [newCycleTitle, setNewCycleTitle] = useState('');
 
-  // Add technician to roster state
+  // Add technician to roster state (including optional default startTime/endTime)
   const [showAddMember, setShowAddMember] = useState(false);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   const [customMemberName, setCustomMemberName] = useState('');
   const [customMemberRole, setCustomMemberRole] = useState('ช่างอาคาร');
   const [defaultNewCode, setDefaultNewCode] = useState<RosterShiftCode>('M');
+  const [newMemberStartTime, setNewMemberStartTime] = useState(
+    DEFAULT_ROSTER_SHIFT_TIMES.M.startTime || '08:30'
+  );
+  const [newMemberEndTime, setNewMemberEndTime] = useState(
+    DEFAULT_ROSTER_SHIFT_TIMES.M.endTime || '17:30'
+  );
+
+  // Per-cell time editor modal state
+  const [timeEditor, setTimeEditor] = useState<ActiveTimeEditorTarget | null>(null);
+  const [timeEditorError, setTimeEditorError] = useState('');
 
   useEffect(() => {
     try {
@@ -223,6 +278,13 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
     return employees.filter((e) => !existingIds.has(e.id));
   }, [employees, roster.members]);
 
+  const handleDefaultNewCodeChange = (nextCode: RosterShiftCode) => {
+    setDefaultNewCode(nextCode);
+    const spec = DEFAULT_ROSTER_SHIFT_TIMES[nextCode];
+    setNewMemberStartTime(spec?.startTime || '');
+    setNewMemberEndTime(spec?.endTime || '');
+  };
+
   const handleCreateNewCycle = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManageRoster) {
@@ -235,6 +297,7 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
     const nextMembers = roster.members.map((m, idx) => ({
       ...m,
       shifts: buildDefaultShiftsForMember(cycle.dates, idx),
+      shiftTimes: undefined,
     }));
     const created: RosterCycleData = {
       id: `CYCLE-${Date.now()}`,
@@ -250,7 +313,7 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
     setRoster(created);
     onAppendShiftAudit({
       date: cycle.startDate,
-      targetName: `ทั้งแผนก (${nextMembers.length} คน)`,
+      targetName: `ทั้งแผนก (${(Number(nextMembers.length) || 0).toLocaleString('th-TH')} คน)`,
       beforeCode: roster.title,
       afterCode: title,
       reason: editReason.trim() || `สร้างตารางกะ 15–15 ใหม่โดย ${actorName}`,
@@ -285,9 +348,25 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
       return;
     }
 
+    const startTrimmed = newMemberStartTime.trim();
+    const endTrimmed = newMemberEndTime.trim();
+    const hasCustomTimes = Boolean(startTrimmed || endTrimmed);
+    if (hasCustomTimes && (!isValidHHmm(startTrimmed) || !isValidHHmm(endTrimmed))) {
+      onNotify?.('กรุณาระบุเวลาเริ่ม-เลิกกะให้ครบทั้ง 2 ช่องในรูปแบบ HH:mm (เช่น 08:30–17:30)', 'error');
+      return;
+    }
+
     const shifts: Record<string, RosterShiftCode> = {};
+    const shiftTimes: Record<string, RosterShiftTimeSlot> = {};
+    const defaultSpec = DEFAULT_ROSTER_SHIFT_TIMES[defaultNewCode];
+    const resolvedStart = hasCustomTimes ? startTrimmed : defaultSpec.startTime;
+    const resolvedEnd = hasCustomTimes ? endTrimmed : defaultSpec.endTime;
+
     for (const d of roster.dates) {
       shifts[d] = defaultNewCode;
+      if (resolvedStart && resolvedEnd) {
+        shiftTimes[d] = { startTime: resolvedStart, endTime: resolvedEnd };
+      }
     }
 
     const newRow: RosterMemberRow = {
@@ -297,6 +376,13 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
       roleLabel,
       department,
       shifts,
+      ...(resolvedStart && resolvedEnd
+        ? {
+            startTime: resolvedStart,
+            endTime: resolvedEnd,
+            shiftTimes,
+          }
+        : {}),
     };
 
     setRoster((prev) => ({
@@ -304,11 +390,18 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
       members: [...prev.members, newRow],
     }));
 
+    const timeNote =
+      resolvedStart && resolvedEnd
+        ? ` ${formatRosterShiftTimeRange(resolvedStart, resolvedEnd)}`
+        : '';
+
     onAppendShiftAudit({
       date: roster.startDate,
       targetName: name,
       beforeCode: 'ยังไม่มีในตารางกะ',
-      afterCode: `เพิ่มเข้าตาราง (กะเริ่มต้น ${defaultNewCode})`,
+      afterCode: `เพิ่มเข้าตาราง (กะเริ่มต้น ${defaultNewCode}${timeNote})`,
+      startTime: resolvedStart,
+      endTime: resolvedEnd,
       reason: editReason.trim() || `เพิ่มรายชื่อช่าง "${name}" ลงตารางกะ 15–15`,
     });
 
@@ -330,27 +423,177 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
     const prevCode = member.shifts[date] || 'M';
     if (prevCode === nextCode) return;
 
+    const prevResolved = resolveRosterShiftTimeRange(
+      prevCode,
+      member.shiftTimes?.[date],
+      { startTime: member.startTime, endTime: member.endTime }
+    );
+    const nextSpec = DEFAULT_ROSTER_SHIFT_TIMES[nextCode];
+    const nextTimeSlot: RosterShiftTimeSlot | undefined =
+      nextSpec.startTime && nextSpec.endTime
+        ? { startTime: nextSpec.startTime, endTime: nextSpec.endTime }
+        : undefined;
+
     setRoster((prev) => ({
       ...prev,
-      members: prev.members.map((m) =>
-        m.id === member.id ? { ...m, shifts: { ...m.shifts, [date]: nextCode } } : m
-      ),
+      members: prev.members.map((m) => {
+        if (m.id !== member.id) return m;
+        const nextTimes = { ...(m.shiftTimes || {}) };
+        if (nextTimeSlot) {
+          nextTimes[date] = nextTimeSlot;
+        } else {
+          delete nextTimes[date];
+        }
+        return {
+          ...m,
+          shifts: { ...m.shifts, [date]: nextCode },
+          shiftTimes: Object.keys(nextTimes).length > 0 ? nextTimes : undefined,
+        };
+      }),
     }));
+
+    const beforeLabel = prevResolved.startTime
+      ? `${prevCode} (${formatRosterShiftTimeRange(prevResolved.startTime, prevResolved.endTime, true)})`
+      : prevCode;
+    const afterLabel = nextTimeSlot
+      ? `${nextCode} (${formatRosterShiftTimeRange(nextTimeSlot.startTime, nextTimeSlot.endTime, true)})`
+      : nextCode;
 
     onAppendShiftAudit({
       date,
       targetName: member.name,
-      beforeCode: prevCode,
-      afterCode: nextCode,
+      beforeCode: beforeLabel,
+      afterCode: afterLabel,
+      startTime: nextTimeSlot?.startTime,
+      endTime: nextTimeSlot?.endTime,
       reason:
         editReason.trim() ||
-        `ปรับรหัสกะของ ${member.name} วันที่ ${date} (${prevCode} → ${nextCode}) โดย ${actorName}`,
+        `ปรับรหัสกะของ ${member.name} วันที่ ${date} (${beforeLabel} → ${afterLabel}) โดย ${actorName}`,
     });
 
     onNotify?.(
-      `อัปเดตกะของ ${member.name} (${date}): ${prevCode} → ${nextCode} พร้อมบันทึก Audit Log แล้ว`,
+      `อัปเดตกะของ ${member.name} (${date}): ${beforeLabel} → ${afterLabel} พร้อมบันทึก Audit Log แล้ว`,
       'success'
     );
+  };
+
+  const openCellTimeEditor = (member: RosterMemberRow, date: string) => {
+    if (!canManageRoster) return;
+    const code = member.shifts[date] || 'M';
+    const resolved = resolveRosterShiftTimeRange(code, member.shiftTimes?.[date], {
+      startTime: member.startTime,
+      endTime: member.endTime,
+    });
+    const fallbackSpec = DEFAULT_ROSTER_SHIFT_TIMES[code];
+    setTimeEditorError('');
+    setTimeEditor({
+      memberId: member.id,
+      memberName: member.name,
+      date,
+      code,
+      startTime: resolved.startTime || fallbackSpec.startTime || '08:30',
+      endTime: resolved.endTime || fallbackSpec.endTime || '17:30',
+    });
+  };
+
+  const handleSaveCellTime = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!timeEditor || !canManageRoster) return;
+    setTimeEditorError('');
+
+    const startTrimmed = timeEditor.startTime.trim();
+    const endTrimmed = timeEditor.endTime.trim();
+    if (!isValidHHmm(startTrimmed) || !isValidHHmm(endTrimmed)) {
+      setTimeEditorError('กรุณาระบุเวลาเริ่มและเวลาเลิกกะให้ถูกต้องในรูปแบบ HH:mm (เช่น 08:30 และ 17:30)');
+      return;
+    }
+
+    const member = roster.members.find((m) => m.id === timeEditor.memberId);
+    if (!member) {
+      setTimeEditor(null);
+      return;
+    }
+
+    const prevResolved = resolveRosterShiftTimeRange(
+      timeEditor.code,
+      member.shiftTimes?.[timeEditor.date],
+      { startTime: member.startTime, endTime: member.endTime }
+    );
+
+    setRoster((prev) => ({
+      ...prev,
+      members: prev.members.map((m) => {
+        if (m.id !== member.id) return m;
+        return {
+          ...m,
+          shiftTimes: {
+            ...(m.shiftTimes || {}),
+            [timeEditor.date]: {
+              startTime: startTrimmed,
+              endTime: endTrimmed,
+            },
+          },
+        };
+      }),
+    }));
+
+    const beforeText = `${timeEditor.code} (${prevResolved.label})`;
+    const afterRange = formatRosterShiftTimeRange(startTrimmed, endTrimmed);
+    const afterText = `${timeEditor.code} (${afterRange})`;
+
+    onAppendShiftAudit({
+      date: timeEditor.date,
+      targetName: member.name,
+      beforeCode: beforeText,
+      afterCode: afterText,
+      startTime: startTrimmed,
+      endTime: endTrimmed,
+      reason:
+        editReason.trim() ||
+        `ปรับช่วงเวลากะของ ${member.name} วันที่ ${timeEditor.date} (${beforeText} → ${afterText}) โดย ${actorName}`,
+    });
+
+    setTimeEditor(null);
+    onNotify?.(
+      `อัปเดตช่วงเวลากะ ${member.name} (${timeEditor.date}) เป็น ${afterRange} เรียบร้อยแล้ว`,
+      'success'
+    );
+  };
+
+  const handleResetCellTimeToDefault = () => {
+    if (!timeEditor || !canManageRoster) return;
+    const member = roster.members.find((m) => m.id === timeEditor.memberId);
+    if (!member) {
+      setTimeEditor(null);
+      return;
+    }
+    const spec = DEFAULT_ROSTER_SHIFT_TIMES[timeEditor.code];
+    setRoster((prev) => ({
+      ...prev,
+      members: prev.members.map((m) => {
+        if (m.id !== member.id || !m.shiftTimes) return m;
+        const nextTimes = { ...m.shiftTimes };
+        delete nextTimes[timeEditor.date];
+        return {
+          ...m,
+          shiftTimes: Object.keys(nextTimes).length > 0 ? nextTimes : undefined,
+        };
+      }),
+    }));
+    const defaultRange = formatRosterShiftTimeRange(spec.startTime, spec.endTime);
+    onAppendShiftAudit({
+      date: timeEditor.date,
+      targetName: member.name,
+      beforeCode: `${timeEditor.code} (${formatRosterShiftTimeRange(timeEditor.startTime, timeEditor.endTime)})`,
+      afterCode: `${timeEditor.code} (ค่าเริ่มต้น ${defaultRange})`,
+      startTime: spec.startTime,
+      endTime: spec.endTime,
+      reason:
+        editReason.trim() ||
+        `รีเซ็ตช่วงเวลากะของ ${member.name} วันที่ ${timeEditor.date} กลับเป็นค่าเริ่มต้น (${defaultRange})`,
+    });
+    setTimeEditor(null);
+    onNotify?.(`รีเซ็ตช่วงเวลากะเป็นค่าเริ่มต้น (${defaultRange}) เรียบร้อยแล้ว`, 'success');
   };
 
   const handleRemoveMember = (member: RosterMemberRow) => {
@@ -368,6 +611,9 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
     });
     onNotify?.(`นำ "${member.name}" ออกจากตารางกะแล้ว`, 'success');
   };
+
+  const newMemberOvernight = isOvernightShiftRange(newMemberStartTime, newMemberEndTime);
+  const newMemberMinutes = computeShiftRangeMinutes(newMemberStartTime, newMemberEndTime);
 
   return (
     <div className="rounded-2xl border border-blue-200 bg-white p-4 space-y-4">
@@ -391,7 +637,7 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
             )}
           </div>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            เปลี่ยนรหัสกะ (M/A/A1/B/B1/O/HD/PL/SL) ได้ทันทีพร้อมบันทึก Audit Log (`before → after`) · เวลาเข้า-ออกดิบยังคงล็อกตาม Guardrail
+            เปลี่ยนรหัสกะและช่วงเวลาเข้า–ออก (`startTime`–`endTime`, รองรับกะข้ามคืน) พร้อมบันทึก Audit Log (`before → after`) · ข้อมูลกะเดิมที่ไม่มีเวลาระบบเติมค่าเริ่มต้นให้อัตโนมัติ
           </p>
         </div>
 
@@ -421,6 +667,33 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
             </button>
           </div>
         )}
+      </div>
+
+      {/* Shift Code & Default Time Legend */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-[10px]">
+        <span className="inline-flex items-center gap-1 font-bold text-slate-600 mr-1">
+          <Clock className="h-3 w-3 text-[#0B3D91]" />
+          เวลามาตรฐานตามกะ:
+        </span>
+        {ROSTER_SHIFT_CODES.map((code) => {
+          const spec = DEFAULT_ROSTER_SHIFT_TIMES[code];
+          return (
+            <span
+              key={code}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-semibold ${SHIFT_BADGE_STYLES[code]}`}
+            >
+              <strong className="font-mono">{code}</strong>
+              <span>
+                {spec.startTime && spec.endTime
+                  ? `${spec.startTime}–${spec.endTime}`
+                  : spec.label}
+              </span>
+              {spec.isOvernight && (
+                <Moon className="h-2.5 w-2.5 shrink-0" aria-label="กะข้ามคืน" />
+              )}
+            </span>
+          );
+        })}
       </div>
 
       {/* Reason input for Shift Roster Audit Trail */}
@@ -496,8 +769,10 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
           onSubmit={handleAddMember}
           className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-3"
         >
-          <div className="text-xs font-bold text-slate-900">เพิ่มรายชื่อช่าง / พนักงานลงตารางกะ 15–15</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="text-xs font-bold text-slate-900">
+            เพิ่มรายชื่อช่าง / พนักงานลงตารางกะ 15–15
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                 เลือกจากรายชื่อพนักงาน
@@ -542,17 +817,59 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">กะเริ่มต้น</label>
               <select
                 value={defaultNewCode}
-                onChange={(e) => setDefaultNewCode(e.target.value as RosterShiftCode)}
+                onChange={(e) => handleDefaultNewCodeChange(e.target.value as RosterShiftCode)}
                 className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold"
               >
-                {ROSTER_SHIFT_CODES.map((c) => (
-                  <option key={c} value={c}>
-                    กะ {c}
-                  </option>
-                ))}
+                {ROSTER_SHIFT_CODES.map((c) => {
+                  const spec = DEFAULT_ROSTER_SHIFT_TIMES[c];
+                  return (
+                    <option key={c} value={c}>
+                      กะ {c} {spec.startTime && spec.endTime ? `(${spec.startTime}–${spec.endTime})` : ''}
+                    </option>
+                  );
+                })}
               </select>
             </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                เวลาเริ่มกะ (ไม่บังคับ)
+              </label>
+              <input
+                type="time"
+                value={newMemberStartTime}
+                onChange={(e) => setNewMemberStartTime(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                เวลาเลิกกะ (ไม่บังคับ)
+              </label>
+              <input
+                type="time"
+                value={newMemberEndTime}
+                onChange={(e) => setNewMemberEndTime(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-xs"
+              />
+            </div>
           </div>
+
+          {newMemberStartTime && newMemberEndTime && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+              <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 border border-slate-200 font-mono font-semibold">
+                <Clock className="h-3 w-3 text-[#0B3D91]" />
+                {formatRosterShiftTimeRange(newMemberStartTime, newMemberEndTime)}
+              </span>
+              <span>ระยะเวลา {formatDurationHours(newMemberMinutes)}</span>
+              {newMemberOvernight && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                  <Moon className="h-3 w-3" />
+                  กะข้ามคืน (+1 วัน)
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -583,7 +900,7 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
               {roster.dates.map((d) => (
                 <th
                   key={d}
-                  className="border-b border-r border-slate-200 px-1.5 py-2 text-center font-mono text-[11px] min-w-[54px]"
+                  className="border-b border-r border-slate-200 px-1.5 py-2 text-center font-mono text-[11px] min-w-[78px]"
                 >
                   <div>{d.slice(8, 10)}</div>
                   <div className="text-[9px] text-slate-400">{d.slice(5, 7)}</div>
@@ -603,30 +920,77 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
                 </td>
                 {roster.dates.map((d) => {
                   const code = member.shifts[d] || 'M';
+                  const resolved = resolveRosterShiftTimeRange(code, member.shiftTimes?.[d], {
+                    startTime: member.startTime,
+                    endTime: member.endTime,
+                  });
+                  const compactTime =
+                    resolved.startTime && resolved.endTime
+                      ? `${resolved.startTime}-${resolved.endTime}`
+                      : '-';
+
                   return (
-                    <td key={d} className="border-r border-slate-100 p-1 text-center">
-                      {canManageRoster ? (
-                        <select
-                          aria-label={`กะของ ${member.name} วันที่ ${d}`}
-                          value={code}
-                          onChange={(e) =>
-                            handleChangeMemberShift(member, d, e.target.value as RosterShiftCode)
-                          }
-                          className={`min-h-[34px] w-full rounded-lg border px-1 py-1 text-center text-[11px] font-extrabold cursor-pointer ${SHIFT_BADGE_STYLES[code]}`}
-                        >
-                          {ROSTER_SHIFT_CODES.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span
-                          className={`inline-flex min-h-[30px] min-w-[34px] items-center justify-center rounded-lg border px-1.5 text-[11px] font-extrabold ${SHIFT_BADGE_STYLES[code]}`}
-                        >
-                          {code}
-                        </span>
-                      )}
+                    <td key={d} className="border-r border-slate-100 p-1 text-center align-top">
+                      <div className="flex flex-col items-center gap-0.5">
+                        {canManageRoster ? (
+                          <select
+                            aria-label={`กะของ ${member.name} วันที่ ${d}`}
+                            value={code}
+                            onChange={(e) =>
+                              handleChangeMemberShift(member, d, e.target.value as RosterShiftCode)
+                            }
+                            className={`min-h-[30px] w-full rounded-lg border px-1 py-0.5 text-center text-[11px] font-extrabold cursor-pointer ${SHIFT_BADGE_STYLES[code]}`}
+                          >
+                            {ROSTER_SHIFT_CODES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span
+                            className={`inline-flex min-h-[26px] min-w-[34px] items-center justify-center rounded-lg border px-1.5 text-[11px] font-extrabold ${SHIFT_BADGE_STYLES[code]}`}
+                          >
+                            {code}
+                          </span>
+                        )}
+
+                        {canManageRoster ? (
+                          <button
+                            type="button"
+                            onClick={() => openCellTimeEditor(member, d)}
+                            title={
+                              resolved.startTime
+                                ? `แก้ช่วงเวลากะ (${resolved.label})`
+                                : 'กำหนดช่วงเวลาเริ่ม–เลิกกะ'
+                            }
+                            className={`inline-flex w-full items-center justify-center gap-0.5 rounded px-1 py-0.5 font-mono text-[9px] leading-tight transition cursor-pointer ${
+                              resolved.isOvernight
+                                ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold'
+                                : resolved.isCustom
+                                  ? 'bg-blue-50 text-[#0B3D91] hover:bg-blue-100 font-bold'
+                                  : 'text-slate-500 hover:bg-slate-100'
+                            }`}
+                          >
+                            <span>{compactTime}</span>
+                            {resolved.isOvernight && (
+                              <Moon className="h-2.5 w-2.5 shrink-0" aria-label="กะข้ามคืน" />
+                            )}
+                          </button>
+                        ) : (
+                          <span
+                            title={resolved.label}
+                            className={`inline-flex items-center justify-center gap-0.5 font-mono text-[9px] leading-tight ${
+                              resolved.isOvernight ? 'font-bold text-indigo-700' : 'text-slate-500'
+                            }`}
+                          >
+                            <span>{compactTime}</span>
+                            {resolved.isOvernight && (
+                              <Moon className="h-2.5 w-2.5 shrink-0" aria-label="กะข้ามคืน" />
+                            )}
+                          </span>
+                        )}
+                      </div>
                     </td>
                   );
                 })}
@@ -647,6 +1011,122 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
           </tbody>
         </table>
       </div>
+
+      {/* Cell Shift Time Range Editor Modal */}
+      {canManageRoster && timeEditor && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="กำหนดช่วงเวลากะทำงาน"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4"
+        >
+          <form
+            onSubmit={handleSaveCellTime}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">
+                  กำหนดช่วงเวลากะ ({timeEditor.code}) · {timeEditor.date}
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">{timeEditor.memberName}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTimeEditor(null)}
+                aria-label="ปิดหน้าต่างแก้เวลากะ"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="roster-start-time" className="block text-xs font-semibold text-slate-700">
+                  เวลาเริ่มกะ (startTime)
+                </label>
+                <input
+                  id="roster-start-time"
+                  type="time"
+                  value={timeEditor.startTime}
+                  onChange={(e) =>
+                    setTimeEditor((prev) => (prev ? { ...prev, startTime: e.target.value } : null))
+                  }
+                  required
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="roster-end-time" className="block text-xs font-semibold text-slate-700">
+                  เวลาเลิกกะ (endTime)
+                </label>
+                <input
+                  id="roster-end-time"
+                  type="time"
+                  value={timeEditor.endTime}
+                  onChange={(e) =>
+                    setTimeEditor((prev) => (prev ? { ...prev, endTime: e.target.value } : null))
+                  }
+                  required
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm"
+                />
+              </div>
+            </div>
+
+            {isValidHHmm(timeEditor.startTime) && isValidHHmm(timeEditor.endTime) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                <span className="font-mono font-bold text-slate-800">
+                  {formatRosterShiftTimeRange(timeEditor.startTime, timeEditor.endTime)}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-slate-600">
+                    รวม {formatDurationHours(computeShiftRangeMinutes(timeEditor.startTime, timeEditor.endTime))}
+                  </span>
+                  {isOvernightShiftRange(timeEditor.startTime, timeEditor.endTime) && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                      <Moon className="h-3 w-3" />
+                      กะข้ามคืน
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {timeEditorError && (
+              <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                {timeEditorError}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleResetCellTimeToDefault}
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                ค่าเริ่มต้นของกะ {timeEditor.code}
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTimeEditor(null)}
+                  className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-[40px] rounded-xl bg-[#0B3D91] px-4 text-xs font-bold text-white hover:bg-[#1565C0]"
+                >
+                  บันทึกช่วงเวลากะ
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

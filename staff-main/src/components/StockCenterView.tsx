@@ -17,10 +17,12 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
+  Wrench,
   X,
 } from 'lucide-react';
 import { useScrollCollapse } from '../hooks/useScrollCollapse';
 import type {
+  AssetRecord,
   Employee,
   PurchaseRequest,
   PurchaseRequestStatus,
@@ -41,6 +43,7 @@ import {
   validateStockTransaction,
 } from '../utils/repairLogic';
 import { ConfirmDialog } from './ConfirmDialog';
+import { ToolRequisitionModal } from './ToolRequisitionModal';
 import { WarehouseProcurementPanel } from './WarehouseProcurementPanel';
 
 export interface StockTransactionSubmitPayload {
@@ -60,19 +63,25 @@ interface StockCenterViewProps {
   transactions: StockTransaction[];
   repairs?: RepairTicket[];
   employees?: Employee[];
+  assets?: AssetRecord[];
+  authToken?: string;
+  activeUserId?: string;
   activeUserName?: string;
+  activeUserRole?: string;
   isAdmin?: boolean;
   canViewFinancials?: boolean;
   onSaveProduct: (
     product: StockProduct,
     originalSku?: string,
-    adjustReason?: string
-  ) => Promise<void>;
+    adjustReason?: string,
+    idempotencyKey?: string
+  ) => Promise<{ mode?: 'BACKEND' | 'LOCAL_FALLBACK'; deduplicated?: boolean } | void>;
   onDeleteProduct: (sku: string) => Promise<void>;
   onSubmitTransaction: (tx: StockTransactionSubmitPayload) => Promise<{
     duplicatePrevented?: boolean;
     alertSuppressed?: boolean;
   } | void>;
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
   onVoidTransaction?: (txId: string, reason: string) => Promise<void>;
   onEditTransaction?: (
     txId: string,
@@ -127,12 +136,17 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
   transactions,
   repairs = [],
   employees = [],
+  assets = [],
+  authToken = '',
+  activeUserId,
   activeUserName,
+  activeUserRole,
   isAdmin = false,
   canViewFinancials = false,
   onSaveProduct,
   onDeleteProduct,
   onSubmitTransaction,
+  onNotify,
   onVoidTransaction,
   onEditTransaction,
   onSendStockDigest,
@@ -184,6 +198,9 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
   const [prodAdjustReason, setProdAdjustReason] = useState('');
   const [prodError, setProdError] = useState('');
   const [prodSaving, setProdSaving] = useState(false);
+  const prodSavingRef = useRef(false);
+  const pendingProdReqIdRef = useRef<string | null>(null);
+  const [toolRequisitionOpen, setToolRequisitionOpen] = useState(false);
 
   // Ledger filters & Admin VOID / Edit Metadata modals
   const [txKeyword, setTxKeyword] = useState('');
@@ -224,9 +241,12 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
     let normalCount = 0;
     const categories = new Set<string>();
     for (const p of products) {
-      totalUnits += p.qty;
-      totalValue += p.qty * (p.cost || 0);
-      const st = p.stockStatus || computeStockStatus(p.qty, p.min);
+      const safeQty = Number(p.qty) || 0;
+      const safeCost = Number(p.cost) || 0;
+      const safeMin = Number(p.min) || 0;
+      totalUnits += safeQty;
+      totalValue += safeQty * safeCost;
+      const st = p.stockStatus || computeStockStatus(safeQty, safeMin);
       if (st === 'OUT_OF_STOCK') outCount++;
       else if (st === 'LOW_STOCK') lowCount++;
       else normalCount++;
@@ -376,7 +396,10 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
   };
 
   const openCreateProduct = () => {
-    if (!isAdmin) return;
+    if (!isAdmin) {
+      setError('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถเพิ่มรายการอะไหล่ใหม่เข้าคลังได้');
+      return;
+    }
     setEditingOriginalSku(null);
     setEditingOriginalQty(null);
     setProdSku('');
@@ -392,79 +415,171 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
     setProdLocationNote('');
     setProdAdjustReason('');
     setProdError('');
+    setError('');
+    setSuccess('');
+    pendingProdReqIdRef.current = null;
     setProductFormOpen(true);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        const formEl = document.getElementById('stock-product-form');
+        formEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+    }
   };
 
   const openEditProduct = (p: StockProduct) => {
-    if (!isAdmin) return;
+    if (!isAdmin) {
+      setError('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถแก้ไขข้อมูลอะไหล่ได้');
+      return;
+    }
     setEditingOriginalSku(p.sku);
-    setEditingOriginalQty(p.qty);
+    setEditingOriginalQty(Number(p.qty) || 0);
     setProdSku(p.sku);
     setProdName(p.name);
     setProdCategory(p.category || 'ทั่วไป');
     setProdUnit(p.unit || 'ชิ้น');
     setProdBranch(p.branch || 'สาขาหลัก');
-    setProdCost(String(p.cost ?? 0));
-    setProdPrice(String(p.price ?? 0));
-    setProdQty(String(p.qty ?? 0));
-    setProdMin(String(p.min ?? 0));
-    setProdReorderQty(String(p.reorderQty ?? Math.max((p.min ?? 0) * 2, 5)));
+    setProdCost(String(Number(p.cost) || 0));
+    setProdPrice(String(Number(p.price) || 0));
+    setProdQty(String(Number(p.qty) || 0));
+    setProdMin(String(Number(p.min) || 0));
+    setProdReorderQty(String(p.reorderQty ?? Math.max((Number(p.min) || 0) * 2, 5)));
     setProdLocationNote(p.locationNote || '');
     setProdAdjustReason('');
     setProdError('');
+    pendingProdReqIdRef.current = null;
     setProductFormOpen(true);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        const formEl = document.getElementById('stock-product-form');
+        formEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+    }
   };
 
   const qtyChangedInProductForm =
     editingOriginalSku !== null &&
     editingOriginalQty !== null &&
-    parseInt(prodQty, 10) !== editingOriginalQty;
+    Number(prodQty) !== editingOriginalQty;
 
   const handleSaveProductForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAdmin) return;
+    if (prodSavingRef.current || prodSaving) return;
+    if (!isAdmin) {
+      setProdError('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถเพิ่มหรือแก้ไขข้อมูลอะไหล่ได้');
+      return;
+    }
     setProdError('');
-    const parsedQty = parseInt(prodQty, 10);
-    const parsedMin = parseInt(prodMin, 10);
-    const parsedReorder = parseInt(prodReorderQty, 10);
+    setError('');
+    setSuccess('');
+
+    const trimmedSku = prodSku.trim();
+    const trimmedName = prodName.trim();
+    const trimmedCategory = prodCategory.trim();
+    const parsedCost = prodCost.trim() === '' ? 0 : Number(prodCost);
+    const parsedPrice = prodPrice.trim() === '' ? 0 : Number(prodPrice);
+    const parsedQty = prodQty.trim() === '' ? NaN : Number(prodQty);
+    const parsedMin = prodMin.trim() === '' ? NaN : Number(prodMin);
+    const parsedReorder =
+      prodReorderQty.trim() === ''
+        ? Math.max((Number.isInteger(parsedMin) ? parsedMin : 0) * 2, 5)
+        : Number(prodReorderQty);
+
     const candidate: StockProduct = {
-      sku: prodSku.trim(),
-      name: prodName.trim(),
-      category: prodCategory.trim(),
+      sku: trimmedSku,
+      name: trimmedName,
+      category: trimmedCategory,
       unit: prodUnit.trim() || 'ชิ้น',
       branch: prodBranch.trim() || 'สาขาหลัก',
-      cost: Number(prodCost) || 0,
-      price: Number(prodPrice) || 0,
+      cost: parsedCost,
+      price: parsedPrice,
       qty: parsedQty,
       min: parsedMin,
-      reorderQty: Number.isInteger(parsedReorder) && parsedReorder >= 0 ? parsedReorder : Math.max(parsedMin * 2, 5),
+      reorderQty: parsedReorder,
       locationNote: prodLocationNote.trim() || undefined,
     };
+
     const check = validateStockProductInput(candidate);
     if (!check.valid) {
       setProdError(check.error || 'กรุณากรอกข้อมูลสินค้าให้ครบถ้วน');
       return;
     }
+    if (!Number.isInteger(parsedReorder) || parsedReorder < 0) {
+      setProdError('จำนวนสั่งซื้อแนะนำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป');
+      return;
+    }
+
+    const origSkuLower = (editingOriginalSku || '').trim().toLowerCase();
+    const dupSku = products.find((item) => {
+      const existingSku = String(item.sku || '').trim().toLowerCase();
+      if (!existingSku) return false;
+      if (origSkuLower && existingSku === origSkuLower) return false;
+      return existingSku === trimmedSku.toLowerCase();
+    });
+    if (dupSku) {
+      setProdError(
+        `รหัสอะไหล่ (SKU) "${trimmedSku}" มีอยู่ในคลังแล้ว (${dupSku.name}) กรุณาใช้รหัสอื่นหรือกดแก้ไขรายการเดิม`
+      );
+      return;
+    }
+
+    const dupName = products.find((item) => {
+      const existingSku = String(item.sku || '').trim().toLowerCase();
+      const existingName = String(item.name || '').trim().toLowerCase();
+      if (!existingName) return false;
+      if (origSkuLower && existingSku === origSkuLower) return false;
+      return existingName === trimmedName.toLowerCase();
+    });
+    if (dupName) {
+      setProdError(
+        `ชื่ออะไหล่ "${trimmedName}" มีอยู่ในคลังแล้ว (SKU: ${dupName.sku}) กรุณาตรวจสอบเพื่อป้องกันรายการซ้ำ`
+      );
+      return;
+    }
+
     if (qtyChangedInProductForm && !prodAdjustReason.trim()) {
       setProdError('การแก้ยอดคงเหลือโดยตรงต้องระบุเหตุผลการปรับยอดเสมอ เพื่อสร้างประวัติ ADJUST');
       return;
     }
+
+    prodSavingRef.current = true;
     setProdSaving(true);
+    const idempotencyKey = pendingProdReqIdRef.current || makeClientRequestId();
+    pendingProdReqIdRef.current = idempotencyKey;
+
     try {
-      await onSaveProduct(candidate, editingOriginalSku || undefined, prodAdjustReason.trim() || undefined);
-      setSuccess(
-        editingOriginalSku
-          ? qtyChangedInProductForm
-            ? `แก้ไขอะไหล่ "${candidate.name}" (${candidate.sku}) และบันทึกประวัติปรับยอด (ADJUST) แล้ว`
-            : `แก้ไขข้อมูลอะไหล่ "${candidate.name}" (${candidate.sku}) เรียบร้อยแล้ว`
-          : `เพิ่มอะไหล่ใหม่ "${candidate.name}" (${candidate.sku}) เข้าคลังเรียบร้อยแล้ว`
+      const res = await onSaveProduct(
+        candidate,
+        editingOriginalSku || undefined,
+        prodAdjustReason.trim() || undefined,
+        idempotencyKey
       );
+      const localSuffix =
+        res && res.mode === 'LOCAL_FALLBACK' ? ' (บันทึกแบบ Local Fallback + idempotency_key แล้ว)' : '';
+      const msg =
+        res && res.deduplicated
+          ? `ป้องกันการบันทึกสินค้าซ้ำ (${candidate.sku}) เรียบร้อยแล้ว`
+          : editingOriginalSku
+            ? qtyChangedInProductForm
+              ? `แก้ไขอะไหล่ "${candidate.name}" (${candidate.sku}) และบันทึกประวัติปรับยอด (ADJUST) แล้ว${localSuffix}`
+              : `แก้ไขข้อมูลอะไหล่ "${candidate.name}" (${candidate.sku}) เรียบร้อยแล้ว${localSuffix}`
+            : `เพิ่มอะไหล่ใหม่ "${candidate.name}" (${candidate.sku}) เข้าคลังเรียบร้อยแล้ว${localSuffix}`;
+      setSuccess(msg);
+      onNotify?.(msg, 'success');
+      pendingProdReqIdRef.current = null;
       setProductFormOpen(false);
       setEditingOriginalSku(null);
       setEditingOriginalQty(null);
     } catch (err) {
-      setProdError(err instanceof Error ? err.message : 'บันทึกข้อมูลอะไหล่ไม่สำเร็จ');
+      pendingProdReqIdRef.current = null;
+      const msg =
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : 'บันทึกข้อมูลอะไหล่ไม่สำเร็จ กรุณาตรวจสอบข้อมูลและลองใหม่อีกครั้ง';
+      setProdError(msg);
+      onNotify?.(msg, 'error');
     } finally {
+      prodSavingRef.current = false;
       setProdSaving(false);
     }
   };
@@ -697,7 +812,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                 className="mt-1 font-mono text-xl font-bold text-slate-900 tabular-nums sm:text-2xl"
                 data-testid="stock-sku-count"
               >
-                {stats.skuCount}
+                {(Number(stats.skuCount) || 0).toLocaleString('th-TH')}
               </p>
             </button>
 
@@ -747,7 +862,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                   stats.outCount + stats.lowCount > 0 ? 'text-red-700' : 'text-slate-900'
                 }`}
               >
-                {stats.outCount + stats.lowCount}
+                {(Number(stats.outCount + stats.lowCount) || 0).toLocaleString('th-TH')}
               </p>
             </button>
 
@@ -896,6 +1011,16 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
 
             <button
               type="button"
+              onClick={() => setToolRequisitionOpen(true)}
+              data-testid="stock-tool-requisition-btn"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 hover:bg-emerald-100 whitespace-nowrap cursor-pointer"
+            >
+              <Wrench className="h-3.5 w-3.5" />
+              ใบเบิกเครื่องมือ
+            </button>
+
+            <button
+              type="button"
               onClick={() => setMovementFormOpen((prev) => !prev)}
               className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 movementFormOpen
@@ -999,7 +1124,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                       }`}
                     >
                       {isAlert && <AlertTriangle className="h-3 w-3 shrink-0 text-red-600" />}
-                      <span>{p.qty}</span>
+                      <span>{(Number(p.qty) || 0).toLocaleString('th-TH')}</span>
                       <span className="font-sans text-[10px] font-medium opacity-80">{unit}</span>
                     </div>
 
@@ -1059,6 +1184,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
         {/* Admin-Only Create / Edit Master Product Form */}
         {isAdmin && productFormOpen && (
           <form
+            id="stock-product-form"
             onSubmit={handleSaveProductForm}
             className="mt-4 space-y-4 rounded-2xl border border-[#1565C0]/30 bg-blue-50/40 p-4 sm:p-5"
           >
@@ -2061,6 +2187,20 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
         busy={deleting}
         onConfirm={handleConfirmDeleteProduct}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ToolRequisitionModal
+        open={toolRequisitionOpen}
+        onClose={() => setToolRequisitionOpen(false)}
+        authToken={authToken}
+        activeUserId={activeUserId}
+        activeUserName={activeUserName}
+        activeUserRole={activeUserRole || (isAdmin ? 'ADMIN' : 'TECH')}
+        repairs={repairs}
+        employees={employees}
+        assets={assets}
+        products={products}
+        onNotify={onNotify}
       />
     </div>
   );

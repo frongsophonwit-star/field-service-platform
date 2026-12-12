@@ -8,6 +8,7 @@ import {
   formatSafeCsvCell,
   preventFormulaInjection,
   sanitizeOutboundRecord,
+  sanitizeSafeEvidenceImageUrl,
   sanitizeUtf8Strict,
   type KeyValueStorage,
 } from './coreDataAdapter';
@@ -248,5 +249,289 @@ test('SheetsCoreAdapter PIN Governance & Role Change record Append-Only Audit Lo
     serializedAudit.includes(issued.temporaryPin),
     false,
     'Audit logs must NEVER contain plaintext temporary PIN'
+  );
+});
+
+test('sanitizeSafeEvidenceImageUrl accepts safe raster data/https URLs and blocks XSS vectors', () => {
+  assert.equal(
+    sanitizeSafeEvidenceImageUrl('https://cdn.example.com/tools/clamp.jpg'),
+    'https://cdn.example.com/tools/clamp.jpg'
+  );
+  assert.equal(
+    sanitizeSafeEvidenceImageUrl('data:image/jpeg;base64,/9j/4AAQSkZJRg=='),
+    'data:image/jpeg;base64,/9j/4AAQSkZJRg=='
+  );
+  assert.equal(sanitizeSafeEvidenceImageUrl('javascript:alert(1)'), undefined);
+  assert.equal(sanitizeSafeEvidenceImageUrl('data:text/html,<script>alert(1)</script>'), undefined);
+  assert.equal(sanitizeSafeEvidenceImageUrl('data:image/svg+xml;base64,PHN2Zz4='), undefined);
+});
+
+test('SheetsCoreAdapter createToolRequisition stores in 12_safety_measurements_log with idempotency_key and Append-Only Audit Log', async () => {
+  const storage = createMemoryStorage();
+  const mockFetch = (async () =>
+    new Response(JSON.stringify({ auditLogs: [] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })) as typeof fetch;
+
+  const adapter = new SheetsCoreAdapter({
+    authToken: 'local-jwt-usr-TECH-01',
+    envMode: 'DEV',
+    fetchImpl: mockFetch,
+    storage,
+    nowFn: () => Date.parse('2026-12-13T03:30:00.000Z'),
+  });
+  const actor = { id: 'TECH-01', name: 'ช่างสมชาย', role: 'TECH' };
+
+  // Unsafe URL rejected
+  await assert.rejects(
+    () =>
+      adapter.createToolRequisition(
+        {
+          toolCode: 'TOOL-MM-01',
+          toolName: 'คลิปแอมป์ Fluke 376',
+          requesterName: 'ช่างสมชาย',
+          jobOrBuilding: 'REP-1001 อาคาร A',
+          quantity: 1,
+          borrowDate: '2026-12-13',
+          dueReturnDate: '2026-12-14',
+          evidencePhotoUrl: 'javascript:alert(1)',
+        },
+        actor
+      ),
+    /ไม่ปลอดภัย/
+  );
+
+  // Due return date before borrow date rejected
+  await assert.rejects(
+    () =>
+      adapter.createToolRequisition(
+        {
+          toolCode: 'TOOL-MM-01',
+          toolName: 'คลิปแอมป์ Fluke 376',
+          requesterName: 'ช่างสมชาย',
+          jobOrBuilding: 'REP-1001 อาคาร A',
+          quantity: 1,
+          borrowDate: '2026-12-15',
+          dueReturnDate: '2026-12-13',
+        },
+        actor
+      ),
+    /กำหนดคืน/
+  );
+
+  // Valid creation + compressed raster data URL
+  const created = await adapter.createToolRequisition(
+    {
+      toolCode: 'TOOL-MM-01',
+      toolName: 'คลิปแอมป์ Fluke 376',
+      requesterName: 'ช่างสมชาย',
+      jobOrBuilding: 'REP-1001 อาคาร A',
+      quantity: 2,
+      unit: 'ชุด',
+      borrowDate: '2026-12-13',
+      dueReturnDate: '2026-12-15',
+      evidencePhotoUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+      idempotencyKey: 'TOOLREQ-DEDUP-001',
+    },
+    actor
+  );
+  assert.equal(created.deduplicated, false);
+  assert.equal(created.record.status, 'ISSUED');
+  assert.equal(created.record.idempotencyKey, 'TOOLREQ-DEDUP-001');
+
+  // Replay with same idempotency_key deduplicates cleanly
+  const replay = await adapter.createToolRequisition(
+    {
+      toolCode: 'TOOL-MM-01',
+      toolName: 'คลิปแอมป์ Fluke 376',
+      requesterName: 'ช่างสมชาย',
+      jobOrBuilding: 'REP-1001 อาคาร A',
+      quantity: 2,
+      borrowDate: '2026-12-13',
+      dueReturnDate: '2026-12-15',
+      idempotencyKey: 'TOOLREQ-DEDUP-001',
+    },
+    actor
+  );
+  assert.equal(replay.deduplicated, true);
+  assert.equal(replay.record.id, created.record.id);
+
+  // Verify stored in Tab 12 (12_safety_measurements_log)
+  const safetyLogs = await adapter.listSafetyMeasurementLogs({
+    recordType: 'TOOL_REQUISITION',
+    forceRefresh: true,
+  });
+  assert.equal(safetyLogs.records.length, 1);
+  assert.equal(safetyLogs.records[0].idempotency_key, 'TOOLREQ-DEDUP-001');
+
+  // Mark returned & check audit log
+  const ret = await adapter.markToolRequisitionReturned(
+    { requisitionId: created.record.id, returnNote: 'สภาพสมบูรณ์' },
+    actor
+  );
+  assert.equal(ret.record.status, 'RETURNED');
+
+  const audits = await adapter.listAuditLogs({ forceRefresh: true });
+  const actions = audits.logs.map((l) => l.action);
+  assert.equal(actions.includes('TOOL_REQUISITION_CREATED'), true);
+  assert.equal(actions.includes('TOOL_REQUISITION_RETURNED'), true);
+});
+
+test('SheetsCoreAdapter upsertStockProduct validates duplicates, surfaces real API errors, and supports Local Fallback + idempotency_key', async () => {
+  const storage = createMemoryStorage();
+  const baseProducts = [
+    {
+      sku: 'EL-CB20',
+      name: 'เบรกเกอร์ 20A',
+      category: 'ระบบไฟฟ้า',
+      branch: 'สาขาหลัก',
+      unit: 'ตัว',
+      cost: 120,
+      price: 180,
+      qty: 10,
+      min: 3,
+    },
+  ];
+  const actor = { id: 'USR-ADMIN', name: 'ผู้ดูแลระบบ', role: 'Admin' };
+
+  // 1. Local Fallback auth token adds item cleanly + deduplicates on idempotencyKey
+  const localAdapter = new SheetsCoreAdapter({
+    authToken: 'local-jwt-usr-ADMIN',
+    envMode: 'DEV',
+    storage,
+    nowFn: () => Date.parse('2026-12-13T04:00:00.000Z'),
+  });
+
+  // Duplicate SKU blocked
+  await assert.rejects(
+    () =>
+      localAdapter.upsertStockProduct(
+        {
+          product: {
+            sku: 'el-cb20',
+            name: 'สินค้าใหม่',
+            category: 'ระบบไฟฟ้า',
+            branch: 'สาขาหลัก',
+            unit: 'ตัว',
+            cost: 100,
+            price: 150,
+            qty: 5,
+            min: 2,
+          },
+          existingProducts: baseProducts,
+          existingTransactions: [],
+        },
+        actor
+      ),
+    /รหัสอะไหล่ \(SKU\)/
+  );
+
+  // Duplicate Name blocked
+  await assert.rejects(
+    () =>
+      localAdapter.upsertStockProduct(
+        {
+          product: {
+            sku: 'EL-CB25',
+            name: 'เบรกเกอร์ 20A',
+            category: 'ระบบไฟฟ้า',
+            branch: 'สาขาหลัก',
+            unit: 'ตัว',
+            cost: 100,
+            price: 150,
+            qty: 5,
+            min: 2,
+          },
+          existingProducts: baseProducts,
+          existingTransactions: [],
+        },
+        actor
+      ),
+    /ชื่ออะไหล่/
+  );
+
+  const added = await localAdapter.upsertStockProduct(
+    {
+      product: {
+        sku: 'AC-CAP35',
+        name: 'คาปาซิเตอร์ 35uF',
+        category: 'เครื่องปรับอากาศ',
+        branch: 'สาขาหลัก',
+        unit: 'ชิ้น',
+        cost: 85,
+        price: 150,
+        qty: 12,
+        min: 4,
+      },
+      existingProducts: baseProducts,
+      existingTransactions: [],
+      idempotencyKey: 'REQ-STOCK-ADD-01',
+    },
+    actor
+  );
+  assert.equal(added.mode, 'LOCAL_FALLBACK');
+  assert.equal(added.deduplicated, false);
+  assert.equal(added.products.length, 2);
+  assert.equal(added.transactions.length, 1);
+  assert.equal(added.transactions[0].type, 'IN');
+
+  // Same idempotencyKey -> deduplicated without duplicating row
+  const deduped = await localAdapter.upsertStockProduct(
+    {
+      product: {
+        sku: 'AC-CAP35',
+        name: 'คาปาซิเตอร์ 35uF',
+        category: 'เครื่องปรับอากาศ',
+        branch: 'สาขาหลัก',
+        unit: 'ชิ้น',
+        cost: 85,
+        price: 150,
+        qty: 12,
+        min: 4,
+      },
+      existingProducts: baseProducts,
+      existingTransactions: [],
+      idempotencyKey: 'REQ-STOCK-ADD-01',
+    },
+    actor
+  );
+  assert.equal(deduped.deduplicated, true);
+
+  // 2. Real backend validation error is surfaced directly (not masked)
+  const failingFetch = (async () =>
+    new Response(JSON.stringify({ error: 'SKU นี้ถูกสงวนสิทธิ์โดยคลังกลาง' }), {
+      status: 409,
+      headers: { 'Content-Type': 'application/json' },
+    })) as typeof fetch;
+
+  const backendAdapter = new SheetsCoreAdapter({
+    authToken: 'real-server-token-abc',
+    envMode: 'DEV',
+    fetchImpl: failingFetch,
+    storage,
+  });
+
+  await assert.rejects(
+    () =>
+      backendAdapter.upsertStockProduct(
+        {
+          product: {
+            sku: 'RSV-001',
+            name: 'อะไหล่สำรอง',
+            category: 'ทั่วไป',
+            branch: 'สาขาหลัก',
+            unit: 'ชิ้น',
+            cost: 10,
+            price: 20,
+            qty: 1,
+            min: 0,
+          },
+          existingProducts: baseProducts,
+          existingTransactions: [],
+        },
+        actor
+      ),
+    /SKU นี้ถูกสงวนสิทธิ์โดยคลังกลาง/
   );
 });

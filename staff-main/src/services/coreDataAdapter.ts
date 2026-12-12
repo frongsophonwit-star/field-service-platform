@@ -6,12 +6,21 @@ import type {
   EngineeringMeasurementEntry,
   InventoryMovementInput,
   InventoryMovementRecord,
+  LineNotificationLog,
   MandatoryLotoPolicy,
   MeasurementGroupId,
   OwnerTenantRecord,
   SmartLotoRecord,
+  StockProduct,
+  StockStatus,
+  StockTransaction,
   SubscriptionEntitlement,
   SubscriptionInvoice,
+  ToolRequisitionInput,
+  ToolRequisitionRecord,
+  ToolRequisitionStatus,
+  UpsertStockProductInput,
+  UpsertStockProductResult,
   UserAccessRole,
   WorkOrderStage,
   WorkOrderSubStatus,
@@ -60,6 +69,7 @@ export type AuditTargetType =
   | 'MEASUREMENT'
   | 'ASSET_REGISTRY'
   | 'INVENTORY'
+  | 'TOOL_REQUISITION'
   | 'SYSTEM';
 export type AuditSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
 
@@ -284,7 +294,9 @@ export type SafetyMeasurementRecordType =
   | 'LOTO_POLICY'
   | 'WORK_ORDER_STAGE'
   | 'MEASUREMENT'
-  | 'ASSET_HEALTH';
+  | 'ASSET_HEALTH'
+  | 'TOOL_REQUISITION'
+  | 'TOOL_RETURN';
 
 export interface SafetyMeasurementLogRecord {
   id: string;
@@ -528,6 +540,30 @@ export interface CoreDataAdapter {
     input: InventoryMovementInput,
     actor: AuditActor
   ): Promise<{ movement: InventoryMovementRecord; deduplicated: boolean }>;
+  upsertStockProduct(
+    input: UpsertStockProductInput,
+    actor: AuditActor
+  ): Promise<UpsertStockProductResult>;
+
+  // 9. Tool Requisition + Evidence Image (Tab 12: 12_safety_measurements_log, no new sheet tab)
+  listToolRequisitions(options?: {
+    jobOrBuilding?: string;
+    status?: ToolRequisitionStatus;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ records: ToolRequisitionRecord[]; fromCache: boolean }>;
+  createToolRequisition(
+    input: ToolRequisitionInput,
+    actor: AuditActor
+  ): Promise<{ record: ToolRequisitionRecord; deduplicated: boolean }>;
+  markToolRequisitionReturned(
+    input: {
+      requisitionId: string;
+      returnNote?: string;
+      idempotencyKey?: string;
+    },
+    actor: AuditActor
+  ): Promise<{ record: ToolRequisitionRecord; deduplicated: boolean }>;
 }
 
 // ============================================================================
@@ -643,6 +679,52 @@ export function assertSafeGasUrl(rawUrl: string): string {
     throw new Error('อนุญาตเฉพาะโดเมน script.google.com หรือ script.googleusercontent.com เท่านั้น');
   }
   return parsed.toString();
+}
+
+const SAFE_DATA_IMAGE_REGEX = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_LOCAL_MEDIA_PATH_REGEX = /^\/api\/media\/img_[a-f0-9]{24}\.(jpg|png|webp)$/i;
+const MAX_SAFE_DATA_IMAGE_LENGTH = 140_000;
+
+/**
+ * Strict safe image URL filter for evidence photos (Tool Requisition / Safety Logs).
+ * Allows only:
+ * - Safe compressed raster Data URLs (jpeg/png/webp/gif; blocks SVG/HTML XSS)
+ * - Local validated media paths (/api/media/img_*.jpg|png|webp)
+ * - Well-formed https:// or http:// URLs (blocks javascript:, vbscript:, file:, data:text/html)
+ */
+export function sanitizeSafeEvidenceImageUrl(rawUrl?: string | null): string | undefined {
+  if (typeof rawUrl !== 'string') return undefined;
+  const cleaned = sanitizeUtf8Strict(rawUrl).trim();
+  if (!cleaned) return undefined;
+
+  if (cleaned.toLowerCase().startsWith('data:')) {
+    const compact = cleaned.replace(/\s+/g, '');
+    if (!SAFE_DATA_IMAGE_REGEX.test(compact)) {
+      return undefined;
+    }
+    if (compact.length > MAX_SAFE_DATA_IMAGE_LENGTH) {
+      return undefined;
+    }
+    return compact;
+  }
+
+  if (SAFE_LOCAL_MEDIA_PATH_REGEX.test(cleaned)) {
+    return cleaned;
+  }
+
+  if (cleaned.length > 2048) {
+    return undefined;
+  }
+
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return undefined;
+    }
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
 }
 
 // ============================================================================
@@ -933,6 +1015,7 @@ const WO_WORKFLOW_STORAGE_PREFIX = 'techflow_wo_workflow_overlay_v1_';
 const SAFETY_LOG_STORAGE_PREFIX = 'techflow_safety_measurements_log_v1_';
 const ASSET_REGISTRY_STORAGE_PREFIX = 'techflow_assets_registry_v1_';
 const INVENTORY_MOVEMENT_STORAGE_PREFIX = 'techflow_inventory_movements_v1_';
+const STOCK_PRODUCT_IDEMPOTENCY_PREFIX = 'techflow_stock_product_idempotency_v1_';
 
 export class SheetsCoreAdapter implements CoreDataAdapter {
   public readonly kind: CoreAdapterKind = 'GOOGLE_SHEETS';
@@ -2871,18 +2954,30 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     }
 
     const sanitizedPayload = sanitizeOutboundRecord(input.payload, 2000);
-    // Keep image data URLs untouched if present as evidencePhotoDataUrl / photoDataUrl (safe data:image/ prefix only)
-    if (
-      typeof input.payload.evidencePhotoDataUrl === 'string' &&
-      input.payload.evidencePhotoDataUrl.startsWith('data:image/')
-    ) {
-      sanitizedPayload.evidencePhotoDataUrl = input.payload.evidencePhotoDataUrl.slice(0, 120_000);
+    // Keep safe image URLs / compressed raster data URLs intact (strictly filtered)
+    if (typeof input.payload.evidencePhotoDataUrl === 'string') {
+      const safe = sanitizeSafeEvidenceImageUrl(input.payload.evidencePhotoDataUrl);
+      if (safe) {
+        sanitizedPayload.evidencePhotoDataUrl = safe;
+      } else {
+        delete sanitizedPayload.evidencePhotoDataUrl;
+      }
     }
-    if (
-      typeof input.payload.photoDataUrl === 'string' &&
-      input.payload.photoDataUrl.startsWith('data:image/')
-    ) {
-      sanitizedPayload.photoDataUrl = input.payload.photoDataUrl.slice(0, 120_000);
+    if (typeof input.payload.photoDataUrl === 'string') {
+      const safe = sanitizeSafeEvidenceImageUrl(input.payload.photoDataUrl);
+      if (safe) {
+        sanitizedPayload.photoDataUrl = safe;
+      } else {
+        delete sanitizedPayload.photoDataUrl;
+      }
+    }
+    if (typeof input.payload.evidencePhotoUrl === 'string') {
+      const safe = sanitizeSafeEvidenceImageUrl(input.payload.evidencePhotoUrl);
+      if (safe) {
+        sanitizedPayload.evidencePhotoUrl = safe;
+      } else {
+        delete sanitizedPayload.evidencePhotoUrl;
+      }
     }
 
     const record: SafetyMeasurementLogRecord = {
@@ -3441,6 +3536,712 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     });
 
     return { movement, deduplicated: false };
+  }
+
+  private getStockProductIdempotencyKey(): string {
+    return `${STOCK_PRODUCT_IDEMPOTENCY_PREFIX}${this.envMode}`;
+  }
+
+  private computeLocalStockStatus(qty: number, min: number): StockStatus {
+    const safeQty = Math.max(0, Number(qty) || 0);
+    const safeMin = Math.max(0, Number(min) || 0);
+    if (safeQty <= 0) return 'OUT_OF_STOCK';
+    if (safeQty <= safeMin) return 'LOW_STOCK';
+    return 'NORMAL';
+  }
+
+  public async upsertStockProduct(
+    input: UpsertStockProductInput,
+    actor: AuditActor
+  ): Promise<UpsertStockProductResult> {
+    const existingProducts = Array.isArray(input.existingProducts) ? [...input.existingProducts] : [];
+    const existingTransactions = Array.isArray(input.existingTransactions)
+      ? [...input.existingTransactions]
+      : [];
+    const originalSku = sanitizeUtf8Strict(input.originalSku || '').trim();
+    const sku = sanitizeOutboundString(input.product.sku || '', 40);
+    const name = sanitizeOutboundString(input.product.name || '', 140);
+    const category = sanitizeOutboundString(input.product.category || '', 80);
+    const unit = sanitizeOutboundString(input.product.unit || 'ชิ้น', 30) || 'ชิ้น';
+    const branch = sanitizeOutboundString(input.product.branch || 'สาขาหลัก', 80) || 'สาขาหลัก';
+    const locationNote = input.product.locationNote
+      ? sanitizeOutboundString(input.product.locationNote, 200)
+      : undefined;
+    const adjustReason = input.adjustReason
+      ? sanitizeOutboundString(input.adjustReason, 240)
+      : '';
+
+    const cost = Number(input.product.cost);
+    const price = Number(input.product.price);
+    const qty = Number(input.product.qty);
+    const min = Number(input.product.min);
+    const rawReorder = input.product.reorderQty;
+    const reorderQty =
+      rawReorder !== undefined && rawReorder !== null && Number.isFinite(Number(rawReorder))
+        ? Math.floor(Number(rawReorder))
+        : Math.max((Number.isInteger(min) ? min : 0) * 2, 5);
+
+    if (!sku) {
+      throw new Error('กรุณาระบุรหัสอะไหล่ (SKU)');
+    }
+    if (!name) {
+      throw new Error('กรุณาระบุชื่ออะไหล่ / อุปกรณ์');
+    }
+    if (!category) {
+      throw new Error('กรุณาระบุหมวดหมู่อะไหล่');
+    }
+    if (!Number.isFinite(cost) || cost < 0) {
+      throw new Error('ราคาทุนต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป');
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      throw new Error('ราคาเบิก / ขายต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป');
+    }
+    if (!Number.isInteger(qty) || qty < 0) {
+      throw new Error('จำนวนคงเหลือต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป');
+    }
+    if (!Number.isInteger(min) || min < 0) {
+      throw new Error('จุดสั่งซื้อขั้นต่ำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป');
+    }
+    if (!Number.isInteger(reorderQty) || reorderQty < 0) {
+      throw new Error('จำนวนสั่งซื้อแนะนำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป');
+    }
+
+    const normalizedOriginalSku = originalSku.toLowerCase();
+    const normalizedSku = sku.toLowerCase();
+    const normalizedName = name.toLowerCase();
+
+    const duplicateSku = existingProducts.find((item) => {
+      const itemSku = String(item.sku || '').trim().toLowerCase();
+      if (!itemSku) return false;
+      if (normalizedOriginalSku && itemSku === normalizedOriginalSku) return false;
+      return itemSku === normalizedSku;
+    });
+    if (duplicateSku) {
+      throw new Error(
+        `รหัสอะไหล่ (SKU) "${sku}" มีอยู่ในคลังแล้ว (${duplicateSku.name}) กรุณาใช้รหัสอื่นหรือกดแก้ไขรายการเดิม`
+      );
+    }
+
+    const duplicateName = existingProducts.find((item) => {
+      const itemSku = String(item.sku || '').trim().toLowerCase();
+      const itemName = String(item.name || '').trim().toLowerCase();
+      if (!itemName) return false;
+      if (normalizedOriginalSku && itemSku === normalizedOriginalSku) return false;
+      return itemName === normalizedName;
+    });
+    if (duplicateName) {
+      throw new Error(
+        `ชื่ออะไหล่ "${name}" มีอยู่ในคลังแล้ว (SKU: ${duplicateName.sku}) กรุณาตรวจสอบเพื่อป้องกันรายการซ้ำ`
+      );
+    }
+
+    const existingIndex = originalSku
+      ? existingProducts.findIndex(
+          (item) => String(item.sku || '').trim().toLowerCase() === normalizedOriginalSku
+        )
+      : -1;
+    const isUpdate = existingIndex >= 0;
+    const existingItem = isUpdate ? existingProducts[existingIndex] : null;
+    const qtyChanged = Boolean(existingItem && Number(existingItem.qty) !== qty);
+    if (qtyChanged && !adjustReason) {
+      throw new Error(
+        'การแก้ไขยอดคงเหลือโดยตรงต้องระบุเหตุผลการปรับยอดเสมอ เพื่อสร้างประวัติ ADJUST'
+      );
+    }
+
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const idempotencyKey = sanitizeUtf8Strict(
+      input.idempotencyKey ||
+        `stock-prod:${this.resolveCurrentTenantId()}:${isUpdate ? 'upd' : 'add'}:${sku}:${nowIso}`
+    ).trim();
+
+    const normalizedCandidate: StockProduct = {
+      ...input.product,
+      sku,
+      name,
+      category,
+      unit,
+      branch,
+      cost,
+      price,
+      qty,
+      min,
+      reorderQty,
+      locationNote,
+      stockStatus: this.computeLocalStockStatus(qty, min),
+      updatedAt: nowIso,
+    };
+
+    const runLocalFallback = async (): Promise<UpsertStockProductResult> => {
+      const processedKeys = readJsonStorage<Record<string, { sku: string; savedAt: string }>>(
+        this.storage,
+        this.getStockProductIdempotencyKey(),
+        {}
+      );
+
+      if (processedKeys[idempotencyKey]) {
+        const alreadySaved =
+          existingProducts.find(
+            (item) => String(item.sku || '').trim().toLowerCase() === normalizedSku
+          ) || normalizedCandidate;
+        return {
+          product: alreadySaved,
+          products: existingProducts,
+          transactions: existingTransactions,
+          mode: 'LOCAL_FALLBACK',
+          deduplicated: true,
+          idempotencyKey,
+        };
+      }
+
+      const nextProducts = [...existingProducts];
+      if (isUpdate) {
+        nextProducts[existingIndex] = normalizedCandidate;
+      } else {
+        nextProducts.unshift(normalizedCandidate);
+      }
+
+      const nextTransactions = [...existingTransactions];
+      const actorName = sanitizeOutboundString(actor.name || actor.id || 'Admin', 100);
+      if (qtyChanged && existingItem) {
+        const delta = qty - (Number(existingItem.qty) || 0);
+        nextTransactions.unshift({
+          id: createEventId('MOV'),
+          timestamp: nowIso,
+          type: 'ADJUST',
+          sku: normalizedCandidate.sku,
+          productName: normalizedCandidate.name,
+          unit: normalizedCandidate.unit,
+          branch: normalizedCandidate.branch,
+          qty: Math.abs(delta),
+          signedQty: delta,
+          qtyBefore: Number(existingItem.qty) || 0,
+          newQty: qty,
+          user: actorName,
+          actorRole: 'Admin',
+          refType: 'MANUAL',
+          ref: 'LOCAL-ADMIN-EDIT',
+          status: 'ACTIVE',
+          note: adjustReason,
+          clientRequestId: idempotencyKey,
+          syncState: 'pending',
+        });
+      } else if (!isUpdate && qty > 0) {
+        nextTransactions.unshift({
+          id: createEventId('MOV'),
+          timestamp: nowIso,
+          type: 'IN',
+          sku: normalizedCandidate.sku,
+          productName: normalizedCandidate.name,
+          unit: normalizedCandidate.unit,
+          branch: normalizedCandidate.branch,
+          qty,
+          signedQty: qty,
+          qtyBefore: 0,
+          newQty: qty,
+          user: actorName,
+          actorRole: 'Admin',
+          refType: 'MANUAL',
+          ref: 'OPENING-STOCK',
+          status: 'ACTIVE',
+          note: adjustReason || 'ยอดตั้งต้นเมื่อเพิ่มอะไหล่ใหม่ (Local Fallback)',
+          clientRequestId: idempotencyKey,
+          syncState: 'pending',
+        });
+      }
+
+      // Best-effort append to existing Tab 10: 10_billing_inventory (no new sheet tab)
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const gasCfg = readGasModeConfig(this.envMode, window.localStorage);
+          if (gasCfg.gasUrl && gasCfg.gasApiKey) {
+            const client = createGasModeClient(this.envMode, gasCfg);
+            await client.appendLog(
+              '10_billing_inventory',
+              idempotencyKey,
+              sanitizeOutboundRecord(
+                {
+                  id: createEventId('SKU'),
+                  tenant_id: this.resolveCurrentTenantId(),
+                  source_app: 'STAFF_OS',
+                  event_type: isUpdate ? 'STOCK_PRODUCT_UPDATE' : 'STOCK_PRODUCT_CREATE',
+                  sku: normalizedCandidate.sku,
+                  part_name: normalizedCandidate.name,
+                  category: normalizedCandidate.category,
+                  branch: normalizedCandidate.branch,
+                  unit: normalizedCandidate.unit || 'ชิ้น',
+                  cost: normalizedCandidate.cost,
+                  price: normalizedCandidate.price,
+                  qty: normalizedCandidate.qty,
+                  min_stock: normalizedCandidate.min,
+                  reorder_qty: normalizedCandidate.reorderQty ?? 0,
+                  idempotency_key: idempotencyKey,
+                  note: adjustReason || normalizedCandidate.locationNote || '',
+                  created_at: nowIso,
+                  created_by: actorName,
+                },
+                2000
+              )
+            );
+          }
+        }
+      } catch {
+        // Keep local fallback resilient when GAS is offline
+      }
+
+      const prunedEntries = Object.entries(processedKeys).slice(-299);
+      writeJsonStorage(
+        this.storage,
+        this.getStockProductIdempotencyKey(),
+        Object.fromEntries([...prunedEntries, [idempotencyKey, { sku, savedAt: nowIso }]])
+      );
+
+      await this.appendAuditEvent({
+        actor,
+        action: isUpdate ? 'STOCK_PRODUCT_UPDATED_LOCAL' : 'STOCK_PRODUCT_CREATED_LOCAL',
+        targetType: 'INVENTORY',
+        targetId: normalizedCandidate.sku,
+        summary: `${isUpdate ? 'แก้ไข' : 'เพิ่ม'}อะไหล่ ${normalizedCandidate.sku} (${normalizedCandidate.name}) จำนวน ${(Number(normalizedCandidate.qty) || 0).toLocaleString('th-TH')} ${normalizedCandidate.unit || 'ชิ้น'} [Local Fallback · key=${idempotencyKey}]`,
+        before: existingItem ? `qty=${existingItem.qty}, name=${existingItem.name}` : undefined,
+        after: `qty=${normalizedCandidate.qty}, name=${normalizedCandidate.name}`,
+        severity: 'INFO',
+      });
+
+      return {
+        product: normalizedCandidate,
+        products: nextProducts,
+        transactions: nextTransactions,
+        mode: 'LOCAL_FALLBACK',
+        deduplicated: false,
+        idempotencyKey,
+      };
+    };
+
+    const isOffline =
+      typeof navigator !== 'undefined' && navigator.onLine === false;
+    const isOutsideBackendAuth =
+      !this.authToken ||
+      this.authToken === 'offline-verified' ||
+      isLocalFallbackAuthToken(this.authToken);
+
+    if (isOffline || isOutsideBackendAuth) {
+      return await runLocalFallback();
+    }
+
+    try {
+      const res = await this.fetchImpl(this.endpoint('/api/stock/products'), {
+        method: 'POST',
+        headers: {
+          ...this.buildHeaders(true),
+          'X-Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify({
+          ...normalizedCandidate,
+          originalSku: originalSku || undefined,
+          adjustReason: adjustReason || undefined,
+          idempotencyKey,
+        }),
+      });
+
+      const contentType = res.headers?.get?.('content-type') || '';
+      const rawText = !contentType.includes('application/json')
+        ? await res.text().catch(() => '')
+        : '';
+      const data = contentType.includes('application/json')
+        ? ((await res.json().catch(() => ({}))) as {
+            product?: StockProduct;
+            products?: StockProduct[];
+            transactions?: StockTransaction[];
+            lineLog?: LineNotificationLog | null;
+            error?: string;
+            message?: string;
+            forceLogout?: boolean;
+          })
+        : ({} as {
+            product?: StockProduct;
+            products?: StockProduct[];
+            transactions?: StockTransaction[];
+            lineLog?: LineNotificationLog | null;
+            error?: string;
+            message?: string;
+            forceLogout?: boolean;
+          });
+
+      // Fallback gracefully when backend API is unavailable (e.g. static host 404 HTML or 502/503/504)
+      if (
+        (res.status === 404 && !contentType.includes('application/json')) ||
+        res.status === 502 ||
+        res.status === 503 ||
+        res.status === 504
+      ) {
+        return await runLocalFallback();
+      }
+
+      if (!res.ok || !Array.isArray(data.products)) {
+        const realMessage =
+          data.error ||
+          data.message ||
+          (rawText && rawText.trim().length > 0 && !rawText.trim().startsWith('<')
+            ? rawText.trim().slice(0, 220)
+            : '') ||
+          `บันทึกข้อมูลอะไหล่ไม่สำเร็จ (HTTP ${res.status})`;
+        const err = new Error(realMessage) as Error & { forceLogout?: boolean; status?: number };
+        err.forceLogout = Boolean(data.forceLogout);
+        err.status = res.status;
+        throw err;
+      }
+
+      const savedProduct =
+        data.product ||
+        data.products.find((p) => p.sku === normalizedCandidate.sku) ||
+        normalizedCandidate;
+
+      return {
+        product: savedProduct,
+        products: data.products,
+        transactions: Array.isArray(data.transactions) ? data.transactions : existingTransactions,
+        lineLog: data.lineLog ?? null,
+        mode: 'BACKEND',
+        deduplicated: false,
+        idempotencyKey,
+      };
+    } catch (err) {
+      if (err instanceof TypeError) {
+        return await runLocalFallback();
+      }
+      throw err;
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 9. Tool Requisition + Evidence Image (Tab 12: 12_safety_measurements_log)
+  // --------------------------------------------------------------------------
+
+  private parseToolRequisitionFromLog(rec: SafetyMeasurementLogRecord): ToolRequisitionRecord | null {
+    try {
+      const payload = JSON.parse(rec.payload_json) as Partial<ToolRequisitionRecord>;
+      if (!payload || !payload.toolCode || !payload.toolName) return null;
+      const safeEvidence = sanitizeSafeEvidenceImageUrl(payload.evidencePhotoUrl);
+      const todayIso = new Date(this.nowFn()).toISOString().slice(0, 10);
+      const baseStatus =
+        payload.status === 'RETURNED' || rec.status === 'RETURNED'
+          ? 'RETURNED'
+          : 'ISSUED';
+      const dueDate = String(payload.dueReturnDate || '').trim();
+      const computedStatus: ToolRequisitionStatus =
+        baseStatus === 'ISSUED' && dueDate && /^\d{4}-\d{2}-\d{2}$/.test(dueDate) && dueDate < todayIso
+          ? 'OVERDUE'
+          : baseStatus;
+
+      return {
+        id: rec.id,
+        toolCode: String(payload.toolCode),
+        toolName: String(payload.toolName),
+        requesterName: String(payload.requesterName || rec.created_by || 'Technician'),
+        jobOrBuilding: String(payload.jobOrBuilding || rec.job_id || '-'),
+        quantity: Math.max(1, Math.floor(Number(payload.quantity) || 1)),
+        unit: String(payload.unit || 'ชุด'),
+        borrowDate: String(payload.borrowDate || rec.created_at.slice(0, 10)),
+        dueReturnDate: dueDate || rec.created_at.slice(0, 10),
+        note: payload.note ? String(payload.note) : undefined,
+        evidencePhotoUrl: safeEvidence,
+        status: computedStatus,
+        idempotencyKey: rec.idempotency_key,
+        createdAt: rec.created_at,
+        createdBy: rec.created_by,
+        returnedAt: payload.returnedAt ? String(payload.returnedAt) : undefined,
+        returnedBy: payload.returnedBy ? String(payload.returnedBy) : undefined,
+        returnNote: payload.returnNote ? String(payload.returnNote) : undefined,
+        syncedToRemote: Boolean(rec.synced_to_remote),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  public async listToolRequisitions(options?: {
+    jobOrBuilding?: string;
+    status?: ToolRequisitionStatus;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ records: ToolRequisitionRecord[]; fromCache: boolean }> {
+    const limit = Math.min(500, Math.max(1, Number(options?.limit) || 200));
+    const cacheKey = `tool_reqs:${this.envMode}:${options?.jobOrBuilding || '*'}:${options?.status || '*'}:${limit}`;
+
+    const res = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const [reqLogs, returnLogs] = await Promise.all([
+          this.listSafetyMeasurementLogs({
+            recordType: 'TOOL_REQUISITION',
+            forceRefresh: true,
+            limit: 500,
+          }),
+          this.listSafetyMeasurementLogs({
+            recordType: 'TOOL_RETURN',
+            forceRefresh: true,
+            limit: 500,
+          }),
+        ]);
+
+        const returnByReqId = new Map<
+          string,
+          { returnedAt: string; returnedBy: string; returnNote?: string }
+        >();
+        for (const ret of returnLogs.records) {
+          try {
+            const payload = JSON.parse(ret.payload_json) as {
+              requisitionId?: string;
+              returnNote?: string;
+            };
+            const reqId = String(payload?.requisitionId || '').trim();
+            if (reqId && !returnByReqId.has(reqId)) {
+              returnByReqId.set(reqId, {
+                returnedAt: ret.created_at,
+                returnedBy: ret.created_by,
+                returnNote: payload?.returnNote ? String(payload.returnNote) : undefined,
+              });
+            }
+          } catch {
+            // Skip malformed JSON
+          }
+        }
+
+        const out: ToolRequisitionRecord[] = [];
+        for (const log of reqLogs.records) {
+          const parsed = this.parseToolRequisitionFromLog(log);
+          if (!parsed) continue;
+          const retInfo = returnByReqId.get(parsed.id);
+          const merged: ToolRequisitionRecord = retInfo
+            ? {
+                ...parsed,
+                status: 'RETURNED',
+                returnedAt: retInfo.returnedAt,
+                returnedBy: retInfo.returnedBy,
+                returnNote: retInfo.returnNote,
+              }
+            : parsed;
+
+          if (
+            options?.jobOrBuilding &&
+            !merged.jobOrBuilding.toLowerCase().includes(options.jobOrBuilding.trim().toLowerCase())
+          ) {
+            continue;
+          }
+          if (options?.status && merged.status !== options.status) {
+            continue;
+          }
+          out.push(merged);
+        }
+
+        return out
+          .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+          .slice(0, limit);
+      },
+      Boolean(options?.forceRefresh)
+    );
+
+    return { records: res.value, fromCache: res.fromCache };
+  }
+
+  public async createToolRequisition(
+    input: ToolRequisitionInput,
+    actor: AuditActor
+  ): Promise<{ record: ToolRequisitionRecord; deduplicated: boolean }> {
+    const toolCode = sanitizeOutboundString(input.toolCode || '', 64);
+    const toolName = sanitizeOutboundString(input.toolName || '', 160);
+    const requesterName = sanitizeOutboundString(input.requesterName || '', 120);
+    const jobOrBuilding = sanitizeOutboundString(input.jobOrBuilding || '', 140);
+    const unit = sanitizeOutboundString(input.unit || 'ชุด', 32) || 'ชุด';
+    const quantity = Math.floor(Number(input.quantity));
+    const borrowDate = sanitizeUtf8Strict(input.borrowDate || '').trim();
+    const dueReturnDate = sanitizeUtf8Strict(input.dueReturnDate || '').trim();
+    const note = input.note ? sanitizeOutboundString(input.note, 300) : undefined;
+
+    if (!toolCode) {
+      throw new Error('กรุณาระบุรหัสเครื่องมือ');
+    }
+    if (!toolName) {
+      throw new Error('กรุณาระบุชื่อเครื่องมือ');
+    }
+    if (!requesterName) {
+      throw new Error('กรุณาระบุชื่อผู้เบิกเครื่องมือ');
+    }
+    if (!jobOrBuilding) {
+      throw new Error('กรุณาระบุเลขใบงานหรืออาคาร/พื้นที่ใช้งาน');
+    }
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      throw new Error('จำนวนที่เบิกต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(borrowDate)) {
+      throw new Error('รูปแบบวันที่เบิกไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)');
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dueReturnDate)) {
+      throw new Error('รูปแบบวันที่กำหนดคืนไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)');
+    }
+    if (dueReturnDate < borrowDate) {
+      throw new Error('วันที่กำหนดคืนต้องไม่น้อยกว่าวันที่เบิกเครื่องมือ');
+    }
+
+    let safeEvidenceUrl: string | undefined;
+    if (input.evidencePhotoUrl && input.evidencePhotoUrl.trim()) {
+      safeEvidenceUrl = sanitizeSafeEvidenceImageUrl(input.evidencePhotoUrl);
+      if (!safeEvidenceUrl) {
+        throw new Error(
+          'ลิงก์หรือไฟล์รูปภาพหลักฐานไม่ปลอดภัยหรือขนาดเกินกำหนด (รองรับเฉพาะรูปบีบอัด JPEG/PNG/WebP/GIF หรือ URL https:// เท่านั้น)'
+        );
+      }
+    }
+
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const tenantId = this.resolveCurrentTenantId();
+    const idempotencyKey = sanitizeUtf8Strict(
+      input.idempotencyKey ||
+        `tool-req:${tenantId}:${toolCode}:${requesterName}:${borrowDate}:${dueReturnDate}:${nowIso}`
+    ).trim();
+
+    const existingLogs = readJsonStorage<SafetyMeasurementLogRecord[]>(
+      this.storage,
+      this.getSafetyLogStorageKey(),
+      []
+    );
+    const duplicateLog = existingLogs.find(
+      (item) => item.record_type === 'TOOL_REQUISITION' && item.idempotency_key === idempotencyKey
+    );
+    if (duplicateLog) {
+      const parsed = this.parseToolRequisitionFromLog(duplicateLog);
+      if (parsed) {
+        return { record: parsed, deduplicated: true };
+      }
+    }
+
+    const payloadObj: Record<string, unknown> = {
+      toolCode,
+      toolName,
+      requesterName,
+      jobOrBuilding,
+      quantity,
+      unit,
+      borrowDate,
+      dueReturnDate,
+      status: 'ISSUED',
+      ...(note ? { note } : {}),
+      ...(safeEvidenceUrl ? { evidencePhotoUrl: safeEvidenceUrl } : {}),
+    };
+
+    const logRecord = await this.appendSafetyMeasurementLog(
+      {
+        jobId: jobOrBuilding,
+        assetId: toolCode,
+        recordType: 'TOOL_REQUISITION',
+        payload: payloadObj,
+        status: 'ISSUED',
+        idempotencyKey,
+      },
+      actor
+    );
+
+    this.cache.invalidatePrefix('tool_reqs:');
+
+    await this.appendAuditEvent({
+      actor,
+      action: 'TOOL_REQUISITION_CREATED',
+      targetType: 'TOOL_REQUISITION',
+      targetId: `${toolCode}:${logRecord.id}`,
+      summary: `เบิกเครื่องมือ ${toolCode} (${toolName}) จำนวน ${(Number(quantity) || 0).toLocaleString('th-TH')} ${unit} โดย ${requesterName} · งาน/อาคาร ${jobOrBuilding} (${borrowDate} → คืน ${dueReturnDate})${safeEvidenceUrl ? ' · แนบรูปหลักฐานแล้ว' : ''}`,
+      after: `ISSUED (${idempotencyKey})`,
+      severity: 'INFO',
+    });
+
+    const parsed = this.parseToolRequisitionFromLog(logRecord) || {
+      id: logRecord.id,
+      toolCode,
+      toolName,
+      requesterName,
+      jobOrBuilding,
+      quantity,
+      unit,
+      borrowDate,
+      dueReturnDate,
+      note,
+      evidencePhotoUrl: safeEvidenceUrl,
+      status: 'ISSUED' as ToolRequisitionStatus,
+      idempotencyKey,
+      createdAt: logRecord.created_at,
+      createdBy: logRecord.created_by,
+      syncedToRemote: logRecord.synced_to_remote,
+    };
+
+    return { record: parsed, deduplicated: false };
+  }
+
+  public async markToolRequisitionReturned(
+    input: {
+      requisitionId: string;
+      returnNote?: string;
+      idempotencyKey?: string;
+    },
+    actor: AuditActor
+  ): Promise<{ record: ToolRequisitionRecord; deduplicated: boolean }> {
+    const reqId = sanitizeUtf8Strict(input.requisitionId || '').trim();
+    if (!reqId) {
+      throw new Error('กรุณาระบุรหัสใบเบิกเครื่องมือที่ต้องการรับคืน');
+    }
+
+    const listRes = await this.listToolRequisitions({ forceRefresh: true, limit: 500 });
+    const target = listRes.records.find((r) => r.id === reqId);
+    if (!target) {
+      throw new Error(`ไม่พบใบเบิกเครื่องมือรหัส ${reqId}`);
+    }
+    if (target.status === 'RETURNED') {
+      return { record: target, deduplicated: true };
+    }
+
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const returnNote = input.returnNote ? sanitizeOutboundString(input.returnNote, 240) : '';
+    const idempotencyKey = sanitizeUtf8Strict(
+      input.idempotencyKey || `tool-return:${this.resolveCurrentTenantId()}:${reqId}`
+    ).trim();
+
+    await this.appendSafetyMeasurementLog(
+      {
+        jobId: target.jobOrBuilding,
+        assetId: target.toolCode,
+        recordType: 'TOOL_RETURN',
+        payload: {
+          requisitionId: target.id,
+          toolCode: target.toolCode,
+          toolName: target.toolName,
+          requesterName: target.requesterName,
+          returnNote,
+        },
+        status: 'RETURNED',
+        idempotencyKey,
+      },
+      actor
+    );
+
+    this.cache.invalidatePrefix('tool_reqs:');
+
+    await this.appendAuditEvent({
+      actor,
+      action: 'TOOL_REQUISITION_RETURNED',
+      targetType: 'TOOL_REQUISITION',
+      targetId: `${target.toolCode}:${target.id}`,
+      summary: `รับคืนเครื่องมือ ${target.toolCode} (${target.toolName}) จาก ${target.requesterName}${returnNote ? ` · ${returnNote}` : ''}`,
+      before: target.status,
+      after: 'RETURNED',
+      severity: 'INFO',
+    });
+
+    const updatedRecord: ToolRequisitionRecord = {
+      ...target,
+      status: 'RETURNED',
+      returnedAt: nowIso,
+      returnedBy: sanitizeOutboundString(actor.name || actor.id || 'Technician', 100),
+      returnNote: returnNote || undefined,
+    };
+    return { record: updatedRecord, deduplicated: false };
   }
 }
 
@@ -4065,6 +4866,71 @@ export class PostgresCoreAdapter implements CoreDataAdapter {
   ): Promise<{ movement: InventoryMovementRecord; deduplicated: boolean }> {
     this.cache.invalidatePrefix('pg:inv_movements:');
     return this.pgRequest('/inventory/movements', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor }, 2000)),
+    });
+  }
+
+  public async upsertStockProduct(
+    input: UpsertStockProductInput,
+    actor: AuditActor
+  ): Promise<UpsertStockProductResult> {
+    this.cache.invalidatePrefix('pg:inv_movements:');
+    return this.pgRequest('/inventory/products', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor }, 2000)),
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 9. Tool Requisition (PostgreSQL Stub Contract)
+  // --------------------------------------------------------------------------
+
+  public async listToolRequisitions(options?: {
+    jobOrBuilding?: string;
+    status?: ToolRequisitionStatus;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ records: ToolRequisitionRecord[]; fromCache: boolean }> {
+    const limit = Math.min(500, Math.max(1, Number(options?.limit) || 200));
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (options?.jobOrBuilding) {
+      params.set('jobOrBuilding', sanitizeUtf8Strict(options.jobOrBuilding));
+    }
+    if (options?.status) params.set('status', options.status);
+    const res = await this.cache.getOrFetch(
+      `pg:tool_reqs:${this.envMode}:${params.toString()}`,
+      () =>
+        this.pgRequest<{ records: ToolRequisitionRecord[] }>(
+          `/safety/tool-requisitions?${params.toString()}`
+        ),
+      Boolean(options?.forceRefresh)
+    );
+    return { records: res.value.records, fromCache: res.fromCache };
+  }
+
+  public async createToolRequisition(
+    input: ToolRequisitionInput,
+    actor: AuditActor
+  ): Promise<{ record: ToolRequisitionRecord; deduplicated: boolean }> {
+    this.cache.invalidatePrefix('pg:tool_reqs:');
+    return this.pgRequest('/safety/tool-requisitions', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor }, 2000)),
+    });
+  }
+
+  public async markToolRequisitionReturned(
+    input: {
+      requisitionId: string;
+      returnNote?: string;
+      idempotencyKey?: string;
+    },
+    actor: AuditActor
+  ): Promise<{ record: ToolRequisitionRecord; deduplicated: boolean }> {
+    const safeId = sanitizeUtf8Strict(input.requisitionId).trim();
+    this.cache.invalidatePrefix('pg:tool_reqs:');
+    return this.pgRequest(`/safety/tool-requisitions/${encodeURIComponent(safeId)}/return`, {
       method: 'POST',
       body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor }, 2000)),
     });

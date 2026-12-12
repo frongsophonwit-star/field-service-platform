@@ -412,6 +412,9 @@ export interface ShiftRosterEntry {
   employeeName: string;
   workDate: string; // YYYY-MM-DD
   shiftCode: string; // M, A1, B1, O, SL, AL or custom WorkShift code
+  startTime?: string; // Optional HH:mm (e.g. "08:30", "22:00")
+  endTime?: string; // Optional HH:mm (e.g. "17:30", "07:00")
+  isOvernight?: boolean; // true when endTime <= startTime (cross-midnight)
   updatedBy?: string;
   updatedAt?: string;
 }
@@ -1574,6 +1577,68 @@ export interface AnonymizedCaseStudyExport {
 }
 
 export type DemoScenarioId = 'mep_building' | 'field_diagnostic' | 'fleet_obd2';
+
+// ============================================================================
+// Tool Requisition (Stored in existing Tab 12: 12_safety_measurements_log)
+// ============================================================================
+
+export type ToolRequisitionStatus = 'ISSUED' | 'RETURNED' | 'OVERDUE';
+
+export interface ToolRequisitionRecord {
+  id: string;
+  toolCode: string;
+  toolName: string;
+  requesterName: string;
+  jobOrBuilding: string;
+  quantity: number;
+  unit: string;
+  borrowDate: string; // YYYY-MM-DD
+  dueReturnDate: string; // YYYY-MM-DD
+  note?: string;
+  evidencePhotoUrl?: string;
+  status: ToolRequisitionStatus;
+  idempotencyKey: string;
+  createdAt: string;
+  createdBy: string;
+  returnedAt?: string;
+  returnedBy?: string;
+  returnNote?: string;
+  syncedToRemote: boolean;
+}
+
+export interface ToolRequisitionInput {
+  toolCode: string;
+  toolName: string;
+  requesterName: string;
+  jobOrBuilding: string;
+  quantity: number;
+  unit?: string;
+  borrowDate: string;
+  dueReturnDate: string;
+  note?: string;
+  evidencePhotoUrl?: string;
+  idempotencyKey?: string;
+}
+
+export interface UpsertStockProductInput {
+  product: StockProduct;
+  existingProducts: StockProduct[];
+  existingTransactions: StockTransaction[];
+  originalSku?: string;
+  adjustReason?: string;
+  idempotencyKey?: string;
+}
+
+export interface UpsertStockProductResult {
+  product: StockProduct;
+  products: StockProduct[];
+  transactions: StockTransaction[];
+  lineLog?: LineNotificationLog | null;
+  mode: 'BACKEND' | 'LOCAL_FALLBACK';
+  deduplicated: boolean;
+  idempotencyKey: string;
+}
+
 
 
 

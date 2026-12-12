@@ -527,6 +527,7 @@ export type QuickActionKind =
   | 'OPEN_METER_OCR'
   | 'OPEN_PM'
   | 'OPEN_QUICK_REPAIR'
+  | 'OPEN_TOOL_REQUISITION'
   | 'OPEN_VISITOR_LOG'
   | 'TRIGGER_SOS'
   | 'EXPORT_OT'
@@ -783,6 +784,14 @@ export function getDepartmentQuickActions(role: OrgRoleCode): {
         tone: 'violet',
         actionKind: 'OPEN_PM',
         targetDepartment: 'แผนกช่างอาคาร (MEP)',
+      },
+      {
+        id: 'eng-tool-req',
+        title: 'ใบเบิกเครื่องมือ',
+        subtitle: 'เบิก-คืนเครื่องมือช่างพร้อมแนบรูปหลักฐานและกำหนดคืน',
+        badge: 'Tools',
+        tone: 'emerald',
+        actionKind: 'OPEN_TOOL_REQUISITION',
       },
       {
         id: 'eng-sop',

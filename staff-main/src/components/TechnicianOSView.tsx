@@ -50,6 +50,7 @@ import {
 } from '../utils/engineeringMeasurement';
 import { SmartLotoGateModal, type SmartLotoModalMode } from './SmartLotoGateModal';
 import { SmartMeasurementPanel } from './SmartMeasurementPanel';
+import { ToolRequisitionModal } from './ToolRequisitionModal';
 import type { OutboxSyncItem } from '@field-service/contracts/offline-sync-engine';
 import {
   resolveRolePolicy,
@@ -217,6 +218,8 @@ type PmFrequency = 'Y' | 'M' | 'Q' | 'S' | 'A';
 interface ShiftEntry {
   date: string;
   code: ShiftCode;
+  startTime?: string;
+  endTime?: string;
   checkInAt?: string;
   checkOutAt?: string;
   checkInPhoto?: string;
@@ -795,6 +798,7 @@ export function TechnicianOSView({
     permit_number: '',
   });
   const [workStarted, setWorkStarted] = useState(false);
+  const [toolRequisitionOpen, setToolRequisitionOpen] = useState(false);
   const coreAdapter = useMemo(() => createCoreDataAdapter({ authToken }), [authToken]);
   const [mandatoryLotoPolicy, setMandatoryLotoPolicy] = useState<MandatoryLotoPolicy>(() =>
     buildDefaultMandatoryLotoPolicy()
@@ -2114,6 +2118,9 @@ export function TechnicianOSView({
           setActiveTab('work');
         }
         break;
+      case 'OPEN_TOOL_REQUISITION':
+        setToolRequisitionOpen(true);
+        break;
       case 'TRIGGER_SOS':
         void handleEmergencyAlert();
         break;
@@ -2143,6 +2150,14 @@ export function TechnicianOSView({
             </p>
           </div>
           <div className="flex flex-wrap items-start justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setToolRequisitionOpen(true)}
+              data-testid="tech-os-tool-req-btn"
+              className="min-h-[44px] rounded-xl border border-[#0B3D91]/30 bg-blue-50 px-4 text-sm font-bold text-[#0B3D91] shadow-xs hover:bg-blue-100"
+            >
+              ใบเบิกเครื่องมือ
+            </button>
             <button
               type="button"
               onClick={handleEmergencyAlert}
@@ -3228,6 +3243,20 @@ export function TechnicianOSView({
           onSavePolicy={handleSaveMandatoryPolicy}
         />
       )}
+
+      <ToolRequisitionModal
+        open={toolRequisitionOpen}
+        onClose={() => setToolRequisitionOpen(false)}
+        authToken={authToken}
+        activeUserName={currentUserName || rolePolicy.label}
+        activeUserRole={role}
+        defaultJobOrBuilding={workOrderCode || reportWorkOrderCode || departmentFilter || ''}
+        repairs={repairs}
+        employees={employees}
+        assets={assets}
+        products={products}
+        onNotify={onNotify}
+      />
     </section>
   );
 }

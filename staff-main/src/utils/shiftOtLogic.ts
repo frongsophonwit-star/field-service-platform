@@ -82,6 +82,177 @@ export function hhmmToMinutes(hhmm: string): number {
   return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
 }
 
+export type Roster1515ShiftCode = 'M' | 'A' | 'A1' | 'B' | 'B1' | 'O' | 'HD' | 'PL' | 'SL';
+
+export interface RosterShiftTimeSlot {
+  startTime?: string; // Optional HH:mm (e.g. "08:30", "22:00")
+  endTime?: string; // Optional HH:mm (e.g. "17:30", "07:00")
+}
+
+export interface RosterShiftDefaultSpec {
+  label: string;
+  startTime?: string;
+  endTime?: string;
+  isOvernight: boolean;
+  isWorkingShift: boolean;
+}
+
+export const DEFAULT_ROSTER_SHIFT_TIMES: Record<Roster1515ShiftCode, RosterShiftDefaultSpec> = {
+  M: {
+    label: 'กะเช้า/ปกติ',
+    startTime: '08:30',
+    endTime: '17:30',
+    isOvernight: false,
+    isWorkingShift: true,
+  },
+  A: {
+    label: 'กะเช้าพิเศษ',
+    startTime: '07:00',
+    endTime: '16:00',
+    isOvernight: false,
+    isWorkingShift: true,
+  },
+  A1: {
+    label: 'กะบ่าย',
+    startTime: '14:00',
+    endTime: '23:00',
+    isOvernight: false,
+    isWorkingShift: true,
+  },
+  B: {
+    label: 'กะเย็น-ดึก',
+    startTime: '16:00',
+    endTime: '01:00',
+    isOvernight: true,
+    isWorkingShift: true,
+  },
+  B1: {
+    label: 'กะดึก (ข้ามคืน)',
+    startTime: '22:00',
+    endTime: '07:00',
+    isOvernight: true,
+    isWorkingShift: true,
+  },
+  O: {
+    label: 'วันหยุด (Off)',
+    isOvernight: false,
+    isWorkingShift: false,
+  },
+  HD: {
+    label: 'วันหยุดนักขัตฤกษ์',
+    isOvernight: false,
+    isWorkingShift: false,
+  },
+  PL: {
+    label: 'ลากิจ / พักร้อน',
+    isOvernight: false,
+    isWorkingShift: false,
+  },
+  SL: {
+    label: 'ลาป่วย',
+    isOvernight: false,
+    isWorkingShift: false,
+  },
+};
+
+export function isOvernightShiftRange(startTime?: string, endTime?: string): boolean {
+  if (!startTime || !endTime || !isValidHHmm(startTime) || !isValidHHmm(endTime)) {
+    return false;
+  }
+  return hhmmToMinutes(endTime) <= hhmmToMinutes(startTime);
+}
+
+export function computeShiftRangeMinutes(startTime?: string, endTime?: string): number {
+  if (!startTime || !endTime || !isValidHHmm(startTime) || !isValidHHmm(endTime)) {
+    return 0;
+  }
+  const startM = hhmmToMinutes(startTime);
+  const endM = hhmmToMinutes(endTime);
+  const diff = endM - startM;
+  return diff > 0 ? diff : diff + 24 * 60;
+}
+
+export function formatRosterShiftTimeRange(
+  startTime?: string,
+  endTime?: string,
+  compact = false
+): string {
+  if (!startTime || !endTime || !isValidHHmm(startTime) || !isValidHHmm(endTime)) {
+    return '-';
+  }
+  const overnight = isOvernightShiftRange(startTime, endTime);
+  if (compact) {
+    return overnight ? `${startTime}–${endTime} (+1)` : `${startTime}–${endTime}`;
+  }
+  return overnight ? `${startTime}–${endTime} (ข้ามคืน)` : `${startTime}–${endTime}`;
+}
+
+export interface ResolvedRosterShiftTime {
+  startTime?: string;
+  endTime?: string;
+  isOvernight: boolean;
+  durationMinutes: number;
+  isCustom: boolean;
+  label: string;
+}
+
+export function resolveRosterShiftTimeRange(
+  code: Roster1515ShiftCode,
+  cellOverride?: RosterShiftTimeSlot | null,
+  memberFallback?: RosterShiftTimeSlot | null
+): ResolvedRosterShiftTime {
+  const spec = DEFAULT_ROSTER_SHIFT_TIMES[code] || DEFAULT_ROSTER_SHIFT_TIMES.M;
+
+  const hasValidCellOverride =
+    Boolean(cellOverride?.startTime && cellOverride?.endTime) &&
+    isValidHHmm(cellOverride!.startTime!) &&
+    isValidHHmm(cellOverride!.endTime!);
+
+  if (hasValidCellOverride) {
+    const startTime = String(cellOverride!.startTime).trim();
+    const endTime = String(cellOverride!.endTime).trim();
+    const isCustom = startTime !== spec.startTime || endTime !== spec.endTime;
+    return {
+      startTime,
+      endTime,
+      isOvernight: isOvernightShiftRange(startTime, endTime),
+      durationMinutes: computeShiftRangeMinutes(startTime, endTime),
+      isCustom,
+      label: formatRosterShiftTimeRange(startTime, endTime),
+    };
+  }
+
+  if (!spec.isWorkingShift) {
+    return {
+      startTime: undefined,
+      endTime: undefined,
+      isOvernight: false,
+      durationMinutes: 0,
+      isCustom: false,
+      label: '-',
+    };
+  }
+
+  const hasValidMemberFallback =
+    Boolean(memberFallback?.startTime && memberFallback?.endTime) &&
+    isValidHHmm(memberFallback!.startTime!) &&
+    isValidHHmm(memberFallback!.endTime!);
+
+  const startTime = hasValidMemberFallback ? String(memberFallback!.startTime).trim() : spec.startTime;
+  const endTime = hasValidMemberFallback ? String(memberFallback!.endTime).trim() : spec.endTime;
+
+  return {
+    startTime,
+    endTime,
+    isOvernight: isOvernightShiftRange(startTime, endTime),
+    durationMinutes: computeShiftRangeMinutes(startTime, endTime),
+    isCustom: Boolean(
+      hasValidMemberFallback && (startTime !== spec.startTime || endTime !== spec.endTime)
+    ),
+    label: formatRosterShiftTimeRange(startTime, endTime),
+  };
+}
+
 /**
  * Computes net standard working minutes for a shift.
  * When `isOvernight` is true (or endTime <= startTime), spans across midnight (+1440 min).

@@ -33,6 +33,7 @@ const TARGET_LABEL: Record<AuditTargetType, string> = {
   MEASUREMENT: 'ค่าตรวจวัดวิศวกรรม',
   ASSET_REGISTRY: 'ทะเบียนเครื่องจักร',
   INVENTORY: 'คลังอะไหล่ / เบิก-คืน',
+  TOOL_REQUISITION: 'ใบเบิกเครื่องมือ',
   SYSTEM: 'ระบบหลัก',
 };
 
