@@ -195,7 +195,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
 
   const submitPin = async (pinValue: string) => {
     setError('');
-    const trimmed = pinValue.replace(/\D/g, '').slice(0, 4);
+    const trimmed = pinValue.replace(/\D/g, '').slice(0, 6);
     if (trimmed.length !== 4) {
       setError('กรุณากรอกรหัส PIN ตัวเลข 4 หลัก');
       return;
@@ -337,7 +337,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
       });
       const totalOrig = results.reduce((sum, r) => sum + r.originalSizeBytes, 0);
       const totalComp = results.reduce((sum, r) => sum + r.compressedSizeBytes, 0);
-      setImages((prev) => [...prev, ...results.map((r) => r.dataUrl).filter(Boolean)].slice(0, 4));
+      setImages((prev) => [...prev, ...results.map((r) => r.dataUrl).filter(Boolean)].slice(0, 6));
       setUploadProgress({
         stage: 'done',
         percent: 100,
@@ -573,7 +573,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               <p className="text-xs text-slate-500">
                 {isCustomerMode
                   ? 'สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะงานซ่อม 24 ชม.'
-                  : 'เข้าสู่ระบบด้วยรหัส PIN 4 หลักประจำตัวพนักงาน'}
+                  : 'เข้าสู่ระบบด้วยรหัส PIN 4–6 หลักประจำตัวพนักงาน'}
               </p>
             </div>
           </div>
@@ -1215,7 +1215,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
             <div>
               <div className="flex items-center justify-between">
                 <label htmlFor="app-passcode-input" className="block text-sm font-semibold text-slate-700">
-                  รหัส PIN 4 หลัก
+                  รหัส PIN (4–6 หลัก)
                 </label>
                 <button
                   type="button"
@@ -1234,7 +1234,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 className="mt-2.5 grid cursor-text grid-cols-4 gap-3"
                 aria-hidden="true"
               >
-                {[0, 1, 2, 3].map((idx) => {
+                {[0, 1, 2, 3, 4, 5].map((idx) => {
                   const digit = pin[idx] || '';
                   const isActive = idx === pin.length && !loading;
                   return (
@@ -1266,10 +1266,10 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 disabled={loading}
                 onChange={(e) => {
                   setError('');
-                  const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 4);
+                  const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 6);
                   setPin(digitsOnly);
                 }}
-                placeholder="พิมพ์รหัส PIN 4 หลัก"
+                placeholder="พิมพ์รหัส PIN (4–6 หลัก)"
                 autoComplete="one-time-code"
                 className="mt-2.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-4 text-center font-mono text-base tracking-[0.5em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
               />
@@ -1394,7 +1394,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               <p>
                 สำหรับเจ้าหน้าที่และช่างเทคนิค: กดปุ่ม{' '}
                 <strong className="font-semibold text-slate-700">เข้าสู่ระบบ</strong>{' '}
-                ด้านบนเพื่อล็อกอินด้วยรหัส PIN 4 หลักและบันทึกเวลาเข้างานอัตโนมัติ
+                ด้านบนเพื่อล็อกอินด้วยรหัส PIN (4–6 หลัก)และบันทึกเวลาเข้างานอัตโนมัติ
               </p>
             </div>
           ) : (
@@ -1408,7 +1408,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               </p>
               <p>
                 {authStatus.hasBiometric
-                  ? 'รองรับทั้งรหัส PIN 4 หลักประจำตัวและลายนิ้วมือ / Face ID ที่ลงทะเบียนไว้'
+                  ? 'รองรับทั้งรหัส PIN (4–6 หลัก)ประจำตัวและลายนิ้วมือ / Face ID ที่ลงทะเบียนไว้'
                   : platformBioReady
                     ? 'อุปกรณ์นี้รองรับลายนิ้วมือ / Face ID (เปิดใช้งานเพิ่มเติมได้ในเมนูตั้งค่า)'
                     : 'ตรวจสอบรหัส PIN และสิทธิ์การใช้งานผ่านเซิร์ฟเวอร์ทุกครั้ง'}

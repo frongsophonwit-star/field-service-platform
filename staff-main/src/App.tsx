@@ -3466,7 +3466,7 @@ export default function App() {
       setAppUsers((prev) => prev.map((u) => (u.id === data.user!.id ? data.user! : u)));
     }
     if (data.lineLog) setLineLogs((prev) => [data.lineLog!, ...prev]);
-    return data.message || 'เปลี่ยนรหัส PIN 4 หลักส่วนตัวเรียบร้อยแล้ว';
+    return data.message || 'เปลี่ยนรหัส PIN (4–6 หลัก)ส่วนตัวเรียบร้อยแล้ว';
   };
 
   const handleCreateEmployee = async (input: EmployeeUnifiedCreatePayload) => {

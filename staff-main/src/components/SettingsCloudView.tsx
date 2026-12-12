@@ -438,7 +438,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
       setCurrentPin('');
       setNewPin('');
       setSecMsg({
-        text: serverMsg || 'เปลี่ยนรหัส PIN 4 หลักส่วนตัวเรียบร้อยแล้ว',
+        text: serverMsg || 'เปลี่ยนรหัส PIN (4–6 หลัก)ส่วนตัวเรียบร้อยแล้ว',
       });
     } catch (err) {
       setSecMsg({
@@ -871,7 +871,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   ความปลอดภัย &amp; รหัส PIN
                 </span>
                 <span className="block truncate text-[11px] text-slate-500">
-                  {currentUser.name} · {authStatus.hasBiometric ? 'PIN + Biometric' : 'รหัส PIN 4 หลัก'}
+                  {currentUser.name} · {authStatus.hasBiometric ? 'PIN + Biometric' : 'รหัส PIN (4–6 หลัก)'}
                 </span>
               </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
@@ -1707,7 +1707,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 ความปลอดภัยบัญชีผู้ใช้ ({currentUser.name} · {currentUser.accessRole})
               </h2>
               <p className="text-xs text-slate-500">
-                เปลี่ยนรหัส PIN 4 หลักประจำตัว หรือตั้งค่าสแกนลายนิ้วมือ / ใบหน้าสำหรับบัญชีของคุณ
+                เปลี่ยนรหัส PIN (4–6 หลัก)ประจำตัว หรือตั้งค่าสแกนลายนิ้วมือ / ใบหน้าสำหรับบัญชีของคุณ
               </p>
             </div>
           </div>
@@ -1728,7 +1728,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <KeyRound className="h-4 w-4 text-slate-600" />
-                เปลี่ยนรหัส PIN 4 หลักส่วนตัว
+                เปลี่ยนรหัส PIN (4–6 หลัก)ส่วนตัว
               </h3>
               <button
                 type="button"
@@ -1751,7 +1751,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   inputMode="numeric"
                   maxLength={4}
                   value={currentPin}
-                  onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="กรอก PIN ปัจจุบัน 4 หลัก"
                   className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm tracking-widest placeholder:font-sans placeholder:tracking-normal"
                 />
@@ -1766,7 +1766,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   inputMode="numeric"
                   maxLength={4}
                   value={newPin}
-                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="กรอก PIN ใหม่ 4 หลัก"
                   className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm tracking-widest placeholder:font-sans placeholder:tracking-normal"
                 />

@@ -2029,7 +2029,7 @@ function upsertUserInSheet_(ss, userPayload) {
       existingRow = rows[i];
       existingPin = rPin;
     } else if (pin && rPin === pin) {
-      throw new Error('รหัส PIN 4 หลักนี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณาใช้รหัสอื่น');
+      throw new Error('รหัส PIN (4–6 หลัก)นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณาใช้รหัสอื่น');
     }
   }
 
