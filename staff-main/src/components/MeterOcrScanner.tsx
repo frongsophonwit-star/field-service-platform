@@ -131,11 +131,7 @@ export const MeterOcrScanner: React.FC<MeterOcrScannerProps> = ({
       ...records.filter((r) => r.idempotency_key !== newRecord.idempotency_key),
     ];
     setRecords(updated);
-    try {
-      localStorage.setItem('smart_meter_ocr_records_v1', JSON.stringify(updated));
-    } catch {
-      // Ignore quota errors
-    }
+    safeStorageSet('smart_meter_ocr_records_v1', updated);
 
     if (isPendingOcr) {
       setStatusTone('pending');
@@ -186,11 +182,7 @@ export const MeterOcrScanner: React.FC<MeterOcrScannerProps> = ({
       r.idempotency_key === reviewRecord.idempotency_key ? updatedRecord : r
     );
     setRecords(nextList);
-    try {
-      localStorage.setItem('smart_meter_ocr_records_v1', JSON.stringify(nextList));
-    } catch {
-      // Ignore storage quota
-    }
+    safeStorageSet('smart_meter_ocr_records_v1', nextList);
     setReviewRecord(null);
     setReviewInput('');
     setStatusTone('ok');

@@ -23,6 +23,7 @@ import {
   type Roster1515ShiftCode,
   type RosterShiftTimeSlot,
 } from '../../utils/shiftOtLogic';
+import { safeStorageGet, safeStorageSet } from '../../utils/safeStorage';
 
 export type RosterShiftCode = Roster1515ShiftCode;
 export type { RosterShiftTimeSlot };
@@ -150,17 +151,10 @@ function formatDurationHours(minutes: number): string {
 }
 
 function readStoredRoster(department: string, employees: Employee[], actorName: string): RosterCycleData {
-  try {
-    const raw = localStorage.getItem(ROSTER_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as RosterCycleData;
-      if (parsed && Array.isArray(parsed.dates) && Array.isArray(parsed.members)) {
-        // Legacy records without startTime/endTime/shiftTimes remain 100% valid
-        return parsed;
-      }
-    }
-  } catch {
-    // fallback to seed
+  const parsed = safeStorageGet<RosterCycleData | null>(ROSTER_STORAGE_KEY, null);
+  if (parsed && Array.isArray(parsed.dates) && Array.isArray(parsed.members)) {
+    // Legacy records without startTime/endTime/shiftTimes remain 100% valid
+    return parsed;
   }
 
   const cycle = buildCycle1515Dates();
@@ -266,11 +260,7 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
   const [timeEditorError, setTimeEditorError] = useState('');
 
   useEffect(() => {
-    try {
-      localStorage.setItem(ROSTER_STORAGE_KEY, JSON.stringify(roster));
-    } catch {
-      // ignore quota error
-    }
+    safeStorageSet(ROSTER_STORAGE_KEY, roster);
   }, [roster]);
 
   const availableEmployeesToAdd = useMemo(() => {

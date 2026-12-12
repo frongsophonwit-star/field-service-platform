@@ -22,6 +22,8 @@ import {
   RepairSourceChannel,
 } from './documentNumberEngine';
 import { replaceLegacyDemoDomains } from './hubLogic';
+import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from './safeHttp';
+import { safeJsonParse } from './safeStorage';
 
 export type SurplusCategory = 'TOOLS' | 'MOTO_PARTS' | 'ELECTRONICS' | 'APPLIANCES';
 export type SurplusCondition = 'NEW_OLD_STOCK' | 'USED_GOOD' | 'BENCH_TESTED';
@@ -468,8 +470,9 @@ export function getDefaultCommerceHubState(): StoredCommerceHubState {
 export function parseStoredCommerceHubState(raw: string | null): StoredCommerceHubState {
   const fallback = getDefaultCommerceHubState();
   if (!raw) return fallback;
+  const parsed = safeJsonParse<Partial<StoredCommerceHubState> | null>(raw, null);
+  if (!parsed || typeof parsed !== 'object') return fallback;
   try {
-    const parsed = JSON.parse(raw) as Partial<StoredCommerceHubState>;
     const merged = { ...fallback, ...parsed };
     const products =
       Array.isArray(merged.products)
@@ -2028,33 +2031,26 @@ export async function lookupCustomerTrackingRemote(
 }> {
   const valid = validateMotoApiUrl(apiUrl);
   if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 9000);
-  try {
-    const res = await fetch(valid.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'customerTrack',
-        phone: normalizePhoneDigitsHub(phone),
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'ไม่สามารถเชื่อมต่อระบบติดตามสถานะได้' };
-    const json = (await res.json()) as {
-      ok?: boolean;
-      orders?: Array<Omit<SurplusOrder, 'shippingAddress'> & { maskedAddress: string }>;
-      repairJobs?: Array<Omit<RepairJob, 'customerAddress'>>;
-      error?: string;
-    };
-    if (!json?.ok) return { ok: false, error: json?.error || 'ไม่พบข้อมูล' };
-    return { ok: true, orders: json.orders || [], repairJobs: json.repairJobs || [] };
-  } catch {
-    return { ok: false, error: 'เชื่อมต่อฐานข้อมูลไม่สำเร็จ' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{
+    ok?: boolean;
+    orders?: Array<Omit<SurplusOrder, 'shippingAddress'> & { maskedAddress: string }>;
+    repairJobs?: Array<Omit<RepairJob, 'customerAddress'>>;
+    error?: string;
+  }>(valid.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'customerTrack',
+      phone: normalizePhoneDigitsHub(phone),
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'เชื่อมต่อฐานข้อมูลไม่สำเร็จ' };
   }
+  return { ok: true, orders: res.data.orders || [], repairJobs: res.data.repairJobs || [] };
 }
 
 export async function submitSurplusOrderRemote(
@@ -2063,39 +2059,32 @@ export async function submitSurplusOrderRemote(
 ): Promise<{ ok: boolean; orderNo?: string; slipDriveUrl?: string; error?: string }> {
   const valid = validateMotoApiUrl(apiUrl);
   if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
-  try {
-    const res = await fetch(valid.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'createOrder',
-        productId: draft.productId,
-        customerName: draft.customerName,
-        customerPhone: draft.customerPhone,
-        shippingAddress: draft.shippingAddress,
-        slipDataUrl: draft.slipDataUrl,
-        slipFileName: draft.slipFileName || '',
-        notes: draft.notes || '',
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'ส่งออเดอร์ไม่สำเร็จ' };
-    const json = (await res.json()) as {
-      ok?: boolean;
-      orderNo?: string;
-      slipDriveUrl?: string;
-      error?: string;
-    };
-    if (!json?.ok) return { ok: false, error: json?.error || 'ส่งออเดอร์ไม่สำเร็จ' };
-    return { ok: true, orderNo: json.orderNo, slipDriveUrl: json.slipDriveUrl };
-  } catch {
-    return { ok: false, error: 'เชื่อมต่อระบบหลังบ้านไม่สำเร็จ' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{
+    ok?: boolean;
+    orderNo?: string;
+    slipDriveUrl?: string;
+    error?: string;
+  }>(valid.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'createOrder',
+      productId: draft.productId,
+      customerName: draft.customerName,
+      customerPhone: draft.customerPhone,
+      shippingAddress: draft.shippingAddress,
+      slipDataUrl: draft.slipDataUrl,
+      slipFileName: draft.slipFileName || '',
+      notes: draft.notes || '',
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'ส่งออเดอร์ไม่สำเร็จ' };
   }
+  return { ok: true, orderNo: res.data.orderNo, slipDriveUrl: res.data.slipDriveUrl };
 }
 
 export async function submitRepairRequestRemote(
@@ -2104,34 +2093,27 @@ export async function submitRepairRequestRemote(
 ): Promise<{ ok: boolean; jobNo?: string; error?: string }> {
   const valid = validateMotoApiUrl(apiUrl);
   if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 15000);
-  try {
-    const res = await fetch(valid.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'submitRepairRequest',
-        id: job.id,
-        jobNo: job.jobNo,
-        customerName: job.customerName,
-        customerPhone: job.customerPhone,
-        deviceName: job.deviceName,
-        faultDescription: job.faultDescription,
-        faultPhotos: job.faultPhotos || [],
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'ส่งใบแจ้งซ่อมไม่สำเร็จ' };
-    const json = (await res.json()) as { ok?: boolean; jobNo?: string; error?: string };
-    if (!json?.ok) return { ok: false, error: json?.error || 'ส่งใบแจ้งซ่อมไม่สำเร็จ' };
-    return { ok: true, jobNo: json.jobNo };
-  } catch {
-    return { ok: false, error: 'เชื่อมต่อระบบหลังบ้านไม่สำเร็จ' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{ ok?: boolean; jobNo?: string; error?: string }>(valid.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'submitRepairRequest',
+      id: job.id,
+      jobNo: job.jobNo,
+      customerName: job.customerName,
+      customerPhone: job.customerPhone,
+      deviceName: job.deviceName,
+      faultDescription: job.faultDescription,
+      faultPhotos: job.faultPhotos || [],
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'ส่งใบแจ้งซ่อมไม่สำเร็จ' };
   }
+  return { ok: true, jobNo: res.data.jobNo };
 }
 
 export async function submitRepairInboundRemote(
@@ -2146,28 +2128,21 @@ export async function submitRepairInboundRemote(
 ): Promise<{ ok: boolean; error?: string }> {
   const valid = validateMotoApiUrl(apiUrl);
   if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await fetch(valid.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        ...payload,
-        phone: normalizePhoneDigitsHub(payload.phone),
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'อัปเดตสถานะไม่สำเร็จ' };
-    const json = (await res.json()) as { ok?: boolean; error?: string };
-    if (!json?.ok) return { ok: false, error: json?.error || 'อัปเดตสถานะไม่สำเร็จ' };
-    return { ok: true };
-  } catch {
-    return { ok: false, error: 'เชื่อมต่อระบบหลังบ้านไม่สำเร็จ' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{ ok?: boolean; error?: string }>(valid.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      ...payload,
+      phone: normalizePhoneDigitsHub(payload.phone),
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'อัปเดตสถานะไม่สำเร็จ' };
   }
+  return { ok: true };
 }
 
 export async function submitRepairSlipRemote(
@@ -2181,10 +2156,9 @@ export async function submitRepairSlipRemote(
 ): Promise<{ ok: boolean; slipDriveUrl?: string; error?: string }> {
   const valid = validateMotoApiUrl(apiUrl);
   if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
-  try {
-    const res = await fetch(valid.value, {
+  const res = await safeFetchJson<{ ok?: boolean; slipDriveUrl?: string; error?: string }>(
+    valid.value,
+    {
       method: 'POST',
       mode: 'cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -2195,21 +2169,14 @@ export async function submitRepairSlipRemote(
         slipDataUrl: payload.slipDataUrl,
         slipFileName: payload.slipFileName || '',
       }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'ส่งสลิปค่าซ่อมไม่สำเร็จ' };
-    const json = (await res.json()) as {
-      ok?: boolean;
-      slipDriveUrl?: string;
-      error?: string;
-    };
-    if (!json?.ok) return { ok: false, error: json?.error || 'ส่งสลิปไม่สำเร็จ' };
-    return { ok: true, slipDriveUrl: json.slipDriveUrl };
-  } catch {
-    return { ok: false, error: 'เชื่อมต่อระบบหลังบ้านไม่สำเร็จ' };
-  } finally {
-    window.clearTimeout(timer);
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      allowTextJson: true,
+    }
+  );
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'ส่งสลิปไม่สำเร็จ' };
   }
+  return { ok: true, slipDriveUrl: res.data.slipDriveUrl };
 }
 
 export async function callCommerceOwnerApi<T = Record<string, unknown>>(
@@ -2225,27 +2192,20 @@ export async function callCommerceOwnerApi<T = Record<string, unknown>>(
   if (!secretKey.trim()) {
     return { ok: false, error: 'กรุณากรอก OWNER_SECRET_KEY ก่อนเชื่อมต่อ' };
   }
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await fetch(valid.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action,
-        secretKey: secretKey.trim(),
-        ...payload,
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: `เซิร์ฟเวอร์ตอบกลับสถานะ ${res.status}` };
-    const json = (await res.json()) as { ok?: boolean; error?: string } & T;
-    if (!json?.ok) return { ok: false, error: json?.error || 'การเชื่อมต่อไม่สำเร็จ' };
-    return { ok: true, data: json };
-  } catch {
-    return { ok: false, error: 'ไม่สามารถเชื่อมต่อ Web App URL ได้' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{ ok?: boolean; error?: string } & T>(valid.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action,
+      secretKey: secretKey.trim(),
+      ...payload,
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'ไม่สามารถเชื่อมต่อ Web App URL ได้' };
   }
+  return { ok: true, data: res.data };
 }

@@ -14,6 +14,7 @@ import {
   type DepartmentQuickAction,
   type QuickActionKind,
 } from '../../utils/orgRoleHelper';
+import { safeStorageGet, safeStorageSet } from '../../utils/safeStorage';
 
 interface VisitorLogEntry {
   id: string;
@@ -27,12 +28,8 @@ interface VisitorLogEntry {
 const VISITOR_LOG_STORAGE_KEY = 'technician_os_visitor_logs_v1';
 
 function readVisitorLogs(): VisitorLogEntry[] {
-  try {
-    const raw = localStorage.getItem(VISITOR_LOG_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as VisitorLogEntry[]) : [];
-  } catch {
-    return [];
-  }
+  const parsed = safeStorageGet<VisitorLogEntry[]>(VISITOR_LOG_STORAGE_KEY, []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 const TONE_CLASS: Record<DepartmentQuickAction['tone'], string> = {
@@ -104,11 +101,7 @@ export const DepartmentQuickActionsBar: React.FC<DepartmentQuickActionsBarProps>
     };
     const next = [entry, ...visitorLogs].slice(0, 100);
     setVisitorLogs(next);
-    try {
-      localStorage.setItem(VISITOR_LOG_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore quota error
-    }
+    safeStorageSet(VISITOR_LOG_STORAGE_KEY, next);
     setVisitorName('');
     setVisitorBadge('');
     setVisitorPlate('');

@@ -206,7 +206,7 @@ import {
   validatePersonalPinChange,
   type PinSyncMode,
 } from './utils/pinSecurity';
-import { safeJsonParse, safeStorageSet } from './utils/safeStorage';
+import { safeJsonParse, safeStorageGetString, safeStorageSet } from './utils/safeStorage';
 import { createCoreDataAdapter } from './services/coreDataAdapter';
 
 const CustomerRepairView = lazy(() =>
@@ -279,21 +279,16 @@ function isLocalRbacFallbackSession(token?: string | null): boolean {
   if (isLocalFallbackAuthToken(token)) {
     return true;
   }
-  try {
-    const raw =
-      localStorage.getItem('techflow_staff_session') ||
-      localStorage.getItem('staff_session') ||
-      '';
-    if (
-      raw &&
-      /local-jwt-|dept-head:|offline-verified|CHIEF_ENG|HOUSEKEEPING|SECURITY|FINANCE|MANAGER|VP|PRESIDENT/i.test(
-        raw
-      )
-    ) {
-      return true;
-    }
-  } catch {
-    // Ignore storage access restrictions
+  const raw =
+    safeStorageGetString('techflow_staff_session', '') ||
+    safeStorageGetString('staff_session', '');
+  if (
+    raw &&
+    /local-jwt-|dept-head:|offline-verified|CHIEF_ENG|HOUSEKEEPING|SECURITY|FINANCE|MANAGER|VP|PRESIDENT/i.test(
+      raw
+    )
+  ) {
+    return true;
   }
   return false;
 }
@@ -2086,9 +2081,10 @@ export default function App() {
               .map((line) => line.slice(5).trim());
             if (dataLines.length === 0) continue;
             try {
-              const rawParsed = JSON.parse(dataLines.join('\n')) as
-                | { type?: string; item?: MobileNotificationItem }
-                | MobileNotificationItem;
+              const rawParsed = safeJsonParse<
+                { type?: string; item?: MobileNotificationItem } | MobileNotificationItem | null
+              >(dataLines.join('\n'), null);
+              if (!rawParsed || typeof rawParsed !== 'object') continue;
               const incoming: MobileNotificationItem | null =
                 'type' in rawParsed && rawParsed.type === 'notification' && rawParsed.item
                   ? rawParsed.item
@@ -3658,19 +3654,12 @@ export default function App() {
       setAuthToken(localRes.token);
       setCurrentUser(updatedUser);
       setAppUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? updatedUser : u)));
-      try {
-        localStorage.setItem(
-          'techflow_staff_session',
-          JSON.stringify({
-            token: localRes.token,
-            user: updatedUser,
-            role: updatedUser.orgRole || updatedUser.accessRole,
-            name: updatedUser.name,
-          })
-        );
-      } catch {
-        // Ignore storage write errors
-      }
+      safeStorageSet('techflow_staff_session', {
+        token: localRes.token,
+        user: updatedUser,
+        role: updatedUser.orgRole || updatedUser.accessRole,
+        name: updatedUser.name,
+      });
 
       await adapter.recordPersonalPinChangeAudit(
         {

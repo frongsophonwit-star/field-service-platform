@@ -122,6 +122,7 @@ import {
   fetchGoogleSheetsCsv,
   parseSpreadsheetCsv,
 } from '../utils/spreadsheetImporter';
+import { safeJsonParse, safeStorageGetString, safeStorageRemove, safeStorageSet } from '../utils/safeStorage';
 import {
   ChannelOrderDraft,
   countPendingRepairNotifications,
@@ -623,11 +624,7 @@ export function OwnerSaasControlSection({
   const [commerceSheetNameInput, setCommerceSheetNameInput] = useState(commerceSheetName || '');
   const [sheetUrlInput, setSheetUrlInput] = useState<string>(() => {
     if (commerceSheetUrl) return commerceSheetUrl;
-    try {
-      return window.localStorage.getItem('owner_google_sheet_url_v1') || '';
-    } catch {
-      return '';
-    }
+    return safeStorageGetString('owner_google_sheet_url_v1', '');
   });
   const [commerceRotateOpen, setCommerceRotateOpen] = useState(false);
   const [commerceRotateCurrent, setCommerceRotateCurrent] = useState('');
@@ -782,9 +779,10 @@ export function OwnerSaasControlSection({
   };
 
   const handleExportJson = () => {
-    const baseObj = JSON.parse(
-      exportFullOwnerBackupJson(apps, extras, hub, serviceCatalog)
-    ) as Record<string, unknown>;
+    const baseObj = safeJsonParse<Record<string, unknown>>(
+      exportFullOwnerBackupJson(apps, extras, hub, serviceCatalog),
+      {}
+    );
     const fullBackup = {
       ...baseObj,
       siteConfig,
@@ -848,7 +846,7 @@ export function OwnerSaasControlSection({
       let importedSiteConfig: SiteConfig | undefined;
       let importedSiteContent: SiteContent | undefined;
       try {
-        const rawObj = JSON.parse(reader.result) as {
+        const rawObj = safeJsonParse<{
           extras?: unknown;
           hub?: unknown;
           serviceCatalog?: unknown;
@@ -856,7 +854,7 @@ export function OwnerSaasControlSection({
           commerceHub?: unknown;
           siteConfig?: unknown;
           siteContent?: unknown;
-        };
+        } | null>(reader.result, null);
         if (rawObj && typeof rawObj === 'object') {
           if (rawObj.extras) {
             importedExtras = parseStoredOwnerExtras(JSON.stringify(rawObj.extras));
@@ -2844,17 +2842,13 @@ export function OwnerSaasControlSection({
                       const val = e.target.value;
                       setSheetUrlInput(val);
                       onUpdateCommerceSheetMeta(commerceSheetNameInput, val);
-                      try {
-                        if (!val.trim()) {
-                          window.localStorage.removeItem('owner_google_sheet_url_v1');
-                        } else if (
-                          resolveSafeGoogleSheetHref(val) !==
-                          'https://docs.google.com/spreadsheets'
-                        ) {
-                          window.localStorage.setItem('owner_google_sheet_url_v1', val.trim());
-                        }
-                      } catch {
-                        // Ignore storage errors
+                      if (!val.trim()) {
+                        safeStorageRemove('owner_google_sheet_url_v1');
+                      } else if (
+                        resolveSafeGoogleSheetHref(val) !==
+                        'https://docs.google.com/spreadsheets'
+                      ) {
+                        safeStorageSet('owner_google_sheet_url_v1', val.trim());
                       }
                     }}
                     placeholder="https://docs.google.com/spreadsheets/d/..."

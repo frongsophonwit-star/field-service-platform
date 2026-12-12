@@ -7,6 +7,7 @@ import type {
   UserAccessRole,
 } from '../types';
 import { normalizeGranularPermissions } from './enterpriseLogic';
+import { safeJsonParse } from './safeStorage';
 
 export type { AddonDiagnosticPayload, AddonSourceApp, PackageTier };
 
@@ -407,10 +408,8 @@ export function parseAddonPayloadFromJson(
     return { ok: false, error: 'ข้อมูล JSON มีขนาดใหญ่เกินกำหนด (สูงสุด 20 KB)' };
   }
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(trimmed);
-  } catch {
+  const parsed = safeJsonParse<unknown>(trimmed, null);
+  if (parsed === null) {
     return { ok: false, error: 'รูปแบบ JSON ไม่ถูกต้อง กรุณาตรวจสอบเครื่องหมายปีกกาหรือฟันหนู' };
   }
 

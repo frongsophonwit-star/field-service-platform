@@ -1,3 +1,5 @@
+import { safeJsonParse, safeStorageGetString, safeStorageSet } from './safeStorage';
+
 export interface SiteContent {
   shopName: string;
   heroTitle: string;
@@ -306,8 +308,10 @@ function mergeAffiliateItems(raw: unknown): AffiliateShowcaseItem[] {
 
 export function parseSiteContent(raw: string | null): SiteContent {
   if (!raw) return structuredClone(DEFAULT_SITE_CONTENT);
+  const rawObj = safeJsonParse<unknown>(raw, null);
+  if (!rawObj || typeof rawObj !== 'object') return structuredClone(DEFAULT_SITE_CONTENT);
   try {
-    const parsed = sanitizeLegacyContent(JSON.parse(raw)) as Partial<SiteContent>;
+    const parsed = sanitizeLegacyContent(rawObj) as Partial<SiteContent>;
     return {
       ...structuredClone(DEFAULT_SITE_CONTENT),
       ...parsed,
@@ -344,22 +348,13 @@ export function parseSiteContent(raw: string | null): SiteContent {
 }
 
 export function loadSiteContent(): SiteContent {
-  let raw: string | null = null;
-  try {
-    raw = window.localStorage.getItem(SITE_CONTENT_STORAGE_KEY);
-  } catch {
-    raw = null;
-  }
-  const content = parseSiteContent(raw);
+  const raw = safeStorageGetString(SITE_CONTENT_STORAGE_KEY, '');
+  const content = parseSiteContent(raw || null);
   saveSiteContent(content);
   return content;
 }
 
 export function saveSiteContent(content: SiteContent): void {
-  try {
-    window.localStorage.setItem(SITE_CONTENT_STORAGE_KEY, JSON.stringify(content));
-  } catch {
-    // Ignore storage quota or restricted browser errors
-  }
+  safeStorageSet(SITE_CONTENT_STORAGE_KEY, content);
 }
 

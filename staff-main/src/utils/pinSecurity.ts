@@ -1,6 +1,7 @@
 import type { OrgRoleCode } from '../../../packages/contracts/src/org-rbac';
 import type { AppPermissionKey, AppUser, UserAccessRole } from '../types';
 import { ALL_APP_PERMISSIONS } from '../types';
+import { safeJsonParse, safeStorageSet } from './safeStorage';
 
 export const PIN_MIN_LENGTH = 4;
 export const PIN_MAX_LENGTH = 6;
@@ -406,10 +407,9 @@ export function readLocalPinStore(storage?: PinStorageLike | null): Record<strin
   if (!target) return {};
   try {
     const raw = target.getItem(LOCAL_PIN_STORE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return {};
-    return parsed as Record<string, LocalPinRecord>;
+    const parsed = safeJsonParse<Record<string, LocalPinRecord> | null>(raw, null);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed;
   } catch {
     return {};
   }
@@ -421,11 +421,7 @@ export function writeLocalPinStore(
 ): void {
   const target = getBrowserStorage(storage);
   if (!target) return;
-  try {
-    target.setItem(LOCAL_PIN_STORE_KEY, JSON.stringify(records));
-  } catch {
-    // Ignore storage quota restrictions
-  }
+  safeStorageSet(LOCAL_PIN_STORE_KEY, records, target);
 }
 
 export function getLocalPinRecord(

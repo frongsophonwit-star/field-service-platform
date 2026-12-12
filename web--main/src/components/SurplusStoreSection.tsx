@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { ProfileData } from '../data/portfolioData';
+import { safeStorageGet, safeStorageSet } from '../utils/safeStorage';
 import { PortfolioLang } from '../data/portfolioI18n';
 import {
   compressImageFileToDataUrl,
@@ -90,14 +91,9 @@ function buildCampaignUrl(rawUrl: string, source: string, content?: string): str
 }
 
 function recordAffiliateClick(source: string): void {
-  try {
-    const raw = localStorage.getItem('affiliate_click_stats');
-    const stats = raw ? JSON.parse(raw) as Record<string, number> : {};
-    stats[source] = (stats[source] || 0) + 1;
-    localStorage.setItem('affiliate_click_stats', JSON.stringify(stats));
-  } catch {
-    // Ignore storage restrictions; outbound campaign links still work.
-  }
+  const stats = safeStorageGet<Record<string, number>>('affiliate_click_stats', {});
+  stats[source] = (Number(stats[source]) || 0) + 1;
+  safeStorageSet('affiliate_click_stats', stats);
 }
 
 function formatThb(amount: number): string {

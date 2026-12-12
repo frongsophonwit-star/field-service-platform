@@ -1,5 +1,6 @@
 import type { OrgRoleCode } from '../../../packages/contracts/src/org-rbac';
 import type { UserAccessRole } from '../types';
+import { safeJsonParse, safeStorageGetString } from './safeStorage';
 
 export type StandardDepartmentId = 'MEP' | 'HK' | 'SEC' | 'FIN' | 'MGT';
 
@@ -150,17 +151,13 @@ function matchRoleString(raw?: string | null): OrgRoleCode | null {
 
 export function readStoredSessionRole(): OrgRoleCode | null {
   if (typeof window === 'undefined') return null;
-  try {
-    const raw =
-      window.localStorage.getItem('techflow_staff_session') ||
-      window.localStorage.getItem('staff_session') ||
-      '';
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { role?: string; name?: string; fullName?: string };
-    return matchRoleString(parsed.role) || matchRoleString(parsed.name || parsed.fullName);
-  } catch {
-    return null;
-  }
+  const raw =
+    safeStorageGetString('techflow_staff_session', '') ||
+    safeStorageGetString('staff_session', '');
+  if (!raw) return null;
+  const parsed = safeJsonParse<{ role?: string; name?: string; fullName?: string } | null>(raw, null);
+  if (!parsed || typeof parsed !== 'object') return null;
+  return matchRoleString(parsed.role) || matchRoleString(parsed.name || parsed.fullName);
 }
 
 export function normalizeOperationalRole(params: {

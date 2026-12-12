@@ -15,14 +15,19 @@ import type {
   VehicleAffiliatePartnerItem,
 } from '../utils/spreadsheetImporter';
 import {
+  appendWebImportAuditLog,
+  buildIdempotencyKey,
   convertAffiliateToGearProduct,
   downloadCsvTemplate,
   downloadCsvTemplatesAll,
   fetchGoogleSheetsCsv,
+  getWebImportIdempotencyKeys,
   parseSpreadsheetCsv,
   parseSpreadsheetFiles,
+  recordWebImportIdempotencyKeys,
   SpreadsheetImportAnalysis,
   SpreadsheetImportTarget,
+  upsertRecordsById,
 } from '../utils/spreadsheetImporter';
 
 type ImportPreviewItem =
@@ -81,6 +86,7 @@ export function SpreadsheetImportModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [syncBadge, setSyncBadge] = useState<'Synced to Server/Worker' | 'Local Device Only' | null>(null);
 
   const isAffiliateIntoGear =
     target === 'gear' &&
@@ -162,19 +168,54 @@ export function SpreadsheetImportModal({
     setConfirming(true);
     setError(null);
     try {
-      const payload = isAffiliateIntoGear
+      const rawPayload = isAffiliateIntoGear
         ? (analysis?.affiliateItems || []).map(convertAffiliateToGearProduct)
         : (items as
             | GearProductItem[]
             | MotorcycleItem[]
             | VehicleAffiliatePartnerItem[]
             | AffiliatePartnerItem[]);
-      const res = await onConfirm(payload);
+
+      // Upsert by ID + idempotency_key deduplication to prevent duplicate imports
+      const existingKeys = getWebImportIdempotencyKeys();
+      const deduped = upsertRecordsById<ImportPreviewItem>([], rawPayload, {
+        getId: (item) => String(item.id || ''),
+        getIdempotencyKey: (item) =>
+          buildIdempotencyKey(target, item.id, itemLabel(item), formatItemPrice(item)),
+        existingIdempotencyKeys: existingKeys,
+      });
+
+      const payloadToSave = (
+        deduped.merged.length > 0 ? deduped.merged : rawPayload
+      ) as
+        | GearProductItem[]
+        | MotorcycleItem[]
+        | VehicleAffiliatePartnerItem[]
+        | AffiliatePartnerItem[];
+
+      const res = await onConfirm(payloadToSave);
       if (!res.ok) {
         setError(res.error || 'นำเข้าข้อมูลไม่สำเร็จ');
         return;
       }
+
+      recordWebImportIdempotencyKeys(deduped.appliedIdempotencyKeys);
+      appendWebImportAuditLog({
+        target,
+        sourceName: sourceLabel || 'spreadsheet',
+        totalRows: items.length,
+        validCount: analysis?.validCount ?? items.length,
+        errorCount: analysis?.errorCount ?? 0,
+        insertedCount: deduped.insertedCount,
+        updatedCount: deduped.updatedCount,
+        deduplicatedCount: deduped.deduplicatedCount,
+        syncMode: 'LOCAL_DEVICE_ONLY',
+        idempotencyBatchKey: analysis?.idempotencyBatchKey || buildIdempotencyKey(target, sourceLabel),
+      });
+      setSyncBadge('Local Device Only');
       onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'นำเข้าข้อมูลไม่สำเร็จ');
     } finally {
       setConfirming(false);
     }
@@ -293,17 +334,44 @@ export function SpreadsheetImportModal({
 
           {analysis && !wrongTarget && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <FileSpreadsheet className="w-4 h-4 text-blue-700" aria-hidden="true" />
-                  <span className="text-xs font-semibold text-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileSpreadsheet className="w-4 h-4 shrink-0 text-blue-700" aria-hidden="true" />
+                  <span className="text-xs font-semibold text-slate-700 truncate">
                     {sourceLabel}
                   </span>
+                  {(analysis.sheetCount || 1) > 1 && (
+                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                      {analysis.sheetCount} ชีต
+                    </span>
+                  )}
                 </div>
-                <span className="text-sm font-bold text-navy-900">
-                  {items.length} รายการ
-                </span>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-800">
+                    ผ่าน {(Number(analysis.validCount ?? items.length) || 0).toLocaleString('th-TH')} แถว
+                  </span>
+                  {(analysis.errorCount || 0) > 0 && (
+                    <span className="rounded-full bg-rose-100 px-2.5 py-0.5 font-bold text-rose-800">
+                      ผิดพลาด {(Number(analysis.errorCount) || 0).toLocaleString('th-TH')} แถว
+                    </span>
+                  )}
+                  <span className="text-sm font-bold text-navy-900">
+                    รวม {(Number(items.length) || 0).toLocaleString('th-TH')} รายการ
+                  </span>
+                </div>
               </div>
+              {syncBadge && (
+                <div className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+                  สถานะซิงก์: {syncBadge}
+                </div>
+              )}
+              {analysis.warnings && analysis.warnings.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1">
+                  {analysis.warnings.map((w, idx) => (
+                    <p key={idx}>{w}</p>
+                  ))}
+                </div>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {(
                   [

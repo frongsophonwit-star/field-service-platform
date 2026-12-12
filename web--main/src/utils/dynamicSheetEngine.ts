@@ -1,4 +1,6 @@
 import { DEFAULT_WEBMAIN_GAS_URL } from './commerceEngine';
+import { safeJsonParse } from './safeStorage';
+import { DEFAULT_HTTP_TIMEOUT_MS, fetchWithTimeout } from './safeHttp';
 
 export const DYNAMIC_HUB_STORAGE_KEY = 'webmain_dynamic_sheets_hub_v1';
 
@@ -412,7 +414,7 @@ export function parseStoredDynamicHubConfig(raw: string | null): StoredDynamicHu
   const fallback = getDefaultDynamicHubConfig();
   if (!raw) return fallback;
   try {
-    const parsed = JSON.parse(raw) as Partial<StoredDynamicHubConfig>;
+    const parsed = safeJsonParse<Partial<StoredDynamicHubConfig>>(raw, {});
     const urlCheck = parsed.webAppUrl ? validateWebMainGasUrl(parsed.webAppUrl) : { ok: false };
     return {
       webAppUrl: urlCheck.ok && urlCheck.value ? urlCheck.value : fallback.webAppUrl,
@@ -514,11 +516,12 @@ async function fetchSheetsByAction(
     url.searchParams.set('ownerKey', ownerKey.trim());
   }
 
-  const res = await fetch(url.toString(), {
+  const res = await fetchWithTimeout(url.toString(), {
     method: 'GET',
     mode: 'cors',
     cache: 'no-store',
     signal,
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
   });
 
   const contentType = res.headers.get('content-type') || '';
@@ -539,7 +542,7 @@ async function fetchSheetsByAction(
     };
   }
 
-  const json = JSON.parse(rawText) as {
+  const json = safeJsonParse<{
     ok?: boolean;
     success?: boolean;
     error?: string;
@@ -547,7 +550,7 @@ async function fetchSheetsByAction(
     spreadsheetUrl?: string;
     ownerUnlocked?: boolean;
     sheets?: RawRemoteSheetPayload[];
-  };
+  }>(rawText, {});
 
   if ((json.success || json.ok) && Array.isArray(json.sheets)) {
     return {
@@ -699,15 +702,16 @@ export async function postDynamicSheetAction(
   }
 
   const controller = new AbortController();
-  const timer = globalThis.setTimeout(() => controller.abort(), 12000);
+  const timer = globalThis.setTimeout(() => controller.abort(), DEFAULT_HTTP_TIMEOUT_MS);
 
   try {
-    const res = await fetch(valid.value, {
+    const res = await fetchWithTimeout(valid.value, {
       method: 'POST',
       mode: 'cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
       signal: controller.signal,
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
     });
     const text = await res.text();
     if (text.trim().startsWith('<')) {
@@ -716,9 +720,9 @@ export async function postDynamicSheetAction(
         error: 'Apps Script ต้องการสิทธิ์ "ทุกคน (Anyone)" จึงจะบันทึกลงชีตได้',
       };
     }
-    const json = JSON.parse(text) as { success?: boolean; id?: string; error?: string };
-    if (!json.success) {
-      return { ok: false, error: json.error || 'บันทึกข้อมูลลง Google Sheets ไม่สำเร็จ' };
+    const json = safeJsonParse<{ success?: boolean; id?: string; error?: string } | null>(text, null);
+    if (!json || !json.success) {
+      return { ok: false, error: json?.error || 'บันทึกข้อมูลลง Google Sheets ไม่สำเร็จ' };
     }
     return { ok: true, id: json.id };
   } catch {

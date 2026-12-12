@@ -1,3 +1,6 @@
+import { DEFAULT_HTTP_TIMEOUT_MS, fetchWithTimeout } from './safeHttp';
+import { safeStorageGet, safeStorageGetString, safeStorageSet } from './safeStorage';
+
 export interface EmergencyAlertPayload {
   eventId: string; tenantId: string; siteCode: string;
   severity: "HIGH" | "CRITICAL"; category: "SAFETY" | "EQUIPMENT" | "SECURITY" | "SLA_BREACH";
@@ -5,15 +8,21 @@ export interface EmergencyAlertPayload {
 }
 const SENT_KEY = "tf_sent_alerts_v1";
 export async function dispatchEmergencyAlert(payload: EmergencyAlertPayload, webhookUrl?: string) {
-  const sent: string[] = JSON.parse(localStorage.getItem(SENT_KEY) || "[]");
-  if (sent.includes(payload.eventId)) return { ok: true, deduplicated: true };
-  const url = (webhookUrl || localStorage.getItem("tf_alert_webhook_url") || "").trim();
+  const sent = safeStorageGet<string[]>(SENT_KEY, []);
+  if (Array.isArray(sent) && sent.includes(payload.eventId)) return { ok: true, deduplicated: true };
+  const safeSent = Array.isArray(sent) ? sent : [];
+  const url = (webhookUrl || safeStorageGetString("tf_alert_webhook_url", "")).trim();
   if (!url) {
-    localStorage.setItem(SENT_KEY, JSON.stringify([payload.eventId, ...sent].slice(0, 100)));
+    safeStorageSet(SENT_KEY, [payload.eventId, ...safeSent].slice(0, 100));
     return { ok: true, mode: "DRY_RUN_LOGGED", eventId: payload.eventId };
   }
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const res = await fetchWithTimeout(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+  });
   if (!res.ok) throw new Error("Alert webhook failed: " + res.status);
-  localStorage.setItem(SENT_KEY, JSON.stringify([payload.eventId, ...sent].slice(0, 100)));
+  safeStorageSet(SENT_KEY, [payload.eventId, ...safeSent].slice(0, 100));
   return { ok: true, mode: "WEBHOOK_SENT", eventId: payload.eventId };
 }

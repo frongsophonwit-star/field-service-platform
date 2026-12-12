@@ -1,3 +1,5 @@
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from './safeStorage';
+
 export interface DemoDomainItem {
   id: string;
   badge: string;
@@ -77,27 +79,22 @@ export const DEFAULT_NO_CODE_CONFIG: NoCodeSiteConfig = {
 };
 
 export function loadNoCodeConfig(): NoCodeSiteConfig {
-  try {
-    const raw = localStorage.getItem(NO_CODE_CMS_STORAGE_KEY);
-    if (!raw) return DEFAULT_NO_CODE_CONFIG;
-    const parsed = JSON.parse(raw) as Partial<NoCodeSiteConfig>;
-    const merged = {
-      ...DEFAULT_NO_CODE_CONFIG,
-      ...parsed,
-      demoDomains:
-        Array.isArray(parsed.demoDomains) && parsed.demoDomains.length > 0
-          ? parsed.demoDomains
-          : DEFAULT_NO_CODE_CONFIG.demoDomains,
-    };
-    if (
-      merged.ocrApiEndpoint.includes('meter-ocr-worker.sophonwit.workers.dev')
-    ) {
-      merged.ocrApiEndpoint = DEFAULT_NO_CODE_CONFIG.ocrApiEndpoint;
-    }
-    return merged;
-  } catch {
-    return DEFAULT_NO_CODE_CONFIG;
+  const parsed = safeStorageGet<Partial<NoCodeSiteConfig> | null>(NO_CODE_CMS_STORAGE_KEY, null);
+  if (!parsed || typeof parsed !== 'object') return DEFAULT_NO_CODE_CONFIG;
+  const merged = {
+    ...DEFAULT_NO_CODE_CONFIG,
+    ...parsed,
+    demoDomains:
+      Array.isArray(parsed.demoDomains) && parsed.demoDomains.length > 0
+        ? parsed.demoDomains
+        : DEFAULT_NO_CODE_CONFIG.demoDomains,
+  };
+  if (
+    merged.ocrApiEndpoint.includes('meter-ocr-worker.sophonwit.workers.dev')
+  ) {
+    merged.ocrApiEndpoint = DEFAULT_NO_CODE_CONFIG.ocrApiEndpoint;
   }
+  return merged;
 }
 
 export function saveNoCodeConfig(config: NoCodeSiteConfig): NoCodeSiteConfig {
@@ -105,13 +102,13 @@ export function saveNoCodeConfig(config: NoCodeSiteConfig): NoCodeSiteConfig {
     ...config,
     updatedAt: new Date().toISOString(),
   };
-  localStorage.setItem(NO_CODE_CMS_STORAGE_KEY, JSON.stringify(next));
+  safeStorageSet(NO_CODE_CMS_STORAGE_KEY, next);
   window.dispatchEvent(new CustomEvent('nocode-config-updated', { detail: next }));
   return next;
 }
 
 export function resetNoCodeConfig(): NoCodeSiteConfig {
-  localStorage.removeItem(NO_CODE_CMS_STORAGE_KEY);
+  safeStorageRemove(NO_CODE_CMS_STORAGE_KEY);
   const fresh = { ...DEFAULT_NO_CODE_CONFIG, updatedAt: new Date().toISOString() };
   window.dispatchEvent(new CustomEvent('nocode-config-updated', { detail: fresh }));
   return fresh;

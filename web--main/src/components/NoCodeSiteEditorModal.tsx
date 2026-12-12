@@ -6,6 +6,7 @@ import {
   type DemoDomainItem,
   type NoCodeSiteConfig,
 } from '../utils/noCodeCmsStore';
+import { safeJsonParse } from '../utils/safeStorage';
 
 interface NoCodeSiteEditorModalProps {
   isOpen: boolean;
@@ -67,7 +68,11 @@ export const NoCodeSiteEditorModal: React.FC<NoCodeSiteEditorModalProps> = ({ is
   const handleImportJson = async (file: File) => {
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as NoCodeSiteConfig;
+      const parsed = safeJsonParse<NoCodeSiteConfig | null>(text, null);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        setNotice('⚠️ ไฟล์ JSON ไม่ถูกต้อง');
+        return;
+      }
       const saved = saveNoCodeConfig(parsed);
       setDraft(saved);
       setNotice('✅ นำเข้าไฟล์ตั้งค่า JSON และอัปเดตหน้าเว็บเรียบร้อยแล้ว');

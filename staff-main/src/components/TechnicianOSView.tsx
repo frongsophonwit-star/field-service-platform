@@ -70,7 +70,7 @@ import { RoleKpiPanel } from './RoleKpiPanel';
 import { exportClosedWorkOrderPdf } from '../utils/workOrderPdfReport';
 import { compressImageFile } from '../utils/imageCompressor';
 import { parseSpreadsheetFile } from '../utils/spreadsheetImporter';
-import { safeJsonParse } from '../utils/safeStorage';
+import { safeJsonParse, safeStorageGetString, safeStorageSet } from '../utils/safeStorage';
 import {
   buildTechnicianDashboard,
   buildTechnicianDashboardCsv,
@@ -397,7 +397,7 @@ function readStorage<T>(
   validate?: (value: unknown) => value is T
 ): T {
   try {
-    const stored = localStorage.getItem(key);
+    const stored = safeStorageGetString(key, '');
     if (!stored) return fallback;
     const parsed: unknown = safeJsonParse<unknown>(stored, null);
     if (parsed === null || (validate && !validate(parsed))) {
@@ -467,13 +467,11 @@ function isAttendanceCalendarArray(value: unknown): value is AttendanceCalendarE
 }
 
 function writeStorage(key: string, value: unknown): boolean {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-    return true;
-  } catch (error) {
-    console.error(`Unable to write ${key}`, error);
-    return false;
+  const res = safeStorageSet(key, value);
+  if (!res.ok) {
+    console.error(`Unable to write ${key}`, res.error);
   }
+  return res.ok;
 }
 
 function dateKey(date: Date): string {
@@ -847,7 +845,7 @@ export function TechnicianOSView({
   const [adminMode, setAdminMode] = useState(false);
   const [adminReason, setAdminReason] = useState('');
   const [emergencyWebhookUrl, setEmergencyWebhookUrl] = useState(
-    () => localStorage.getItem('tf_alert_webhook_url') || ''
+    () => safeStorageGetString('tf_alert_webhook_url', '')
   );
   const [pendingClock, setPendingClock] = useState<{
     date: string;
@@ -2092,12 +2090,11 @@ export function TechnicianOSView({
   };
 
   const handleEmergencyWebhookUrlSave = () => {
-    try {
-      localStorage.setItem('tf_alert_webhook_url', emergencyWebhookUrl.trim());
+    const res = safeStorageSet('tf_alert_webhook_url', emergencyWebhookUrl.trim());
+    if (res.ok) {
       onNotify?.('บันทึก Webhook URL สำหรับแจ้งเหตุฉุกเฉินแล้ว', 'success');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'บันทึก Webhook URL ไม่สำเร็จ';
-      onNotify?.(message, 'error');
+    } else {
+      onNotify?.(res.error || 'บันทึก Webhook URL ไม่สำเร็จ', 'error');
     }
   };
 
@@ -3085,7 +3082,7 @@ export function TechnicianOSView({
             <input
               ref={attendanceFileInputRef}
               type="file"
-              accept=".csv,.xlsx"
+              accept=".csv,.xlsx,.xls"
               className="hidden"
               onChange={(event) => void handleAttendanceImport(event.target.files?.[0] || null)}
             />

@@ -6,6 +6,7 @@ import {
   saveSiteContent,
   SiteContent,
 } from '../utils/siteContent';
+import { safeJsonParse } from '../utils/safeStorage';
 
 interface SiteCmsModalProps {
   content: SiteContent;
@@ -26,18 +27,14 @@ export function SiteCmsModal({ content, onChange, onClose }: SiteCmsModalProps) 
   };
 
   const importJson = () => {
-    try {
-      const rawParsed: unknown = JSON.parse(jsonText);
-      if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) {
-        setError('JSON ไม่ถูกต้อง กรุณาตรวจสอบว่าเป็น JSON Object ก่อนนำเข้า');
-        return;
-      }
-      const parsed = parseSiteContent(jsonText);
-      commit(parsed);
-      setError('');
-    } catch {
-      setError('JSON ไม่ถูกต้อง กรุณาตรวจสอบก่อนนำเข้า');
+    const rawParsed = safeJsonParse<unknown>(jsonText, null);
+    if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) {
+      setError('JSON ไม่ถูกต้อง กรุณาตรวจสอบว่าเป็น JSON Object ก่อนนำเข้า');
+      return;
     }
+    const parsed = parseSiteContent(jsonText);
+    commit(parsed);
+    setError('');
   };
 
   const exportJson = () => {

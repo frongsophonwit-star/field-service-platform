@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Building2, ClipboardList, Megaphone, MessageCircle, PenLine, X } from 'lucide-react';
+import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from './utils/safeHttp';
+import { safeStorageGetString, safeStorageSet } from './utils/safeStorage';
 import { INITIAL_PROFILE, INITIAL_WORK_STATS } from './data/portfolioData';
 import { HEADER_I18N, PortfolioLang } from './data/portfolioI18n';
 import {
@@ -303,42 +305,24 @@ HEADER_I18N.th.brandName = TECH_FLOW_BRAND_NAME;
 HEADER_I18N.en.brandName = TECH_FLOW_BRAND_NAME;
 
 export default function App() {
-  const [state, setState] = useState<StoredPortfolioState>(() => {
-    try {
-      return parseStoredState(window.localStorage.getItem(STORAGE_KEY));
-    } catch {
-      return parseStoredState(null);
-    }
-  });
+  const [state, setState] = useState<StoredPortfolioState>(() =>
+    parseStoredState(safeStorageGetString(STORAGE_KEY, '') || null)
+  );
 
   // Strictly separated Owner-only Code Sales & Multi-App SaaS Control state (never exported in Read-Only HTML)
-  const [saasApps, setSaasApps] = useState<SaasAppItem[]>(() => {
-    try {
-      return parseStoredSaasApps(window.localStorage.getItem(SAAS_STORAGE_KEY));
-    } catch {
-      return parseStoredSaasApps(null);
-    }
-  });
+  const [saasApps, setSaasApps] = useState<SaasAppItem[]>(() =>
+    parseStoredSaasApps(safeStorageGetString(SAAS_STORAGE_KEY, '') || null)
+  );
 
   // Strictly separated Owner Workspace Extras (Quotations, Billing Ledger, MA Follow-Up, Future Plans)
-  const [ownerExtras, setOwnerExtras] = useState<OwnerWorkspaceExtras>(() => {
-    try {
-      return parseStoredOwnerExtras(
-        window.localStorage.getItem(OWNER_EXTRAS_STORAGE_KEY)
-      );
-    } catch {
-      return parseStoredOwnerExtras(null);
-    }
-  });
+  const [ownerExtras, setOwnerExtras] = useState<OwnerWorkspaceExtras>(() =>
+    parseStoredOwnerExtras(safeStorageGetString(OWNER_EXTRAS_STORAGE_KEY, '') || null)
+  );
 
   // Strictly separated Owner Operations Hub (Pipeline, Milestones, Support, App Launcher, Templates)
-  const [ownerHub, setOwnerHub] = useState<OwnerHubData>(() => {
-    try {
-      return parseStoredOwnerHub(window.localStorage.getItem(OWNER_HUB_STORAGE_KEY));
-    } catch {
-      return parseStoredOwnerHub(null);
-    }
-  });
+  const [ownerHub, setOwnerHub] = useState<OwnerHubData>(() =>
+    parseStoredOwnerHub(safeStorageGetString(OWNER_HUB_STORAGE_KEY, '') || null)
+  );
 
   const [activeCategory, setActiveCategory] = useState<PublicCategoryId>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -351,31 +335,17 @@ export default function App() {
     if (cat === 'profile' || cat === 'overview' || cat === 'domains' || cat === 'resume') return 'profile';
     return 'store';
   });
-  const [subscriptions, setSubscriptions] = useState<CodeSubscriptionItem[]>(() => {
-    try {
-      return parseStoredSubscriptions(window.localStorage.getItem(SUBSCRIPTIONS_STORAGE_KEY));
-    } catch {
-      return parseStoredSubscriptions(null);
-    }
-  });
-  const [appsRegistry, setAppsRegistry] = useState<AppRegistryItem[]>(() => {
-    try {
-      return parseStoredAppsRegistry(window.localStorage.getItem(APPS_REGISTRY_STORAGE_KEY));
-    } catch {
-      return parseStoredAppsRegistry(null);
-    }
-  });
+  const [subscriptions, setSubscriptions] = useState<CodeSubscriptionItem[]>(() =>
+    parseStoredSubscriptions(safeStorageGetString(SUBSCRIPTIONS_STORAGE_KEY, '') || null)
+  );
+  const [appsRegistry, setAppsRegistry] = useState<AppRegistryItem[]>(() =>
+    parseStoredAppsRegistry(safeStorageGetString(APPS_REGISTRY_STORAGE_KEY, '') || null)
+  );
   const [consignmentModalType, setConsignmentModalType] = useState<ConsignmentType | null>(null);
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
-  const [commerceHub, setCommerceHub] = useState<StoredCommerceHubState>(() => {
-    try {
-      return parseStoredCommerceHubState(
-        window.localStorage.getItem(COMMERCE_HUB_STORAGE_KEY)
-      );
-    } catch {
-      return parseStoredCommerceHubState(null);
-    }
-  });
+  const [commerceHub, setCommerceHub] = useState<StoredCommerceHubState>(() =>
+    parseStoredCommerceHubState(safeStorageGetString(COMMERCE_HUB_STORAGE_KEY, '') || null)
+  );
   // Session-only Commerce GAS Secret Key (never persisted to localStorage)
   const [commerceSecretKey, setCommerceSecretKey] = useState('');
   const [isSyncingCommerceGas, setIsSyncingCommerceGas] = useState(false);
@@ -384,15 +354,9 @@ export default function App() {
     const track = params.get('track');
     return track !== null ? track.trim() : null;
   });
-  const [motoWorkspace, setMotoWorkspace] = useState<StoredMotorcycleWorkspace>(() => {
-    try {
-      return parseStoredMotorcycleWorkspace(
-        window.localStorage.getItem(MOTORCYCLE_STORAGE_KEY)
-      );
-    } catch {
-      return parseStoredMotorcycleWorkspace(null);
-    }
-  });
+  const [motoWorkspace, setMotoWorkspace] = useState<StoredMotorcycleWorkspace>(() =>
+    parseStoredMotorcycleWorkspace(safeStorageGetString(MOTORCYCLE_STORAGE_KEY, '') || null)
+  );
   // OWNER_SECRET_KEY stays strictly in session memory (never saved to localStorage)
   const [motoSecretKey, setMotoSecretKey] = useState('');
   const [isSyncingMotoGas, setIsSyncingMotoGas] = useState(false);
@@ -547,112 +511,61 @@ export default function App() {
     }
 
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 6000);
 
-    fetch(valid.value, {
+    safeFetchJson<Record<string, unknown>>(valid.value, {
       method: 'GET',
       mode: 'cors',
       cache: 'no-store',
       signal: controller.signal,
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      allowTextJson: true,
     })
       .then((res) => {
-        if (!res.ok) throw new Error('Non-OK stats response');
-        return res.json();
-      })
-      .then((json) => {
-        setWorkStats(parseLiveStatsPayload(json, INITIAL_WORK_STATS));
+        if (!res.ok || !res.data) {
+          setWorkStats({ ...INITIAL_WORK_STATS, isLive: false });
+          return;
+        }
+        setWorkStats(parseLiveStatsPayload(res.data, INITIAL_WORK_STATS));
       })
       .catch(() => {
-        // Offline or unreachable endpoint: cleanly fall back to portfolioData.ts defaults
         setWorkStats({ ...INITIAL_WORK_STATS, isLive: false });
-      })
-      .finally(() => {
-        window.clearTimeout(timer);
       });
 
     return () => {
-      window.clearTimeout(timer);
       controller.abort();
     };
   }, [state.liveStatsEndpoint]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage quota issues safely
-    }
+    safeStorageSet(STORAGE_KEY, state);
   }, [state]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(SAAS_STORAGE_KEY, JSON.stringify(saasApps));
-    } catch {
-      // Ignore storage quota issues safely
-    }
+    safeStorageSet(SAAS_STORAGE_KEY, saasApps);
   }, [saasApps]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        OWNER_EXTRAS_STORAGE_KEY,
-        JSON.stringify(ownerExtras)
-      );
-    } catch {
-      // Ignore storage quota issues safely
-    }
+    safeStorageSet(OWNER_EXTRAS_STORAGE_KEY, ownerExtras);
   }, [ownerExtras]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(OWNER_HUB_STORAGE_KEY, JSON.stringify(ownerHub));
-    } catch {
-      // Ignore storage quota issues safely
-    }
+    safeStorageSet(OWNER_HUB_STORAGE_KEY, ownerHub);
   }, [ownerHub]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        MOTORCYCLE_STORAGE_KEY,
-        JSON.stringify(motoWorkspace)
-      );
-    } catch {
-      // Ignore storage quota issues safely
-    }
+    safeStorageSet(MOTORCYCLE_STORAGE_KEY, motoWorkspace);
   }, [motoWorkspace]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        COMMERCE_HUB_STORAGE_KEY,
-        JSON.stringify(commerceHub)
-      );
-    } catch {
-      // Ignore storage quota issues safely
-    }
+    safeStorageSet(COMMERCE_HUB_STORAGE_KEY, commerceHub);
   }, [commerceHub]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        SUBSCRIPTIONS_STORAGE_KEY,
-        JSON.stringify(subscriptions)
-      );
-    } catch {
-      // Ignore storage quota issues safely
-    }
+    safeStorageSet(SUBSCRIPTIONS_STORAGE_KEY, subscriptions);
   }, [subscriptions]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        APPS_REGISTRY_STORAGE_KEY,
-        JSON.stringify(appsRegistry)
-      );
-    } catch {
-      // Ignore storage quota issues safely
-    }
+    safeStorageSet(APPS_REGISTRY_STORAGE_KEY, appsRegistry);
   }, [appsRegistry]);
 
   const fetchPublicMotorcycles = async (endpointUrl?: string) => {
@@ -661,27 +574,31 @@ export default function App() {
     const valid = validateMotoApiUrl(urlToUse);
     if (!valid.ok || !valid.value) return;
     setIsSyncingMotoGas(true);
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(valid.value, {
-        method: 'GET',
-        mode: 'cors',
-        cache: 'no-store',
-        signal: controller.signal,
-      });
-      if (!res.ok) return;
-      const json = (await res.json()) as { ok?: boolean; motorcycles?: MotorcycleItem[] };
-      if (json?.ok && Array.isArray(json.motorcycles) && json.motorcycles.length > 0) {
+      const res = await safeFetchJson<{ ok?: boolean; motorcycles?: MotorcycleItem[] }>(
+        valid.value,
+        {
+          method: 'GET',
+          mode: 'cors',
+          cache: 'no-store',
+          timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+          allowTextJson: true,
+        }
+      );
+      if (
+        res.ok &&
+        res.data?.ok &&
+        Array.isArray(res.data.motorcycles) &&
+        res.data.motorcycles.length > 0
+      ) {
         setMotoWorkspace((prev) => ({
           ...prev,
-          motorcycles: json.motorcycles!,
+          motorcycles: res.data!.motorcycles!,
         }));
       }
     } catch {
       // Offline or unconfigured: keep local showroom inventory smoothly
     } finally {
-      window.clearTimeout(timer);
       setIsSyncingMotoGas(false);
     }
   };

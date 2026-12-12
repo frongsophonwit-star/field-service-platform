@@ -33,6 +33,7 @@ import {
   DEFAULT_WEBMAIN_GAS_URL,
   generateWebMainAppsScriptCode,
 } from '../utils/commerceEngine';
+import { safeStorageGetString, safeStorageSet } from '../utils/safeStorage';
 import {
   CORE_SHEET_LABELS,
   discoverAllSheetsRemote,
@@ -153,11 +154,8 @@ export function UnifiedSheetsHubPage({
   const isEn = lang === 'en';
 
   const [hubConfig, setHubConfig] = useState<StoredDynamicHubConfig>(() => {
-    try {
-      return parseStoredDynamicHubConfig(window.localStorage.getItem(DYNAMIC_HUB_STORAGE_KEY));
-    } catch {
-      return parseStoredDynamicHubConfig(null);
-    }
+    const raw = safeStorageGetString(DYNAMIC_HUB_STORAGE_KEY, '');
+    return parseStoredDynamicHubConfig(raw || null);
   });
   const [urlDraft, setUrlDraft] = useState(hubConfig.webAppUrl);
   // Session-only owner key (never saved to localStorage)
@@ -198,11 +196,7 @@ export function UnifiedSheetsHubPage({
   const [rowFormError, setRowFormError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(DYNAMIC_HUB_STORAGE_KEY, JSON.stringify(hubConfig));
-    } catch {
-      // Ignore quota errors safely
-    }
+    safeStorageSet(DYNAMIC_HUB_STORAGE_KEY, hubConfig);
   }, [hubConfig]);
 
   // Build local fallback core sheets from current web--main workspace data

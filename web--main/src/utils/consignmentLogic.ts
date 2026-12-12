@@ -9,6 +9,7 @@ import type {
   SurplusCondition,
   SurplusProduct,
 } from './commerceHubLogic';
+import { DEFAULT_HTTP_TIMEOUT_MS, fetchWithTimeout } from './safeHttp';
 
 const CONSIGNMENT_SURPLUS_CAT_LABELS: Record<SurplusCategory, string> = {
   TOOLS: 'เครื่องมือช่าง',
@@ -734,12 +735,13 @@ export async function submitConsignmentRemote(
   const valid = validateMotoApiUrl(apiUrl);
   if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
+  const timer = window.setTimeout(() => controller.abort(), DEFAULT_HTTP_TIMEOUT_MS);
   try {
-    const res = await fetch(valid.value, {
+    const res = await fetchWithTimeout(valid.value, {
       method: 'POST',
       mode: 'cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
       body: JSON.stringify({
         action: 'submitConsignment',
         id: submission.id,

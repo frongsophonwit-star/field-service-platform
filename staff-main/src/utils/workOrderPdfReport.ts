@@ -202,7 +202,7 @@ export function buildClosedWorkOrderPdfHtml(params: ClosedWorkOrderPdfParams): s
                       ? 'N/A'
                       : `${(Number(m.measuredValue) || 0).toLocaleString('th-TH')} ${escapeHtml(unitLabel)}`
                   }</strong></td>
-                  <td>${normalMin.toLocaleString('th-TH')}–${normalMax.toLocaleString('th-TH')} ${escapeHtml(unitLabel)}</td>
+                  <td>${(Number(normalMin) || 0).toLocaleString('th-TH')}–${(Number(normalMax) || 0).toLocaleString('th-TH')} ${escapeHtml(unitLabel)}</td>
                   <td><span class="badge badge-${escapeHtml(statusLabel.toLowerCase())}">${escapeHtml(statusLabel)}</span></td>
                   <td>${escapeHtml(safeStr(m.instrumentNameCode, '-'))}${m.preliminaryRootCause ? `<br/><em>สาเหตุ: ${escapeHtml(m.preliminaryRootCause)}</em>` : ''}</td>
                 </tr>`;

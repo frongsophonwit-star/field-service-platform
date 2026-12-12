@@ -9,6 +9,8 @@ import {
   type OrgRoleCode,
 } from '../../../packages/contracts/src/org-rbac';
 import { normalizeOperationalRole } from './orgRoleHelper';
+import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from './safeHttp';
+import { safeJsonParse, safeStorageGet, safeStorageSet } from './safeStorage';
 
 export interface RemotePolicy {
   role: OrgRoleCode;
@@ -115,12 +117,8 @@ function normalizePolicy(value: unknown): RemotePolicy | null {
 }
 
 function readLocalPolicy(): RemotePolicy | null {
-  try {
-    const raw = localStorage.getItem(REMOTE_POLICY_STORAGE_KEY);
-    return raw ? normalizePolicy(JSON.parse(raw)) : null;
-  } catch {
-    return null;
-  }
+  const stored = safeStorageGet<unknown>(REMOTE_POLICY_STORAGE_KEY, null);
+  return stored ? normalizePolicy(stored) : null;
 }
 
 function getQueryConfig(): { endpoint?: string; token?: string; policy?: RemotePolicy } {
@@ -129,14 +127,8 @@ function getQueryConfig(): { endpoint?: string; token?: string; policy?: RemoteP
   const endpoint = params.get('remotePolicyEndpoint')?.trim() || undefined;
   const token = params.get('remotePolicyToken')?.trim() || undefined;
   const rawPolicy = params.get('remotePolicy');
-  let policy: RemotePolicy | undefined;
-  if (rawPolicy) {
-    try {
-      policy = normalizePolicy(JSON.parse(rawPolicy)) ?? undefined;
-    } catch {
-      policy = undefined;
-    }
-  }
+  const parsedPolicy = rawPolicy ? safeJsonParse<unknown>(rawPolicy, null) : null;
+  const policy = parsedPolicy ? (normalizePolicy(parsedPolicy) ?? undefined) : undefined;
   return { endpoint, token, policy };
 }
 
@@ -146,13 +138,12 @@ export async function loadRemotePolicy(): Promise<RemotePolicy | null> {
 
   if (query.endpoint) {
     try {
-      const response = await fetch(query.endpoint, {
+      const res = await safeFetchJson<Record<string, unknown>>(query.endpoint, {
         headers: query.token ? { Authorization: `Bearer ${query.token}` } : undefined,
+        timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
       });
-      if (response.ok) {
-        const data = (await response.json()) as unknown;
-        const responseData =
-          data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
+      if (res.ok && res.data) {
+        const responseData = res.data;
         const payload =
           responseData?.policy && typeof responseData.policy === 'object'
             ? {
@@ -160,10 +151,10 @@ export async function loadRemotePolicy(): Promise<RemotePolicy | null> {
                 pinResetActive: responseData.pinResetActive,
                 pinExpiresAt: responseData.pinExpiresAt,
               }
-            : data;
+            : responseData;
         const policy = normalizePolicy(payload);
         if (policy) {
-          localStorage.setItem(REMOTE_POLICY_STORAGE_KEY, JSON.stringify(policy));
+          safeStorageSet(REMOTE_POLICY_STORAGE_KEY, policy);
           return policy;
         }
       }
@@ -214,28 +205,29 @@ export async function requestEmergencyPinReset(): Promise<EmergencyPinResetResul
   const token = query.token;
   if (endpoint) {
     try {
-      const response = await fetch(endpoint, {
+      const res = await safeFetchJson<{
+        ok?: boolean;
+        temporaryPin?: string;
+        pin?: string;
+        error?: string;
+      }>(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ action: 'emergency_pin_reset', adminId: 'EMP-ADMIN' }),
+        timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
       });
-      const data = (await response.json().catch(() => ({}))) as {
-        ok?: boolean;
-        temporaryPin?: string;
-        pin?: string;
-        error?: string;
-      };
+      const data = res.data || {};
       const temporaryPin = data.temporaryPin || data.pin;
-      if (response.ok && data.ok === true && temporaryPin && /^\d{4,6}$/.test(temporaryPin)) {
+      if (res.ok && data.ok === true && temporaryPin && /^\d{4,6}$/.test(temporaryPin)) {
         return { ok: true, temporaryPin };
       }
-      if (response.ok && data.ok === true) {
+      if (res.ok && data.ok === true) {
         return { ok: false, error: 'เซิร์ฟเวอร์ไม่ได้ส่ง PIN ชั่วคราว 4–6 หลักกลับมา' };
       }
-      return { ok: false, error: data.error || 'กู้คืน PIN ไม่สำเร็จ' };
+      return { ok: false, error: data.error || res.error || 'กู้คืน PIN ไม่สำเร็จ' };
     } catch {
       // Fall through to local policy.
     }

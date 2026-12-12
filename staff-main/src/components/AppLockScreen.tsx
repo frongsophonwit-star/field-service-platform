@@ -43,6 +43,7 @@ import {
   REPAIR_ISSUE_GROUPS,
   validateCustomerRepairInput,
 } from '../utils/repairLogic';
+import { safeStorageGet, safeStorageSet } from '../utils/safeStorage';
 import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from '../utils/safeHttp';
 import { safeJsonParse } from '../utils/safeStorage';
 import { enqueueOfflineSync } from '../services/offlineStore';
@@ -203,16 +204,9 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   }, []);
 
   const readCustomNamesMap = (): Record<string, string> => {
-    try {
-      const raw = localStorage.getItem('techflow_custom_names');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          return parsed as Record<string, string>;
-        }
-      }
-    } catch {
-      // Ignore storage parse errors
+    const parsed = safeStorageGet<Record<string, string> | null>('techflow_custom_names', null);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed;
     }
     return {};
   };
@@ -221,19 +215,12 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     token: string,
     user: AppUser
   ) => {
-    try {
-      localStorage.setItem(
-        'techflow_staff_session',
-        JSON.stringify({
-          token,
-          user,
-          role: user.orgRole || user.accessRole,
-          name: user.name,
-        })
-      );
-    } catch {
-      // Ignore storage write errors
-    }
+    safeStorageSet('techflow_staff_session', {
+      token,
+      user,
+      role: user.orgRole || user.accessRole,
+      name: user.name,
+    });
     onUnlocked(token, user, false, undefined);
     setPin('');
   };
