@@ -114,7 +114,7 @@ export default {
         const body = await request.json();
         const targetTenant = (body.tenantId || tenantId).trim();
         const rawPin = String(body.tempPin || '').trim();
-        if (!/^\d{4}$/.test(rawPin)) return json({ error: 'tempPin must be 4 digits' }, 400, headers);
+        if (!/^\d{4,6}$/.test(rawPin)) return json({ error: 'tempPin must be 4 digits' }, 400, headers);
 
         const ttlSec = Math.max(60, Number(env.PIN_RESET_TTL_SECONDS || 900));
         const expiresAt = Date.now() + ttlSec * 1000;
@@ -134,7 +134,7 @@ export default {
         const body = await request.json();
         const targetTenant = (body.tenantId || tenantId).trim();
         const pin = String(body.pin || '').trim();
-        if (!/^\d{4}$/.test(pin)) return json({ ok: false, error: 'Invalid PIN format' }, 400, headers);
+        if (!/^\d{4,6}$/.test(pin)) return json({ ok: false, error: 'Invalid PIN format' }, 400, headers);
 
         const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
         const rateKey = `rate:${targetTenant}:${ip}`;
@@ -171,3 +171,4 @@ export default {
     }
   },
 };
+

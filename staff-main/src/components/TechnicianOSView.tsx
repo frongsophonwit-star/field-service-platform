@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -401,7 +401,7 @@ function normalizeAttendanceStatus(value: string): AttendanceStatus {
 
 function normalizeAttendanceDate(value: string, fallback: string): string {
   const trimmed = value.trim();
-  const match = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  const match = trimmed.match(/^(\d{4,6})[-/](\d{1,2})[-/](\d{1,2})/);
   if (match) {
     return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
   }
@@ -2576,3 +2576,4 @@ export function TechnicianOSView({
     </section>
   );
 }
+
