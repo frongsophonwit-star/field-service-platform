@@ -28,11 +28,11 @@ export interface NoCodeSiteConfig {
 export const NO_CODE_CMS_STORAGE_KEY = 'galaxy_nocode_site_config_v1';
 
 export const DEFAULT_NO_CODE_CONFIG: NoCodeSiteConfig = {
-  brandName: 'โสภณวิชญ์ สุขสวัสดิ์',
+  brandName: 'Tech Flow Co., Ltd.',
   tagline: 'อะไหล่คัดเกรด • รับซ่อมบอร์ด • ระบบงานช่าง & AI หน้างาน',
   announcementBar: 'เปิดรับซ่อมบอร์ดทางพัสดุและทดลองใช้งานระบบช่างออนไลน์ฟรี',
-  phone: '080-384-8064',
-  lineUrl: 'https://line.me/ti/p/~sophonwit007',
+  phone: '02-000-TECH (ฝ่ายปฏิบัติการกลาง)',
+  lineUrl: 'https://line.me/ti/p/~@techflow.official',
   heroTitle: 'ศูนย์รวมระบบช่าง อะไหล่คัดเกรด และเครื่องมือวิเคราะห์หน้างาน',
   heroSubtitle: 'ทดลองเล่นระบบจริงทุกโดเมนได้ทันทีจากหน้าหลัก และจัดการเนื้อหาทุกจุดได้ด้วยตัวเอง',
   googleSheetUrl: '',
@@ -116,3 +116,4 @@ export function resetNoCodeConfig(): NoCodeSiteConfig {
   window.dispatchEvent(new CustomEvent('nocode-config-updated', { detail: fresh }));
   return fresh;
 }
+

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+﻿import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
@@ -80,24 +80,24 @@ const INITIAL_DEMO_STORE_PRODUCTS: DemoStoreProduct[] = [
   {
     id: 'demo-prd-1',
     sku: 'FLUKE-107',
-    name: 'ดิจิทัลมัลติมิเตอร์ Fluke 107 (มือสองสภาพ 95%)',
-    category: 'เครื่องมือวัดไฟฟ้า',
+    name: 'เธ”เธดเธเธดเธ—เธฑเธฅเธกเธฑเธฅเธ•เธดเธกเธดเน€เธ•เธญเธฃเน Fluke 107 (เธกเธทเธญเธชเธญเธเธชเธ เธฒเธ 95%)',
+    category: 'เน€เธเธฃเธทเนเธญเธเธกเธทเธญเธงเธฑเธ”เนเธเธเนเธฒ',
     priceThb: 2890,
     status: 'AVAILABLE',
   },
   {
     id: 'demo-prd-2',
     sku: 'RCBO-32A',
-    name: 'เบรกเกอร์กันดูด Schneider RCBO 32A (ของใหม่เหลือโปรเจกต์)',
-    category: 'อะไหล่ตู้ไฟ',
+    name: 'เน€เธเธฃเธเน€เธเธญเธฃเนเธเธฑเธเธ”เธนเธ” Schneider RCBO 32A (เธเธญเธเนเธซเธกเนเน€เธซเธฅเธทเธญเนเธเธฃเน€เธเธเธ•เน)',
+    category: 'เธญเธฐเนเธซเธฅเนเธ•เธนเนเนเธ',
     priceThb: 790,
     status: 'AVAILABLE',
   },
   {
     id: 'demo-prd-3',
     sku: 'CAP-35UF',
-    name: 'แคปรันแอร์แท้ 35uF 450V (แพ็กคู่ 2 ตัว)',
-    category: 'อะไหล่แอร์',
+    name: 'เนเธเธเธฃเธฑเธเนเธญเธฃเนเนเธ—เน 35uF 450V (เนเธเนเธเธเธนเน 2 เธ•เธฑเธง)',
+    category: 'เธญเธฐเนเธซเธฅเนเนเธญเธฃเน',
     priceThb: 380,
     status: 'AVAILABLE',
   },
@@ -114,9 +114,9 @@ function WebMainCommerceDemo({
 }) {
   const [products, setProducts] = useState<DemoStoreProduct[]>(INITIAL_DEMO_STORE_PRODUCTS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [buyerInput, setBuyerInput] = useState('คุณสมชาย ทดสอบระบบ');
+  const [buyerInput, setBuyerInput] = useState('เธเธธเธ“เธชเธกเธเธฒเธข เธ—เธ”เธชเธญเธเธฃเธฐเธเธ');
   const [activityLog, setActivityLog] = useState<string[]>([
-    'พร้อมทดสอบการล็อกสต็อก PromptPay QR และการอนุมัติยอดจากฝั่งเจ้าของร้าน',
+    'เธเธฃเนเธญเธกเธ—เธ”เธชเธญเธเธเธฒเธฃเธฅเนเธญเธเธชเธ•เนเธญเธ PromptPay QR เนเธฅเธฐเธเธฒเธฃเธญเธเธธเธกเธฑเธ•เธดเธขเธญเธ”เธเธฒเธเธเธฑเนเธเน€เธเนเธฒเธเธญเธเธฃเนเธฒเธ',
   ]);
 
   const selectedProduct = products.find((p) => p.id === selectedId) ?? null;
@@ -138,13 +138,13 @@ function WebMainCommerceDemo({
     setProducts((prev) =>
       prev.map((p) =>
         p.id === id
-          ? { ...p, status: 'LOCKED', buyerName: buyerInput.trim() || 'ลูกค้าทดสอบ' }
+          ? { ...p, status: 'LOCKED', buyerName: buyerInput.trim() || 'เธฅเธนเธเธเนเธฒเธ—เธ”เธชเธญเธ' }
           : p
       )
     );
     setSelectedId(id);
     setActivityLog((prev) => [
-      `ล็อกสต็อก ${target.sku} (${target.priceThb.toLocaleString('th-TH')} บาท) และสร้าง PromptPay QR แล้ว`,
+      `เธฅเนเธญเธเธชเธ•เนเธญเธ ${target.sku} (${target.priceThb.toLocaleString('th-TH')} เธเธฒเธ—) เนเธฅเธฐเธชเธฃเนเธฒเธ PromptPay QR เนเธฅเนเธง`,
       ...prev,
     ]);
   };
@@ -156,7 +156,7 @@ function WebMainCommerceDemo({
       prev.map((p) => (p.id === id ? { ...p, status: 'PENDING_REVIEW' } : p))
     );
     setActivityLog((prev) => [
-      `ลูกค้าแนบสลิปสำหรับ ${target.sku} — สถานะเปลี่ยนเป็น "รอตรวจสอบยอด" อัตโนมัติ`,
+      `เธฅเธนเธเธเนเธฒเนเธเธเธชเธฅเธดเธเธชเธณเธซเธฃเธฑเธ ${target.sku} โ€” เธชเธ–เธฒเธเธฐเน€เธเธฅเธตเนเธขเธเน€เธเนเธ "เธฃเธญเธ•เธฃเธงเธเธชเธญเธเธขเธญเธ”" เธญเธฑเธ•เนเธเธกเธฑเธ•เธด`,
       ...prev,
     ]);
   };
@@ -169,7 +169,7 @@ function WebMainCommerceDemo({
       prev.map((p) => (p.id === id ? { ...p, status: 'PAID', trackingNo: track } : p))
     );
     setActivityLog((prev) => [
-      `เจ้าของร้านอนุมัติยอด ${target.sku} เรียบร้อย · ออกเลขพัสดุ ${track}`,
+      `เน€เธเนเธฒเธเธญเธเธฃเนเธฒเธเธญเธเธธเธกเธฑเธ•เธดเธขเธญเธ” ${target.sku} เน€เธฃเธตเธขเธเธฃเนเธญเธข ยท เธญเธญเธเน€เธฅเธเธเธฑเธชเธ”เธธ ${track}`,
       ...prev,
     ]);
   };
@@ -177,7 +177,7 @@ function WebMainCommerceDemo({
   const handleResetDemo = () => {
     setProducts(INITIAL_DEMO_STORE_PRODUCTS);
     setSelectedId(null);
-    setActivityLog(['รีเซ็ตข้อมูลจำลองหน้าร้านกลับสู่ค่าเริ่มต้นแล้ว']);
+    setActivityLog(['เธฃเธตเน€เธเนเธ•เธเนเธญเธกเธนเธฅเธเธณเธฅเธญเธเธซเธเนเธฒเธฃเนเธฒเธเธเธฅเธฑเธเธชเธนเนเธเนเธฒเน€เธฃเธดเนเธกเธ•เนเธเนเธฅเนเธง']);
   };
 
   return (
@@ -185,21 +185,21 @@ function WebMainCommerceDemo({
       {/* KPI strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-          <p className="text-xs text-slate-500">สินค้าพร้อมขาย</p>
+          <p className="text-xs text-slate-500">เธชเธดเธเธเนเธฒเธเธฃเนเธญเธกเธเธฒเธข</p>
           <p className="font-mono text-xl font-bold text-navy-900 tabular-nums mt-0.5">
             {products.filter((p) => p.status === 'AVAILABLE').length} / {products.length}
           </p>
         </div>
         <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200">
-          <p className="text-xs text-amber-800">ติดจอง / รอตรวจสลิป</p>
+          <p className="text-xs text-amber-800">เธ•เธดเธ”เธเธญเธ / เธฃเธญเธ•เธฃเธงเธเธชเธฅเธดเธ</p>
           <p className="font-mono text-xl font-bold text-amber-900 tabular-nums mt-0.5">
-            {lockedCount} รายการ
+            {lockedCount} เธฃเธฒเธขเธเธฒเธฃ
           </p>
         </div>
         <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200">
-          <p className="text-xs text-emerald-800">ยอดขายอนุมัติแล้ว</p>
+          <p className="text-xs text-emerald-800">เธขเธญเธ”เธเธฒเธขเธญเธเธธเธกเธฑเธ•เธดเนเธฅเนเธง</p>
           <p className="font-mono text-xl font-bold text-emerald-900 tabular-nums mt-0.5">
-            ฿{totalRevenue.toLocaleString('th-TH')}
+            เธฟ{totalRevenue.toLocaleString('th-TH')}
           </p>
         </div>
         <div className="p-3.5 rounded-lg bg-white border border-slate-200 flex flex-col justify-between gap-2">
@@ -211,7 +211,7 @@ function WebMainCommerceDemo({
             }}
             className="inline-flex items-center justify-center gap-1 text-xs font-semibold text-blue-800 hover:underline whitespace-nowrap"
           >
-            <span>ไปหน้าร้านใช้งานจริง</span>
+            <span>เนเธเธซเธเนเธฒเธฃเนเธฒเธเนเธเนเธเธฒเธเธเธฃเธดเธ</span>
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <button
@@ -220,7 +220,7 @@ function WebMainCommerceDemo({
             className="inline-flex items-center justify-center gap-1 text-[11px] font-medium text-slate-500 hover:text-navy-900"
           >
             <RotateCcw className="w-3 h-3" aria-hidden="true" />
-            <span>รีเซ็ตเดโม</span>
+            <span>เธฃเธตเน€เธเนเธ•เน€เธ”เนเธก</span>
           </button>
         </div>
       </div>
@@ -231,14 +231,14 @@ function WebMainCommerceDemo({
         <div className="lg:col-span-7 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-navy-900">
-              1. ทดลองกดสั่งสินค้า (ล็อกสต็อกอัตโนมัติป้องกันสั่งซ้อน)
+              1. เธ—เธ”เธฅเธญเธเธเธ”เธชเธฑเนเธเธชเธดเธเธเนเธฒ (เธฅเนเธญเธเธชเธ•เนเธญเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธเนเธญเธเธเธฑเธเธชเธฑเนเธเธเนเธญเธ)
             </h3>
             <input
               type="text"
               value={buyerInput}
               onChange={(e) => setBuyerInput(e.target.value)}
-              aria-label="ชื่อผู้ซื้อจำลอง"
-              placeholder="ชื่อผู้สั่งซื้อจำลอง"
+              aria-label="เธเธทเนเธญเธเธนเนเธเธทเนเธญเธเธณเธฅเธญเธ"
+              placeholder="เธเธทเนเธญเธเธนเนเธชเธฑเนเธเธเธทเนเธญเธเธณเธฅเธญเธ"
               className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg w-48"
             />
           </div>
@@ -257,9 +257,9 @@ function WebMainCommerceDemo({
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 text-xs text-slate-500">
                       <span className="font-mono font-semibold text-slate-700">{item.sku}</span>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true">ยท</span>
                       <span>{item.category}</span>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true">ยท</span>
                       <span
                         className={
                           item.status === 'AVAILABLE'
@@ -270,17 +270,17 @@ function WebMainCommerceDemo({
                         }
                       >
                         {item.status === 'AVAILABLE'
-                          ? 'พร้อมขาย'
+                          ? 'เธเธฃเนเธญเธกเธเธฒเธข'
                           : item.status === 'LOCKED'
-                            ? 'ล็อกสต็อกแล้ว (รอโอน)'
+                            ? 'เธฅเนเธญเธเธชเธ•เนเธญเธเนเธฅเนเธง (เธฃเธญเนเธญเธ)'
                             : item.status === 'PENDING_REVIEW'
-                              ? 'รอตรวจสอบยอด'
-                              : `ขายแล้ว · ${item.trackingNo}`}
+                              ? 'เธฃเธญเธ•เธฃเธงเธเธชเธญเธเธขเธญเธ”'
+                              : `เธเธฒเธขเนเธฅเนเธง ยท ${item.trackingNo}`}
                       </span>
                     </div>
                     <p className="text-sm font-semibold text-navy-900">{item.name}</p>
                     <p className="font-mono text-sm font-bold text-blue-800 tabular-nums">
-                      ฿{item.priceThb.toLocaleString('th-TH')}
+                      เธฟ{item.priceThb.toLocaleString('th-TH')}
                     </p>
                   </div>
 
@@ -291,7 +291,7 @@ function WebMainCommerceDemo({
                         onClick={() => handleLockAndGenerateQr(item.id)}
                         className="px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
                       >
-                        จอง &amp; สร้าง QR
+                        เธเธญเธ &amp; เธชเธฃเนเธฒเธ QR
                       </button>
                     ) : (
                       <button
@@ -299,7 +299,7 @@ function WebMainCommerceDemo({
                         onClick={() => setSelectedId(item.id)}
                         className="px-3 py-2 text-xs font-semibold text-navy-900 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap"
                       >
-                        เปิดหน้าจัดการ
+                        เน€เธเธดเธ”เธซเธเนเธฒเธเธฑเธ”เธเธฒเธฃ
                       </button>
                     )}
                   </div>
@@ -312,21 +312,21 @@ function WebMainCommerceDemo({
         {/* Right: QR PromptPay & Owner Approval Flow */}
         <div className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-4">
           <h3 className="text-sm font-bold text-navy-900">
-            2. หน้าต่างชำระเงิน QR &amp; อนุมัติยอดหลังบ้าน
+            2. เธซเธเนเธฒเธ•เนเธฒเธเธเธณเธฃเธฐเน€เธเธดเธ QR &amp; เธญเธเธธเธกเธฑเธ•เธดเธขเธญเธ”เธซเธฅเธฑเธเธเนเธฒเธ
           </h3>
 
           {!selectedProduct ? (
             <div className="py-8 text-center text-xs text-slate-500 space-y-2">
               <ShoppingBag className="w-7 h-7 mx-auto text-slate-400" aria-hidden="true" />
-              <p>กดปุ่ม &ldquo;จอง &amp; สร้าง QR&rdquo; จากรายการด้านซ้ายเพื่อทดสอบระบบชำระเงิน</p>
+              <p>เธเธ”เธเธธเนเธก &ldquo;เธเธญเธ &amp; เธชเธฃเนเธฒเธ QR&rdquo; เธเธฒเธเธฃเธฒเธขเธเธฒเธฃเธ”เนเธฒเธเธเนเธฒเธขเน€เธเธทเนเธญเธ—เธ”เธชเธญเธเธฃเธฐเธเธเธเธณเธฃเธฐเน€เธเธดเธ</p>
             </div>
           ) : (
             <div className="space-y-3.5">
               <div className="p-3 bg-white border border-slate-200 rounded-lg text-xs space-y-1">
                 <p className="font-semibold text-navy-900">{selectedProduct.name}</p>
-                <p className="text-slate-600">ผู้สั่งซื้อ: {selectedProduct.buyerName}</p>
+                <p className="text-slate-600">เธเธนเนเธชเธฑเนเธเธเธทเนเธญ: {selectedProduct.buyerName}</p>
                 <p className="font-mono font-bold text-blue-800 tabular-nums">
-                  ยอดโอนสุทธิ: ฿{selectedProduct.priceThb.toLocaleString('th-TH')}
+                  เธขเธญเธ”เนเธญเธเธชเธธเธ—เธเธด: เธฟ{selectedProduct.priceThb.toLocaleString('th-TH')}
                 </p>
               </div>
 
@@ -338,7 +338,7 @@ function WebMainCommerceDemo({
                     label={`PromptPay QR ${selectedProduct.priceThb} THB`}
                   />
                   <p className="text-[11px] font-mono text-slate-500 mt-2">
-                    PromptPay ID: {promptPayId} · ล็อกยอดตรงอัตโนมัติ
+                    PromptPay ID: {promptPayId} ยท เธฅเนเธญเธเธขเธญเธ”เธ•เธฃเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธด
                   </p>
                 </div>
               )}
@@ -350,7 +350,7 @@ function WebMainCommerceDemo({
                     onClick={() => handleAttachSlip(selectedProduct.id)}
                     className="w-full py-2.5 px-3 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 rounded-lg"
                   >
-                    ขั้นที่ 1 (ฝั่งลูกค้า): จำลองแนบสลิปโอนเงิน
+                    เธเธฑเนเธเธ—เธตเน 1 (เธเธฑเนเธเธฅเธนเธเธเนเธฒ): เธเธณเธฅเธญเธเนเธเธเธชเธฅเธดเธเนเธญเธเน€เธเธดเธ
                   </button>
                 )}
                 {selectedProduct.status === 'PENDING_REVIEW' && (
@@ -359,16 +359,16 @@ function WebMainCommerceDemo({
                     onClick={() => handleOwnerApprove(selectedProduct.id)}
                     className="w-full py-2.5 px-3 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg"
                   >
-                    ขั้นที่ 2 (ฝั่งเจ้าของร้าน): อนุมัติยอด &amp; ออกเลขพัสดุ
+                    เธเธฑเนเธเธ—เธตเน 2 (เธเธฑเนเธเน€เธเนเธฒเธเธญเธเธฃเนเธฒเธ): เธญเธเธธเธกเธฑเธ•เธดเธขเธญเธ” &amp; เธญเธญเธเน€เธฅเธเธเธฑเธชเธ”เธธ
                   </button>
                 )}
                 {selectedProduct.status === 'PAID' && (
                   <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
                     <p className="font-bold flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-                      ปิดการขายและออกเลขพัสดุแล้ว
+                      เธเธดเธ”เธเธฒเธฃเธเธฒเธขเนเธฅเธฐเธญเธญเธเน€เธฅเธเธเธฑเธชเธ”เธธเนเธฅเนเธง
                     </p>
-                    <p className="font-mono">เลขพัสดุ: {selectedProduct.trackingNo}</p>
+                    <p className="font-mono">เน€เธฅเธเธเธฑเธชเธ”เธธ: {selectedProduct.trackingNo}</p>
                   </div>
                 )}
               </div>
@@ -376,11 +376,11 @@ function WebMainCommerceDemo({
           )}
 
           <div className="pt-3 border-t border-slate-200 space-y-1.5">
-            <p className="text-[11px] font-semibold text-slate-500">บันทึกการทำงานล่าสุด</p>
+            <p className="text-[11px] font-semibold text-slate-500">เธเธฑเธเธ—เธถเธเธเธฒเธฃเธ—เธณเธเธฒเธเธฅเนเธฒเธชเธธเธ”</p>
             <ul className="space-y-1 text-xs text-slate-700 max-h-28 overflow-y-auto">
               {activityLog.slice(0, 4).map((line, i) => (
                 <li key={i} className="leading-snug">
-                  · {line}
+                  ยท {line}
                 </li>
               ))}
             </ul>
@@ -440,21 +440,21 @@ function MotoDiagEcuDemo({
       context: {
         tenant_id: tenantId,
         job_id: jobId,
-        work_category: linkedContext?.context.work_category || 'ตรวจวิเคราะห์ OBD2 / ECU',
+        work_category: linkedContext?.context.work_category || 'เธ•เธฃเธงเธเธงเธดเน€เธเธฃเธฒเธฐเธซเน OBD2 / ECU',
         asset_type: linkedContext?.context.asset_type || activeBike.model,
         initial_symptom:
           linkedContext?.context.initial_symptom ||
           activeBike.initialFaults.map((f) => `${f.dtc} ${f.titleTh}`).join(', ') ||
-          'ตรวจเช็กระบบหัวฉีดและเซนเซอร์ ECU',
+          'เธ•เธฃเธงเธเน€เธเนเธเธฃเธฐเธเธเธซเธฑเธงเธเธตเธ”เนเธฅเธฐเน€เธเธเน€เธเธญเธฃเน ECU',
         asset_label: `${activeBike.model} (${activeBike.plate})`,
       },
       result: {
         protocol: activeBike.protocol,
-        vehicle_label: `${activeBike.model} · ${activeBike.plate}`,
+        vehicle_label: `${activeBike.model} ยท ${activeBike.plate}`,
         dtc_codes: activeBike.initialFaults.map((f) => ({
           code: f.dtc,
           mil_blink: f.milBlink,
-          description: `${f.titleTh} — ${f.causeTh}`,
+          description: `${f.titleTh} โ€” ${f.causeTh}`,
           severity: f.severity,
         })),
         key_metrics: [
@@ -464,21 +464,21 @@ function MotoDiagEcuDemo({
             unit: 'V',
             status: activeBike.batteryVoltage < 12.2 ? 'WARNING' : 'NORMAL',
           },
-          { label: 'Coolant', value: String(activeBike.coolantTempC), unit: '°C', status: 'NORMAL' },
+          { label: 'Coolant', value: String(activeBike.coolantTempC), unit: 'ยฐC', status: 'NORMAL' },
           { label: 'Idle RPM', value: String(activeBike.idleRpm), unit: 'RPM', status: 'NORMAL' },
           { label: 'O2 Sensor', value: activeBike.o2Voltage.toFixed(2), unit: 'V', status: 'NORMAL' },
         ],
         inspection_notes:
-          scanMsg || `ตรวจด้วยโปรโตคอล ${activeBike.protocol} พบ ${activeBike.initialFaults.length} โค้ด`,
+          scanMsg || `เธ•เธฃเธงเธเธ”เนเธงเธขเนเธเธฃเนเธ•เธเธญเธฅ ${activeBike.protocol} เธเธ ${activeBike.initialFaults.length} เนเธเนเธ”`,
         recommended_parts: activeBike.initialFaults.map((f) => ({
           part_code: f.dtc,
           part_name: f.fixTh,
           quantity: 1,
-          note: `ประเมิน ฿${f.estimatedThb.toLocaleString('th-TH')}`,
+          note: `เธเธฃเธฐเน€เธกเธดเธ เธฟ${f.estimatedThb.toLocaleString('th-TH')}`,
         })),
         recommended_checkpoints: [
-          'ตรวจสอบแรงดันแบตเตอรี่ขณะสตาร์ทและระบบชาร์จ',
-          'ทดสอบวิ่งจริงหลังเคลียร์โค้ด MIL และเช็กว่าโค้ดไม่กลับมาซ้ำ',
+          'เธ•เธฃเธงเธเธชเธญเธเนเธฃเธเธ”เธฑเธเนเธเธ•เน€เธ•เธญเธฃเธตเนเธเธ“เธฐเธชเธ•เธฒเธฃเนเธ—เนเธฅเธฐเธฃเธฐเธเธเธเธฒเธฃเนเธ',
+          'เธ—เธ”เธชเธญเธเธงเธดเนเธเธเธฃเธดเธเธซเธฅเธฑเธเน€เธเธฅเธตเธขเธฃเนเนเธเนเธ” MIL เนเธฅเธฐเน€เธเนเธเธงเนเธฒเนเธเนเธ”เนเธกเนเธเธฅเธฑเธเธกเธฒเธเนเธณ',
         ],
       },
     });
@@ -487,7 +487,7 @@ function MotoDiagEcuDemo({
   const handleSendObd2BackToStaff = () => {
     const built = buildCurrentObd2Payload();
     if (!built.ok || !built.value) {
-      setBridgeMsg(built.error || 'สร้างข้อมูลซิงก์ไม่สำเร็จ');
+      setBridgeMsg(built.error || 'เธชเธฃเนเธฒเธเธเนเธญเธกเธนเธฅเธเธดเธเธเนเนเธกเนเธชเธณเน€เธฃเนเธ');
       return;
     }
     if (linkedContext?.context.job_id && onSyncPayloadToStaff) {
@@ -498,8 +498,8 @@ function MotoDiagEcuDemo({
     if (enq.ok && enq.value) {
       setBridgeMsg(
         enq.value.duplicate
-          ? 'เคส Standalone นี้ถูกบันทึกไว้ในคิวแล้ว (Idempotency Check)'
-          : `บันทึกเคส Standalone เรียบร้อย (event: ${built.value.meta.event_id.slice(0, 8)}) สามารถนำไปผูกใบงานใน staff-main ได้ภายหลัง`
+          ? 'เน€เธเธช Standalone เธเธตเนเธ–เธนเธเธเธฑเธเธ—เธถเธเนเธงเนเนเธเธเธดเธงเนเธฅเนเธง (Idempotency Check)'
+          : `เธเธฑเธเธ—เธถเธเน€เธเธช Standalone เน€เธฃเธตเธขเธเธฃเนเธญเธข (event: ${built.value.meta.event_id.slice(0, 8)}) เธชเธฒเธกเธฒเธฃเธ–เธเธณเนเธเธเธนเธเนเธเธเธฒเธเนเธ staff-main เนเธ”เนเธ เธฒเธขเธซเธฅเธฑเธ`
       );
     }
   };
@@ -516,7 +516,7 @@ function MotoDiagEcuDemo({
     } catch {
       // Ignore clipboard restriction
     }
-    setBridgeMsg('คัดลอก Shared JSON Payload (v1.0) เรียบร้อยแล้ว');
+    setBridgeMsg('เธเธฑเธ”เธฅเธญเธ Shared JSON Payload (v1.0) เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง');
   };
 
   const receiptTotal = activeReceiptJob ? computeGarageJobTotal(activeReceiptJob.items) : 0;
@@ -533,8 +533,8 @@ function MotoDiagEcuDemo({
       setIsScanning(false);
       setScanMsg(
         activeBike.initialFaults.length > 0
-          ? `สแกนเสร็จสิ้น (${activeBike.protocol}) · พบโค้ดผิดปกติ ${activeBike.initialFaults.length} รายการ`
-          : `สแกนเสร็จสิ้น (${activeBike.protocol}) · ไม่พบโค้ดผิดปกติ (ECU ปกติ)`
+          ? `เธชเนเธเธเน€เธชเธฃเนเธเธชเธดเนเธ (${activeBike.protocol}) ยท เธเธเนเธเนเธ”เธเธดเธ”เธเธเธ•เธด ${activeBike.initialFaults.length} เธฃเธฒเธขเธเธฒเธฃ`
+          : `เธชเนเธเธเน€เธชเธฃเนเธเธชเธดเนเธ (${activeBike.protocol}) ยท เนเธกเนเธเธเนเธเนเธ”เธเธดเธ”เธเธเธ•เธด (ECU เธเธเธ•เธด)`
       );
     }, 450);
   };
@@ -543,7 +543,7 @@ function MotoDiagEcuDemo({
     setBikes((prev) =>
       prev.map((b) => (b.id === activeBike.id ? { ...b, initialFaults: [] } : b))
     );
-    setScanMsg(`เคลียร์โค้ด ECU และรีเซ็ตไฟ MIL สำหรับ ${activeBike.model} เรียบร้อยแล้ว`);
+    setScanMsg(`เน€เธเธฅเธตเธขเธฃเนเนเธเนเธ” ECU เนเธฅเธฐเธฃเธตเน€เธเนเธ•เนเธ MIL เธชเธณเธซเธฃเธฑเธ ${activeBike.model} เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง`);
   };
 
   const handleSendFaultsToGarageJob = () => {
@@ -553,18 +553,18 @@ function MotoDiagEcuDemo({
       id: newJobId,
       plate: activeBike.plate,
       bikeModel: activeBike.model,
-      customerName: 'ลูกค้าหน้าร้าน (จากสแกน ECU)',
+      customerName: 'เธฅเธนเธเธเนเธฒเธซเธเนเธฒเธฃเนเธฒเธ (เธเธฒเธเธชเนเธเธ ECU)',
       customerPhone: '089-000-1234',
       symptom: activeBike.initialFaults.map((f) => `${f.dtc} ${f.titleTh}`).join(' / '),
       items: [
-        { label: 'ค่าสแกนโค้ด ECU & ล้างค่า ECM', priceThb: 250 },
+        { label: 'เธเนเธฒเธชเนเธเธเนเธเนเธ” ECU & เธฅเนเธฒเธเธเนเธฒ ECM', priceThb: 250 },
         ...activeBike.initialFaults.map((f) => ({
           label: `${f.dtc}: ${f.fixTh}`,
           priceThb: f.estimatedThb,
         })),
       ],
       status: 'CHECKING',
-      createdAt: 'เมื่อสักครู่',
+      createdAt: 'เน€เธกเธทเนเธญเธชเธฑเธเธเธฃเธนเน',
     };
     setJobs((prev) => [created, ...prev]);
     setReceiptJobId(newJobId);
@@ -579,13 +579,13 @@ function MotoDiagEcuDemo({
     const created: GarageJobItem = {
       id: nextId,
       plate: newPlate.trim(),
-      bikeModel: newModel.trim() || 'รถจักรยานยนต์ทั่วไป',
-      customerName: 'ลูกค้าวอล์กอิน',
+      bikeModel: newModel.trim() || 'เธฃเธ–เธเธฑเธเธฃเธขเธฒเธเธขเธเธ•เนเธ—เธฑเนเธงเนเธ',
+      customerName: 'เธฅเธนเธเธเนเธฒเธงเธญเธฅเนเธเธญเธดเธ',
       customerPhone: '08X-XXX-XXXX',
       symptom: newSymptom.trim(),
       items: [{ label: newSymptom.trim(), priceThb: price }],
       status: 'CHECKING',
-      createdAt: 'เมื่อสักครู่',
+      createdAt: 'เน€เธกเธทเนเธญเธชเธฑเธเธเธฃเธนเน',
     };
     setJobs((prev) => [created, ...prev]);
     setReceiptJobId(nextId);
@@ -627,19 +627,19 @@ function MotoDiagEcuDemo({
           {linkedContext?.mode === 'linked' && linkedContext.context.job_id ? (
             <>
               <p className="font-bold text-blue-900">
-                กำลังตรวจ OBD2 ให้ใบงาน: {linkedContext.context.job_id} (Linked Mode)
+                เธเธณเธฅเธฑเธเธ•เธฃเธงเธ OBD2 เนเธซเนเนเธเธเธฒเธ: {linkedContext.context.job_id} (Linked Mode)
               </p>
               <p className="text-slate-600 truncate">
-                อาการเบื้องต้น: {linkedContext.context.initial_symptom || 'ตรวจเช็กตามใบงาน'}
+                เธญเธฒเธเธฒเธฃเน€เธเธทเนเธญเธเธ•เนเธ: {linkedContext.context.initial_symptom || 'เธ•เธฃเธงเธเน€เธเนเธเธ•เธฒเธกเนเธเธเธฒเธ'}
               </p>
             </>
           ) : (
             <>
               <p className="font-bold text-navy-900">
-                โหมดใช้งานอิสระ (Standalone Mode · รองรับ PWA/APK นอกใบงาน)
+                เนเธซเธกเธ”เนเธเนเธเธฒเธเธญเธดเธชเธฃเธฐ (Standalone Mode ยท เธฃเธญเธเธฃเธฑเธ PWA/APK เธเธญเธเนเธเธเธฒเธ)
               </p>
               <p className="text-slate-600">
-                บันทึกผลลงคิว Standalone หรือคัดลอก Shared JSON เพื่อนำไปผูกใบงานใน staff-main ภายหลังได้
+                เธเธฑเธเธ—เธถเธเธเธฅเธฅเธเธเธดเธง Standalone เธซเธฃเธทเธญเธเธฑเธ”เธฅเธญเธ Shared JSON เน€เธเธทเนเธญเธเธณเนเธเธเธนเธเนเธเธเธฒเธเนเธ staff-main เธ เธฒเธขเธซเธฅเธฑเธเนเธ”เน
               </p>
             </>
           )}
@@ -654,15 +654,15 @@ function MotoDiagEcuDemo({
             className="px-3 py-1.5 font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
           >
             {linkedContext?.context.job_id
-              ? `ส่งผลกลับเข้าใบงาน ${linkedContext.context.job_id}`
-              : 'บันทึกเคส Standalone'}
+              ? `เธชเนเธเธเธฅเธเธฅเธฑเธเน€เธเนเธฒเนเธเธเธฒเธ ${linkedContext.context.job_id}`
+              : 'เธเธฑเธเธ—เธถเธเน€เธเธช Standalone'}
           </button>
           <button
             type="button"
             onClick={() => void handleCopyObd2Json()}
             className="px-3 py-1.5 font-semibold text-navy-900 bg-white border border-slate-300 hover:border-navy-900 rounded-lg whitespace-nowrap"
           >
-            คัดลอก Shared JSON
+            เธเธฑเธ”เธฅเธญเธ Shared JSON
           </button>
           {linkedContext?.context.job_id && onClearLinkedContext && (
             <button
@@ -670,7 +670,7 @@ function MotoDiagEcuDemo({
               onClick={onClearLinkedContext}
               className="text-slate-500 hover:text-navy-900 px-1.5 py-1"
             >
-              สลับเป็น Standalone
+              เธชเธฅเธฑเธเน€เธเนเธ Standalone
             </button>
           )}
         </div>
@@ -680,9 +680,9 @@ function MotoDiagEcuDemo({
       <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
         {(
           [
-            { id: 'ecu', label: '1. สแกนโค้ด ECU / MIL' },
-            { id: 'jobs', label: `2. ประวัติซ่อมตามทะเบียน (${jobs.length})` },
-            { id: 'receipt', label: '3. ใบเสร็จ & QR พร้อมเพย์' },
+            { id: 'ecu', label: '1. เธชเนเธเธเนเธเนเธ” ECU / MIL' },
+            { id: 'jobs', label: `2. เธเธฃเธฐเธงเธฑเธ•เธดเธเนเธญเธกเธ•เธฒเธกเธ—เธฐเน€เธเธตเธขเธ (${jobs.length})` },
+            { id: 'receipt', label: '3. เนเธเน€เธชเธฃเนเธ & QR เธเธฃเนเธญเธกเน€เธเธขเน' },
           ] as const
         ).map((t) => (
           <button
@@ -705,7 +705,7 @@ function MotoDiagEcuDemo({
           {/* Bike selector + Scan controls */}
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-slate-50 border border-slate-200 rounded-xl">
             <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs font-semibold text-slate-700">เลือกรถเชื่อมต่อ:</label>
+              <label className="text-xs font-semibold text-slate-700">เน€เธฅเธทเธญเธเธฃเธ–เน€เธเธทเนเธญเธกเธ•เนเธญ:</label>
               <select
                 value={selectedBikeId}
                 onChange={(e) => {
@@ -729,7 +729,7 @@ function MotoDiagEcuDemo({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg disabled:opacity-50 whitespace-nowrap"
               >
                 <Activity className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{isScanning ? 'กำลังอ่านค่า ECU...' : 'สแกนโค้ด ECU'}</span>
+                <span>{isScanning ? 'เธเธณเธฅเธฑเธเธญเนเธฒเธเธเนเธฒ ECU...' : 'เธชเนเธเธเนเธเนเธ” ECU'}</span>
               </button>
               <button
                 type="button"
@@ -737,7 +737,7 @@ function MotoDiagEcuDemo({
                 onClick={handleClearEcuFaults}
                 className="px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg disabled:opacity-40 whitespace-nowrap"
               >
-                เคลียร์โค้ด (Reset MIL)
+                เน€เธเธฅเธตเธขเธฃเนเนเธเนเธ” (Reset MIL)
               </button>
             </div>
           </div>
@@ -745,7 +745,7 @@ function MotoDiagEcuDemo({
           {/* Live Sensor Telemetry Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
             <div className="p-3 rounded-lg bg-slate-900 text-white">
-              <p className="text-[11px] text-slate-400">แบตเตอรี่</p>
+              <p className="text-[11px] text-slate-400">เนเธเธ•เน€เธ•เธญเธฃเธตเน</p>
               <p
                 className={`font-mono text-lg font-bold tabular-nums mt-0.5 ${
                   activeBike.batteryVoltage < 12 ? 'text-amber-400' : 'text-emerald-400'
@@ -755,23 +755,23 @@ function MotoDiagEcuDemo({
               </p>
             </div>
             <div className="p-3 rounded-lg bg-slate-900 text-white">
-              <p className="text-[11px] text-slate-400">อุณหภูมิน้ำ</p>
+              <p className="text-[11px] text-slate-400">เธญเธธเธ“เธซเธ เธนเธกเธดเธเนเธณ</p>
               <p
                 className={`font-mono text-lg font-bold tabular-nums mt-0.5 ${
                   activeBike.coolantTempC >= 100 ? 'text-red-400' : 'text-white'
                 }`}
               >
-                {activeBike.coolantTempC} °C
+                {activeBike.coolantTempC} ยฐC
               </p>
             </div>
             <div className="p-3 rounded-lg bg-slate-900 text-white">
-              <p className="text-[11px] text-slate-400">เซ็นเซอร์ TPS</p>
+              <p className="text-[11px] text-slate-400">เน€เธเนเธเน€เธเธญเธฃเน TPS</p>
               <p className="font-mono text-lg font-bold tabular-nums mt-0.5">
                 {activeBike.tpsVoltage.toFixed(2)} V
               </p>
             </div>
             <div className="p-3 rounded-lg bg-slate-900 text-white">
-              <p className="text-[11px] text-slate-400">รอบเดินเบา</p>
+              <p className="text-[11px] text-slate-400">เธฃเธญเธเน€เธ”เธดเธเน€เธเธฒ</p>
               <p className="font-mono text-lg font-bold tabular-nums mt-0.5">
                 {activeBike.idleRpm} RPM
               </p>
@@ -795,17 +795,17 @@ function MotoDiagEcuDemo({
             <div className="p-6 text-center bg-emerald-50 border border-emerald-200 rounded-xl space-y-1">
               <CheckCircle2 className="w-7 h-7 text-emerald-700 mx-auto" aria-hidden="true" />
               <p className="text-sm font-bold text-emerald-900">
-                ไม่พบโค้ดความผิดปกติ (System Normal · 0 DTCs)
+                เนเธกเนเธเธเนเธเนเธ”เธเธงเธฒเธกเธเธดเธ”เธเธเธ•เธด (System Normal ยท 0 DTCs)
               </p>
               <p className="text-xs text-emerald-800">
-                ไฟเตือนหัวฉีด MIL ดับปกติ สามารถส่งมอบรถให้ลูกค้าได้ทันที
+                เนเธเน€เธ•เธทเธญเธเธซเธฑเธงเธเธตเธ” MIL เธ”เธฑเธเธเธเธ•เธด เธชเธฒเธกเธฒเธฃเธ–เธชเนเธเธกเธญเธเธฃเธ–เนเธซเนเธฅเธนเธเธเนเธฒเนเธ”เนเธ—เธฑเธเธ—เธต
               </p>
             </div>
           ) : (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold text-navy-900">
-                  พบโค้ดความผิดปกติ {activeBike.initialFaults.length} รายการ ({activeBike.protocol})
+                  เธเธเนเธเนเธ”เธเธงเธฒเธกเธเธดเธ”เธเธเธ•เธด {activeBike.initialFaults.length} เธฃเธฒเธขเธเธฒเธฃ ({activeBike.protocol})
                 </p>
                 <button
                   type="button"
@@ -813,7 +813,7 @@ function MotoDiagEcuDemo({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 rounded-lg whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>ส่งโค้ดทั้งหมดเข้าใบงานซ่อม</span>
+                  <span>เธชเนเธเนเธเนเธ”เธ—เธฑเนเธเธซเธกเธ”เน€เธเนเธฒเนเธเธเธฒเธเธเนเธญเธก</span>
                 </button>
               </div>
               {activeBike.initialFaults.map((fault) => (
@@ -824,20 +824,20 @@ function MotoDiagEcuDemo({
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-red-700">{fault.dtc}</span>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true">ยท</span>
                       <span className="font-mono text-slate-600">{fault.milBlink}</span>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true">ยท</span>
                       <span className="font-semibold text-amber-800">
-                        {fault.severity === 'HIGH' ? 'ควรซ่อมด่วน' : 'ตรวจเช็กตามรอบ'}
+                        {fault.severity === 'HIGH' ? 'เธเธงเธฃเธเนเธญเธกเธ”เนเธงเธ' : 'เธ•เธฃเธงเธเน€เธเนเธเธ•เธฒเธกเธฃเธญเธ'}
                       </span>
                     </div>
                     <span className="font-mono font-bold text-navy-900 tabular-nums">
-                      ประเมิน ฿{fault.estimatedThb.toLocaleString('th-TH')}
+                      เธเธฃเธฐเน€เธกเธดเธ เธฟ{fault.estimatedThb.toLocaleString('th-TH')}
                     </span>
                   </div>
                   <p className="text-sm font-bold text-navy-900">{fault.titleTh}</p>
-                  <p className="text-xs text-slate-600">สาเหตุ: {fault.causeTh}</p>
-                  <p className="text-xs text-emerald-800 font-medium">แนวทางแก้ไข: {fault.fixTh}</p>
+                  <p className="text-xs text-slate-600">เธชเธฒเน€เธซเธ•เธธ: {fault.causeTh}</p>
+                  <p className="text-xs text-emerald-800 font-medium">เนเธเธงเธ—เธฒเธเนเธเนเนเธ: {fault.fixTh}</p>
                 </div>
               ))}
             </div>
@@ -857,7 +857,7 @@ function MotoDiagEcuDemo({
                 type="text"
                 value={plateSearch}
                 onChange={(e) => setPlateSearch(e.target.value)}
-                placeholder="ค้นหาด้วยเลขทะเบียน รุ่นรถ หรือรหัสใบงาน..."
+                placeholder="เธเนเธเธซเธฒเธ”เนเธงเธขเน€เธฅเธเธ—เธฐเน€เธเธตเธขเธ เธฃเธธเนเธเธฃเธ– เธซเธฃเธทเธญเธฃเธซเธฑเธชเนเธเธเธฒเธ..."
                 className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
               />
             </div>
@@ -871,35 +871,35 @@ function MotoDiagEcuDemo({
               type="text"
               value={newPlate}
               onChange={(e) => setNewPlate(e.target.value)}
-              placeholder="ทะเบียนรถ เช่น 2กข 5590 กทม"
+              placeholder="เธ—เธฐเน€เธเธตเธขเธเธฃเธ– เน€เธเนเธ 2เธเธ 5590 เธเธ—เธก"
               className="sm:col-span-3 px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg"
             />
             <input
               type="text"
               value={newModel}
               onChange={(e) => setNewModel(e.target.value)}
-              placeholder="รุ่นรถ เช่น Forza 350"
+              placeholder="เธฃเธธเนเธเธฃเธ– เน€เธเนเธ Forza 350"
               className="sm:col-span-3 px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg"
             />
             <input
               type="text"
               value={newSymptom}
               onChange={(e) => setNewSymptom(e.target.value)}
-              placeholder="รายการซ่อม เช่น เปลี่ยนสายพาน+เม็ด"
+              placeholder="เธฃเธฒเธขเธเธฒเธฃเธเนเธญเธก เน€เธเนเธ เน€เธเธฅเธตเนเธขเธเธชเธฒเธขเธเธฒเธ+เน€เธกเนเธ”"
               className="sm:col-span-3 px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg"
             />
             <input
               type="number"
               value={newPrice}
               onChange={(e) => setNewPrice(e.target.value)}
-              placeholder="บาท"
+              placeholder="เธเธฒเธ—"
               className="sm:col-span-1 px-2 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg"
             />
             <button
               type="submit"
               className="sm:col-span-2 px-3 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
             >
-              + เปิดใบงาน
+              + เน€เธเธดเธ”เนเธเธเธฒเธ
             </button>
           </form>
 
@@ -914,26 +914,26 @@ function MotoDiagEcuDemo({
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       <span className="font-mono font-bold text-navy-900">{job.id}</span>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true">ยท</span>
                       <span className="font-semibold text-blue-800">{job.plate}</span>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true">ยท</span>
                       <span>{job.bikeModel}</span>
                     </div>
                     <p className="text-xs text-slate-700">{job.symptom}</p>
                     <p className="font-mono text-xs font-bold text-navy-900 tabular-nums">
-                      รวม {job.items.length} รายการ · ฿{total.toLocaleString('th-TH')}
+                      เธฃเธงเธก {job.items.length} เธฃเธฒเธขเธเธฒเธฃ ยท เธฟ{total.toLocaleString('th-TH')}
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <span className="text-xs font-semibold text-slate-700">
                       {job.status === 'CHECKING'
-                        ? 'รอตรวจเช็ก'
+                        ? 'เธฃเธญเธ•เธฃเธงเธเน€เธเนเธ'
                         : job.status === 'REPAIRING'
-                          ? 'กำลังซ่อม'
+                          ? 'เธเธณเธฅเธฑเธเธเนเธญเธก'
                           : job.status === 'READY'
-                            ? 'พร้อมรับรถ'
-                            : 'ชำระเงินแล้ว'}
+                            ? 'เธเธฃเนเธญเธกเธฃเธฑเธเธฃเธ–'
+                            : 'เธเธณเธฃเธฐเน€เธเธดเธเนเธฅเนเธง'}
                     </span>
                     {job.status !== 'PAID' && (
                       <button
@@ -941,7 +941,7 @@ function MotoDiagEcuDemo({
                         onClick={() => handleAdvanceJobStatus(job.id)}
                         className="px-3 py-1.5 text-xs font-semibold text-navy-900 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap"
                       >
-                        ขยับสถานะ
+                        เธเธขเธฑเธเธชเธ–เธฒเธเธฐ
                       </button>
                     )}
                     <button
@@ -952,7 +952,7 @@ function MotoDiagEcuDemo({
                       }}
                       className="px-3 py-1.5 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
                     >
-                      ออกใบเสร็จ QR
+                      เธญเธญเธเนเธเน€เธชเธฃเนเธ QR
                     </button>
                   </div>
                 </div>
@@ -967,9 +967,9 @@ function MotoDiagEcuDemo({
           <div className="md:col-span-7 p-5 bg-white border border-slate-200 rounded-xl space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
               <div>
-                <p className="text-xs font-mono text-slate-500">ใบเสร็จรับเงิน / สรุปค่าซ่อม</p>
+                <p className="text-xs font-mono text-slate-500">เนเธเน€เธชเธฃเนเธเธฃเธฑเธเน€เธเธดเธ / เธชเธฃเธธเธเธเนเธฒเธเนเธญเธก</p>
                 <h4 className="text-base font-bold text-navy-900">
-                  {activeReceiptJob.id} · {activeReceiptJob.plate}
+                  {activeReceiptJob.id} ยท {activeReceiptJob.plate}
                 </h4>
                 <p className="text-xs text-slate-600">
                   {activeReceiptJob.bikeModel} ({activeReceiptJob.customerName})
@@ -978,7 +978,7 @@ function MotoDiagEcuDemo({
               <select
                 value={activeReceiptJob.id}
                 onChange={(e) => setReceiptJobId(e.target.value)}
-                aria-label="เลือกใบงานออกใบเสร็จ"
+                aria-label="เน€เธฅเธทเธญเธเนเธเธเธฒเธเธญเธญเธเนเธเน€เธชเธฃเนเธ"
                 className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg font-mono"
               >
                 {jobs.map((j) => (
@@ -992,8 +992,8 @@ function MotoDiagEcuDemo({
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 text-left font-semibold">รายการซ่อม / อะไหล่</th>
-                  <th className="py-2 text-right font-semibold">จำนวนเงิน (บาท)</th>
+                  <th className="py-2 text-left font-semibold">เธฃเธฒเธขเธเธฒเธฃเธเนเธญเธก / เธญเธฐเนเธซเธฅเน</th>
+                  <th className="py-2 text-right font-semibold">เธเธณเธเธงเธเน€เธเธดเธ (เธเธฒเธ—)</th>
                 </tr>
               </thead>
               <tbody>
@@ -1008,9 +1008,9 @@ function MotoDiagEcuDemo({
               </tbody>
               <tfoot>
                 <tr>
-                  <td className="pt-3 font-bold text-navy-900">ยอดรวมสุทธิ</td>
+                  <td className="pt-3 font-bold text-navy-900">เธขเธญเธ”เธฃเธงเธกเธชเธธเธ—เธเธด</td>
                   <td className="pt-3 text-right font-mono text-base font-bold text-blue-800 tabular-nums">
-                    ฿{receiptTotal.toLocaleString('th-TH')}
+                    เธฟ{receiptTotal.toLocaleString('th-TH')}
                   </td>
                 </tr>
               </tfoot>
@@ -1018,14 +1018,14 @@ function MotoDiagEcuDemo({
           </div>
 
           <div className="md:col-span-5 p-5 bg-slate-50 border border-slate-200 rounded-xl flex flex-col items-center text-center space-y-3">
-            <p className="text-xs font-bold text-navy-900">สแกนชำระค่าซ่อมผ่าน PromptPay</p>
+            <p className="text-xs font-bold text-navy-900">เธชเนเธเธเธเธณเธฃเธฐเธเนเธฒเธเนเธญเธกเธเนเธฒเธ PromptPay</p>
             {receiptQr && (
               <div className="p-3 bg-white border border-slate-200 rounded-xl">
                 <QrCodeSvg value={receiptQr} size={152} label="MotoDiag PromptPay Receipt QR" />
               </div>
             )}
             <p className="font-mono text-sm font-bold text-navy-900 tabular-nums">
-              ฿{receiptTotal.toLocaleString('th-TH')}
+              เธฟ{receiptTotal.toLocaleString('th-TH')}
             </p>
             <button
               type="button"
@@ -1043,8 +1043,8 @@ function MotoDiagEcuDemo({
               }`}
             >
               {activeReceiptJob.status === 'PAID'
-                ? 'รับชำระเงินเรียบร้อยแล้ว'
-                : 'ยืนยันรับเงิน & ปิดบิล'}
+                ? 'เธฃเธฑเธเธเธณเธฃเธฐเน€เธเธดเธเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง'
+                : 'เธขเธทเธเธขเธฑเธเธฃเธฑเธเน€เธเธดเธ & เธเธดเธ”เธเธดเธฅ'}
             </button>
           </div>
         </div>
@@ -1088,14 +1088,14 @@ function CustomerPortalDemo({
             type="tel"
             value={phoneInput}
             onChange={(e) => setPhoneInput(e.target.value)}
-            placeholder="กรอกเบอร์โทร 10 หลัก..."
+            placeholder="เธเธฃเธญเธเน€เธเธญเธฃเนเนเธ—เธฃ 10 เธซเธฅเธฑเธ..."
             className="px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg w-44"
           />
           <button
             type="submit"
             className="px-3.5 py-2 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 rounded-lg whitespace-nowrap"
           >
-            ค้นหาสถานะ
+            เธเนเธเธซเธฒเธชเธ–เธฒเธเธฐ
           </button>
           <button
             type="button"
@@ -1109,7 +1109,7 @@ function CustomerPortalDemo({
                 : 'bg-white text-slate-700 border-slate-300'
             }`}
           >
-            ตัวอย่าง 1: 089-123-4567
+            เธ•เธฑเธงเธญเธขเนเธฒเธ 1: 089-123-4567
           </button>
           <button
             type="button"
@@ -1123,7 +1123,7 @@ function CustomerPortalDemo({
                 : 'bg-white text-slate-700 border-slate-300'
             }`}
           >
-            ตัวอย่าง 2: 081-987-6543
+            เธ•เธฑเธงเธญเธขเนเธฒเธ 2: 081-987-6543
           </button>
         </form>
 
@@ -1135,7 +1135,7 @@ function CustomerPortalDemo({
           }}
           className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-navy-900 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg whitespace-nowrap"
         >
-          <span>เปิดหน้าเช็กสถานะจริง</span>
+          <span>เน€เธเธดเธ”เธซเธเนเธฒเน€เธเนเธเธชเธ–เธฒเธเธฐเธเธฃเธดเธ</span>
           <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </div>
@@ -1144,25 +1144,25 @@ function CustomerPortalDemo({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Order & Masked Address */}
           <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-2.5">
-            <p className="text-xs font-mono text-slate-500">ORD-2569-018 · พัสดุอะไหล่</p>
+            <p className="text-xs font-mono text-slate-500">ORD-2569-018 ยท เธเธฑเธชเธ”เธธเธญเธฐเนเธซเธฅเน</p>
             <h4 className="text-sm font-bold text-navy-900">Fluke 107 Digital Multimeter</h4>
             <p className="text-xs text-slate-600">
-              ที่อยู่จัดส่ง (Privacy Mask): <span className="font-mono">88/1* ต.บาง** จ.นนทบุรี</span>
+              เธ—เธตเนเธญเธขเธนเนเธเธฑเธ”เธชเนเธ (Privacy Mask): <span className="font-mono">88/1* เธ•.เธเธฒเธ** เธ.เธเธเธ—เธเธธเธฃเธต</span>
             </p>
             <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
-              <p className="font-semibold">จัดส่งแล้ว (Flash Express)</p>
+              <p className="font-semibold">เธเธฑเธ”เธชเนเธเนเธฅเนเธง (Flash Express)</p>
               <p className="font-mono mt-0.5">TH0149827361A</p>
             </div>
           </div>
 
           {/* Motorcycle Installment */}
           <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-2.5">
-            <p className="text-xs font-mono text-slate-500">CNT-2569-005 · สัญญาผ่อนรถ</p>
-            <h4 className="text-sm font-bold text-navy-900">Honda PCX 160 ABS ปี 2023</h4>
+            <p className="text-xs font-mono text-slate-500">CNT-2569-005 ยท เธชเธฑเธเธเธฒเธเนเธญเธเธฃเธ–</p>
+            <h4 className="text-sm font-bold text-navy-900">Honda PCX 160 ABS เธเธต 2023</h4>
             <p className="text-xs text-slate-600">
-              ค่างวด <span className="font-mono font-bold text-navy-900 tabular-nums">฿2,850/เดือน</span> · ชำระแล้ว{' '}
+              เธเนเธฒเธเธงเธ” <span className="font-mono font-bold text-navy-900 tabular-nums">เธฟ2,850/เน€เธ”เธทเธญเธ</span> ยท เธเธณเธฃเธฐเนเธฅเนเธง{' '}
               <span className="font-mono font-bold text-emerald-700 tabular-nums">
-                {installmentPaidCount}/24 งวด
+                {installmentPaidCount}/24 เธเธงเธ”
               </span>
             </p>
             <button
@@ -1171,18 +1171,18 @@ function CustomerPortalDemo({
               onClick={() => setInstallmentPaidCount((c) => Math.min(24, c + 1))}
               className="w-full py-2 px-3 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg disabled:opacity-40"
             >
-              จำลองแจ้งชำระงวดที่ {installmentPaidCount + 1}
+              เธเธณเธฅเธญเธเนเธเนเธเธเธณเธฃเธฐเธเธงเธ”เธ—เธตเน {installmentPaidCount + 1}
             </button>
           </div>
 
           {/* Code Rental Expiry */}
           <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-2.5">
-            <p className="text-xs font-mono text-slate-500">SUB-8841 · เช่าระบบรายเดือน</p>
+            <p className="text-xs font-mono text-slate-500">SUB-8841 ยท เน€เธเนเธฒเธฃเธฐเธเธเธฃเธฒเธขเน€เธ”เธทเธญเธ</p>
             <h4 className="text-sm font-bold text-navy-900">Galaxy STAFF Service Pro</h4>
             <p className="text-xs text-slate-600">
-              วันใช้งานคงเหลือ:{' '}
+              เธงเธฑเธเนเธเนเธเธฒเธเธเธเน€เธซเธฅเธทเธญ:{' '}
               <span className="font-mono font-bold text-blue-800 tabular-nums">
-                {subDaysLeft} วัน
+                {subDaysLeft} เธงเธฑเธ
               </span>
             </p>
             <button
@@ -1190,7 +1190,7 @@ function CustomerPortalDemo({
               onClick={() => setSubDaysLeft((d) => d + 30)}
               className="w-full py-2 px-3 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 rounded-lg"
             >
-              จำลองต่ออายุ +30 วันทันที
+              เธเธณเธฅเธญเธเธ•เนเธญเธญเธฒเธขเธธ +30 เธงเธฑเธเธ—เธฑเธเธ—เธต
             </button>
           </div>
         </div>
@@ -1198,36 +1198,36 @@ function CustomerPortalDemo({
         <div className="p-5 bg-white border border-slate-200 rounded-xl space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-mono text-slate-500">REP-2569-024 · งานซ่อมส่งพัสดุ</p>
+              <p className="text-xs font-mono text-slate-500">REP-2569-024 ยท เธเธฒเธเธเนเธญเธกเธชเนเธเธเธฑเธชเธ”เธธ</p>
               <h4 className="text-base font-bold text-navy-900">
-                บอร์ดแอร์ Inverter Daikin อาการโค้ด E7 พัดลมคอยล์ร้อนไม่หมุน
+                เธเธญเธฃเนเธ”เนเธญเธฃเน Inverter Daikin เธญเธฒเธเธฒเธฃเนเธเนเธ” E7 เธเธฑเธ”เธฅเธกเธเธญเธขเธฅเนเธฃเนเธญเธเนเธกเนเธซเธกเธธเธ
               </h4>
               <p className="text-xs text-slate-600 mt-1">
-                ช่างแจ้งราคาประเมินแล้ว:{' '}
-                <strong className="font-mono text-blue-800 tabular-nums">฿1,450</strong> (รับประกันอะไหล่จุดเดิม 30 วัน)
+                เธเนเธฒเธเนเธเนเธเธฃเธฒเธเธฒเธเธฃเธฐเน€เธกเธดเธเนเธฅเนเธง:{' '}
+                <strong className="font-mono text-blue-800 tabular-nums">เธฟ1,450</strong> (เธฃเธฑเธเธเธฃเธฐเธเธฑเธเธญเธฐเนเธซเธฅเนเธเธธเธ”เน€เธ”เธดเธก 30 เธงเธฑเธ)
               </p>
             </div>
             <span className="text-xs font-semibold text-amber-800">
               {repairDecision === 'WAITING'
-                ? 'รอลูกค้ายืนยันตกลงซ่อม'
+                ? 'เธฃเธญเธฅเธนเธเธเนเธฒเธขเธทเธเธขเธฑเธเธ•เธเธฅเธเธเนเธญเธก'
                 : repairDecision === 'APPROVED'
-                  ? 'ตกลงซ่อมแล้ว · บันทึกเลขพัสดุขาเข้าแล้ว'
-                  : 'ยกเลิกการซ่อม'}
+                  ? 'เธ•เธเธฅเธเธเนเธญเธกเนเธฅเนเธง ยท เธเธฑเธเธ—เธถเธเน€เธฅเธเธเธฑเธชเธ”เธธเธเธฒเน€เธเนเธฒเนเธฅเนเธง'
+                  : 'เธขเธเน€เธฅเธดเธเธเธฒเธฃเธเนเธญเธก'}
             </span>
           </div>
 
           {repairDecision === 'WAITING' && (
             <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
               <p className="text-xs text-slate-700">
-                ที่อยู่สำหรับส่งพัสดุมาซ่อม (แสดงอัตโนมัติหลังแจ้งราคา):{' '}
-                <strong>นาย โสภณวิชญ์ สุขสวัสดิ์ · ศูนย์ซ่อมอิเล็กทรอนิกส์ นนทบุรี (โทร 080-384-8064)</strong>
+                เธ—เธตเนเธญเธขเธนเนเธชเธณเธซเธฃเธฑเธเธชเนเธเธเธฑเธชเธ”เธธเธกเธฒเธเนเธญเธก (เนเธชเธ”เธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธซเธฅเธฑเธเนเธเนเธเธฃเธฒเธเธฒ):{' '}
+                <strong>เธเธฒเธข เนเธชเธ เธ“เธงเธดเธเธเน เธชเธธเธเธชเธงเธฑเธชเธ”เธดเน ยท เธจเธนเธเธขเนเธเนเธญเธกเธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเน เธเธเธ—เธเธธเธฃเธต (เนเธ—เธฃ 02-000-TECH (ฝ่ายปฏิบัติการกลาง))</strong>
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="text"
                   value={inboundTracking}
                   onChange={(e) => setInboundTracking(e.target.value)}
-                  placeholder="กรอกเลขพัสดุขาเข้า..."
+                  placeholder="เธเธฃเธญเธเน€เธฅเธเธเธฑเธชเธ”เธธเธเธฒเน€เธเนเธฒ..."
                   className="px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg flex-1 min-w-[180px]"
                 />
                 <button
@@ -1235,14 +1235,14 @@ function CustomerPortalDemo({
                   onClick={() => setRepairDecision('APPROVED')}
                   className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg whitespace-nowrap"
                 >
-                  ตกลงซ่อม &amp; ส่งเลขพัสดุ
+                  เธ•เธเธฅเธเธเนเธญเธก &amp; เธชเนเธเน€เธฅเธเธเธฑเธชเธ”เธธ
                 </button>
                 <button
                   type="button"
                   onClick={() => setRepairDecision('CANCELLED')}
                   className="px-3 py-2 text-xs font-semibold text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded-lg whitespace-nowrap"
                 >
-                  ยกเลิก
+                  เธขเธเน€เธฅเธดเธ
                 </button>
               </div>
             </div>
@@ -1252,15 +1252,15 @@ function CustomerPortalDemo({
             <div className="flex items-center justify-between p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
               <span>
                 {repairDecision === 'APPROVED'
-                  ? `บันทึกการตกลงซ่อมพร้อมเลขพัสดุขาเข้า ${inboundTracking} เรียบร้อยแล้ว`
-                  : 'บันทึกการยกเลิกคำขอซ่อมเรียบร้อยแล้ว'}
+                  ? `เธเธฑเธเธ—เธถเธเธเธฒเธฃเธ•เธเธฅเธเธเนเธญเธกเธเธฃเนเธญเธกเน€เธฅเธเธเธฑเธชเธ”เธธเธเธฒเน€เธเนเธฒ ${inboundTracking} เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง`
+                  : 'เธเธฑเธเธ—เธถเธเธเธฒเธฃเธขเธเน€เธฅเธดเธเธเธณเธเธญเธเนเธญเธกเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง'}
               </span>
               <button
                 type="button"
                 onClick={() => setRepairDecision('WAITING')}
                 className="font-semibold underline ml-3 whitespace-nowrap"
               >
-                ทดลองใหม่
+                เธ—เธ”เธฅเธญเธเนเธซเธกเน
               </button>
             </div>
           )}
@@ -1290,10 +1290,10 @@ function SheetsEngineDemo() {
 
   const handleAddCustomSheet = (e: FormEvent) => {
     e.preventDefault();
-    const clean = newSheetName.trim().replace(/[^a-zA-Z0-9ก-๙_-]/g, '_');
+    const clean = newSheetName.trim().replace(/[^a-zA-Z0-9เธ-เน_-]/g, '_');
     if (!clean) return;
     if (sheets.some((s) => s.name.toLowerCase() === clean.toLowerCase())) {
-      setSheetNotice(`มีชีตชื่อ "${clean}" อยู่แล้ว`);
+      setSheetNotice(`เธกเธตเธเธตเธ•เธเธทเนเธญ "${clean}" เธญเธขเธนเนเนเธฅเนเธง`);
       return;
     }
     const created: SandboxSheetRecord = {
@@ -1303,7 +1303,7 @@ function SheetsEngineDemo() {
       rows: [
         {
           id: `${clean.slice(0, 3).toUpperCase()}-001`,
-          title: `รายการตัวอย่างในชีต ${clean}`,
+          title: `เธฃเธฒเธขเธเธฒเธฃเธ•เธฑเธงเธญเธขเนเธฒเธเนเธเธเธตเธ• ${clean}`,
           status: 'ACTIVE',
           createdAt: '2026-12-06',
         },
@@ -1314,7 +1314,7 @@ function SheetsEngineDemo() {
     setActiveSheetName(clean);
     setNewSheetName('');
     setSheetNotice(
-      `สร้างชีตใหม่ "${clean}" และรัน ensureAllSheetsAndSort() แล้ว — 7 ชีตหลักอยู่ลำดับ 0–6 และชีตใหม่ต่อท้ายอัตโนมัติที่ลำดับ ${nextSorted.findIndex((s) => s.name === clean)}`
+      `เธชเธฃเนเธฒเธเธเธตเธ•เนเธซเธกเน "${clean}" เนเธฅเธฐเธฃเธฑเธ ensureAllSheetsAndSort() เนเธฅเนเธง โ€” 7 เธเธตเธ•เธซเธฅเธฑเธเธญเธขเธนเนเธฅเธณเธ”เธฑเธ 0โ€“6 เนเธฅเธฐเธเธตเธ•เนเธซเธกเนเธ•เนเธญเธ—เนเธฒเธขเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธ—เธตเนเธฅเธณเธ”เธฑเธ ${nextSorted.findIndex((s) => s.name === clean)}`
     );
   };
 
@@ -1322,14 +1322,14 @@ function SheetsEngineDemo() {
     const rowNum = activeSheet.rows.length + 1;
     const newRow: Record<string, string | number> = {};
     activeSheet.headers.forEach((h, idx) => {
-      newRow[h] = idx === 0 ? `ROW-0${rowNum}` : `ข้อมูลจำลอง #${rowNum}`;
+      newRow[h] = idx === 0 ? `ROW-0${rowNum}` : `เธเนเธญเธกเธนเธฅเธเธณเธฅเธญเธ #${rowNum}`;
     });
     setSheets((prev) =>
       prev.map((s) =>
         s.name === activeSheet.name ? { ...s, rows: [...s.rows, newRow] } : s
       )
     );
-    setSheetNotice(`เพิ่มข้อมูลแถวที่ ${rowNum} ลงชีต "${activeSheet.name}" สำเร็จ`);
+    setSheetNotice(`เน€เธเธดเนเธกเธเนเธญเธกเธนเธฅเนเธ–เธงเธ—เธตเน ${rowNum} เธฅเธเธเธตเธ• "${activeSheet.name}" เธชเธณเน€เธฃเนเธ`);
   };
 
   const runSimulatedApi = (action: 'getAll' | 'getSheets' | 'ping') => {
@@ -1392,7 +1392,7 @@ function SheetsEngineDemo() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheets.length]);
 
-  const sampleCodeSnippet = `// ตัวอย่างฟังก์ชันจัดเรียง 7 ชีตหลัก + รองรับชีตใหม่อัตโนมัติ (Code.gs)
+  const sampleCodeSnippet = `// เธ•เธฑเธงเธญเธขเนเธฒเธเธเธฑเธเธเนเธเธฑเธเธเธฑเธ”เน€เธฃเธตเธขเธ 7 เธเธตเธ•เธซเธฅเธฑเธ + เธฃเธญเธเธฃเธฑเธเธเธตเธ•เนเธซเธกเนเธญเธฑเธ•เนเธเธกเธฑเธ•เธด (Code.gs)
 const CORE_SHEETS = [
   'Products', 'Orders', 'Repair_Jobs',
   'Motorcycles', 'Installment_Contracts',
@@ -1415,9 +1415,9 @@ function ensureAllSheetsAndSort(ss) {
       <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
         {(
           [
-            { id: 'sheets', label: `1. ตาราง ${sheets.length} ชีต & เพิ่มชีตใหม่` },
-            { id: 'api', label: '2. ทดสอบ JSON API (doGet)' },
-            { id: 'code', label: '3. โครงสร้าง Code.gs' },
+            { id: 'sheets', label: `1. เธ•เธฒเธฃเธฒเธ ${sheets.length} เธเธตเธ• & เน€เธเธดเนเธกเธเธตเธ•เนเธซเธกเน` },
+            { id: 'api', label: '2. เธ—เธ”เธชเธญเธ JSON API (doGet)' },
+            { id: 'code', label: '3. เนเธเธฃเธเธชเธฃเนเธฒเธ Code.gs' },
           ] as const
         ).map((t) => (
           <button
@@ -1445,7 +1445,7 @@ function ensureAllSheetsAndSort(ss) {
               type="text"
               value={newSheetName}
               onChange={(e) => setNewSheetName(e.target.value)}
-              placeholder="ลองตั้งชื่อชีตใหม่ เช่น Warranty_Claims หรือ VIP_Members..."
+              placeholder="เธฅเธญเธเธ•เธฑเนเธเธเธทเนเธญเธเธตเธ•เนเธซเธกเน เน€เธเนเธ Warranty_Claims เธซเธฃเธทเธญ VIP_Members..."
               className="flex-1 min-w-[220px] px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg"
             />
             <button
@@ -1453,7 +1453,7 @@ function ensureAllSheetsAndSort(ss) {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>สร้างชีตใหม่ &amp; จัดเรียงอัตโนมัติ</span>
+              <span>เธชเธฃเนเธฒเธเธเธตเธ•เนเธซเธกเน &amp; เธเธฑเธ”เน€เธฃเธตเธขเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธด</span>
             </button>
           </form>
 
@@ -1487,7 +1487,7 @@ function ensureAllSheetsAndSort(ss) {
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
               <p className="text-xs font-mono font-bold text-navy-900">
-                Sheet: {activeSheet.name} ({activeSheet.rows.length} แถว)
+                Sheet: {activeSheet.name} ({activeSheet.rows.length} เนเธ–เธง)
               </p>
               <button
                 type="button"
@@ -1495,7 +1495,7 @@ function ensureAllSheetsAndSort(ss) {
                 className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-blue-800 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-md whitespace-nowrap"
               >
                 <Plus className="w-3 h-3" aria-hidden="true" />
-                <span>เพิ่มแถวจำลอง</span>
+                <span>เน€เธเธดเนเธกเนเธ–เธงเธเธณเธฅเธญเธ</span>
               </button>
             </div>
             <div className="overflow-x-auto">
@@ -1555,7 +1555,7 @@ function ensureAllSheetsAndSort(ss) {
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-slate-600">
-              ตัวอย่างฟังก์ชันจัดเรียงชีตอัตโนมัติใน Code.gs (ชุดเต็มใช้งานจริงอยู่ในหน้าหลังบ้าน)
+              เธ•เธฑเธงเธญเธขเนเธฒเธเธเธฑเธเธเนเธเธฑเธเธเธฑเธ”เน€เธฃเธตเธขเธเธเธตเธ•เธญเธฑเธ•เนเธเธกเธฑเธ•เธดเนเธ Code.gs (เธเธธเธ”เน€เธ•เนเธกเนเธเนเธเธฒเธเธเธฃเธดเธเธญเธขเธนเนเนเธเธซเธเนเธฒเธซเธฅเธฑเธเธเนเธฒเธ)
             </p>
             <button
               type="button"
@@ -1577,7 +1577,7 @@ function ensureAllSheetsAndSort(ss) {
               ) : (
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span>{copiedCode ? 'คัดลอกแล้ว' : 'คัดลอกตัวอย่างโค้ด'}</span>
+              <span>{copiedCode ? 'เธเธฑเธ”เธฅเธญเธเนเธฅเนเธง' : 'เธเธฑเธ”เธฅเธญเธเธ•เธฑเธงเธญเธขเนเธฒเธเนเธเนเธ”'}</span>
             </button>
           </div>
           <pre className="p-4 rounded-xl bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto leading-relaxed">
@@ -1703,10 +1703,10 @@ export function SystemDemoPlaygroundModal({
                   {copiedUrl
                     ? isEn
                       ? 'Copied Link'
-                      : 'คัดลอกลิงก์แล้ว'
+                      : 'เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเนเธฅเนเธง'
                     : isEn
                       ? 'Copy Demo Link'
-                      : 'คัดลอกลิงก์ส่งลูกค้า'}
+                      : 'เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเธชเนเธเธฅเธนเธเธเนเธฒ'}
                 </span>
               </button>
             </div>
@@ -1714,7 +1714,7 @@ export function SystemDemoPlaygroundModal({
             <button
               type="button"
               onClick={onClose}
-              aria-label="ปิดหน้าต่างทดลองเล่น"
+              aria-label="เธเธดเธ”เธซเธเนเธฒเธ•เนเธฒเธเธ—เธ”เธฅเธญเธเน€เธฅเนเธ"
               className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors shrink-0"
             >
               <X className="w-5 h-5" />
@@ -1765,12 +1765,12 @@ export function SystemDemoPlaygroundModal({
               id="system-demo-playground-title"
               className="font-display text-base font-bold text-navy-900"
             >
-              {currentConfig.code} · {currentConfig.name}
+              {currentConfig.code} ยท {currentConfig.name}
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">{currentConfig.sandboxHint}</p>
           </div>
           <span className="text-[11px] font-mono text-slate-500">
-            Sandbox Mode · ข้อมูลจำลองปลอดภัย
+            Sandbox Mode ยท เธเนเธญเธกเธนเธฅเธเธณเธฅเธญเธเธเธฅเธญเธ”เธ เธฑเธข
           </span>
         </div>
 
@@ -1793,10 +1793,10 @@ export function SystemDemoPlaygroundModal({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="font-bold text-blue-950">
-                        กำลังวิเคราะห์ปัญหาหน้างานให้ใบงาน: {linkedAddonContext.context.job_id} (Linked Mode)
+                        เธเธณเธฅเธฑเธเธงเธดเน€เธเธฃเธฒเธฐเธซเนเธเธฑเธเธซเธฒเธซเธเนเธฒเธเธฒเธเนเธซเนเนเธเธเธฒเธ: {linkedAddonContext.context.job_id} (Linked Mode)
                       </p>
                       <p className="text-slate-700">
-                        หมวดงาน: {linkedAddonContext.context.work_category} · อาการ: {linkedAddonContext.context.initial_symptom}
+                        เธซเธกเธงเธ”เธเธฒเธ: {linkedAddonContext.context.work_category} ยท เธญเธฒเธเธฒเธฃ: {linkedAddonContext.context.initial_symptom}
                       </p>
                     </div>
                     <button
@@ -1804,7 +1804,7 @@ export function SystemDemoPlaygroundModal({
                       onClick={() => setFieldDiagDrawerOpen(false)}
                       className="text-slate-500 hover:text-navy-900 font-medium"
                     >
-                      ปิดแผงวิเคราะห์
+                      เธเธดเธ”เนเธเธเธงเธดเน€เธเธฃเธฒเธฐเธซเน
                     </button>
                   </div>
 
@@ -1832,10 +1832,10 @@ export function SystemDemoPlaygroundModal({
                     return (
                       <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-2">
                         <p className="font-semibold text-navy-900">
-                          สาเหตุเบื้องต้น: {sample.probableCauseTh}
+                          เธชเธฒเน€เธซเธ•เธธเน€เธเธทเนเธญเธเธ•เนเธ: {sample.probableCauseTh}
                         </p>
                         <p className="text-slate-600">
-                          จุดเช็กต่อ: {sample.checkpointsTh.join(' · ')}
+                          เธเธธเธ”เน€เธเนเธเธ•เนเธญ: {sample.checkpointsTh.join(' ยท ')}
                         </p>
                         <div className="flex flex-wrap items-center gap-2 pt-1">
                           <button
@@ -1851,7 +1851,7 @@ export function SystemDemoPlaygroundModal({
                                   next_checkpoints: sample.checkpointsTh,
                                   recommended_parts: [
                                     {
-                                      part_name: `ชุดอะไหล่/วัสดุตรวจเช็ก (${sample.systemTh})`,
+                                      part_name: `เธเธธเธ”เธญเธฐเนเธซเธฅเน/เธงเธฑเธชเธ”เธธเธ•เธฃเธงเธเน€เธเนเธ (${sample.systemTh})`,
                                       quantity: 1,
                                     },
                                   ],
@@ -1867,7 +1867,7 @@ export function SystemDemoPlaygroundModal({
                             }}
                             className="px-3.5 py-2 font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
                           >
-                            ส่งผลวิเคราะห์กลับเข้าใบงาน {linkedAddonContext.context.job_id}
+                            เธชเนเธเธเธฅเธงเธดเน€เธเธฃเธฒเธฐเธซเนเธเธฅเธฑเธเน€เธเนเธฒเนเธเธเธฒเธ {linkedAddonContext.context.job_id}
                           </button>
                         </div>
                       </div>
@@ -1903,7 +1903,7 @@ export function SystemDemoPlaygroundModal({
         {/* Footer Action Bar */}
         <div className="px-5 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <p className="text-xs text-slate-600">
-            สนใจซื้อซอร์สโค้ดขาดหรือเช่าใช้งานระบบพร้อมติดตั้งบนโดเมนของคุณเอง?
+            เธชเธเนเธเธเธทเนเธญเธเธญเธฃเนเธชเนเธเนเธ”เธเธฒเธ”เธซเธฃเธทเธญเน€เธเนเธฒเนเธเนเธเธฒเธเธฃเธฐเธเธเธเธฃเนเธญเธกเธ•เธดเธ”เธ•เธฑเนเธเธเธเนเธ”เน€เธกเธเธเธญเธเธเธธเธ“เน€เธญเธ?
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -1915,7 +1915,7 @@ export function SystemDemoPlaygroundModal({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
             >
               <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>ดูแพ็กเกจขายขาด / เช่าระบบ</span>
+              <span>เธ”เธนเนเธเนเธเน€เธเธเธเธฒเธขเธเธฒเธ” / เน€เธเนเธฒเธฃเธฐเธเธ</span>
             </button>
           </div>
         </div>
@@ -1923,3 +1923,4 @@ export function SystemDemoPlaygroundModal({
     </div>
   );
 }
+

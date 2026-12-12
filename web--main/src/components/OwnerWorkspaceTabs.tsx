@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
+﻿import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
   Activity,
   BellRing,
@@ -92,7 +92,7 @@ import {
 import type { MotorcycleItem } from '../utils/motorcycleLogic';
 
 function formatThb(amount: number): string {
-  return `฿${amount.toLocaleString('th-TH')}`;
+  return `เธฟ${amount.toLocaleString('th-TH')}`;
 }
 
 async function copyTextToClipboard(text: string): Promise<void> {
@@ -193,13 +193,13 @@ function parseBulkAffiliatePaste(
     const host = new URL(url).hostname.replace(/^www[.]/, '');
     const title = cells.length > 1 && cells[0]
       ? cells[0]
-      : `สินค้าแนะนำ ${platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}`;
+      : `เธชเธดเธเธเนเธฒเนเธเธฐเธเธณ ${platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}`;
     imported.push({
       id: `affiliate-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       title,
       shopName: host,
       platform,
-      category: cells[3] || 'สินค้าแนะนำ',
+      category: cells[3] || 'เธชเธดเธเธเนเธฒเนเธเธฐเธเธณ',
       specNote: '',
       priceHint: cells[2] || '',
       imageUrl: '',
@@ -270,7 +270,7 @@ export function AffiliateManagerTab({
     if (!file) return;
     const res = await compressImageFileToDataUrl(file, 1024, 0.72);
     if (!res.ok || !res.dataUrl) {
-      setImageError(res.error || 'ไม่สามารถย่อรูปสินค้าได้');
+      setImageError(res.error || 'เนเธกเนเธชเธฒเธกเธฒเธฃเธ–เธขเนเธญเธฃเธนเธเธชเธดเธเธเนเธฒเนเธ”เน');
       return;
     }
     setDraft((prev) => ({ ...prev, imageUrl: res.dataUrl || '' }));
@@ -280,12 +280,12 @@ export function AffiliateManagerTab({
   const handleSaveItem = (e: FormEvent) => {
     e.preventDefault();
     if (!draft.title.trim() || !draft.shopName.trim() || !draft.category.trim()) {
-      setFormError('กรุณากรอกชื่อสินค้า ชื่อร้าน และหมวดหมู่');
+      setFormError('เธเธฃเธธเธ“เธฒเธเธฃเธญเธเธเธทเนเธญเธชเธดเธเธเนเธฒ เธเธทเนเธญเธฃเนเธฒเธ เนเธฅเธฐเธซเธกเธงเธ”เธซเธกเธนเน');
       return;
     }
     const affiliateUrl = draft.affiliateUrl.trim();
     if (affiliateUrl && !detectAffiliatePlatform(affiliateUrl)) {
-      setFormError('ลิงก์รับค่าคอมต้องเป็น Shopee หรือ Lazada ตามโดเมนที่รองรับ');
+      setFormError('เธฅเธดเธเธเนเธฃเธฑเธเธเนเธฒเธเธญเธกเธ•เนเธญเธเน€เธเนเธ Shopee เธซเธฃเธทเธญ Lazada เธ•เธฒเธกเนเธ”เน€เธกเธเธ—เธตเนเธฃเธญเธเธฃเธฑเธ');
       return;
     }
     const normalized: AffiliateShowcaseItem = {
@@ -313,7 +313,7 @@ export function AffiliateManagerTab({
     const platform = detectAffiliatePlatform(linkDraft.trim());
     if (!platform) {
       setLinkError(
-        'รองรับเฉพาะ shopee.co.th, shope.ee, shp.ee, collshp.com, lazada.co.th, s.lazada.co.th หรือ c.lazada.co.th'
+        'เธฃเธญเธเธฃเธฑเธเน€เธเธเธฒเธฐ shopee.co.th, shope.ee, shp.ee, collshp.com, lazada.co.th, s.lazada.co.th เธซเธฃเธทเธญ c.lazada.co.th'
       );
       return;
     }
@@ -347,14 +347,14 @@ export function AffiliateManagerTab({
     setBulkNotice(null);
     const parsed = parseBulkAffiliatePaste(bulkPaste, items);
     if (!parsed.items.length || parsed.items.length === items.length) {
-      setBulkError('ไม่พบลิงก์ใหม่ที่ปลอดภัย กรุณาตรวจสอบโดเมนและรายการซ้ำ');
+      setBulkError('เนเธกเนเธเธเธฅเธดเธเธเนเนเธซเธกเนเธ—เธตเนเธเธฅเธญเธ”เธ เธฑเธข เธเธฃเธธเธ“เธฒเธ•เธฃเธงเธเธชเธญเธเนเธ”เน€เธกเธเนเธฅเธฐเธฃเธฒเธขเธเธฒเธฃเธเนเธณ');
       return;
     }
     onUpdateItems(parsed.items);
     const importedCount = parsed.items.length - items.length;
     const syncResult = onSyncGoogleSheets ? await onSyncGoogleSheets() : null;
     setBulkNotice(
-      `เปิดขาย ${importedCount} รายการแล้ว${parsed.skipped ? ` · ข้าม ${parsed.skipped} รายการซ้ำ/ไม่ปลอดภัย` : ''}${syncResult ? ` · ${syncResult.ok ? 'ซิงก์ Google Sheets สำเร็จ' : syncResult.message}` : ''}`
+      `เน€เธเธดเธ”เธเธฒเธข ${importedCount} เธฃเธฒเธขเธเธฒเธฃเนเธฅเนเธง${parsed.skipped ? ` ยท เธเนเธฒเธก ${parsed.skipped} เธฃเธฒเธขเธเธฒเธฃเธเนเธณ/เนเธกเนเธเธฅเธญเธ”เธ เธฑเธข` : ''}${syncResult ? ` ยท ${syncResult.ok ? 'เธเธดเธเธเน Google Sheets เธชเธณเน€เธฃเนเธ' : syncResult.message}` : ''}`
     );
     setBulkPaste('');
   };
@@ -364,25 +364,25 @@ export function AffiliateManagerTab({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-display text-base font-semibold text-navy-900">
-            ร้านแนะนำ Shopee / Lazada (Affiliate)
+            เธฃเนเธฒเธเนเธเธฐเธเธณ Shopee / Lazada (Affiliate)
           </h3>
           <p className="text-xs text-slate-600 mt-0.5">
-            วางลิงก์รับค่าคอมได้เฉพาะโดเมนที่รองรับ ระบบตรวจจับแพลตฟอร์มอัตโนมัติ
+            เธงเธฒเธเธฅเธดเธเธเนเธฃเธฑเธเธเนเธฒเธเธญเธกเนเธ”เนเน€เธเธเธฒเธฐเนเธ”เน€เธกเธเธ—เธตเนเธฃเธญเธเธฃเธฑเธ เธฃเธฐเธเธเธ•เธฃเธงเธเธเธฑเธเนเธเธฅเธ•เธเธญเธฃเนเธกเธญเธฑเธ•เนเธเธกเธฑเธ•เธด
           </p>
         </div>
 
         <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 space-y-3 text-white">
           <div>
-            <h4 className="text-sm font-bold">⚡ วางลิงก์แบบกลุ่ม (Bulk Paste)</h4>
+            <h4 className="text-sm font-bold">โก เธงเธฒเธเธฅเธดเธเธเนเนเธเธเธเธฅเธธเนเธก (Bulk Paste)</h4>
             <p className="mt-1 text-xs text-slate-300">
-              รองรับ URL ล้วนหรือ <code>ชื่อ | URL | ราคา | หมวดหมู่</code> และ Tab จาก Excel
+              เธฃเธญเธเธฃเธฑเธ URL เธฅเนเธงเธเธซเธฃเธทเธญ <code>เธเธทเนเธญ | URL | เธฃเธฒเธเธฒ | เธซเธกเธงเธ”เธซเธกเธนเน</code> เนเธฅเธฐ Tab เธเธฒเธ Excel
             </p>
           </div>
           <textarea
             value={bulkPaste}
             onChange={(event) => setBulkPaste(event.target.value)}
             rows={6}
-            placeholder={'https://shopee.co.th/...\\nชื่อสินค้า | https://lazada.co.th/... | ฿290 | เครื่องมือช่าง'}
+            placeholder={'https://shopee.co.th/...\\nเธเธทเนเธญเธชเธดเธเธเนเธฒ | https://lazada.co.th/... | เธฟ290 | เน€เธเธฃเธทเนเธญเธเธกเธทเธญเธเนเธฒเธ'}
             className="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
           />
           {bulkError && <p className="text-xs text-red-300">{bulkError}</p>}
@@ -393,7 +393,7 @@ export function AffiliateManagerTab({
             disabled={!bulkPaste.trim()}
             className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg disabled:opacity-50"
           >
-            ⚡ แปลงและเปิดขายทั้งหมดในคลิกเดียว
+            โก เนเธเธฅเธเนเธฅเธฐเน€เธเธดเธ”เธเธฒเธขเธ—เธฑเนเธเธซเธกเธ”เนเธเธเธฅเธดเธเน€เธ”เธตเธขเธง
           </button>
         </section>
         <button
@@ -403,16 +403,16 @@ export function AffiliateManagerTab({
           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>+ เพิ่มสินค้า/ร้านแนะนำ</span>
+          <span>+ เน€เธเธดเนเธกเธชเธดเธเธเนเธฒ/เธฃเนเธฒเธเนเธเธฐเธเธณ</span>
         </button>
       </div>
 
       <div className="flex flex-wrap gap-2">
         {(
           [
-            ['ALL', 'ทั้งหมด'],
-            ['PENDING_LINK', 'รออนุมัติลิงก์'],
-            ['ACTIVE', 'เปิดลิงก์แล้ว'],
+            ['ALL', 'เธ—เธฑเนเธเธซเธกเธ”'],
+            ['PENDING_LINK', 'เธฃเธญเธญเธเธธเธกเธฑเธ•เธดเธฅเธดเธเธเน'],
+            ['ACTIVE', 'เน€เธเธดเธ”เธฅเธดเธเธเนเนเธฅเนเธง'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -440,13 +440,13 @@ export function AffiliateManagerTab({
             <input
               value={draft.title}
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              placeholder="ชื่อสินค้า / อุปกรณ์"
+              placeholder="เธเธทเนเธญเธชเธดเธเธเนเธฒ / เธญเธธเธเธเธฃเธ“เน"
               className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
             />
             <input
               value={draft.shopName}
               onChange={(e) => setDraft({ ...draft, shopName: e.target.value })}
-              placeholder="ชื่อร้านค้าบน Shopee / Lazada"
+              placeholder="เธเธทเนเธญเธฃเนเธฒเธเธเนเธฒเธเธ Shopee / Lazada"
               className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
             />
             <select
@@ -462,33 +462,33 @@ export function AffiliateManagerTab({
             <input
               value={draft.category}
               onChange={(e) => setDraft({ ...draft, category: e.target.value })}
-              placeholder="หมวดหมู่"
+              placeholder="เธซเธกเธงเธ”เธซเธกเธนเน"
               className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
             />
             <input
               value={draft.priceHint}
               onChange={(e) => setDraft({ ...draft, priceHint: e.target.value })}
-              placeholder="ราคาอ้างอิง เช่น ฿290 – ฿450"
+              placeholder="เธฃเธฒเธเธฒเธญเนเธฒเธเธญเธดเธ เน€เธเนเธ เธฟ290 โ€“ เธฟ450"
               className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
             />
             <input
               value={draft.imageUrl}
               onChange={(e) => setDraft({ ...draft, imageUrl: e.target.value })}
-              placeholder="URL รูปสินค้า"
+              placeholder="URL เธฃเธนเธเธชเธดเธเธเนเธฒ"
               className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
             />
           </div>
           <textarea
             value={draft.specNote}
             onChange={(e) => setDraft({ ...draft, specNote: e.target.value })}
-            placeholder="เหตุผลที่ช่างแนะนำ / สเปกสำคัญ"
+            placeholder="เน€เธซเธ•เธธเธเธฅเธ—เธตเนเธเนเธฒเธเนเธเธฐเธเธณ / เธชเน€เธเธเธชเธณเธเธฑเธ"
             rows={3}
             className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
           />
           <input
             value={draft.affiliateUrl}
             onChange={(e) => setDraft({ ...draft, affiliateUrl: e.target.value })}
-            placeholder="ลิงก์รับค่าคอม (ว่างไว้ระหว่างรออนุมัติ)"
+            placeholder="เธฅเธดเธเธเนเธฃเธฑเธเธเนเธฒเธเธญเธก (เธงเนเธฒเธเนเธงเนเธฃเธฐเธซเธงเนเธฒเธเธฃเธญเธญเธเธธเธกเธฑเธ•เธด)"
             className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
           />
           <div className="flex flex-wrap items-center gap-3">
@@ -500,11 +500,11 @@ export function AffiliateManagerTab({
                   setDraft({ ...draft, isVisible: e.target.checked })
                 }
               />
-              แสดงรายการนี้บนหน้าเว็บ
+              เนเธชเธ”เธเธฃเธฒเธขเธเธฒเธฃเธเธตเนเธเธเธซเธเนเธฒเน€เธงเนเธ
             </label>
             <label className="inline-flex items-center gap-2 text-xs font-semibold text-blue-800 cursor-pointer">
               <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-              อัปโหลดรูปย่ออัตโนมัติ
+              เธญเธฑเธเนเธซเธฅเธ”เธฃเธนเธเธขเนเธญเธญเธฑเธ•เนเธเธกเธฑเธ•เธด
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -521,13 +521,13 @@ export function AffiliateManagerTab({
               onClick={() => setFormOpen(false)}
               className="px-3 py-2 text-xs font-semibold text-slate-600 border border-slate-300 rounded-lg"
             >
-              ยกเลิก
+              เธขเธเน€เธฅเธดเธ
             </button>
             <button
               type="submit"
               className="px-3 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg"
             >
-              บันทึก
+              เธเธฑเธเธ—เธถเธ
             </button>
           </div>
         </form>
@@ -544,7 +544,7 @@ export function AffiliateManagerTab({
               <div>
                 <p className="text-xs font-semibold text-blue-800">{item.category}</p>
                 <h4 className="text-sm font-bold text-navy-900">{item.title}</h4>
-                <p className="text-xs text-slate-600">{item.shopName} · {item.platform}</p>
+                <p className="text-xs text-slate-600">{item.shopName} ยท {item.platform}</p>
               </div>
               <span
                 className={`px-2 py-1 text-[11px] font-bold rounded ${
@@ -553,7 +553,7 @@ export function AffiliateManagerTab({
                     : 'bg-amber-50 text-amber-900'
                 }`}
               >
-                {item.status === 'ACTIVE' ? 'เปิดลิงก์แล้ว' : 'รออนุมัติลิงก์'}
+                {item.status === 'ACTIVE' ? 'เน€เธเธดเธ”เธฅเธดเธเธเนเนเธฅเนเธง' : 'เธฃเธญเธญเธเธธเธกเธฑเธ•เธดเธฅเธดเธเธเน'}
               </span>
             </div>
             {item.status === 'PENDING_LINK' && (
@@ -568,7 +568,7 @@ export function AffiliateManagerTab({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-orange-500 rounded-lg"
               >
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>🔗 วางลิงก์รับค่าคอม</span>
+                <span>๐”— เธงเธฒเธเธฅเธดเธเธเนเธฃเธฑเธเธเนเธฒเธเธญเธก</span>
               </button>
             )}
             {linkEditingId === item.id && (
@@ -576,7 +576,7 @@ export function AffiliateManagerTab({
                 <input
                   value={linkDraft}
                   onChange={(e) => setLinkDraft(e.target.value)}
-                  placeholder="วางลิงก์ Shopee / Lazada"
+                  placeholder="เธงเธฒเธเธฅเธดเธเธเน Shopee / Lazada"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
                 {linkError && <p className="text-xs text-red-700">{linkError}</p>}
@@ -584,7 +584,7 @@ export function AffiliateManagerTab({
                   type="submit"
                   className="px-3 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg"
                 >
-                  บันทึก
+                  เธเธฑเธเธ—เธถเธ
                 </button>
               </form>
             )}
@@ -595,7 +595,7 @@ export function AffiliateManagerTab({
                 className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg"
               >
                 <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                แก้ไข
+                เนเธเนเนเธ
               </button>
               <button
                 type="button"
@@ -607,7 +607,7 @@ export function AffiliateManagerTab({
                 ) : (
                   <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                {item.isVisible ? 'ปิดแสดงผล' : 'เปิดแสดงผล'}
+                {item.isVisible ? 'เธเธดเธ”เนเธชเธ”เธเธเธฅ' : 'เน€เธเธดเธ”เนเธชเธ”เธเธเธฅ'}
               </button>
               <button
                 type="button"
@@ -615,7 +615,7 @@ export function AffiliateManagerTab({
                 className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 rounded-lg"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                ลบ
+                เธฅเธ
               </button>
             </div>
           </article>
@@ -642,9 +642,9 @@ function makeEmptyQuotationDraft(): QuotationDraft {
   return {
     clientName: '',
     clientContact: '',
-    projectTitle: 'ระบบแจ้งซ่อมอาคาร, คลังอะไหล่ และแจ้งเตือน LINE OA',
+    projectTitle: 'เธฃเธฐเธเธเนเธเนเธเธเนเธญเธกเธญเธฒเธเธฒเธฃ, เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน เนเธฅเธฐเนเธเนเธเน€เธ•เธทเธญเธ LINE OA',
     scopeSummary:
-      'ระบบ Web App ใช้งานบนมือถือและคอมพิวเตอร์, บันทึกงานซ่อม/PM, ตัดสต็อกอะไหล่ และแจ้งเตือนผ่าน LINE OA',
+      'เธฃเธฐเธเธ Web App เนเธเนเธเธฒเธเธเธเธกเธทเธญเธ–เธทเธญเนเธฅเธฐเธเธญเธกเธเธดเธงเน€เธ•เธญเธฃเน, เธเธฑเธเธ—เธถเธเธเธฒเธเธเนเธญเธก/PM, เธ•เธฑเธ”เธชเธ•เนเธญเธเธญเธฐเนเธซเธฅเน เนเธฅเธฐเนเธเนเธเน€เธ•เธทเธญเธเธเนเธฒเธ LINE OA',
     oneTimePriceThb: 18500,
     monthlyFeeThb: 3500,
     monthlySetupFeeThb: 2500,
@@ -652,14 +652,14 @@ function makeEmptyQuotationDraft(): QuotationDraft {
     optionFocus: 'BOTH',
     status: 'DRAFT',
     notes:
-      'แบบขายขาดรวมติดตั้งบนบัญชีลูกค้า + ประกันแก้บั๊ก 30 วัน / แบบรายเดือนรวมดูแลความเสถียรตลอดสัญญา',
+      'เนเธเธเธเธฒเธขเธเธฒเธ”เธฃเธงเธกเธ•เธดเธ”เธ•เธฑเนเธเธเธเธเธฑเธเธเธตเธฅเธนเธเธเนเธฒ + เธเธฃเธฐเธเธฑเธเนเธเนเธเธฑเนเธ 30 เธงเธฑเธ / เนเธเธเธฃเธฒเธขเน€เธ”เธทเธญเธเธฃเธงเธกเธ”เธนเนเธฅเธเธงเธฒเธกเน€เธชเธ–เธตเธขเธฃเธ•เธฅเธญเธ”เธชเธฑเธเธเธฒ',
   };
 }
 
 const QUOTATION_STATUS_LABELS: Record<QuotationStatus, string> = {
-  DRAFT: 'ฉบับร่าง',
-  SENT: 'ส่งลูกค้าแล้ว',
-  ACCEPTED: 'ตกลงสั่งซื้อ',
+  DRAFT: 'เธเธเธฑเธเธฃเนเธฒเธ',
+  SENT: 'เธชเนเธเธฅเธนเธเธเนเธฒเนเธฅเนเธง',
+  ACCEPTED: 'เธ•เธเธฅเธเธชเธฑเนเธเธเธทเนเธญ',
 };
 
 export function QuotationsTab({
@@ -690,7 +690,7 @@ export function QuotationsTab({
       validDays: lead.validDays || 15,
       optionFocus: lead.optionFocus,
       status: 'DRAFT',
-      notes: `อ้างอิงใบประเมินเบื้องต้น ${lead.docNumber}${lead.priceRangeDisplay ? ` (${lead.priceRangeDisplay})` : ''} · ยืนยันราคาสุทธิแล้ว`,
+      notes: `เธญเนเธฒเธเธญเธดเธเนเธเธเธฃเธฐเน€เธกเธดเธเน€เธเธทเนเธญเธเธ•เนเธ ${lead.docNumber}${lead.priceRangeDisplay ? ` (${lead.priceRangeDisplay})` : ''} ยท เธขเธทเธเธขเธฑเธเธฃเธฒเธเธฒเธชเธธเธ—เธเธดเนเธฅเนเธง`,
       stage: 'OFFICIAL',
     });
     setConvertingLeadRef(lead.docNumber);
@@ -726,7 +726,7 @@ export function QuotationsTab({
     e.preventDefault();
     const res = onAddQuotation({ ...draft, stage: 'OFFICIAL' });
     if (!res.ok) {
-      setError(res.error || 'กรุณาตรวจสอบข้อมูลใบเสนอราคา');
+      setError(res.error || 'เธเธฃเธธเธ“เธฒเธ•เธฃเธงเธเธชเธญเธเธเนเธญเธกเธนเธฅเนเธเน€เธชเธเธญเธฃเธฒเธเธฒ');
       return;
     }
     setError(null);
@@ -742,19 +742,19 @@ export function QuotationsTab({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-display text-base font-semibold text-navy-900">
-              คลังใบเสนอราคา (Quotation Builder · ขายขาด vs รายเดือน)
+              เธเธฅเธฑเธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒ (Quotation Builder ยท เธเธฒเธขเธเธฒเธ” vs เธฃเธฒเธขเน€เธ”เธทเธญเธ)
             </h3>
             {leadCount > 0 && (
               <span
                 data-testid="quotations-lead-badge"
                 className="inline-flex items-center px-2 py-0.5 text-[11px] font-bold text-white bg-red-600 rounded-full tabular-nums"
               >
-                LEAD ใหม่ {leadCount}
+                LEAD เนเธซเธกเน {leadCount}
               </span>
             )}
           </div>
           <p className="text-xs text-slate-600 mt-0.5">
-            สร้างใบเสนอราคาเปรียบเทียบแพ็กเกจขายขาดโค้ดกับแบบดูแลรายเดือน หรือดึงคำขอประเมินราคา (LEAD) จากหน้าเว็บมาออกใบเสนอราคาตัวจริงพร้อม QR มัดจำได้ทันที
+            เธชเธฃเนเธฒเธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒเน€เธเธฃเธตเธขเธเน€เธ—เธตเธขเธเนเธเนเธเน€เธเธเธเธฒเธขเธเธฒเธ”เนเธเนเธ”เธเธฑเธเนเธเธเธ”เธนเนเธฅเธฃเธฒเธขเน€เธ”เธทเธญเธ เธซเธฃเธทเธญเธ”เธถเธเธเธณเธเธญเธเธฃเธฐเน€เธกเธดเธเธฃเธฒเธเธฒ (LEAD) เธเธฒเธเธซเธเนเธฒเน€เธงเนเธเธกเธฒเธญเธญเธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒเธ•เธฑเธงเธเธฃเธดเธเธเธฃเนเธญเธก QR เธกเธฑเธ”เธเธณเนเธ”เนเธ—เธฑเธเธ—เธต
           </p>
         </div>
 
@@ -768,7 +768,7 @@ export function QuotationsTab({
           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{formOpen ? 'ซ่อนฟอร์มใบเสนอราคา' : 'สร้างใบเสนอราคาใหม่'}</span>
+          <span>{formOpen ? 'เธเนเธญเธเธเธญเธฃเนเธกเนเธเน€เธชเธเธญเธฃเธฒเธเธฒ' : 'เธชเธฃเนเธฒเธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒเนเธซเธกเน'}</span>
         </button>
       </div>
 
@@ -778,7 +778,7 @@ export function QuotationsTab({
         className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5"
       >
         <p className="text-xs font-semibold text-navy-900">
-          เลือกจากแพ็กเกจบริการมาตรฐาน (กดเพื่อดึงชื่อบริการและราคาลงใบเสนอราคาทันที)
+          เน€เธฅเธทเธญเธเธเธฒเธเนเธเนเธเน€เธเธเธเธฃเธดเธเธฒเธฃเธกเธฒเธ•เธฃเธเธฒเธ (เธเธ”เน€เธเธทเนเธญเธ”เธถเธเธเธทเนเธญเธเธฃเธดเธเธฒเธฃเนเธฅเธฐเธฃเธฒเธเธฒเธฅเธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒเธ—เธฑเธเธ—เธต)
         </p>
         <div className="flex flex-wrap gap-2">
           {OWNER_BILLING_PRESETS.map((preset) => {
@@ -812,14 +812,14 @@ export function QuotationsTab({
           {convertingLeadRef && (
             <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-center justify-between gap-2">
               <span>
-                กำลังดึงข้อมูลจากคำขอประเมินราคา <strong>{convertingLeadRef}</strong> — ระบุราคาสุทธิที่ตกลงแล้วกดบันทึกเพื่อออกใบเสนอราคาตัวจริง + QR มัดจำได้เลยครับ
+                เธเธณเธฅเธฑเธเธ”เธถเธเธเนเธญเธกเธนเธฅเธเธฒเธเธเธณเธเธญเธเธฃเธฐเน€เธกเธดเธเธฃเธฒเธเธฒ <strong>{convertingLeadRef}</strong> โ€” เธฃเธฐเธเธธเธฃเธฒเธเธฒเธชเธธเธ—เธเธดเธ—เธตเนเธ•เธเธฅเธเนเธฅเนเธงเธเธ”เธเธฑเธเธ—เธถเธเน€เธเธทเนเธญเธญเธญเธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒเธ•เธฑเธงเธเธฃเธดเธ + QR เธกเธฑเธ”เธเธณเนเธ”เนเน€เธฅเธขเธเธฃเธฑเธ
               </span>
               <button
                 type="button"
                 onClick={() => setConvertingLeadRef(null)}
                 className="text-blue-700 font-semibold hover:underline shrink-0"
               >
-                ปิดแถบ
+                เธเธดเธ”เนเธ–เธ
               </button>
             </div>
           )}
@@ -829,7 +829,7 @@ export function QuotationsTab({
                 htmlFor="qt-client-name"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ชื่อลูกค้า / อาคาร / นิติบุคคล *
+                เธเธทเนเธญเธฅเธนเธเธเนเธฒ / เธญเธฒเธเธฒเธฃ / เธเธดเธ•เธดเธเธธเธเธเธฅ *
               </label>
               <input
                 id="qt-client-name"
@@ -839,7 +839,7 @@ export function QuotationsTab({
                 onChange={(e) =>
                   setDraft((prev) => ({ ...prev, clientName: e.target.value }))
                 }
-                placeholder="เช่น นิติบุคคลอาคารชุด เดอะสกาย"
+                placeholder="เน€เธเนเธ เธเธดเธ•เธดเธเธธเธเธเธฅเธญเธฒเธเธฒเธฃเธเธธเธ” เน€เธ”เธญเธฐเธชเธเธฒเธข"
                 className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
               />
             </div>
@@ -849,7 +849,7 @@ export function QuotationsTab({
                 htmlFor="qt-client-contact"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ชื่อผู้ติดต่อ / ตำแหน่ง
+                เธเธทเนเธญเธเธนเนเธ•เธดเธ”เธ•เนเธญ / เธ•เธณเนเธซเธเนเธ
               </label>
               <input
                 id="qt-client-contact"
@@ -858,7 +858,7 @@ export function QuotationsTab({
                 onChange={(e) =>
                   setDraft((prev) => ({ ...prev, clientContact: e.target.value }))
                 }
-                placeholder="เช่น ผู้จัดการอาคาร / ฝ่ายจัดซื้อ"
+                placeholder="เน€เธเนเธ เธเธนเนเธเธฑเธ”เธเธฒเธฃเธญเธฒเธเธฒเธฃ / เธเนเธฒเธขเธเธฑเธ”เธเธทเนเธญ"
                 className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
               />
             </div>
@@ -868,7 +868,7 @@ export function QuotationsTab({
                 htmlFor="qt-project-title"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ชื่อระบบ / หัวข้อโครงการ *
+                เธเธทเนเธญเธฃเธฐเธเธ / เธซเธฑเธงเธเนเธญเนเธเธฃเธเธเธฒเธฃ *
               </label>
               <input
                 id="qt-project-title"
@@ -887,7 +887,7 @@ export function QuotationsTab({
                 htmlFor="qt-scope"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ขอบเขตงานที่ส่งมอบ
+                เธเธญเธเน€เธเธ•เธเธฒเธเธ—เธตเนเธชเนเธเธกเธญเธ
               </label>
               <textarea
                 id="qt-scope"
@@ -905,7 +905,7 @@ export function QuotationsTab({
                 htmlFor="qt-onetime-price"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ราคาขายขาดซอร์สโค้ด (บาท)
+                เธฃเธฒเธเธฒเธเธฒเธขเธเธฒเธ”เธเธญเธฃเนเธชเนเธเนเธ” (เธเธฒเธ—)
               </label>
               <input
                 id="qt-onetime-price"
@@ -928,7 +928,7 @@ export function QuotationsTab({
                 htmlFor="qt-monthly-fee"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ค่าบริการดูแลรายเดือน (บาท/เดือน)
+                เธเนเธฒเธเธฃเธดเธเธฒเธฃเธ”เธนเนเธฅเธฃเธฒเธขเน€เธ”เธทเธญเธ (เธเธฒเธ—/เน€เธ”เธทเธญเธ)
               </label>
               <input
                 id="qt-monthly-fee"
@@ -951,7 +951,7 @@ export function QuotationsTab({
                 htmlFor="qt-setup-fee"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ค่าติดตั้งเริ่มต้นแบบรายเดือน (บาท)
+                เธเนเธฒเธ•เธดเธ”เธ•เธฑเนเธเน€เธฃเธดเนเธกเธ•เนเธเนเธเธเธฃเธฒเธขเน€เธ”เธทเธญเธ (เธเธฒเธ—)
               </label>
               <input
                 id="qt-setup-fee"
@@ -975,7 +975,7 @@ export function QuotationsTab({
                   htmlFor="qt-focus"
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  รูปแบบแพ็กเกจในใบเสนอราคา
+                  เธฃเธนเธเนเธเธเนเธเนเธเน€เธเธเนเธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒ
                 </label>
                 <select
                   id="qt-focus"
@@ -988,9 +988,9 @@ export function QuotationsTab({
                   }
                   className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
                 >
-                  <option value="BOTH">เทียบทั้งขายขาด &amp; รายเดือน</option>
-                  <option value="ONE_TIME">เฉพาะขายขาดโค้ด</option>
-                  <option value="MONTHLY_SAAS">เฉพาะดูแลรายเดือน</option>
+                  <option value="BOTH">เน€เธ—เธตเธขเธเธ—เธฑเนเธเธเธฒเธขเธเธฒเธ” &amp; เธฃเธฒเธขเน€เธ”เธทเธญเธ</option>
+                  <option value="ONE_TIME">เน€เธเธเธฒเธฐเธเธฒเธขเธเธฒเธ”เนเธเนเธ”</option>
+                  <option value="MONTHLY_SAAS">เน€เธเธเธฒเธฐเธ”เธนเนเธฅเธฃเธฒเธขเน€เธ”เธทเธญเธ</option>
                 </select>
               </div>
 
@@ -999,7 +999,7 @@ export function QuotationsTab({
                   htmlFor="qt-valid-days"
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  ยืนราคา (วัน)
+                  เธขเธทเธเธฃเธฒเธเธฒ (เธงเธฑเธ)
                 </label>
                 <input
                   id="qt-valid-days"
@@ -1031,13 +1031,13 @@ export function QuotationsTab({
               onClick={() => setFormOpen(false)}
               className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-navy-900"
             >
-              ยกเลิก
+              เธขเธเน€เธฅเธดเธ
             </button>
             <button
               type="submit"
               className="px-5 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
             >
-              บันทึกใบเสนอราคา
+              เธเธฑเธเธ—เธถเธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒ
             </button>
           </div>
         </form>
@@ -1045,7 +1045,7 @@ export function QuotationsTab({
 
       {quotations.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-600">
-          ยังไม่มีใบเสนอราคา กด &quot;สร้างใบเสนอราคาใหม่&quot; เพื่อออกเอกสารเปรียบเทียบราคาขายขาดและรายเดือน
+          เธขเธฑเธเนเธกเนเธกเธตเนเธเน€เธชเธเธญเธฃเธฒเธเธฒ เธเธ” &quot;เธชเธฃเนเธฒเธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒเนเธซเธกเน&quot; เน€เธเธทเนเธญเธญเธญเธเน€เธญเธเธชเธฒเธฃเน€เธเธฃเธตเธขเธเน€เธ—เธตเธขเธเธฃเธฒเธเธฒเธเธฒเธขเธเธฒเธ”เนเธฅเธฐเธฃเธฒเธขเน€เธ”เธทเธญเธ
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1072,15 +1072,15 @@ export function QuotationsTab({
                         <span className="font-mono font-semibold text-blue-800">
                           {q.docNumber}
                         </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono">ยืนราคาถึง {validUntil}</span>
+                        <span aria-hidden="true">ยท</span>
+                        <span className="font-mono">เธขเธทเธเธฃเธฒเธเธฒเธ–เธถเธ {validUntil}</span>
                       </div>
                       <h4 className="font-display text-base font-semibold text-navy-900 mt-1">
                         {q.clientName}
                       </h4>
                       {q.clientContact && (
                         <p className="text-xs font-mono text-blue-800 mt-0.5">
-                          ติดต่อ: {q.clientContact}
+                          เธ•เธดเธ”เธ•เนเธญ: {q.clientContact}
                         </p>
                       )}
                       <p className="text-xs text-slate-600 mt-0.5">{q.projectTitle}</p>
@@ -1089,7 +1089,7 @@ export function QuotationsTab({
                     <button
                       type="button"
                       onClick={() => onDeleteQuotation(q.id)}
-                      aria-label={`ลบใบเสนอราคา ${q.docNumber}`}
+                      aria-label={`เธฅเธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒ ${q.docNumber}`}
                       className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 text-slate-500 hover:text-red-700 hover:border-red-200 hover:bg-red-50 transition-colors shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1099,31 +1099,31 @@ export function QuotationsTab({
                   {isLead && q.priceRangeDisplay ? (
                     <div className="p-3 text-xs bg-red-50/70 border border-red-200 rounded-lg space-y-1">
                       <p className="text-red-800 font-semibold">
-                        ช่วงราคาประเมินเบื้องต้น: <span className="font-mono">{q.priceRangeDisplay}</span>
+                        เธเนเธงเธเธฃเธฒเธเธฒเธเธฃเธฐเน€เธกเธดเธเน€เธเธทเนเธญเธเธ•เนเธ: <span className="font-mono">{q.priceRangeDisplay}</span>
                       </p>
                       {q.selectedAddons && q.selectedAddons.length > 0 && (
                         <p className="text-slate-700">
-                          Add-ons: {q.selectedAddons.join(' · ')}
+                          Add-ons: {q.selectedAddons.join(' ยท ')}
                         </p>
                       )}
                       {q.leadRequestConfirmed && (
                         <p className="text-emerald-800 font-semibold">
-                          ✓ ลูกค้ากดส่งคำขอให้ช่างยืนยันราคาจริงแล้ว
+                          โ“ เธฅเธนเธเธเนเธฒเธเธ”เธชเนเธเธเธณเธเธญเนเธซเนเธเนเธฒเธเธขเธทเธเธขเธฑเธเธฃเธฒเธเธฒเธเธฃเธดเธเนเธฅเนเธง
                         </p>
                       )}
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 border border-slate-200 rounded-lg p-3">
                       <div>
-                        <p className="text-slate-500">ขายขาด (One-Time)</p>
+                        <p className="text-slate-500">เธเธฒเธขเธเธฒเธ” (One-Time)</p>
                         <p className="font-mono text-base font-bold text-navy-900 tabular-nums mt-0.5">
                           {formatThb(q.oneTimePriceThb)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-slate-500">ดูแลรายเดือน (SaaS)</p>
+                        <p className="text-slate-500">เธ”เธนเนเธฅเธฃเธฒเธขเน€เธ”เธทเธญเธ (SaaS)</p>
                         <p className="font-mono text-base font-bold text-emerald-700 tabular-nums mt-0.5">
-                          {formatThb(q.monthlyFeeThb)}/ด.
+                          {formatThb(q.monthlyFeeThb)}/เธ”.
                         </p>
                       </div>
                     </div>
@@ -1132,7 +1132,7 @@ export function QuotationsTab({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
                   <select
-                    aria-label={`สถานะใบเสนอราคา ${q.docNumber}`}
+                    aria-label={`เธชเธ–เธฒเธเธฐเนเธเน€เธชเธเธญเธฃเธฒเธเธฒ ${q.docNumber}`}
                     value={q.status}
                     onChange={(e) =>
                       onUpdateStatus(q.id, e.target.value as QuotationStatus)
@@ -1157,7 +1157,7 @@ export function QuotationsTab({
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 rounded-lg transition-colors whitespace-nowrap"
                       >
                         <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>ออกใบเสนอราคาตัวจริง</span>
+                        <span>เธญเธญเธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒเธ•เธฑเธงเธเธฃเธดเธ</span>
                       </button>
                     )}
 
@@ -1167,7 +1167,7 @@ export function QuotationsTab({
                       className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
                     >
                       <FileCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>สัญญาจ้าง (PDF)</span>
+                      <span>เธชเธฑเธเธเธฒเธเนเธฒเธ (PDF)</span>
                     </button>
 
                     <button
@@ -1176,7 +1176,7 @@ export function QuotationsTab({
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
                     >
                       <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>พิมพ์ใบเสนอราคา (PDF)</span>
+                      <span>เธเธดเธกเธเนเนเธเน€เธชเธเธญเธฃเธฒเธเธฒ (PDF)</span>
                     </button>
                   </div>
                 </div>
@@ -1236,10 +1236,10 @@ export function BillingHistoryTab({
     <div data-testid="owner-tab-billing" className="space-y-5">
       <div>
         <h3 className="font-display text-base font-semibold text-navy-900">
-          ประวัติการรับชำระรายเดือน &amp; ออกใบแจ้งหนี้ (Monthly Billing Ledger)
+          เธเธฃเธฐเธงเธฑเธ•เธดเธเธฒเธฃเธฃเธฑเธเธเธณเธฃเธฐเธฃเธฒเธขเน€เธ”เธทเธญเธ &amp; เธญเธญเธเนเธเนเธเนเธเธซเธเธตเน (Monthly Billing Ledger)
         </h3>
         <p className="text-xs text-slate-600 mt-0.5">
-          บันทึกบิลรายเดือนอัตโนมัติเมื่อกดยืนยันรับเงิน หรือเลือกออกใบแจ้งหนี้ / ใบเสร็จรับเงิน A4 พร้อม QR ส่งสลิปทาง Line
+          เธเธฑเธเธ—เธถเธเธเธดเธฅเธฃเธฒเธขเน€เธ”เธทเธญเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเน€เธกเธทเนเธญเธเธ”เธขเธทเธเธขเธฑเธเธฃเธฑเธเน€เธเธดเธ เธซเธฃเธทเธญเน€เธฅเธทเธญเธเธญเธญเธเนเธเนเธเนเธเธซเธเธตเน / เนเธเน€เธชเธฃเนเธเธฃเธฑเธเน€เธเธดเธ A4 เธเธฃเนเธญเธก QR เธชเนเธเธชเธฅเธดเธเธ—เธฒเธ Line
         </p>
       </div>
 
@@ -1253,7 +1253,7 @@ export function BillingHistoryTab({
             htmlFor="bill-app-select"
             className="block text-xs font-semibold text-slate-700 mb-1.5"
           >
-            เลือกลูกค้ารายเดือน (Monthly SaaS)
+            เน€เธฅเธทเธญเธเธฅเธนเธเธเนเธฒเธฃเธฒเธขเน€เธ”เธทเธญเธ (Monthly SaaS)
           </label>
           <select
             id="bill-app-select"
@@ -1263,11 +1263,11 @@ export function BillingHistoryTab({
             className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 disabled:bg-slate-100"
           >
             {monthlyApps.length === 0 ? (
-              <option value="">ยังไม่มีโปรเจคดูแลรายเดือน</option>
+              <option value="">เธขเธฑเธเนเธกเนเธกเธตเนเธเธฃเน€เธเธเธ”เธนเนเธฅเธฃเธฒเธขเน€เธ”เธทเธญเธ</option>
             ) : (
               monthlyApps.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.companyName} — {a.appName} ({formatThb(a.monthlyFeeThb)}/ด.)
+                  {a.companyName} โ€” {a.appName} ({formatThb(a.monthlyFeeThb)}/เธ”.)
                 </option>
               ))
             )}
@@ -1279,7 +1279,7 @@ export function BillingHistoryTab({
             htmlFor="bill-month-input"
             className="block text-xs font-semibold text-slate-700 mb-1.5"
           >
-            รอบบิล (เดือน)
+            เธฃเธญเธเธเธดเธฅ (เน€เธ”เธทเธญเธ)
           </label>
           <input
             id="bill-month-input"
@@ -1296,7 +1296,7 @@ export function BillingHistoryTab({
           className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
         >
           <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>ออกใบแจ้งหนี้ &amp; เปิด PDF</span>
+          <span>เธญเธญเธเนเธเนเธเนเธเธซเธเธตเน &amp; เน€เธเธดเธ” PDF</span>
         </button>
       </form>
 
@@ -1304,18 +1304,18 @@ export function BillingHistoryTab({
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         {billingHistory.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-600">
-            ยังไม่มีประวัติบิลรายเดือน กดออกใบแจ้งหนี้ด้านบนหรือกดยืนยันรับเงินที่การ์ดโปรเจครายเดือน
+            เธขเธฑเธเนเธกเนเธกเธตเธเธฃเธฐเธงเธฑเธ•เธดเธเธดเธฅเธฃเธฒเธขเน€เธ”เธทเธญเธ เธเธ”เธญเธญเธเนเธเนเธเนเธเธซเธเธตเนเธ”เนเธฒเธเธเธเธซเธฃเธทเธญเธเธ”เธขเธทเธเธขเธฑเธเธฃเธฑเธเน€เธเธดเธเธ—เธตเนเธเธฒเธฃเนเธ”เนเธเธฃเน€เธเธเธฃเธฒเธขเน€เธ”เธทเธญเธ
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
-                  <th className="py-3 px-4 font-semibold">เลขที่บิล / รอบเดือน</th>
-                  <th className="py-3 px-4 font-semibold">ลูกค้า / ระบบ</th>
-                  <th className="py-3 px-4 font-semibold text-right">ยอดเงิน</th>
-                  <th className="py-3 px-4 font-semibold">สถานะ</th>
-                  <th className="py-3 px-4 font-semibold text-right">จัดการ</th>
+                  <th className="py-3 px-4 font-semibold">เน€เธฅเธเธ—เธตเนเธเธดเธฅ / เธฃเธญเธเน€เธ”เธทเธญเธ</th>
+                  <th className="py-3 px-4 font-semibold">เธฅเธนเธเธเนเธฒ / เธฃเธฐเธเธ</th>
+                  <th className="py-3 px-4 font-semibold text-right">เธขเธญเธ”เน€เธเธดเธ</th>
+                  <th className="py-3 px-4 font-semibold">เธชเธ–เธฒเธเธฐ</th>
+                  <th className="py-3 px-4 font-semibold text-right">เธเธฑเธ”เธเธฒเธฃ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1325,7 +1325,7 @@ export function BillingHistoryTab({
                     <tr key={rec.id} className="hover:bg-slate-50/70">
                       <td className="py-3.5 px-4 font-mono whitespace-nowrap">
                         <p className="font-semibold text-navy-900">{rec.invoiceRef}</p>
-                        <p className="text-slate-500 mt-0.5">รอบ {rec.billingMonth}</p>
+                        <p className="text-slate-500 mt-0.5">เธฃเธญเธ {rec.billingMonth}</p>
                       </td>
                       <td className="py-3.5 px-4">
                         <p className="font-semibold text-navy-900">{rec.companyName}</p>
@@ -1344,7 +1344,7 @@ export function BillingHistoryTab({
                               : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
                           }`}
                         >
-                          {isPaid ? 'ชำระแล้ว (PAID)' : 'รอชำระ (INVOICED)'}
+                          {isPaid ? 'เธเธณเธฃเธฐเนเธฅเนเธง (PAID)' : 'เธฃเธญเธเธณเธฃเธฐ (INVOICED)'}
                         </button>
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -1355,12 +1355,12 @@ export function BillingHistoryTab({
                             className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-navy-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
                           >
                             <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>พิมพ์ PDF</span>
+                            <span>เธเธดเธกเธเน PDF</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => onDeleteBillingRecord(rec.id)}
-                            aria-label={`ลบบิล ${rec.invoiceRef}`}
+                            aria-label={`เธฅเธเธเธดเธฅ ${rec.invoiceRef}`}
                             className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 text-slate-500 hover:text-red-700 hover:border-red-200 hover:bg-red-50 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1398,15 +1398,15 @@ interface MaAndRoadmapTabProps {
 }
 
 const MA_STATE_LABELS: Record<MaFollowUpState, string> = {
-  NONE: 'ยังไม่ทักลูกค้า',
-  CONTACTED: 'ทักเสนอ MA แล้ว',
-  RENEWED: 'ต่อสัญญา MA แล้ว',
+  NONE: 'เธขเธฑเธเนเธกเนเธ—เธฑเธเธฅเธนเธเธเนเธฒ',
+  CONTACTED: 'เธ—เธฑเธเน€เธชเธเธญ MA เนเธฅเนเธง',
+  RENEWED: 'เธ•เนเธญเธชเธฑเธเธเธฒ MA เนเธฅเนเธง',
 };
 
 const STAGE_LABELS: Record<FuturePlanStage, string> = {
-  PLANNED: 'วางแผน',
-  BUILDING: 'กำลังพัฒนา',
-  READY: 'พร้อมขาย',
+  PLANNED: 'เธงเธฒเธเนเธเธ',
+  BUILDING: 'เธเธณเธฅเธฑเธเธเธฑเธ’เธเธฒ',
+  READY: 'เธเธฃเนเธญเธกเธเธฒเธข',
 };
 
 const STAGE_CLASSES: Record<FuturePlanStage, string> = {
@@ -1416,10 +1416,10 @@ const STAGE_CLASSES: Record<FuturePlanStage, string> = {
 };
 
 const PLAN_CATEGORIES: FuturePlanCategory[] = [
-  'ระบบใหม่',
-  'บริการเสริม MA',
-  'แผนการตลาด',
-  'ปรับปรุงเครื่องมือ',
+  'เธฃเธฐเธเธเนเธซเธกเน',
+  'เธเธฃเธดเธเธฒเธฃเน€เธชเธฃเธดเธก MA',
+  'เนเธเธเธเธฒเธฃเธ•เธฅเธฒเธ”',
+  'เธเธฃเธฑเธเธเธฃเธธเธเน€เธเธฃเธทเนเธญเธเธกเธทเธญ',
 ];
 
 export function MaAndRoadmapTab({
@@ -1436,7 +1436,7 @@ export function MaAndRoadmapTab({
 
   const [planFormOpen, setPlanFormOpen] = useState(false);
   const [planTitle, setPlanTitle] = useState('');
-  const [planCategory, setPlanCategory] = useState<FuturePlanCategory>('ระบบใหม่');
+  const [planCategory, setPlanCategory] = useState<FuturePlanCategory>('เธฃเธฐเธเธเนเธซเธกเน');
   const [planNote, setPlanNote] = useState('');
   const [planError, setPlanError] = useState<string | null>(null);
 
@@ -1459,7 +1459,7 @@ export function MaAndRoadmapTab({
       targetNote: planNote,
     });
     if (!res.ok) {
-      setPlanError(res.error || 'กรุณาระบุชื่อแผนงาน');
+      setPlanError(res.error || 'เธเธฃเธธเธ“เธฒเธฃเธฐเธเธธเธเธทเนเธญเนเธเธเธเธฒเธ');
       return;
     }
     setPlanTitle('');
@@ -1479,17 +1479,17 @@ export function MaAndRoadmapTab({
           />
           <div>
             <h3 className="font-display text-base font-semibold text-navy-900">
-              คิวแจ้งเตือนหมดประกันแก้บั๊ก 30 วัน &amp; เสนอต่อสัญญา MA
+              เธเธดเธงเนเธเนเธเน€เธ•เธทเธญเธเธซเธกเธ”เธเธฃเธฐเธเธฑเธเนเธเนเธเธฑเนเธ 30 เธงเธฑเธ &amp; เน€เธชเธเธญเธ•เนเธญเธชเธฑเธเธเธฒ MA
             </h3>
             <p className="text-xs text-slate-600 mt-0.5">
-              ระบบจะแจ้งเตือนอัตโนมัติเมื่อลูกค้าซื้อขาดเหลือประกันไม่เกิน 7 วัน หรือครบกำหนดแล้ว เพื่อคัดลอกข้อความทักเสนอ MA รายปีทาง Line ได้ทันที
+              เธฃเธฐเธเธเธเธฐเนเธเนเธเน€เธ•เธทเธญเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเน€เธกเธทเนเธญเธฅเธนเธเธเนเธฒเธเธทเนเธญเธเธฒเธ”เน€เธซเธฅเธทเธญเธเธฃเธฐเธเธฑเธเนเธกเนเน€เธเธดเธ 7 เธงเธฑเธ เธซเธฃเธทเธญเธเธฃเธเธเธณเธซเธเธ”เนเธฅเนเธง เน€เธเธทเนเธญเธเธฑเธ”เธฅเธญเธเธเนเธญเธเธงเธฒเธกเธ—เธฑเธเน€เธชเธเธญ MA เธฃเธฒเธขเธเธตเธ—เธฒเธ Line เนเธ”เนเธ—เธฑเธเธ—เธต
             </p>
           </div>
         </div>
 
         {alerts.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-600">
-            ยังไม่มีโปรเจคขายขาดโค้ดในระบบ
+            เธขเธฑเธเนเธกเนเธกเธตเนเธเธฃเน€เธเธเธเธฒเธขเธเธฒเธ”เนเธเนเธ”เนเธเธฃเธฐเธเธ
           </div>
         ) : (
           <div className="space-y-3">
@@ -1509,7 +1509,7 @@ export function MaAndRoadmapTab({
                         {app.companyName}
                       </span>
                       <span className="text-slate-300" aria-hidden="true">
-                        ·
+                        ยท
                       </span>
                       <span
                         className={`font-semibold ${
@@ -1523,10 +1523,10 @@ export function MaAndRoadmapTab({
                         {warranty.label}
                       </span>
                       <span className="text-slate-300" aria-hidden="true">
-                        ·
+                        ยท
                       </span>
                       <span className="font-mono text-slate-500">
-                        สิ้นสุด {warranty.warrantyEndDate}
+                        เธชเธดเนเธเธชเธธเธ” {warranty.warrantyEndDate}
                       </span>
                     </div>
                     <h4 className="font-display text-sm font-semibold text-navy-900">
@@ -1543,18 +1543,18 @@ export function MaAndRoadmapTab({
                       {isCopied ? (
                         <>
                           <Check className="w-3.5 h-3.5 text-blue-300" aria-hidden="true" />
-                          <span>คัดลอกข้อความ Line แล้ว</span>
+                          <span>เธเธฑเธ”เธฅเธญเธเธเนเธญเธเธงเธฒเธก Line เนเธฅเนเธง</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>คัดลอกข้อความทักเสนอ MA</span>
+                          <span>เธเธฑเธ”เธฅเธญเธเธเนเธญเธเธงเธฒเธกเธ—เธฑเธเน€เธชเธเธญ MA</span>
                         </>
                       )}
                     </button>
 
                     <select
-                      aria-label={`สถานะการติดตาม MA ของ ${app.appName}`}
+                      aria-label={`เธชเธ–เธฒเธเธฐเธเธฒเธฃเธ•เธดเธ”เธ•เธฒเธก MA เธเธญเธ ${app.appName}`}
                       value={maState}
                       onChange={(e) =>
                         onSetMaStatus(app.id, e.target.value as MaFollowUpState)
@@ -1585,10 +1585,10 @@ export function MaAndRoadmapTab({
             />
             <div>
               <h3 className="font-display text-base font-semibold text-navy-900">
-                แผนงานและโมดูลต่อยอดในอนาคต (Future Plans Board)
+                เนเธเธเธเธฒเธเนเธฅเธฐเนเธกเธ”เธนเธฅเธ•เนเธญเธขเธญเธ”เนเธเธญเธเธฒเธเธ• (Future Plans Board)
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                พื้นที่จดไอเดียระบบใหม่ แพ็กเกจบริการเสริม หรือแผนขยายงานของเจ้าของเว็บ คลิกปุ่มสถานะเพื่อสลับขั้นความคืบหน้าได้ทันที
+                เธเธทเนเธเธ—เธตเนเธเธ”เนเธญเน€เธ”เธตเธขเธฃเธฐเธเธเนเธซเธกเน เนเธเนเธเน€เธเธเธเธฃเธดเธเธฒเธฃเน€เธชเธฃเธดเธก เธซเธฃเธทเธญเนเธเธเธเธขเธฒเธขเธเธฒเธเธเธญเธเน€เธเนเธฒเธเธญเธเน€เธงเนเธ เธเธฅเธดเธเธเธธเนเธกเธชเธ–เธฒเธเธฐเน€เธเธทเนเธญเธชเธฅเธฑเธเธเธฑเนเธเธเธงเธฒเธกเธเธทเธเธซเธเนเธฒเนเธ”เนเธ—เธฑเธเธ—เธต
               </p>
             </div>
           </div>
@@ -1602,7 +1602,7 @@ export function MaAndRoadmapTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{planFormOpen ? 'ซ่อนฟอร์มเพิ่มแผน' : 'เพิ่มแผนงานในอนาคต'}</span>
+            <span>{planFormOpen ? 'เธเนเธญเธเธเธญเธฃเนเธกเน€เธเธดเนเธกเนเธเธ' : 'เน€เธเธดเนเธกเนเธเธเธเธฒเธเนเธเธญเธเธฒเธเธ•'}</span>
           </button>
         </div>
 
@@ -1618,7 +1618,7 @@ export function MaAndRoadmapTab({
                   htmlFor="plan-title"
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  ชื่อแผนงาน / โมดูลใหม่ในอนาคต *
+                  เธเธทเนเธญเนเธเธเธเธฒเธ / เนเธกเธ”เธนเธฅเนเธซเธกเนเนเธเธญเธเธฒเธเธ• *
                 </label>
                 <input
                   id="plan-title"
@@ -1626,7 +1626,7 @@ export function MaAndRoadmapTab({
                   required
                   value={planTitle}
                   onChange={(e) => setPlanTitle(e.target.value)}
-                  placeholder="เช่น ระบบออกใบเสร็จค่าส่วนกลางพร้อม QR PromptPay"
+                  placeholder="เน€เธเนเธ เธฃเธฐเธเธเธญเธญเธเนเธเน€เธชเธฃเนเธเธเนเธฒเธชเนเธงเธเธเธฅเธฒเธเธเธฃเนเธญเธก QR PromptPay"
                   className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
                 />
               </div>
@@ -1636,7 +1636,7 @@ export function MaAndRoadmapTab({
                   htmlFor="plan-category"
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  หมวดหมู่แผนงาน
+                  เธซเธกเธงเธ”เธซเธกเธนเนเนเธเธเธเธฒเธ
                 </label>
                 <select
                   id="plan-category"
@@ -1659,14 +1659,14 @@ export function MaAndRoadmapTab({
                   htmlFor="plan-note"
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  รายละเอียด / เป้าหมายราคาหรือกลุ่มลูกค้า
+                  เธฃเธฒเธขเธฅเธฐเน€เธญเธตเธขเธ” / เน€เธเนเธฒเธซเธกเธฒเธขเธฃเธฒเธเธฒเธซเธฃเธทเธญเธเธฅเธธเนเธกเธฅเธนเธเธเนเธฒ
                 </label>
                 <input
                   id="plan-note"
                   type="text"
                   value={planNote}
                   onChange={(e) => setPlanNote(e.target.value)}
-                  placeholder="เช่น ขายคู่กับระบบแจ้งซ่อมสำหรับคอนโด 100–300 ยูนิต"
+                  placeholder="เน€เธเนเธ เธเธฒเธขเธเธนเนเธเธฑเธเธฃเธฐเธเธเนเธเนเธเธเนเธญเธกเธชเธณเธซเธฃเธฑเธเธเธญเธเนเธ” 100โ€“300 เธขเธนเธเธดเธ•"
                   className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
                 />
               </div>
@@ -1684,13 +1684,13 @@ export function MaAndRoadmapTab({
                 onClick={() => setPlanFormOpen(false)}
                 className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-navy-900"
               >
-                ยกเลิก
+                เธขเธเน€เธฅเธดเธ
               </button>
               <button
                 type="submit"
                 className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
               >
-                บันทึกแผนงาน
+                เธเธฑเธเธ—เธถเธเนเธเธเธเธฒเธ
               </button>
             </div>
           </form>
@@ -1709,7 +1709,7 @@ export function MaAndRoadmapTab({
                   <button
                     type="button"
                     onClick={() => onDeleteFuturePlan(plan.id)}
-                    aria-label={`ลบแผนงาน ${plan.title}`}
+                    aria-label={`เธฅเธเนเธเธเธเธฒเธ ${plan.title}`}
                     className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-400 hover:text-red-700 hover:bg-red-50 transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -1732,7 +1732,7 @@ export function MaAndRoadmapTab({
                 <button
                   type="button"
                   onClick={() => onCycleFuturePlanStage(plan.id)}
-                  title="คลิกเพื่อเปลี่ยนขั้นความคืบหน้า"
+                  title="เธเธฅเธดเธเน€เธเธทเนเธญเน€เธเธฅเธตเนเธขเธเธเธฑเนเธเธเธงเธฒเธกเธเธทเธเธซเธเนเธฒ"
                   className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition-colors ${STAGE_CLASSES[plan.stage]}`}
                 >
                   {STAGE_LABELS[plan.stage]}
@@ -1917,7 +1917,7 @@ export function SystemSettingsTab({
     e.preventDefault();
     const res = onChangePassword(currentPw, newPw, confirmPw);
     if (!res.ok) {
-      setPwError(res.error || 'ไม่สามารถเปลี่ยนรหัสผ่านได้');
+      setPwError(res.error || 'เนเธกเนเธชเธฒเธกเธฒเธฃเธ–เน€เธเธฅเธตเนเธขเธเธฃเธซเธฑเธชเธเนเธฒเธเนเธ”เน');
       setPwSuccess(null);
       return;
     }
@@ -1925,7 +1925,7 @@ export function SystemSettingsTab({
     setNewPw('');
     setConfirmPw('');
     setPwError(null);
-    setPwSuccess('เปลี่ยนรหัสผ่านเจ้าของเว็บเรียบร้อยแล้ว (ใช้รหัสใหม่นี้ในครั้งถัดไป)');
+    setPwSuccess('เน€เธเธฅเธตเนเธขเธเธฃเธซเธฑเธชเธเนเธฒเธเน€เธเนเธฒเธเธญเธเน€เธงเนเธเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง (เนเธเนเธฃเธซเธฑเธชเนเธซเธกเนเธเธตเนเนเธเธเธฃเธฑเนเธเธ–เธฑเธ”เนเธ)');
   };
 
   const handleProfileSubmit = (e: FormEvent) => {
@@ -1939,13 +1939,13 @@ export function SystemSettingsTab({
       headlinePitch,
     });
     if (!res.ok) {
-      setProfileError(res.error || 'กรุณาตรวจสอบข้อมูลหน้าเว็บ');
+      setProfileError(res.error || 'เธเธฃเธธเธ“เธฒเธ•เธฃเธงเธเธชเธญเธเธเนเธญเธกเธนเธฅเธซเธเนเธฒเน€เธงเนเธ');
       setProfileSuccess(null);
       return;
     }
     setProfileError(null);
     setProfileSuccess(
-      'บันทึกข้อมูลหน้าเว็บแล้ว อัปเดตบนหน้าแรก ช่องทางติดต่อ QR Code และเอกสาร PDF ทันที'
+      'เธเธฑเธเธ—เธถเธเธเนเธญเธกเธนเธฅเธซเธเนเธฒเน€เธงเนเธเนเธฅเนเธง เธญเธฑเธเน€เธ”เธ•เธเธเธซเธเนเธฒเนเธฃเธ เธเนเธญเธเธ—เธฒเธเธ•เธดเธ”เธ•เนเธญ QR Code เนเธฅเธฐเน€เธญเธเธชเธฒเธฃ PDF เธ—เธฑเธเธ—เธต'
     );
   };
 
@@ -1954,20 +1954,20 @@ export function SystemSettingsTab({
     event.target.value = '';
     if (!file) return;
     if (file.type !== 'application/pdf') {
-      setToolsNotice('รองรับเฉพาะไฟล์เอกสาร .pdf เท่านั้น');
+      setToolsNotice('เธฃเธญเธเธฃเธฑเธเน€เธเธเธฒเธฐเนเธเธฅเนเน€เธญเธเธชเธฒเธฃ .pdf เน€เธ—เนเธฒเธเธฑเนเธ');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setToolsNotice('ไฟล์ Resume PDF ควรมีขนาดไม่เกิน 5 MB');
+      setToolsNotice('เนเธเธฅเน Resume PDF เธเธงเธฃเธกเธตเธเธเธฒเธ”เนเธกเนเน€เธเธดเธ 5 MB');
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string' && isSafePdfDataUrl(reader.result)) {
         onUploadResumePdf(reader.result, file.name);
-        setToolsNotice(`แนบไฟล์ Resume "${file.name}" เรียบร้อยแล้ว`);
+        setToolsNotice(`เนเธเธเนเธเธฅเน Resume "${file.name}" เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง`);
       } else {
-        setToolsNotice('ไฟล์ PDF ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+        setToolsNotice('เนเธเธฅเน PDF เนเธกเนเธ–เธนเธเธ•เนเธญเธ เธเธฃเธธเธ“เธฒเธฅเธญเธเนเธซเธกเนเธญเธตเธเธเธฃเธฑเนเธ');
       }
     };
     reader.readAsDataURL(file);
@@ -1979,10 +1979,10 @@ export function SystemSettingsTab({
     try {
       await onExportStandaloneHtml();
       setToolsNotice(
-        'ส่งออกไฟล์ HTML หน้าเดียวแบบ Read-Only (portfolio-sophonwit-mep.html) เรียบร้อยแล้ว ไม่มีข้อมูลโหมดเจ้าของเว็บติดออกไป'
+        'เธชเนเธเธญเธญเธเนเธเธฅเน HTML เธซเธเนเธฒเน€เธ”เธตเธขเธงเนเธเธ Read-Only (portfolio-sophonwit-mep.html) เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง เนเธกเนเธกเธตเธเนเธญเธกเธนเธฅเนเธซเธกเธ”เน€เธเนเธฒเธเธญเธเน€เธงเนเธเธ•เธดเธ”เธญเธญเธเนเธ'
       );
     } catch {
-      setToolsNotice('ไม่สามารถส่งออกไฟล์ HTML ได้ กรุณาลองใหม่อีกครั้ง');
+      setToolsNotice('เนเธกเนเธชเธฒเธกเธฒเธฃเธ–เธชเนเธเธญเธญเธเนเธเธฅเน HTML เนเธ”เน เธเธฃเธธเธ“เธฒเธฅเธญเธเนเธซเธกเนเธญเธตเธเธเธฃเธฑเนเธ');
     } finally {
       setExportingHtml(false);
     }
@@ -1995,29 +1995,29 @@ export function SystemSettingsTab({
     try {
       if (motoSheetUrlInput.includes('docs.google.com/spreadsheets')) {
         if (!onImportMotorcycles) {
-          setMotoApiError('ยังไม่พร้อมนำเข้าข้อมูลจากลิงก์ Google Sheets');
+          setMotoApiError('เธขเธฑเธเนเธกเนเธเธฃเนเธญเธกเธเธณเน€เธเนเธฒเธเนเธญเธกเธนเธฅเธเธฒเธเธฅเธดเธเธเน Google Sheets');
           return;
         }
         const csv = await fetchGoogleSheetsCsv(motoSheetUrlInput);
         const analysis = parseSpreadsheetCsv(csv, 'motorcycle');
         if (analysis.target !== 'motorcycle') {
           setMotoApiError(
-            'ไฟล์นี้ไม่ใช่ข้อมูลโชว์รูมรถ กรุณาใช้ลิงก์ชีตรถ'
+            'เนเธเธฅเนเธเธตเนเนเธกเนเนเธเนเธเนเธญเธกเธนเธฅเนเธเธงเนเธฃเธนเธกเธฃเธ– เธเธฃเธธเธ“เธฒเนเธเนเธฅเธดเธเธเนเธเธตเธ•เธฃเธ–'
           );
           return;
         }
         const res = onImportMotorcycles(analysis.motorcycleItems);
         if (!res.ok) {
-          setMotoApiError(res.error || 'นำข้อมูลจาก Google Sheets ไม่สำเร็จ');
+          setMotoApiError(res.error || 'เธเธณเธเนเธญเธกเธนเธฅเธเธฒเธ Google Sheets เนเธกเนเธชเธณเน€เธฃเนเธ');
           return;
         }
         setMotoApiNotice(
-          `ดึงข้อมูลล่าสุด ${analysis.motorcycleItems.length} รายการจาก Google Sheets เรียบร้อยแล้ว`
+          `เธ”เธถเธเธเนเธญเธกเธนเธฅเธฅเนเธฒเธชเธธเธ” ${analysis.motorcycleItems.length} เธฃเธฒเธขเธเธฒเธฃเธเธฒเธ Google Sheets เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง`
         );
         return;
       }
       if (!onPullMotoSync) {
-        setMotoApiError('กรุณาตั้งค่า Web App URL ก่อนดึงข้อมูล');
+        setMotoApiError('เธเธฃเธธเธ“เธฒเธ•เธฑเนเธเธเนเธฒ Web App URL เธเนเธญเธเธ”เธถเธเธเนเธญเธกเธนเธฅ');
         return;
       }
       const res = await onPullMotoSync();
@@ -2027,7 +2027,7 @@ export function SystemSettingsTab({
       setMotoApiError(
         err instanceof Error
           ? err.message
-          : 'ดึงข้อมูลล่าสุดจาก Google Sheets ไม่สำเร็จ'
+          : 'เธ”เธถเธเธเนเธญเธกเธนเธฅเธฅเนเธฒเธชเธธเธ”เธเธฒเธ Google Sheets เนเธกเนเธชเธณเน€เธฃเนเธ'
       );
     } finally {
       setPullingMotoSheets(false);
@@ -2044,12 +2044,12 @@ export function SystemSettingsTab({
       <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
         <div>
           <h3 className="font-display text-base font-semibold text-navy-900">
-            สำรองข้อมูล ส่งออกเว็บ และไฟล์ Resume
+            เธชเธณเธฃเธญเธเธเนเธญเธกเธนเธฅ เธชเนเธเธญเธญเธเน€เธงเนเธ เนเธฅเธฐเนเธเธฅเน Resume
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
             {backupReminder
               ? backupReminder.reason
-              : 'ข้อมูลทั้งหมดจัดเก็บเฉพาะบนเครื่องนี้ (100% Local) แนะนำให้สำรองไฟล์ .json เป็นระยะ'}
+              : 'เธเนเธญเธกเธนเธฅเธ—เธฑเนเธเธซเธกเธ”เธเธฑเธ”เน€เธเนเธเน€เธเธเธฒเธฐเธเธเน€เธเธฃเธทเนเธญเธเธเธตเน (100% Local) เนเธเธฐเธเธณเนเธซเนเธชเธณเธฃเธญเธเนเธเธฅเน .json เน€เธเนเธเธฃเธฐเธขเธฐ'}
           </p>
         </div>
 
@@ -2060,7 +2060,7 @@ export function SystemSettingsTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>💾 สำรองข้อมูลเว็บทั้งหมด (.json)</span>
+            <span>๐’พ เธชเธณเธฃเธญเธเธเนเธญเธกเธนเธฅเน€เธงเนเธเธ—เธฑเนเธเธซเธกเธ” (.json)</span>
           </button>
 
           <button
@@ -2069,12 +2069,12 @@ export function SystemSettingsTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-950 bg-amber-500 border border-amber-600 rounded-lg hover:bg-amber-400 transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>📄 โหลดไฟล์แม่แบบ CSV ทุกหมวด</span>
+            <span>๐“ เนเธซเธฅเธ”เนเธเธฅเนเนเธกเนเนเธเธ CSV เธ—เธธเธเธซเธกเธงเธ”</span>
           </button>
 
           <label className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors whitespace-nowrap">
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>📂 กู้คืนข้อมูลจากไฟล์ (.json)</span>
+            <span>๐“ เธเธนเนเธเธทเธเธเนเธญเธกเธนเธฅเธเธฒเธเนเธเธฅเน (.json)</span>
             <input
               type="file"
               accept="application/json,.json"
@@ -2091,13 +2091,13 @@ export function SystemSettingsTab({
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
-              {exportingHtml ? 'กำลังสร้างไฟล์ .html...' : 'ส่งออกเว็บหน้าเดียว (.html)'}
+              {exportingHtml ? 'เธเธณเธฅเธฑเธเธชเธฃเนเธฒเธเนเธเธฅเน .html...' : 'เธชเนเธเธญเธญเธเน€เธงเนเธเธซเธเนเธฒเน€เธ”เธตเธขเธง (.html)'}
             </span>
           </button>
 
           <label className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors whitespace-nowrap">
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{customResumeFileName ? 'เปลี่ยนไฟล์ Resume PDF' : 'แนบไฟล์ Resume PDF'}</span>
+            <span>{customResumeFileName ? 'เน€เธเธฅเธตเนเธขเธเนเธเธฅเน Resume PDF' : 'เนเธเธเนเธเธฅเน Resume PDF'}</span>
             <input
               type="file"
               accept="application/pdf"
@@ -2111,11 +2111,11 @@ export function SystemSettingsTab({
               type="button"
               onClick={() => {
                 onClearResumePdf();
-                setToolsNotice('ลบไฟล์ Resume PDF ที่แนบไว้แล้ว');
+                setToolsNotice('เธฅเธเนเธเธฅเน Resume PDF เธ—เธตเนเนเธเธเนเธงเนเนเธฅเนเธง');
               }}
               className="px-2.5 py-2 text-xs font-medium text-slate-500 hover:text-red-700 transition-colors whitespace-nowrap"
             >
-              ล้าง PDF ({customResumeFileName})
+              เธฅเนเธฒเธ PDF ({customResumeFileName})
             </button>
           )}
         </div>
@@ -2135,15 +2135,15 @@ export function SystemSettingsTab({
           e.preventDefault();
           const res = onSaveLiveStatsEndpoint(statsUrl);
           if (!res.ok) {
-            setStatsErr(res.error || 'ลิงก์ API ไม่ถูกต้อง');
+            setStatsErr(res.error || 'เธฅเธดเธเธเน API เนเธกเนเธ–เธนเธเธ•เนเธญเธ');
             setStatsMsg(null);
             return;
           }
           setStatsErr(null);
           setStatsMsg(
             statsUrl.trim()
-              ? 'บันทึกลิงก์ API สถิติผลงานแล้ว หน้าแรกจะดึงยอดงานซ่อมและงาน PM อัตโนมัติ (หากออฟไลน์จะใช้ค่าสำรอง)'
-              : 'ล้างลิงก์ API แล้ว หน้าแรกจะใช้ตัวเลขผลงานสำรองจากระบบตามปกติ'
+              ? 'เธเธฑเธเธ—เธถเธเธฅเธดเธเธเน API เธชเธ–เธดเธ•เธดเธเธฅเธเธฒเธเนเธฅเนเธง เธซเธเนเธฒเนเธฃเธเธเธฐเธ”เธถเธเธขเธญเธ”เธเธฒเธเธเนเธญเธกเนเธฅเธฐเธเธฒเธ PM เธญเธฑเธ•เนเธเธกเธฑเธ•เธด (เธซเธฒเธเธญเธญเธเนเธฅเธเนเธเธฐเนเธเนเธเนเธฒเธชเธณเธฃเธญเธ)'
+              : 'เธฅเนเธฒเธเธฅเธดเธเธเน API เนเธฅเนเธง เธซเธเนเธฒเนเธฃเธเธเธฐเนเธเนเธ•เธฑเธงเน€เธฅเธเธเธฅเธเธฒเธเธชเธณเธฃเธญเธเธเธฒเธเธฃเธฐเธเธเธ•เธฒเธกเธเธเธ•เธด'
           );
         }}
         data-testid="settings-live-stats-form"
@@ -2154,10 +2154,10 @@ export function SystemSettingsTab({
           <Activity className="w-4 h-4 text-blue-800 mt-1 shrink-0" aria-hidden="true" />
           <div>
             <h3 className="font-display text-base font-semibold text-navy-900">
-              เชื่อมต่อสถิติผลงานจริงบนหน้า Portfolio (Live Stats Widget)
+              เน€เธเธทเนเธญเธกเธ•เนเธญเธชเธ–เธดเธ•เธดเธเธฅเธเธฒเธเธเธฃเธดเธเธเธเธซเธเนเธฒ Portfolio (Live Stats Widget)
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              วางลิงก์ Read-only Endpoint (HTTPS) จากแอปงานช่าง Galaxy STAFF Service เพื่อดึงยอดงานซ่อมปิดสำเร็จและจำนวนงาน PM จริงมาแสดงอัตโนมัติ (รองรับ JSON รูปแบบ{' '}
+              เธงเธฒเธเธฅเธดเธเธเน Read-only Endpoint (HTTPS) เธเธฒเธเนเธญเธเธเธฒเธเธเนเธฒเธ Galaxy STAFF Service เน€เธเธทเนเธญเธ”เธถเธเธขเธญเธ”เธเธฒเธเธเนเธญเธกเธเธดเธ”เธชเธณเน€เธฃเนเธเนเธฅเธฐเธเธณเธเธงเธเธเธฒเธ PM เธเธฃเธดเธเธกเธฒเนเธชเธ”เธเธญเธฑเธ•เนเธเธกเธฑเธ•เธด (เธฃเธญเธเธฃเธฑเธ JSON เธฃเธนเธเนเธเธ{' '}
               <code className="font-mono text-slate-700">{`{"completedRepairs":240,"pmCompleted":60}`}</code>)
             </p>
           </div>
@@ -2169,7 +2169,7 @@ export function SystemSettingsTab({
               htmlFor="settings-live-stats-endpoint"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              ลิงก์ API สถิติผลงาน (Read-only Endpoint)
+              เธฅเธดเธเธเน API เธชเธ–เธดเธ•เธดเธเธฅเธเธฒเธ (Read-only Endpoint)
             </label>
             <input
               id="settings-live-stats-endpoint"
@@ -2193,7 +2193,7 @@ export function SystemSettingsTab({
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
             >
               <Check className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>บันทึกลิงก์ API</span>
+              <span>เธเธฑเธเธ—เธถเธเธฅเธดเธเธเน API</span>
             </button>
 
             {statsUrl.trim().length > 0 && (
@@ -2203,11 +2203,11 @@ export function SystemSettingsTab({
                   setStatsUrl('');
                   onSaveLiveStatsEndpoint('');
                   setStatsErr(null);
-                  setStatsMsg('ล้างลิงก์ API แล้ว กลับไปใช้ตัวเลขสำรองตามปกติ');
+                  setStatsMsg('เธฅเนเธฒเธเธฅเธดเธเธเน API เนเธฅเนเธง เธเธฅเธฑเธเนเธเนเธเนเธ•เธฑเธงเน€เธฅเธเธชเธณเธฃเธญเธเธ•เธฒเธกเธเธเธ•เธด');
                 }}
                 className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-navy-900"
               >
-                ล้างลิงก์ (ใช้ค่าสำรอง)
+                เธฅเนเธฒเธเธฅเธดเธเธเน (เนเธเนเธเนเธฒเธชเธณเธฃเธญเธ)
               </button>
             )}
 
@@ -2259,13 +2259,13 @@ export function SystemSettingsTab({
             <Bike className="w-4 h-4 text-blue-800 mt-1 shrink-0" aria-hidden="true" />
             <div>
               <h3 className="font-display text-base font-semibold text-navy-900">
-                ระบบหลังบ้านอัตโนมัติ: ฐานข้อมูลรถ, สลิป Google Drive &amp; แจ้งเตือน LINE (Code.gs)
+                เธฃเธฐเธเธเธซเธฅเธฑเธเธเนเธฒเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธด: เธเธฒเธเธเนเธญเธกเธนเธฅเธฃเธ–, เธชเธฅเธดเธ Google Drive &amp; เนเธเนเธเน€เธ•เธทเธญเธ LINE (Code.gs)
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                คัดลอกโค้ด Code.gs ไปวางใน Google Sheets เพื่อสร้างครบ 4 ชีต (<code className="font-mono text-slate-700">Motorcycles</code>,{' '}
+                เธเธฑเธ”เธฅเธญเธเนเธเนเธ” Code.gs เนเธเธงเธฒเธเนเธ Google Sheets เน€เธเธทเนเธญเธชเธฃเนเธฒเธเธเธฃเธ 4 เธเธตเธ• (<code className="font-mono text-slate-700">Motorcycles</code>,{' '}
                 <code className="font-mono text-slate-700">Installment_Contracts</code>,{' '}
                 <code className="font-mono text-slate-700">Payment_Receipts</code>,{' '}
-                <code className="font-mono text-slate-700">MA_Contracts</code>) อัปโหลดสลิปลง Google Drive และตั้งเตือนเข้า LINE อัตโนมัติทุกเช้า 08:00 น.
+                <code className="font-mono text-slate-700">MA_Contracts</code>) เธญเธฑเธเนเธซเธฅเธ”เธชเธฅเธดเธเธฅเธ Google Drive เนเธฅเธฐเธ•เธฑเนเธเน€เธ•เธทเธญเธเน€เธเนเธฒ LINE เธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธ—เธธเธเน€เธเนเธฒ 08:00 เธ.
               </p>
             </div>
           </div>
@@ -2280,7 +2280,7 @@ export function SystemSettingsTab({
               await copyTextToClipboard(motoCodeGsSource);
               setCopiedMotoCodeGs(true);
               setMotoApiNotice(
-                'คัดลอกโค้ด Code.gs (ฐานข้อมูลรถ & สัญญาผ่อน) แล้ว นำไปวางใน Apps Script ได้ทันที'
+                'เธเธฑเธ”เธฅเธญเธเนเธเนเธ” Code.gs (เธเธฒเธเธเนเธญเธกเธนเธฅเธฃเธ– & เธชเธฑเธเธเธฒเธเนเธญเธ) เนเธฅเนเธง เธเธณเนเธเธงเธฒเธเนเธ Apps Script เนเธ”เนเธ—เธฑเธเธ—เธต'
               );
               setMotoApiError(null);
               window.setTimeout(() => setCopiedMotoCodeGs(false), 2600);
@@ -2290,12 +2290,12 @@ export function SystemSettingsTab({
             {copiedMotoCodeGs ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
-                <span>คัดลอกโค้ด Code.gs แล้ว</span>
+                <span>เธเธฑเธ”เธฅเธญเธเนเธเนเธ” Code.gs เนเธฅเนเธง</span>
               </>
             ) : (
               <>
                 <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>คัดลอกโค้ด Code.gs (ฐานข้อมูลรถ &amp; สัญญาผ่อน)</span>
+                <span>เธเธฑเธ”เธฅเธญเธเนเธเนเธ” Code.gs (เธเธฒเธเธเนเธญเธกเธนเธฅเธฃเธ– &amp; เธชเธฑเธเธเธฒเธเนเธญเธ)</span>
               </>
             )}
           </button>
@@ -2308,7 +2308,7 @@ export function SystemSettingsTab({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 transition-colors whitespace-nowrap"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>สร้าง Google Sheet ใหม่</span>
+            <span>เธชเธฃเนเธฒเธ Google Sheet เนเธซเธกเน</span>
             <ExternalLink className="w-3 h-3 opacity-85" aria-hidden="true" />
           </a>
 
@@ -2327,7 +2327,7 @@ export function SystemSettingsTab({
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
               <span className="truncate max-w-[200px]">
-                เปิดชีต: {motoSheetNameInput.trim() || 'โชว์รูมรถมือ 2'}
+                เน€เธเธดเธ”เธเธตเธ•: {motoSheetNameInput.trim() || 'เนเธเธงเนเธฃเธนเธกเธฃเธ–เธกเธทเธญ 2'}
               </span>
               <ExternalLink className="w-3 h-3 text-emerald-700 shrink-0" aria-hidden="true" />
             </a>
@@ -2352,7 +2352,7 @@ export function SystemSettingsTab({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>ดาวน์โหลดไฟล์ Code.gs</span>
+            <span>เธ”เธฒเธงเธเนเนเธซเธฅเธ”เนเธเธฅเน Code.gs</span>
           </button>
         </div>
 
@@ -2386,14 +2386,14 @@ export function SystemSettingsTab({
                 htmlFor="settings-moto-secret-key"
                 className="block text-xs font-semibold text-slate-700"
               >
-                OWNER_SECRET_KEY (เก็บเฉพาะในเซสชันนี้ ไม่บันทึกลงเครื่อง)
+                OWNER_SECRET_KEY (เน€เธเนเธเน€เธเธเธฒเธฐเนเธเน€เธเธชเธเธฑเธเธเธตเน เนเธกเนเธเธฑเธเธ—เธถเธเธฅเธเน€เธเธฃเธทเนเธญเธ)
               </label>
               <button
                 type="button"
                 onClick={() => setShowMotoSecret((prev) => !prev)}
                 className="text-[11px] font-medium text-slate-500 hover:text-navy-900"
               >
-                {showMotoSecret ? 'ซ่อน' : 'แสดง'}
+                {showMotoSecret ? 'เธเนเธญเธ' : 'เนเธชเธ”เธ'}
               </button>
             </div>
             <input
@@ -2407,7 +2407,7 @@ export function SystemSettingsTab({
                 setMotoApiError(null);
                 setMotoApiNotice(null);
               }}
-              placeholder="รหัสลับที่ตั้งไว้ใน Script Properties"
+              placeholder="เธฃเธซเธฑเธชเธฅเธฑเธเธ—เธตเนเธ•เธฑเนเธเนเธงเนเนเธ Script Properties"
               className="w-full px-3.5 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
             />
           </div>
@@ -2417,7 +2417,7 @@ export function SystemSettingsTab({
               htmlFor="settings-moto-sheet-name"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              ชื่อเรียก Google Sheet ที่ผูกไว้ (แสดงบนปุ่มเปิดชีต — อัปเดตชื่อจริงอัตโนมัติเมื่อเชื่อมต่อ)
+              เธเธทเนเธญเน€เธฃเธตเธขเธ Google Sheet เธ—เธตเนเธเธนเธเนเธงเน (เนเธชเธ”เธเธเธเธเธธเนเธกเน€เธเธดเธ”เธเธตเธ• โ€” เธญเธฑเธเน€เธ”เธ•เธเธทเนเธญเธเธฃเธดเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเน€เธกเธทเนเธญเน€เธเธทเนเธญเธกเธ•เนเธญ)
             </label>
             <input
               id="settings-moto-sheet-name"
@@ -2430,7 +2430,7 @@ export function SystemSettingsTab({
                 setMotoSheetNameInput(nextName);
                 onUpdateMotoSheetMeta(nextName, motoSheetUrlInput);
               }}
-              placeholder="เช่น ชีตโชว์รูมรถมือ 2 & สัญญาผ่อน"
+              placeholder="เน€เธเนเธ เธเธตเธ•เนเธเธงเนเธฃเธนเธกเธฃเธ–เธกเธทเธญ 2 & เธชเธฑเธเธเธฒเธเนเธญเธ"
               className="w-full px-3.5 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
             />
           </div>
@@ -2440,7 +2440,7 @@ export function SystemSettingsTab({
               htmlFor="settings-moto-sheet-url"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              ลิงก์ Google Sheet เดิม (โชว์รูมรถมือ 2 &amp; ผ่อน)
+              เธฅเธดเธเธเน Google Sheet เน€เธ”เธดเธก (เนเธเธงเนเธฃเธนเธกเธฃเธ–เธกเธทเธญ 2 &amp; เธเนเธญเธ)
             </label>
             <input
               id="settings-moto-sheet-url"
@@ -2466,7 +2466,7 @@ export function SystemSettingsTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-800 rounded-lg hover:bg-blue-900 disabled:opacity-60 transition-colors"
           >
             <Check className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{savingMotoApi ? 'กำลังตรวจสอบการเชื่อมต่อ...' : 'บันทึก & เชื่อมต่อ Web App'}</span>
+            <span>{savingMotoApi ? 'เธเธณเธฅเธฑเธเธ•เธฃเธงเธเธชเธญเธเธเธฒเธฃเน€เธเธทเนเธญเธกเธ•เนเธญ...' : 'เธเธฑเธเธ—เธถเธ & เน€เธเธทเนเธญเธกเธ•เนเธญ Web App'}</span>
           </button>
 
           <button
@@ -2483,7 +2483,7 @@ export function SystemSettingsTab({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors"
           >
             <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>ตั้งค่า / เปลี่ยน OWNER_SECRET_KEY</span>
+            <span>เธ•เธฑเนเธเธเนเธฒ / เน€เธเธฅเธตเนเธขเธ OWNER_SECRET_KEY</span>
           </button>
 
           <button
@@ -2496,7 +2496,7 @@ export function SystemSettingsTab({
               className={`w-3.5 h-3.5 ${pullingMotoSheets ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
-            <span>🔄 ดึงข้อมูลล่าสุดจาก Google Sheets</span>
+            <span>๐” เธ”เธถเธเธเนเธญเธกเธนเธฅเธฅเนเธฒเธชเธธเธ”เธเธฒเธ Google Sheets</span>
           </button>
 
           {motoApiNotice && (
@@ -2519,10 +2519,10 @@ export function SystemSettingsTab({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-semibold text-navy-900">
-                  ตั้งค่าหรือเปลี่ยน OWNER_SECRET_KEY (โชว์รูมรถมือ 2 &amp; สัญญาผ่อน)
+                  เธ•เธฑเนเธเธเนเธฒเธซเธฃเธทเธญเน€เธเธฅเธตเนเธขเธ OWNER_SECRET_KEY (เนเธเธงเนเธฃเธนเธกเธฃเธ–เธกเธทเธญ 2 &amp; เธชเธฑเธเธเธฒเธเนเธญเธ)
                 </p>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  หากเชื่อม Web App URL แล้ว ระบบจะอัปเดตคีย์ใหม่ขึ้น Script Properties ให้อัตโนมัติทันที · หากตั้งครั้งแรกสามารถกดสุ่มแล้วคัดลอกไปวางใน Apps Script ได้เลย
+                  เธซเธฒเธเน€เธเธทเนเธญเธก Web App URL เนเธฅเนเธง เธฃเธฐเธเธเธเธฐเธญเธฑเธเน€เธ”เธ•เธเธตเธขเนเนเธซเธกเนเธเธถเนเธ Script Properties เนเธซเนเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธ—เธฑเธเธ—เธต ยท เธซเธฒเธเธ•เธฑเนเธเธเธฃเธฑเนเธเนเธฃเธเธชเธฒเธกเธฒเธฃเธ–เธเธ”เธชเธธเนเธกเนเธฅเนเธงเธเธฑเธ”เธฅเธญเธเนเธเธงเธฒเธเนเธ Apps Script เนเธ”เนเน€เธฅเธข
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -2534,12 +2534,12 @@ export function SystemSettingsTab({
                     setMotoRotateNew(generated);
                     setMotoRotateConfirm(generated);
                     setMotoRotateErr(null);
-                    setMotoRotateMsg('สุ่มรหัสปลอดภัย 18 ตัวแล้ว กดคัดลอกหรือบันทึกได้ทันที');
+                    setMotoRotateMsg('เธชเธธเนเธกเธฃเธซเธฑเธชเธเธฅเธญเธ”เธ เธฑเธข 18 เธ•เธฑเธงเนเธฅเนเธง เธเธ”เธเธฑเธ”เธฅเธญเธเธซเธฃเธทเธญเธเธฑเธเธ—เธถเธเนเธ”เนเธ—เธฑเธเธ—เธต');
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
                 >
                   <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                  <span>สุ่มรหัสปลอดภัย</span>
+                  <span>เธชเธธเนเธกเธฃเธซเธฑเธชเธเธฅเธญเธ”เธ เธฑเธข</span>
                 </button>
                 <button
                   type="button"
@@ -2557,7 +2557,7 @@ export function SystemSettingsTab({
                   ) : (
                     <Copy className="w-3 h-3" aria-hidden="true" />
                   )}
-                  <span>{motoRotateCopied ? 'คัดลอกแล้ว' : 'คัดลอกรหัสใหม่'}</span>
+                  <span>{motoRotateCopied ? 'เธเธฑเธ”เธฅเธญเธเนเธฅเนเธง' : 'เธเธฑเธ”เธฅเธญเธเธฃเธซเธฑเธชเนเธซเธกเน'}</span>
                 </button>
               </div>
             </div>
@@ -2565,7 +2565,7 @@ export function SystemSettingsTab({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  รหัสลับเดิม (เว้นว่างได้หากตั้งครั้งแรก)
+                  เธฃเธซเธฑเธชเธฅเธฑเธเน€เธ”เธดเธก (เน€เธงเนเธเธงเนเธฒเธเนเธ”เนเธซเธฒเธเธ•เธฑเนเธเธเธฃเธฑเนเธเนเธฃเธ)
                 </label>
                 <input
                   type={showMotoSecret ? 'text' : 'password'}
@@ -2573,13 +2573,13 @@ export function SystemSettingsTab({
                   data-testid="moto-rotate-current-input"
                   value={motoRotateCurrent}
                   onChange={(e) => setMotoRotateCurrent(e.target.value)}
-                  placeholder="OWNER_SECRET_KEY เดิม"
+                  placeholder="OWNER_SECRET_KEY เน€เธ”เธดเธก"
                   className="w-full px-3 py-2 font-mono bg-white border border-slate-300 rounded-lg"
                 />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  OWNER_SECRET_KEY ใหม่ (12+ ตัวอักษร)
+                  OWNER_SECRET_KEY เนเธซเธกเน (12+ เธ•เธฑเธงเธญเธฑเธเธฉเธฃ)
                 </label>
                 <input
                   type="text"
@@ -2587,13 +2587,13 @@ export function SystemSettingsTab({
                   data-testid="moto-rotate-new-input"
                   value={motoRotateNew}
                   onChange={(e) => setMotoRotateNew(e.target.value)}
-                  placeholder="รหัสลับใหม่ (ห้ามเว้นวรรค)"
+                  placeholder="เธฃเธซเธฑเธชเธฅเธฑเธเนเธซเธกเน (เธซเนเธฒเธกเน€เธงเนเธเธงเธฃเธฃเธ)"
                   className="w-full px-3 py-2 font-mono bg-white border border-slate-300 rounded-lg"
                 />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ยืนยัน OWNER_SECRET_KEY ใหม่
+                  เธขเธทเธเธขเธฑเธ OWNER_SECRET_KEY เนเธซเธกเน
                 </label>
                 <input
                   type="text"
@@ -2601,7 +2601,7 @@ export function SystemSettingsTab({
                   data-testid="moto-rotate-confirm-input"
                   value={motoRotateConfirm}
                   onChange={(e) => setMotoRotateConfirm(e.target.value)}
-                  placeholder="พิมพ์รหัสลับใหม่อีกครั้ง"
+                  placeholder="เธเธดเธกเธเนเธฃเธซเธฑเธชเธฅเธฑเธเนเธซเธกเนเธญเธตเธเธเธฃเธฑเนเธ"
                   className="w-full px-3 py-2 font-mono bg-white border border-slate-300 rounded-lg"
                 />
               </div>
@@ -2640,14 +2640,14 @@ export function SystemSettingsTab({
                 className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold text-white bg-blue-800 rounded-lg hover:bg-blue-900 disabled:opacity-50"
               >
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{motoRotateBusy ? 'กำลังอัปเดตรหัสลับ...' : 'บันทึกรหัสลับใหม่'}</span>
+                <span>{motoRotateBusy ? 'เธเธณเธฅเธฑเธเธญเธฑเธเน€เธ”เธ•เธฃเธซเธฑเธชเธฅเธฑเธ...' : 'เธเธฑเธเธ—เธถเธเธฃเธซเธฑเธชเธฅเธฑเธเนเธซเธกเน'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setMotoRotateOpen(false)}
                 className="px-3 py-2 font-medium text-slate-600 hover:text-navy-900"
               >
-                ปิด
+                เธเธดเธ”
               </button>
             </div>
 
@@ -2678,7 +2678,7 @@ export function SystemSettingsTab({
           className="group border-t border-slate-100 pt-3"
         >
           <summary className="list-none cursor-pointer flex items-center justify-between text-xs font-semibold text-slate-600 hover:text-navy-900 select-none">
-            <span>ดูตัวอย่างโค้ด Code.gs ฉบับเต็ม (Motorcycles &amp; Installment_Contracts)</span>
+            <span>เธ”เธนเธ•เธฑเธงเธญเธขเนเธฒเธเนเธเนเธ” Code.gs เธเธเธฑเธเน€เธ•เนเธก (Motorcycles &amp; Installment_Contracts)</span>
             <ChevronDown
               className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180"
               aria-hidden="true"
@@ -2707,10 +2707,10 @@ export function SystemSettingsTab({
             <KeyRound className="w-4 h-4 text-blue-800 mt-1 shrink-0" aria-hidden="true" />
             <div>
               <h3 className="font-display text-base font-semibold text-navy-900">
-                เปลี่ยนรหัสผ่านเจ้าของระบบ
+                เน€เธเธฅเธตเนเธขเธเธฃเธซเธฑเธชเธเนเธฒเธเน€เธเนเธฒเธเธญเธเธฃเธฐเธเธ
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                ความยาว 4–20 ตัวอักษร รองรับตัวเลขและตัวอักษร (ห้ามเว้นวรรค)
+                เธเธงเธฒเธกเธขเธฒเธง 4โ€“20 เธ•เธฑเธงเธญเธฑเธเธฉเธฃ เธฃเธญเธเธฃเธฑเธเธ•เธฑเธงเน€เธฅเธเนเธฅเธฐเธ•เธฑเธงเธญเธฑเธเธฉเธฃ (เธซเนเธฒเธกเน€เธงเนเธเธงเธฃเธฃเธ)
               </p>
             </div>
           </div>
@@ -2723,12 +2723,12 @@ export function SystemSettingsTab({
             {showPw ? (
               <>
                 <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>ซ่อนรหัส</span>
+                <span>เธเนเธญเธเธฃเธซเธฑเธช</span>
               </>
             ) : (
               <>
                 <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>แสดงรหัส</span>
+                <span>เนเธชเธ”เธเธฃเธซเธฑเธช</span>
               </>
             )}
           </button>
@@ -2740,7 +2740,7 @@ export function SystemSettingsTab({
               htmlFor="settings-current-pw"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              รหัสผ่านเดิม *
+              เธฃเธซเธฑเธชเธเนเธฒเธเน€เธ”เธดเธก *
             </label>
             <input
               id="settings-current-pw"
@@ -2751,7 +2751,7 @@ export function SystemSettingsTab({
                 setPwError(null);
                 setPwSuccess(null);
               }}
-              placeholder="กรอกรหัสผ่านปัจจุบัน"
+              placeholder="เธเธฃเธญเธเธฃเธซเธฑเธชเธเนเธฒเธเธเธฑเธเธเธธเธเธฑเธ"
               className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
             />
           </div>
@@ -2761,7 +2761,7 @@ export function SystemSettingsTab({
               htmlFor="settings-new-pw"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              รหัสผ่านใหม่ *
+              เธฃเธซเธฑเธชเธเนเธฒเธเนเธซเธกเน *
             </label>
             <input
               id="settings-new-pw"
@@ -2772,7 +2772,7 @@ export function SystemSettingsTab({
                 setPwError(null);
                 setPwSuccess(null);
               }}
-              placeholder="4–20 ตัวอักษร"
+              placeholder="4โ€“20 เธ•เธฑเธงเธญเธฑเธเธฉเธฃ"
               className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
             />
           </div>
@@ -2782,7 +2782,7 @@ export function SystemSettingsTab({
               htmlFor="settings-confirm-pw"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              ยืนยันรหัสผ่านใหม่ *
+              เธขเธทเธเธขเธฑเธเธฃเธซเธฑเธชเธเนเธฒเธเนเธซเธกเน *
             </label>
             <input
               id="settings-confirm-pw"
@@ -2793,7 +2793,7 @@ export function SystemSettingsTab({
                 setPwError(null);
                 setPwSuccess(null);
               }}
-              placeholder="กรอกรหัสผ่านใหม่อีกครั้ง"
+              placeholder="เธเธฃเธญเธเธฃเธซเธฑเธชเธเนเธฒเธเนเธซเธกเนเธญเธตเธเธเธฃเธฑเนเธ"
               className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
             />
           </div>
@@ -2806,7 +2806,7 @@ export function SystemSettingsTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
           >
             <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>บันทึกรหัสผ่านใหม่</span>
+            <span>เธเธฑเธเธ—เธถเธเธฃเธซเธฑเธชเธเนเธฒเธเนเธซเธกเน</span>
           </button>
           {pwSuccess && (
             <p role="status" className="text-xs font-medium text-emerald-700">
@@ -2834,10 +2834,10 @@ export function SystemSettingsTab({
           <UserCog className="w-4 h-4 text-blue-800 mt-1 shrink-0" aria-hidden="true" />
           <div>
             <h3 className="font-display text-base font-semibold text-navy-900">
-              ข้อมูลโปรไฟล์และช่องทางติดต่อหน้า Portfolio
+              เธเนเธญเธกเธนเธฅเนเธเธฃเนเธเธฅเนเนเธฅเธฐเธเนเธญเธเธ—เธฒเธเธ•เธดเธ”เธ•เนเธญเธซเธเนเธฒ Portfolio
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              อัปเดตทั้งหน้าแรก QR Code เอกสาร PDF และไฟล์ HTML ที่ส่งออกโดยอัตโนมัติ
+              เธญเธฑเธเน€เธ”เธ•เธ—เธฑเนเธเธซเธเนเธฒเนเธฃเธ QR Code เน€เธญเธเธชเธฒเธฃ PDF เนเธฅเธฐเนเธเธฅเน HTML เธ—เธตเนเธชเนเธเธญเธญเธเนเธ”เธขเธญเธฑเธ•เนเธเธกเธฑเธ•เธด
             </p>
           </div>
         </div>
@@ -2848,7 +2848,7 @@ export function SystemSettingsTab({
               htmlFor="settings-fullname"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              ชื่อ-นามสกุล (ภาษาไทย) *
+              เธเธทเนเธญ-เธเธฒเธกเธชเธเธธเธฅ (เธ เธฒเธฉเธฒเนเธ—เธข) *
             </label>
             <input
               id="settings-fullname"
@@ -2867,7 +2867,7 @@ export function SystemSettingsTab({
               htmlFor="settings-years"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              ประสบการณ์ทำงาน (ปี) *
+              เธเธฃเธฐเธชเธเธเธฒเธฃเธ“เนเธ—เธณเธเธฒเธ (เธเธต) *
             </label>
             <input
               id="settings-years"
@@ -2888,7 +2888,7 @@ export function SystemSettingsTab({
               htmlFor="settings-phone"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              เบอร์โทรศัพท์ติดต่อ *
+              เน€เธเธญเธฃเนเนเธ—เธฃเธจเธฑเธเธ—เนเธ•เธดเธ”เธ•เนเธญ *
             </label>
             <input
               id="settings-phone"
@@ -2898,7 +2898,7 @@ export function SystemSettingsTab({
                 setPhoneDisplay(e.target.value);
                 setProfileSuccess(null);
               }}
-              placeholder="080-384-8064"
+              placeholder="02-000-TECH (ฝ่ายปฏิบัติการกลาง)"
               className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
             />
           </div>
@@ -2927,7 +2927,7 @@ export function SystemSettingsTab({
               htmlFor="settings-email"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              อีเมลติดต่อ *
+              เธญเธตเน€เธกเธฅเธ•เธดเธ”เธ•เนเธญ *
             </label>
             <input
               id="settings-email"
@@ -2946,7 +2946,7 @@ export function SystemSettingsTab({
               htmlFor="settings-pitch"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              ข้อความแนะนำตัวหน้าแรก *
+              เธเนเธญเธเธงเธฒเธกเนเธเธฐเธเธณเธ•เธฑเธงเธซเธเนเธฒเนเธฃเธ *
             </label>
             <textarea
               id="settings-pitch"
@@ -2968,7 +2968,7 @@ export function SystemSettingsTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
           >
             <Check className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>บันทึกข้อมูลหน้าเว็บ</span>
+            <span>เธเธฑเธเธ—เธถเธเธเนเธญเธกเธนเธฅเธซเธเนเธฒเน€เธงเนเธ</span>
           </button>
           {profileSuccess && (
             <p role="status" className="text-xs font-medium text-emerald-700">
@@ -2991,7 +2991,7 @@ export function SystemSettingsTab({
         className="group bg-white border border-slate-200 rounded-xl overflow-hidden"
       >
         <summary className="list-none cursor-pointer px-6 py-4 flex items-center justify-between gap-3 text-sm font-semibold text-navy-900 hover:bg-slate-50 transition-colors">
-          <span>ตัวเลือกเพิ่มเติม: ลิงก์แชร์เฉพาะทาง, ติดตั้งแอป (PWA) &amp; รีเซ็ตระบบ</span>
+          <span>เธ•เธฑเธงเน€เธฅเธทเธญเธเน€เธเธดเนเธกเน€เธ•เธดเธก: เธฅเธดเธเธเนเนเธเธฃเนเน€เธเธเธฒเธฐเธ—เธฒเธ, เธ•เธดเธ”เธ•เธฑเนเธเนเธญเธ (PWA) &amp; เธฃเธตเน€เธเนเธ•เธฃเธฐเธเธ</span>
           <ChevronDown
             className="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180 shrink-0"
             aria-hidden="true"
@@ -3003,10 +3003,10 @@ export function SystemSettingsTab({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold text-navy-900">
-                ลิงก์เฉพาะทางสำหรับส่ง HR และลูกค้า
+                เธฅเธดเธเธเนเน€เธเธเธฒเธฐเธ—เธฒเธเธชเธณเธซเธฃเธฑเธเธชเนเธ HR เนเธฅเธฐเธฅเธนเธเธเนเธฒ
               </p>
               <p className="text-xs text-slate-500 mt-0.5">
-                คัดลอก URL เฉพาะหมวดเพื่อให้ผู้รับเห็นหน้าที่ต้องการทันที
+                เธเธฑเธ”เธฅเธญเธ URL เน€เธเธเธฒเธฐเธซเธกเธงเธ”เน€เธเธทเนเธญเนเธซเนเธเธนเนเธฃเธฑเธเน€เธซเนเธเธซเธเนเธฒเธ—เธตเนเธ•เนเธญเธเธเธฒเธฃเธ—เธฑเธเธ—เธต
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -3019,12 +3019,12 @@ export function SystemSettingsTab({
                     'resume'
                   );
                   void copyTextToClipboard(url);
-                  setToolsNotice(`คัดลอกลิงก์โหมดสมัครงาน HR แล้ว (${url})`);
+                  setToolsNotice(`เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเนเธซเธกเธ”เธชเธกเธฑเธเธฃเธเธฒเธ HR เนเธฅเนเธง (${url})`);
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-navy-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
               >
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>ลิงก์สมัครงาน (HR)</span>
+                <span>เธฅเธดเธเธเนเธชเธกเธฑเธเธฃเธเธฒเธ (HR)</span>
               </button>
               <button
                 type="button"
@@ -3035,12 +3035,12 @@ export function SystemSettingsTab({
                     'services'
                   );
                   void copyTextToClipboard(url);
-                  setToolsNotice(`คัดลอกลิงก์โหมดลูกค้า/เว็บแอปแล้ว (${url})`);
+                  setToolsNotice(`เธเธฑเธ”เธฅเธญเธเธฅเธดเธเธเนเนเธซเธกเธ”เธฅเธนเธเธเนเธฒ/เน€เธงเนเธเนเธญเธเนเธฅเนเธง (${url})`);
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-800 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap"
               >
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>ลิงก์ขายแอป &amp; บริการ</span>
+                <span>เธฅเธดเธเธเนเธเธฒเธขเนเธญเธ &amp; เธเธฃเธดเธเธฒเธฃ</span>
               </button>
             </div>
           </div>
@@ -3054,10 +3054,10 @@ export function SystemSettingsTab({
           <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold text-slate-800">
-                รีเซ็ตข้อมูลระบบกลับค่าเริ่มต้น
+                เธฃเธตเน€เธเนเธ•เธเนเธญเธกเธนเธฅเธฃเธฐเธเธเธเธฅเธฑเธเธเนเธฒเน€เธฃเธดเนเธกเธ•เนเธ
               </p>
               <p className="text-xs text-slate-500 mt-0.5">
-                ล้างข้อมูลที่แก้ไขบนเครื่องนี้และรีเซ็ตรหัสผ่านกลับค่าเริ่มต้น (แนะนำให้สำรอง .json ก่อน)
+                เธฅเนเธฒเธเธเนเธญเธกเธนเธฅเธ—เธตเนเนเธเนเนเธเธเธเน€เธเธฃเธทเนเธญเธเธเธตเนเนเธฅเธฐเธฃเธตเน€เธเนเธ•เธฃเธซเธฑเธชเธเนเธฒเธเธเธฅเธฑเธเธเนเธฒเน€เธฃเธดเนเธกเธ•เนเธ (เนเธเธฐเธเธณเนเธซเนเธชเธณเธฃเธญเธ .json เธเนเธญเธ)
               </p>
             </div>
 
@@ -3073,7 +3073,7 @@ export function SystemSettingsTab({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition-colors whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>รีเซ็ตข้อมูลระบบ</span>
+                <span>เธฃเธตเน€เธเนเธ•เธเนเธญเธกเธนเธฅเธฃเธฐเธเธ</span>
               </button>
             ) : (
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
@@ -3088,8 +3088,8 @@ export function SystemSettingsTab({
                   }}
                   placeholder={
                     activeOwnerSecretKey
-                      ? 'ยืนยัน OWNER_SECRET_KEY'
-                      : 'กรอก OWNER_SECRET_KEY (อย่างน้อย 6 ตัว)'
+                      ? 'เธขเธทเธเธขเธฑเธ OWNER_SECRET_KEY'
+                      : 'เธเธฃเธญเธ OWNER_SECRET_KEY (เธญเธขเนเธฒเธเธเนเธญเธข 6 เธ•เธฑเธง)'
                   }
                   className="px-3 py-2 text-xs font-mono bg-white border border-red-300 rounded-lg w-56"
                 />
@@ -3103,7 +3103,7 @@ export function SystemSettingsTab({
                     }}
                     className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-navy-900"
                   >
-                    ยกเลิก
+                    เธขเธเน€เธฅเธดเธ
                   </button>
                   <button
                     type="button"
@@ -3112,23 +3112,23 @@ export function SystemSettingsTab({
                       const typed = resetSecretInput.trim();
                       if (activeOwnerSecretKey) {
                         if (typed !== activeOwnerSecretKey) {
-                          setResetSecretError('OWNER_SECRET_KEY ไม่ตรงกับรหัสลับของเซสชันนี้');
+                          setResetSecretError('OWNER_SECRET_KEY เนเธกเนเธ•เธฃเธเธเธฑเธเธฃเธซเธฑเธชเธฅเธฑเธเธเธญเธเน€เธเธชเธเธฑเธเธเธตเน');
                           return;
                         }
                       } else if (typed.length < 6) {
-                        setResetSecretError('กรุณากรอก OWNER_SECRET_KEY อย่างน้อย 6 ตัวอักษรเพื่อยืนยัน');
+                        setResetSecretError('เธเธฃเธธเธ“เธฒเธเธฃเธญเธ OWNER_SECRET_KEY เธญเธขเนเธฒเธเธเนเธญเธข 6 เธ•เธฑเธงเธญเธฑเธเธฉเธฃเน€เธเธทเนเธญเธขเธทเธเธขเธฑเธ');
                         return;
                       }
                       onResetSystemData();
                       setConfirmResetStep(false);
                       setResetSecretInput('');
                       setResetSecretError(null);
-                      setToolsNotice('รีเซ็ตข้อมูลระบบและรหัสผ่านกลับค่าเริ่มต้นเรียบร้อยแล้ว');
+                      setToolsNotice('เธฃเธตเน€เธเนเธ•เธเนเธญเธกเธนเธฅเธฃเธฐเธเธเนเธฅเธฐเธฃเธซเธฑเธชเธเนเธฒเธเธเธฅเธฑเธเธเนเธฒเน€เธฃเธดเนเธกเธ•เนเธเน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง');
                     }}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-red-700 rounded-lg hover:bg-red-800 transition-colors whitespace-nowrap"
                   >
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>ยืนยันการรีเซ็ตทั้งหมด</span>
+                    <span>เธขเธทเธเธขเธฑเธเธเธฒเธฃเธฃเธตเน€เธเนเธ•เธ—เธฑเนเธเธซเธกเธ”</span>
                   </button>
                 </div>
               </div>
@@ -3166,11 +3166,11 @@ interface FinanceAndPromptPayTabProps {
 }
 
 const EXPENSE_CATEGORIES: ExpenseCategory[] = [
-  'ค่าโดเมน/โฮสติ้ง',
-  'ค่า LINE OA / API',
-  'ค่าเดินทาง/หน้างาน',
-  'อุปกรณ์/ซอฟต์แวร์',
-  'อื่นๆ',
+  'เธเนเธฒเนเธ”เน€เธกเธ/เนเธฎเธชเธ•เธดเนเธ',
+  'เธเนเธฒ LINE OA / API',
+  'เธเนเธฒเน€เธ”เธดเธเธ—เธฒเธ/เธซเธเนเธฒเธเธฒเธ',
+  'เธญเธธเธเธเธฃเธ“เน/เธเธญเธเธ•เนเนเธงเธฃเน',
+  'เธญเธทเนเธเน',
 ];
 
 export function FinanceAndPromptPayTab({
@@ -3186,11 +3186,11 @@ export function FinanceAndPromptPayTab({
   const [payMsg, setPayMsg] = useState<string | null>(null);
   const [payErr, setPayErr] = useState<string | null>(null);
 
-  const [quickQrTitle, setQuickQrTitle] = useState('แพ็กเกจติดตั้งออนไลน์ (Standard Remote)');
+  const [quickQrTitle, setQuickQrTitle] = useState('เนเธเนเธเน€เธเธเธ•เธดเธ”เธ•เธฑเนเธเธญเธญเธเนเธฅเธเน (Standard Remote)');
   const [quickQrAmount, setQuickQrAmount] = useState(4500);
 
   const [expDate, setExpDate] = useState(getTodayIsoDate());
-  const [expCategory, setExpCategory] = useState<ExpenseCategory>('ค่าโดเมน/โฮสติ้ง');
+  const [expCategory, setExpCategory] = useState<ExpenseCategory>('เธเนเธฒเนเธ”เน€เธกเธ/เนเธฎเธชเธ•เธดเนเธ');
   const [expDesc, setExpDesc] = useState('');
   const [expAmount, setExpAmount] = useState(300);
   const [expErr, setExpErr] = useState<string | null>(null);
@@ -3204,12 +3204,12 @@ export function FinanceAndPromptPayTab({
     e.preventDefault();
     const res = onSavePaymentProfile(payDraft);
     if (!res.ok) {
-      setPayErr(res.error || 'กรุณาตรวจสอบเลขพร้อมเพย์');
+      setPayErr(res.error || 'เธเธฃเธธเธ“เธฒเธ•เธฃเธงเธเธชเธญเธเน€เธฅเธเธเธฃเนเธญเธกเน€เธเธขเน');
       setPayMsg(null);
       return;
     }
     setPayErr(null);
-    setPayMsg('บันทึกบัญชีพร้อมเพย์แล้ว QR ในใบแจ้งหนี้และใบเสนอราคาจะอัปเดตตามยอดบิลทันที');
+    setPayMsg('เธเธฑเธเธ—เธถเธเธเธฑเธเธเธตเธเธฃเนเธญเธกเน€เธเธขเนเนเธฅเนเธง QR เนเธเนเธเนเธเนเธเธซเธเธตเนเนเธฅเธฐเนเธเน€เธชเธเธญเธฃเธฒเธเธฒเธเธฐเธญเธฑเธเน€เธ”เธ•เธ•เธฒเธกเธขเธญเธ”เธเธดเธฅเธ—เธฑเธเธ—เธต');
   };
 
   const handleSubmitExpense = (e: FormEvent) => {
@@ -3221,7 +3221,7 @@ export function FinanceAndPromptPayTab({
       amountThb: expAmount,
     });
     if (!res.ok) {
-      setExpErr(res.error || 'กรุณากรอกข้อมูลรายจ่ายให้ครบ');
+      setExpErr(res.error || 'เธเธฃเธธเธ“เธฒเธเธฃเธญเธเธเนเธญเธกเธนเธฅเธฃเธฒเธขเธเนเธฒเธขเนเธซเนเธเธฃเธ');
       return;
     }
     setExpErr(null);
@@ -3250,10 +3250,10 @@ export function FinanceAndPromptPayTab({
           <QrCode className="w-4 h-4 text-blue-800 mt-1 shrink-0" aria-hidden="true" />
           <div>
             <h3 className="font-display text-base font-semibold text-navy-900">
-              ตั้งค่าบัญชีพร้อมเพย์ (PromptPay QR ตามยอดบิลอัตโนมัติ)
+              เธ•เธฑเนเธเธเนเธฒเธเธฑเธเธเธตเธเธฃเนเธญเธกเน€เธเธขเน (PromptPay QR เธ•เธฒเธกเธขเธญเธ”เธเธดเธฅเธญเธฑเธ•เนเธเธกเธฑเธ•เธด)
             </h3>
             <p className="text-xs text-slate-600 mt-0.5">
-              ระบบสร้าง QR Code มาตรฐานพร้อมเพย์ไทย (EMVCo + CRC-16) ระบุยอดเงินอัตโนมัติบนใบแจ้งหนี้และใบเสนอราคา เก็บเฉพาะเครื่องนี้เท่านั้น
+              เธฃเธฐเธเธเธชเธฃเนเธฒเธ QR Code เธกเธฒเธ•เธฃเธเธฒเธเธเธฃเนเธญเธกเน€เธเธขเนเนเธ—เธข (EMVCo + CRC-16) เธฃเธฐเธเธธเธขเธญเธ”เน€เธเธดเธเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธเธเนเธเนเธเนเธเธซเธเธตเนเนเธฅเธฐเนเธเน€เธชเธเธญเธฃเธฒเธเธฒ เน€เธเนเธเน€เธเธเธฒเธฐเน€เธเธฃเธทเนเธญเธเธเธตเนเน€เธ—เนเธฒเธเธฑเนเธ
             </p>
           </div>
         </div>
@@ -3269,7 +3269,7 @@ export function FinanceAndPromptPayTab({
                 htmlFor="pp-id-input"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                เบอร์พร้อมเพย์ (10 หลัก) หรือเลขประจำตัว (13 หลัก)
+                เน€เธเธญเธฃเนเธเธฃเนเธญเธกเน€เธเธขเน (10 เธซเธฅเธฑเธ) เธซเธฃเธทเธญเน€เธฅเธเธเธฃเธฐเธเธณเธ•เธฑเธง (13 เธซเธฅเธฑเธ)
               </label>
               <input
                 id="pp-id-input"
@@ -3288,7 +3288,7 @@ export function FinanceAndPromptPayTab({
                 htmlFor="pp-name-input"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ชื่อบัญชีผู้รับเงิน
+                เธเธทเนเธญเธเธฑเธเธเธตเธเธนเนเธฃเธฑเธเน€เธเธดเธ
               </label>
               <input
                 id="pp-name-input"
@@ -3306,7 +3306,7 @@ export function FinanceAndPromptPayTab({
                 htmlFor="pp-bank-note"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                หมายเหตุบัญชีธนาคาร (แสดงในใบแจ้งหนี้)
+                เธซเธกเธฒเธขเน€เธซเธ•เธธเธเธฑเธเธเธตเธเธเธฒเธเธฒเธฃ (เนเธชเธ”เธเนเธเนเธเนเธเนเธเธซเธเธตเน)
               </label>
               <input
                 id="pp-bank-note"
@@ -3315,7 +3315,7 @@ export function FinanceAndPromptPayTab({
                 onChange={(e) =>
                   setPayDraft((prev) => ({ ...prev, bankDetails: e.target.value }))
                 }
-                placeholder="เช่น กสิกรไทย / พร้อมเพย์ 080-384-8064"
+                placeholder="เน€เธเนเธ เธเธชเธดเธเธฃเนเธ—เธข / เธเธฃเนเธญเธกเน€เธเธขเน 02-000-TECH (ฝ่ายปฏิบัติการกลาง)"
                 className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
               />
             </div>
@@ -3325,7 +3325,7 @@ export function FinanceAndPromptPayTab({
                 htmlFor="pp-deposit-pct"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ค่ามัดจำมาตรฐานในสัญญา/ใบเสนอราคา (%)
+                เธเนเธฒเธกเธฑเธ”เธเธณเธกเธฒเธ•เธฃเธเธฒเธเนเธเธชเธฑเธเธเธฒ/เนเธเน€เธชเธเธญเธฃเธฒเธเธฒ (%)
               </label>
               <input
                 id="pp-deposit-pct"
@@ -3348,7 +3348,7 @@ export function FinanceAndPromptPayTab({
                 htmlFor="pp-moto-booking-deposit"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ยอดมัดจำจองรถมือ 2 (บาท · สร้าง PromptPay QR หน้าจองรถ)
+                เธขเธญเธ”เธกเธฑเธ”เธเธณเธเธญเธเธฃเธ–เธกเธทเธญ 2 (เธเธฒเธ— ยท เธชเธฃเนเธฒเธ PromptPay QR เธซเธเนเธฒเธเธญเธเธฃเธ–)
               </label>
               <input
                 id="pp-moto-booking-deposit"
@@ -3373,7 +3373,7 @@ export function FinanceAndPromptPayTab({
                 type="submit"
                 className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
               >
-                บันทึกข้อมูลพร้อมเพย์
+                เธเธฑเธเธ—เธถเธเธเนเธญเธกเธนเธฅเธเธฃเนเธญเธกเน€เธเธขเน
               </button>
               {payMsg && <p className="text-xs font-medium text-emerald-700">{payMsg}</p>}
               {payErr && (
@@ -3395,11 +3395,11 @@ export function FinanceAndPromptPayTab({
                   <QrCodeSvg
                     value={previewQrPayload}
                     size={92}
-                    label={`QR พร้อมเพย์ ${quickQrAmount} บาท`}
+                    label={`QR เธเธฃเนเธญเธกเน€เธเธขเน ${quickQrAmount} เธเธฒเธ—`}
                   />
                 ) : (
                   <div className="w-[92px] h-[92px] flex items-center justify-center text-[11px] text-slate-400 text-center">
-                    กรอกเลขพร้อมเพย์
+                    เธเธฃเธญเธเน€เธฅเธเธเธฃเนเธญเธกเน€เธเธขเน
                   </div>
                 )}
               </div>
@@ -3409,19 +3409,19 @@ export function FinanceAndPromptPayTab({
                   data-testid="quick-qr-amount-label"
                   className="font-mono text-base text-blue-800 font-bold tabular-nums"
                 >
-                  ฿{quickQrAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                  เธฟ{quickQrAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                 </p>
                 <p className="font-mono text-slate-600 truncate">
                   {payDraft.promptPayId
                     ? formatPromptPayDisplay(payDraft.promptPayId)
-                    : 'ยังไม่ระบุ'}
+                    : 'เธขเธฑเธเนเธกเนเธฃเธฐเธเธธ'}
                 </p>
               </div>
             </div>
 
             <div className="pt-2.5 border-t border-slate-200 space-y-2">
               <p className="text-[11px] font-semibold text-slate-600">
-                เลือกจากแพ็กเกจบริการมาตรฐาน (สร้าง QR ทันที)
+                เน€เธฅเธทเธญเธเธเธฒเธเนเธเนเธเน€เธเธเธเธฃเธดเธเธฒเธฃเธกเธฒเธ•เธฃเธเธฒเธ (เธชเธฃเนเธฒเธ QR เธ—เธฑเธเธ—เธต)
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {OWNER_BILLING_PRESETS.map((preset) => (
@@ -3446,7 +3446,7 @@ export function FinanceAndPromptPayTab({
               </div>
               <div className="flex items-center gap-2">
                 <label htmlFor="quick-qr-custom-amt" className="text-[11px] text-slate-500 shrink-0">
-                  ยอดกำหนดเอง (฿):
+                  เธขเธญเธ”เธเธณเธซเธเธ”เน€เธญเธ (เธฟ):
                 </label>
                 <input
                   id="quick-qr-custom-amt"
@@ -3470,10 +3470,10 @@ export function FinanceAndPromptPayTab({
             <Wallet className="w-4 h-4 text-emerald-700 mt-1 shrink-0" aria-hidden="true" />
             <div>
               <h3 className="font-display text-base font-semibold text-navy-900">
-                สรุปรายรับ-รายจ่าย &amp; กำไรสุทธิ (Income &amp; Expense Ledger)
+                เธชเธฃเธธเธเธฃเธฒเธขเธฃเธฑเธ-เธฃเธฒเธขเธเนเธฒเธข &amp; เธเธณเนเธฃเธชเธธเธ—เธเธด (Income &amp; Expense Ledger)
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                รวมยอดขายขาด + บิลรายเดือนที่ชำระแล้ว หักต้นทุน/ค่าใช้จ่าย พร้อมส่งออกไฟล์ Excel (.csv) เก็บทำบัญชี
+                เธฃเธงเธกเธขเธญเธ”เธเธฒเธขเธเธฒเธ” + เธเธดเธฅเธฃเธฒเธขเน€เธ”เธทเธญเธเธ—เธตเนเธเธณเธฃเธฐเนเธฅเนเธง เธซเธฑเธเธ•เนเธเธ—เธธเธ/เธเนเธฒเนเธเนเธเนเธฒเธข เธเธฃเนเธญเธกเธชเนเธเธญเธญเธเนเธเธฅเน Excel (.csv) เน€เธเนเธเธ—เธณเธเธฑเธเธเธต
               </p>
             </div>
           </div>
@@ -3484,31 +3484,31 @@ export function FinanceAndPromptPayTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5 text-blue-800" aria-hidden="true" />
-            <span>ส่งออกบัญชี Excel (.csv)</span>
+            <span>เธชเนเธเธญเธญเธเธเธฑเธเธเธต Excel (.csv)</span>
           </button>
         </div>
 
         {/* 3-Column Financial Summary Strip */}
         <div className="bg-white border border-slate-200 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-3 gap-5 sm:gap-0 sm:divide-x sm:divide-slate-200">
           <div className="sm:pr-5">
-            <p className="text-xs text-slate-500">รายรับรวมทั้งหมด</p>
+            <p className="text-xs text-slate-500">เธฃเธฒเธขเธฃเธฑเธเธฃเธงเธกเธ—เธฑเนเธเธซเธกเธ”</p>
             <p className="mt-1 font-mono text-xl font-bold text-navy-900 tabular-nums">
               {formatThb(finance.totalIncomeThb)}
             </p>
             <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
-              ขายขาด {formatThb(finance.oneTimeIncomeThb)} · รายเดือน{' '}
+              เธเธฒเธขเธเธฒเธ” {formatThb(finance.oneTimeIncomeThb)} ยท เธฃเธฒเธขเน€เธ”เธทเธญเธ{' '}
               {formatThb(finance.recurringIncomeThb)}
             </p>
           </div>
           <div className="sm:px-5">
-            <p className="text-xs text-slate-500">รายจ่าย / ต้นทุนรวม</p>
+            <p className="text-xs text-slate-500">เธฃเธฒเธขเธเนเธฒเธข / เธ•เนเธเธ—เธธเธเธฃเธงเธก</p>
             <p className="mt-1 font-mono text-xl font-bold text-amber-700 tabular-nums">
               {formatThb(finance.totalExpensesThb)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">{expenses.length} รายการบันทึกไว้</p>
+            <p className="mt-1 text-xs text-slate-500">{expenses.length} เธฃเธฒเธขเธเธฒเธฃเธเธฑเธเธ—เธถเธเนเธงเน</p>
           </div>
           <div className="sm:pl-5">
-            <p className="text-xs text-slate-500">กำไรสุทธิ (Net Profit)</p>
+            <p className="text-xs text-slate-500">เธเธณเนเธฃเธชเธธเธ—เธเธด (Net Profit)</p>
             <p
               data-testid="finance-net-profit"
               className={`mt-1 font-mono text-xl font-bold tabular-nums ${
@@ -3517,7 +3517,7 @@ export function FinanceAndPromptPayTab({
             >
               {formatThb(finance.netProfitThb)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">คำนวณอัตโนมัติจากโปรเจคและบิลจริง</p>
+            <p className="mt-1 text-xs text-slate-500">เธเธณเธเธงเธ“เธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธเธฒเธเนเธเธฃเน€เธเธเนเธฅเธฐเธเธดเธฅเธเธฃเธดเธ</p>
           </div>
         </div>
 
@@ -3529,7 +3529,7 @@ export function FinanceAndPromptPayTab({
         >
           <div className="sm:col-span-2">
             <label htmlFor="exp-date" className="block text-xs font-semibold text-slate-700 mb-1">
-              วันที่
+              เธงเธฑเธเธ—เธตเน
             </label>
             <input
               id="exp-date"
@@ -3541,7 +3541,7 @@ export function FinanceAndPromptPayTab({
           </div>
           <div className="sm:col-span-3">
             <label htmlFor="exp-cat" className="block text-xs font-semibold text-slate-700 mb-1">
-              หมวดรายจ่าย
+              เธซเธกเธงเธ”เธฃเธฒเธขเธเนเธฒเธข
             </label>
             <select
               id="exp-cat"
@@ -3558,7 +3558,7 @@ export function FinanceAndPromptPayTab({
           </div>
           <div className="sm:col-span-4">
             <label htmlFor="exp-desc" className="block text-xs font-semibold text-slate-700 mb-1">
-              รายละเอียดค่าใช้จ่าย *
+              เธฃเธฒเธขเธฅเธฐเน€เธญเธตเธขเธ”เธเนเธฒเนเธเนเธเนเธฒเธข *
             </label>
             <input
               id="exp-desc"
@@ -3566,13 +3566,13 @@ export function FinanceAndPromptPayTab({
               required
               value={expDesc}
               onChange={(e) => setExpDesc(e.target.value)}
-              placeholder="เช่น ค่าแพ็กเกจ LINE OA / ค่าเดินทางติดตั้ง"
+              placeholder="เน€เธเนเธ เธเนเธฒเนเธเนเธเน€เธเธ LINE OA / เธเนเธฒเน€เธ”เธดเธเธ—เธฒเธเธ•เธดเธ”เธ•เธฑเนเธ"
               className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
             />
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="exp-amt" className="block text-xs font-semibold text-slate-700 mb-1">
-              จำนวนเงิน (บาท)
+              เธเธณเธเธงเธเน€เธเธดเธ (เธเธฒเธ—)
             </label>
             <input
               id="exp-amt"
@@ -3588,7 +3588,7 @@ export function FinanceAndPromptPayTab({
               type="submit"
               className="w-full inline-flex items-center justify-center px-3 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
             >
-              เพิ่ม
+              เน€เธเธดเนเธก
             </button>
           </div>
           {expErr && (
@@ -3604,11 +3604,11 @@ export function FinanceAndPromptPayTab({
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
-                  <th className="py-2.5 px-4 font-semibold">วันที่</th>
-                  <th className="py-2.5 px-4 font-semibold">หมวดหมู่</th>
-                  <th className="py-2.5 px-4 font-semibold">รายละเอียดรายจ่าย</th>
-                  <th className="py-2.5 px-4 font-semibold text-right">จำนวนเงิน</th>
-                  <th className="py-2.5 px-4 font-semibold text-right">ลบ</th>
+                  <th className="py-2.5 px-4 font-semibold">เธงเธฑเธเธ—เธตเน</th>
+                  <th className="py-2.5 px-4 font-semibold">เธซเธกเธงเธ”เธซเธกเธนเน</th>
+                  <th className="py-2.5 px-4 font-semibold">เธฃเธฒเธขเธฅเธฐเน€เธญเธตเธขเธ”เธฃเธฒเธขเธเนเธฒเธข</th>
+                  <th className="py-2.5 px-4 font-semibold text-right">เธเธณเธเธงเธเน€เธเธดเธ</th>
+                  <th className="py-2.5 px-4 font-semibold text-right">เธฅเธ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -3628,7 +3628,7 @@ export function FinanceAndPromptPayTab({
                       <button
                         type="button"
                         onClick={() => onDeleteExpense(exp.id)}
-                        aria-label={`ลบรายจ่าย ${exp.description}`}
+                        aria-label={`เธฅเธเธฃเธฒเธขเธเนเธฒเธข ${exp.description}`}
                         className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-400 hover:text-red-700 hover:bg-red-50 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -3646,7 +3646,7 @@ export function FinanceAndPromptPayTab({
 }
 
 /* ============================================================================
-   APPS REGISTRY MANAGER TAB (ศูนย์รวมแอป · Apps_Registry)
+   APPS REGISTRY MANAGER TAB (เธจเธนเธเธขเนเธฃเธงเธกเนเธญเธ ยท Apps_Registry)
    ============================================================================ */
 
 interface AppsRegistryManagerTabProps {
@@ -3661,15 +3661,15 @@ interface AppsRegistryManagerTabProps {
 
 const EMPTY_APP_REGISTRY_DRAFT: AppRegistryDraft = {
   Title: '',
-  Category: 'ระบบองค์กร',
+  Category: 'เธฃเธฐเธเธเธญเธเธเนเธเธฃ',
   Description: '',
   Live_URL: '',
-  Pricing_Model: 'เช่ารายเดือน-รายปี',
+  Pricing_Model: 'เน€เธเนเธฒเธฃเธฒเธขเน€เธ”เธทเธญเธ-เธฃเธฒเธขเธเธต',
   Monthly_Price: 1200,
   Yearly_Price: 11900,
   Buyout_Price: 15900,
-  Visibility: 'สาธารณะ',
-  Badge_Text: 'พร้อมใช้งาน',
+  Visibility: 'เธชเธฒเธเธฒเธฃเธ“เธฐ',
+  Badge_Text: 'เธเธฃเนเธญเธกเนเธเนเธเธฒเธ',
 };
 
 export function AppsRegistryManagerTab({
@@ -3714,14 +3714,14 @@ export function AppsRegistryManagerTab({
     e.preventDefault();
     const res = onUpsertApp(draft, editingId);
     if (!res.ok) {
-      setFormErr(res.error || 'กรุณาตรวจสอบข้อมูลแอป');
+      setFormErr(res.error || 'เธเธฃเธธเธ“เธฒเธ•เธฃเธงเธเธชเธญเธเธเนเธญเธกเธนเธฅเนเธญเธ');
       return;
     }
     setFormErr(null);
     setFormOpen(false);
     setEditingId(null);
     setDraft(EMPTY_APP_REGISTRY_DRAFT);
-    setNotice('บันทึกรายการในศูนย์รวมแอป (Apps_Registry) เรียบร้อยแล้ว');
+    setNotice('เธเธฑเธเธ—เธถเธเธฃเธฒเธขเธเธฒเธฃเนเธเธจเธนเธเธขเนเธฃเธงเธกเนเธญเธ (Apps_Registry) เน€เธฃเธตเธขเธเธฃเนเธญเธขเนเธฅเนเธง');
     window.setTimeout(() => setNotice(null), 3000);
   };
 
@@ -3730,10 +3730,10 @@ export function AppsRegistryManagerTab({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-display text-base font-semibold text-navy-900">
-            ศูนย์รวมแอป (Apps Registry · เพิ่ม/แก้ไข/ซ่อนแอปทุกประเภทโดยไม่ต้องแก้โค้ด)
+            เธจเธนเธเธขเนเธฃเธงเธกเนเธญเธ (Apps Registry ยท เน€เธเธดเนเธก/เนเธเนเนเธ/เธเนเธญเธเนเธญเธเธ—เธธเธเธเธฃเธฐเน€เธ เธ—เนเธ”เธขเนเธกเนเธ•เนเธญเธเนเธเนเนเธเนเธ”)
           </h3>
           <p className="text-xs text-slate-600 mt-0.5">
-            แอปที่ตั้งสถานะเป็น &ldquo;เฉพาะ Owner Mode&rdquo; หรือป้าย &ldquo;In Progress&rdquo; จะถูกซ่อนจากผู้เยี่ยมชมทั่วไปโดยอัตโนมัติ
+            เนเธญเธเธ—เธตเนเธ•เธฑเนเธเธชเธ–เธฒเธเธฐเน€เธเนเธ &ldquo;เน€เธเธเธฒเธฐ Owner Mode&rdquo; เธซเธฃเธทเธญเธเนเธฒเธข &ldquo;In Progress&rdquo; เธเธฐเธ–เธนเธเธเนเธญเธเธเธฒเธเธเธนเนเน€เธขเธตเนเธขเธกเธเธกเธ—เธฑเนเธงเนเธเนเธ”เธขเธญเธฑเธ•เนเธเธกเธฑเธ•เธด
           </p>
         </div>
         <button
@@ -3743,7 +3743,7 @@ export function AppsRegistryManagerTab({
           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg transition-colors whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>เพิ่มเว็บแอปใหม่</span>
+          <span>เน€เธเธดเนเธกเน€เธงเนเธเนเธญเธเนเธซเธกเน</span>
         </button>
       </div>
 
@@ -3762,32 +3762,32 @@ export function AppsRegistryManagerTab({
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <h4 className="font-display text-sm font-bold text-navy-900">
-              {editingId ? `แก้ไขแอป (${editingId})` : 'ลงทะเบียนเว็บแอปใหม่เข้า Apps_Registry'}
+              {editingId ? `เนเธเนเนเธเนเธญเธ (${editingId})` : 'เธฅเธเธ—เธฐเน€เธเธตเธขเธเน€เธงเนเธเนเธญเธเนเธซเธกเนเน€เธเนเธฒ Apps_Registry'}
             </h4>
             <button
               type="button"
               onClick={() => setFormOpen(false)}
               className="text-slate-500 hover:text-navy-900"
             >
-              ปิด
+              เธเธดเธ”
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">ชื่อแอป (Title) *</label>
+              <label className="block font-semibold text-slate-700 mb-1">เธเธทเนเธญเนเธญเธ (Title) *</label>
               <input
                 type="text"
                 required
                 value={draft.Title}
                 onChange={(e) => setDraft((p) => ({ ...p, Title: e.target.value }))}
-                placeholder="เช่น ระบบเช็กสต็อกคลังอะไหล่ AI"
+                placeholder="เน€เธเนเธ เธฃเธฐเธเธเน€เธเนเธเธชเธ•เนเธญเธเธเธฅเธฑเธเธญเธฐเนเธซเธฅเน AI"
                 className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">หมวดหมู่ (Category)</label>
+              <label className="block font-semibold text-slate-700 mb-1">เธซเธกเธงเธ”เธซเธกเธนเน (Category)</label>
               <select
                 value={draft.Category}
                 onChange={(e) =>
@@ -3805,7 +3805,7 @@ export function AppsRegistryManagerTab({
 
             <div className="md:col-span-2">
               <label className="block font-semibold text-slate-700 mb-1">
-                ลิงก์เปิดใช้งานจริง (Live_URL · เช่น https://my-app.pages.dev) *
+                เธฅเธดเธเธเนเน€เธเธดเธ”เนเธเนเธเธฒเธเธเธฃเธดเธ (Live_URL ยท เน€เธเนเธ https://my-app.pages.dev) *
               </label>
               <input
                 type="url"
@@ -3819,19 +3819,19 @@ export function AppsRegistryManagerTab({
 
             <div className="md:col-span-2">
               <label className="block font-semibold text-slate-700 mb-1">
-                คำอธิบาย (Description) *
+                เธเธณเธญเธเธดเธเธฒเธข (Description) *
               </label>
               <textarea
                 rows={2}
                 value={draft.Description}
                 onChange={(e) => setDraft((p) => ({ ...p, Description: e.target.value }))}
-                placeholder="อธิบายความสามารถหลักของเว็บแอปนี้..."
+                placeholder="เธญเธเธดเธเธฒเธขเธเธงเธฒเธกเธชเธฒเธกเธฒเธฃเธ–เธซเธฅเธฑเธเธเธญเธเน€เธงเนเธเนเธญเธเธเธตเน..."
                 className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">รูปแบบราคา (Pricing_Model)</label>
+              <label className="block font-semibold text-slate-700 mb-1">เธฃเธนเธเนเธเธเธฃเธฒเธเธฒ (Pricing_Model)</label>
               <select
                 value={draft.Pricing_Model}
                 onChange={(e) =>
@@ -3852,7 +3852,7 @@ export function AppsRegistryManagerTab({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">การแสดงผล (Visibility)</label>
+                <label className="block font-semibold text-slate-700 mb-1">เธเธฒเธฃเนเธชเธ”เธเธเธฅ (Visibility)</label>
                 <select
                   value={draft.Visibility}
                   onChange={(e) =>
@@ -3863,17 +3863,17 @@ export function AppsRegistryManagerTab({
                   }
                   className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg"
                 >
-                  <option value="สาธารณะ">สาธารณะ</option>
-                  <option value="เฉพาะ Owner Mode">เฉพาะ Owner Mode</option>
+                  <option value="เธชเธฒเธเธฒเธฃเธ“เธฐ">เธชเธฒเธเธฒเธฃเธ“เธฐ</option>
+                  <option value="เน€เธเธเธฒเธฐ Owner Mode">เน€เธเธเธฒเธฐ Owner Mode</option>
                 </select>
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">ป้ายสถานะ (Badge_Text)</label>
+                <label className="block font-semibold text-slate-700 mb-1">เธเนเธฒเธขเธชเธ–เธฒเธเธฐ (Badge_Text)</label>
                 <input
                   type="text"
                   value={draft.Badge_Text}
                   onChange={(e) => setDraft((p) => ({ ...p, Badge_Text: e.target.value }))}
-                  placeholder="พร้อมใช้งาน / In Progress"
+                  placeholder="เธเธฃเนเธญเธกเนเธเนเธเธฒเธ / In Progress"
                   className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg"
                 />
               </div>
@@ -3882,7 +3882,7 @@ export function AppsRegistryManagerTab({
             <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ราคารายเดือน (Monthly_Price)
+                  เธฃเธฒเธเธฒเธฃเธฒเธขเน€เธ”เธทเธญเธ (Monthly_Price)
                 </label>
                 <input
                   type="number"
@@ -3894,7 +3894,7 @@ export function AppsRegistryManagerTab({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ราคารายปี (Yearly_Price)
+                  เธฃเธฒเธเธฒเธฃเธฒเธขเธเธต (Yearly_Price)
                 </label>
                 <input
                   type="number"
@@ -3906,7 +3906,7 @@ export function AppsRegistryManagerTab({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ราคาซื้อขาด (Buyout_Price)
+                  เธฃเธฒเธเธฒเธเธทเนเธญเธเธฒเธ” (Buyout_Price)
                 </label>
                 <input
                   type="number"
@@ -3931,13 +3931,13 @@ export function AppsRegistryManagerTab({
               onClick={() => setFormOpen(false)}
               className="px-4 py-2 font-semibold text-slate-600 hover:text-navy-900"
             >
-              ยกเลิก
+              เธขเธเน€เธฅเธดเธ
             </button>
             <button
               type="submit"
               className="px-5 py-2 font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg"
             >
-              {editingId ? 'บันทึกการแก้ไข' : 'เพิ่มลง Apps_Registry'}
+              {editingId ? 'เธเธฑเธเธ—เธถเธเธเธฒเธฃเนเธเนเนเธ' : 'เน€เธเธดเนเธกเธฅเธ Apps_Registry'}
             </button>
           </div>
         </form>
@@ -3946,7 +3946,7 @@ export function AppsRegistryManagerTab({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {apps.map((app) => {
           const isHidden =
-            app.Visibility === 'เฉพาะ Owner Mode' ||
+            app.Visibility === 'เน€เธเธเธฒเธฐ Owner Mode' ||
             app.Badge_Text.trim().toLowerCase() === 'in progress';
           return (
             <article
@@ -3957,7 +3957,7 @@ export function AppsRegistryManagerTab({
                 <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
                   <span className="font-mono font-semibold text-blue-800">{app.App_ID}</span>
                   <span>
-                    {app.Category} ·{' '}
+                    {app.Category} ยท{' '}
                     <strong className={isHidden ? 'text-amber-700' : 'text-emerald-700'}>
                       {app.Visibility} ({app.Badge_Text})
                     </strong>
@@ -3967,8 +3967,8 @@ export function AppsRegistryManagerTab({
                 <p className="text-xs text-slate-600 leading-relaxed">{app.Description}</p>
                 <p className="font-mono text-[11px] text-slate-500 truncate">{app.Live_URL}</p>
                 <p className="font-mono text-[11px] text-navy-900 tabular-nums pt-1">
-                  {app.Pricing_Model} · รายเดือน ฿{app.Monthly_Price.toLocaleString('th-TH')} · รายปี ฿
-                  {app.Yearly_Price.toLocaleString('th-TH')} · ซื้อขาด ฿
+                  {app.Pricing_Model} ยท เธฃเธฒเธขเน€เธ”เธทเธญเธ เธฟ{app.Monthly_Price.toLocaleString('th-TH')} ยท เธฃเธฒเธขเธเธต เธฟ
+                  {app.Yearly_Price.toLocaleString('th-TH')} ยท เธเธทเนเธญเธเธฒเธ” เธฟ
                   {app.Buyout_Price.toLocaleString('th-TH')}
                 </p>
               </div>
@@ -3981,7 +3981,7 @@ export function AppsRegistryManagerTab({
                   className="inline-flex items-center gap-1 text-xs font-semibold text-blue-800 hover:underline"
                 >
                   <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>เปิดลิงก์แอป</span>
+                  <span>เน€เธเธดเธ”เธฅเธดเธเธเนเนเธญเธ</span>
                 </a>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -3989,22 +3989,22 @@ export function AppsRegistryManagerTab({
                     onClick={() => onToggleVisibility(app.App_ID)}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
                   >
-                    {app.Visibility === 'สาธารณะ' ? (
+                    {app.Visibility === 'เธชเธฒเธเธฒเธฃเธ“เธฐ' ? (
                       <>
                         <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>ซ่อน</span>
+                        <span>เธเนเธญเธ</span>
                       </>
                     ) : (
                       <>
                         <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>เปิดสาธารณะ</span>
+                        <span>เน€เธเธดเธ”เธชเธฒเธเธฒเธฃเธ“เธฐ</span>
                       </>
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={() => openEdit(app)}
-                    aria-label={`แก้ไข ${app.Title}`}
+                    aria-label={`เนเธเนเนเธ ${app.Title}`}
                     className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 text-slate-600 hover:text-navy-900 hover:bg-slate-50"
                   >
                     <Pencil className="w-3.5 h-3.5" />
@@ -4012,7 +4012,7 @@ export function AppsRegistryManagerTab({
                   <button
                     type="button"
                     onClick={() => onDeleteApp(app.App_ID)}
-                    aria-label={`ลบ ${app.Title}`}
+                    aria-label={`เธฅเธ ${app.Title}`}
                     className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 text-slate-500 hover:text-red-700 hover:bg-red-50"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -4028,5 +4028,6 @@ export function AppsRegistryManagerTab({
 }
 
 export { OwnerSubscriptionsTab } from './OwnerSubscriptionsTab';
+
 
 

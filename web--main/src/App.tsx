@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Building2, ClipboardList, Megaphone, MessageCircle, PenLine, X } from 'lucide-react';
 import { INITIAL_PROFILE, INITIAL_WORK_STATS } from './data/portfolioData';
-import { PortfolioLang } from './data/portfolioI18n';
+import { HEADER_I18N, PortfolioLang } from './data/portfolioI18n';
 import {
   computeMaRenewalAlerts,
   computeNextMaEndDateAfterRenewal,
@@ -290,6 +290,15 @@ import {
   signOffTicket,
   type ClientTicket,
 } from './utils/clientPortalStore';
+
+const TECH_FLOW_BRAND_NAME = 'Tech Flow';
+const TECH_FLOW_HERO_TITLE =
+  'Tech Flow (Enterprise Facility & Field Service OS)';
+const TECH_FLOW_HERO_SUBTITLE =
+  'โครงสร้างองค์กร 8 ตำแหน่ง • ทีมช่าง 50 คน';
+
+HEADER_I18N.th.brandName = TECH_FLOW_BRAND_NAME;
+HEADER_I18N.en.brandName = TECH_FLOW_BRAND_NAME;
 
 export default function App() {
   const [state, setState] = useState<StoredPortfolioState>(() => {
@@ -709,8 +718,15 @@ export default function App() {
   };
   const noCodeSiteContent: SiteContent = {
     ...siteContent,
-    heroTitle: noCodeConfig.heroTitle,
-    heroSubtitle: noCodeConfig.heroSubtitle,
+    heroTitle: TECH_FLOW_HERO_TITLE,
+    heroSubtitle: TECH_FLOW_HERO_SUBTITLE,
+    storeCta: 'Client Portal',
+    repairCta: 'Technician OS',
+    trustItems: [
+      'โครงสร้างองค์กร 8 ตำแหน่ง',
+      'ทีมช่าง 50 คน',
+      'Client Portal / Technician OS',
+    ],
   };
   const siteConfig: SiteConfig = {
     ...(state.siteConfig ?? DEFAULT_SITE_CONFIG),
@@ -3152,12 +3168,10 @@ export default function App() {
                       .getElementById('landing-3zones')
                       ?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  onOpenStore={() => {
-                    document
-                      .getElementById('surplus-store')
-                      ?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  onOpenRepair={handleOpenElectronicsRepair}
+                  onOpenStore={() => handleOpenCustomerTracking('')}
+                  onOpenRepair={() =>
+                    window.open(staffAppUrl, '_blank', 'noopener,noreferrer')
+                  }
                   onOpenCustomerPortal={() => handleOpenCustomerTracking('')}
                   content={noCodeSiteContent}
                 />

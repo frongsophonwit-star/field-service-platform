@@ -1,3 +1,5 @@
+import { sanitizeSheetRecord } from './sheetSanitizer';
+
 export type GasMode = 'PROD' | 'DEV';
 
 export interface GasModeConfig {
@@ -145,7 +147,7 @@ export function createGasModeClient(
           tenant_id: config.tenantId,
           sheet,
           event_id: eventId,
-          record,
+          record: sanitizeSheetRecord(record),
         }),
       }),
   };
