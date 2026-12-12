@@ -276,6 +276,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }).catch(() => undefined);
       }
       await signOut(auth);
+      localModeRef.current = false;
+      setLocalMode(false);
       setProfile(null);
       setMemoryProfile(null);
       setAuthError(null);
@@ -292,11 +294,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updateMemoryProfile = useCallback(
     async (updates: Omit<UserMemoryProfile, 'uid' | 'createdAt' | 'updatedAt'>) => {
-      if (!user) return;
+      if (!user) {
+        const now = new Date().toISOString();
+        const localSaved: UserMemoryProfile = {
+          uid: 'guest',
+          ...updates,
+          createdAt: memoryProfile?.createdAt || now,
+          updatedAt: now,
+        };
+        try {
+          window.localStorage.setItem('field_diag_local_memory_v1', JSON.stringify(localSaved));
+        } catch {
+          // Ignore storage errors
+        }
+        setMemoryProfile(localSaved);
+        return;
+      }
       const saved = await saveUserMemoryProfile(user.uid, updates);
       setMemoryProfile(saved);
     },
-    [user]
+    [user, memoryProfile?.createdAt]
   );
 
   const isStrictAdmin =

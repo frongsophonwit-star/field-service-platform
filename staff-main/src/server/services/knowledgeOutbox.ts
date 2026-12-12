@@ -1,4 +1,4 @@
-﻿import {
+import {
   STANDARD_REPAIR_KNOWLEDGE_SEED,
   type KnowledgeBranchId,
   type KnowledgeSourceType,

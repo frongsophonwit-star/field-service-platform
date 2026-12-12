@@ -149,11 +149,17 @@ export function KnowledgeBaseView({
 
     // Handle plain text or markdown directly
     if (file.type === 'text/plain' || file.name.endsWith('.md') || file.name.endsWith('.txt') || file.name.endsWith('.csv')) {
-      setMimeType('text/plain');
-      const text = await file.text();
-      setExtractedText(text.slice(0, 120000));
-      setSummary(text.slice(0, 260));
-      onNotify('อ่านข้อความจากไฟล์เรียบร้อยแล้ว', 'success');
+      try {
+        setMimeType('text/plain');
+        const text = await file.text();
+        setExtractedText(text.slice(0, 120000));
+        setSummary(text.slice(0, 260));
+        onNotify('อ่านข้อความจากไฟล์เรียบร้อยแล้ว', 'success');
+      } catch (err) {
+        onNotify(err instanceof Error ? err.message : 'ไม่สามารถอ่านไฟล์ข้อความได้', 'error');
+      } finally {
+        e.target.value = '';
+      }
       return;
     }
 
@@ -161,6 +167,7 @@ export function KnowledgeBaseView({
     const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
     if (!allowed.includes(file.type)) {
       onNotify('รองรับเฉพาะไฟล์ PDF, JPG, PNG, WEBP, TXT หรือ MD เท่านั้น', 'error');
+      e.target.value = '';
       return;
     }
 
@@ -192,6 +199,7 @@ export function KnowledgeBaseView({
       onNotify(err instanceof Error ? err.message : 'สกัดข้อความจากไฟล์ไม่สำเร็จ', 'error');
     } finally {
       setExtracting(false);
+      e.target.value = '';
     }
   };
 

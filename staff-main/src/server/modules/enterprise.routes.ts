@@ -1,4 +1,4 @@
-﻿import { mapFaultCodesToSpareParts } from '../services/sparePartsMapper';
+import { mapFaultCodesToSpareParts } from '../services/sparePartsMapper';
 import { evaluateTelemetryHealth, TelemetryMetricSample } from '../services/predictiveMaintenance';
 
 export interface ETaxInvoicePayload {

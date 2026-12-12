@@ -1,4 +1,4 @@
-﻿export interface UnifiedBridgePayload {
+export interface UnifiedBridgePayload {
   tenantId: string;
   siteCode: string;
   sourceApp: "WEB_PORTAL" | "OBD2_SCANNER" | "FIELD_DIAG" | "STAFF_OS";
@@ -22,7 +22,7 @@ export async function pushToUnifiedSheet(gasUrl: string, apiKey: string, payload
   for (const [k, v] of Object.entries(payload.record)) safeRecord[k] = cleanVal(v);
   const res = await fetch(gasUrl, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({
       api_key: apiKey,
       tenant_id: payload.tenantId,

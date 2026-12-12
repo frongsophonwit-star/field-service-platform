@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Building2, ClipboardList, Megaphone, MessageCircle, PenLine, X } from 'lucide-react';
 import { INITIAL_PROFILE, INITIAL_WORK_STATS } from './data/portfolioData';
 import { HEADER_I18N, PortfolioLang } from './data/portfolioI18n';
@@ -238,7 +238,13 @@ import {
   updateSurplusProduct,
   validateOwnerSecretKeyInput,
 } from './utils/commerceHubLogic';
-import { loadSiteContent, saveSiteContent, SiteContent } from './utils/siteContent';
+import {
+  AffiliateShowcaseItem,
+  DEFAULT_SITE_CONTENT,
+  loadSiteContent,
+  saveSiteContent,
+  SiteContent,
+} from './utils/siteContent';
 import {
   loadNoCodeConfig,
   type NoCodeSiteConfig,
@@ -340,9 +346,9 @@ export default function App() {
     const cat = params.get('tab') || params.get('view');
     if (cat === 'store' || cat === 'surplus' || cat === 'parts') return 'store';
     if (cat === 'mep' || cat === 'repair') return 'mep';
-    if (cat === 'showroom' || cat === 'moto' || cat === 'bikes') return 'showroom';
+    if (cat === 'showroom' || cat === 'moto' || cat === 'bikes' || cat === 'motorcycles') return 'showroom';
     if (cat === 'services' || cat === 'software' || cat === 'code') return 'software';
-    if (cat === 'profile' || cat === 'overview' || cat === 'domains') return 'profile';
+    if (cat === 'profile' || cat === 'overview' || cat === 'domains' || cat === 'resume') return 'profile';
     return 'store';
   });
   const [subscriptions, setSubscriptions] = useState<CodeSubscriptionItem[]>(() => {
@@ -410,6 +416,10 @@ export default function App() {
   });
   const [lang, setLang] = useState<PortfolioLang>('th');
   const [siteContent, setSiteContent] = useState<SiteContent>(loadSiteContent);
+  const siteContentRef = useRef<SiteContent>(siteContent);
+  siteContentRef.current = siteContent;
+  const commerceHubRef = useRef<StoredCommerceHubState>(commerceHub);
+  commerceHubRef.current = commerceHub;
   const [noCodeConfig, setNoCodeConfig] = useState<NoCodeSiteConfig>(
     loadNoCodeConfig
   );
@@ -500,8 +510,16 @@ export default function App() {
 
     if (initialCampaignRoute.scrollTargetId) {
       const targetId = initialCampaignRoute.scrollTargetId;
+      const fallbackMap: Record<string, string> = {
+        'before-after-cases': 'solution-pricing',
+        'landing-3zones': 'platform-overview',
+      };
       const timer = window.setTimeout(() => {
-        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+        const el =
+          document.getElementById(targetId) ||
+          (fallbackMap[targetId] ? document.getElementById(fallbackMap[targetId]) : null) ||
+          document.getElementById('catalog-services');
+        el?.scrollIntoView({ behavior: 'smooth' });
       }, 180);
       return () => window.clearTimeout(timer);
     }
@@ -710,10 +728,23 @@ export default function App() {
     return () => window.removeEventListener('keydown', onShortcut);
   }, [isOwnerMode]);
 
+  const baseProfile = buildProfileWithResume(INITIAL_PROFILE, state);
+  const resolvedPhoneDisplay = (() => {
+    const overridePhone = state.profileOverrides?.phoneDisplay?.trim();
+    if (overridePhone && overridePhone.replace(/[^\d]/g, '').length >= 9) {
+      return overridePhone;
+    }
+    const cmsPhone = noCodeConfig.phone?.trim();
+    if (cmsPhone && cmsPhone.replace(/[^\d]/g, '').length >= 9) {
+      return cmsPhone;
+    }
+    return baseProfile.phoneDisplay;
+  })();
+  const resolvedPhoneDigits = resolvedPhoneDisplay.replace(/\D/g, '');
   const profile = {
-    ...buildProfileWithResume(INITIAL_PROFILE, state),
-    phoneDisplay: noCodeConfig.phone,
-    phoneHref: `tel:${noCodeConfig.phone.replace(/\D/g, '')}`,
+    ...baseProfile,
+    phoneDisplay: resolvedPhoneDisplay,
+    phoneHref: resolvedPhoneDigits.length >= 9 ? `tel:${resolvedPhoneDigits}` : baseProfile.phoneHref,
   };
   const siteConfig: SiteConfig = {
     ...(state.siteConfig ?? DEFAULT_SITE_CONFIG),
@@ -868,11 +899,28 @@ export default function App() {
       ...prev,
       siteConfig: clean,
     }));
+    const nextContent: SiteContent = {
+      ...siteContentRef.current,
+      showCategories: {
+        ...siteContentRef.current.showCategories,
+        repair: clean.showMep,
+        software: clean.showSoftware,
+        store: clean.showStore,
+        showroom: clean.showShowroom,
+      },
+      announcementEnabled: clean.announcementEnabled,
+      announcementText: clean.announcementText,
+      repairShopAddress: clean.repairShopAddress,
+    };
+    siteContentRef.current = nextContent;
+    setSiteContent(nextContent);
+    saveSiteContent(nextContent);
     setAnnouncementDismissed(false);
     bumpUnsavedChanges();
   };
 
   const handleUpdateSiteContent = (next: SiteContent) => {
+    siteContentRef.current = next;
     setSiteContent(next);
     saveSiteContent(next);
   };
@@ -917,6 +965,10 @@ export default function App() {
     setOwnerHub(getInitialOwnerHubData());
     setMotoWorkspace(getDefaultMotorcycleWorkspace());
     setCommerceHub(getDefaultCommerceHubState());
+    const defaultContent = structuredClone(DEFAULT_SITE_CONTENT);
+    siteContentRef.current = defaultContent;
+    setSiteContent(defaultContent);
+    saveSiteContent(defaultContent);
     setSubscriptions(INITIAL_CODE_SUBSCRIPTIONS);
     setAppsRegistry(INITIAL_APPS_REGISTRY);
     setMotoSecretKey('');
@@ -1220,7 +1272,9 @@ export default function App() {
           updatedAt: new Date().toISOString(),
         });
       }
-      return { ...prev, products: Array.from(nextById.values()) };
+      const nextHub = { ...prev, products: Array.from(nextById.values()) };
+      commerceHubRef.current = nextHub;
+      return nextHub;
     });
     bumpUnsavedChanges();
     return { ok: true };
@@ -1479,7 +1533,9 @@ export default function App() {
   };
 
   const handlePushSyncCommerceGas = async (): Promise<{ ok: boolean; message: string }> => {
-    if (!commerceHub.commerceApiUrl) {
+    const currentHub = commerceHubRef.current;
+    const currentContent = siteContentRef.current;
+    if (!currentHub.commerceApiUrl) {
       return { ok: false, message: 'กรุณาตั้งค่า Web App URL ก่อนกดซิงก์' };
     }
     setIsSyncingCommerceGas(true);
@@ -1487,12 +1543,12 @@ export default function App() {
       const res = await callCommerceOwnerApi<{
         sheetName?: string;
         sheetUrl?: string;
-      }>(commerceHub.commerceApiUrl, commerceSecretKey, 'syncAll', {
-        products: commerceHub.products,
-        orders: commerceHub.orders,
-        repairJobs: commerceHub.repairJobs,
-        consignments: commerceHub.consignments,
-        affiliateItems: siteContent.affiliateItems,
+      }>(currentHub.commerceApiUrl, commerceSecretKey, 'syncAll', {
+        products: currentHub.products,
+        orders: currentHub.orders,
+        repairJobs: currentHub.repairJobs,
+        consignments: currentHub.consignments,
+        affiliateItems: currentContent.affiliateItems,
       });
       if (!res.ok) {
         return { ok: false, message: res.error || 'ซิงก์ขึ้น Google Sheets ไม่สำเร็จ' };
@@ -1508,7 +1564,7 @@ export default function App() {
       }
       return {
         ok: true,
-        message: `ซิงก์ข้อมูลสินค้า (${commerceHub.products.length}), ออเดอร์ (${commerceHub.orders.length}), งานซ่อม (${commerceHub.repairJobs.length}) และฝากขาย (${commerceHub.consignments.length}) ขึ้น 4 ชีตเรียบร้อยแล้ว`,
+        message: `ซิงก์ข้อมูลสินค้า (${currentHub.products.length}), ออเดอร์ (${currentHub.orders.length}), งานซ่อม (${currentHub.repairJobs.length}), ฝากขาย (${currentHub.consignments.length}) และพาร์ทเนอร์ (${currentContent.affiliateItems.length}) ขึ้น Google Sheets เรียบร้อยแล้ว`,
       };
     } finally {
       setIsSyncingCommerceGas(false);
@@ -1516,7 +1572,8 @@ export default function App() {
   };
 
   const handlePullSyncCommerceGas = async (): Promise<{ ok: boolean; message: string }> => {
-    if (!commerceHub.commerceApiUrl) {
+    const currentHub = commerceHubRef.current;
+    if (!currentHub.commerceApiUrl) {
       return { ok: false, message: 'กรุณาตั้งค่า Web App URL ก่อนดึงข้อมูล' };
     }
     setIsSyncingCommerceGas(true);
@@ -1526,9 +1583,10 @@ export default function App() {
         orders?: SurplusOrder[];
         repairJobs?: RepairJob[];
         consignments?: ConsignmentSubmission[];
+        affiliateItems?: AffiliateShowcaseItem[];
         sheetName?: string;
         sheetUrl?: string;
-      }>(commerceHub.commerceApiUrl, commerceSecretKey, 'getOwnerData');
+      }>(currentHub.commerceApiUrl, commerceSecretKey, 'getOwnerData');
       if (!res.ok) {
         return { ok: false, message: res.error || 'ดึงข้อมูลจาก Google Sheets ไม่สำเร็จ' };
       }
@@ -1550,11 +1608,18 @@ export default function App() {
         commerceSheetName: remoteName || prev.commerceSheetName,
         commerceSheetUrl: remoteUrl || prev.commerceSheetUrl,
       }));
+      if (Array.isArray(res.data?.affiliateItems)) {
+        const nextContent: SiteContent = {
+          ...siteContentRef.current,
+          affiliateItems: res.data.affiliateItems,
+        };
+        handleUpdateSiteContent(nextContent);
+      }
       return {
         ok: true,
         message: remoteName
           ? `ดึงข้อมูลล่าสุดจากชีต "${remoteName}" เรียบร้อยแล้ว`
-          : 'ดึงข้อมูลล่าสุดจาก 3 ชีต (Products, Orders, Repair_Jobs) เรียบร้อยแล้ว',
+          : 'ดึงข้อมูลล่าสุดจาก Google Sheets เรียบร้อยแล้ว',
       };
     } finally {
       setIsSyncingCommerceGas(false);
@@ -3524,7 +3589,7 @@ export default function App() {
             rel="noopener noreferrer"
             data-testid="floating-line-inquiry-btn"
             aria-label={lang === 'en' ? 'Contact via LINE' : 'ติดต่อสอบถามผ่าน LINE'}
-            className="fixed right-3 bottom-20 scale-90 lg:right-4 lg:bottom-6 lg:scale-100 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg transition-colors no-print"
+            className="fixed right-3 bottom-32 scale-90 lg:right-4 lg:bottom-6 lg:scale-100 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg transition-colors no-print"
           >
             <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">

@@ -1,4 +1,4 @@
-﻿const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+const FORMULA_PREFIX = /^[=+\-@\t\r]/;
 export function sanitizeSheetCell(val: unknown): unknown {
   if (typeof val !== "string") return val;
   const trimmed = val.trim();

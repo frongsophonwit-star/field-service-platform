@@ -889,7 +889,7 @@ export function ServicesAndAppsSection({
             <p className="text-xs font-semibold text-blue-800">
               {isEn
                 ? 'Zone 1 · One-Time Source Code & Custom Apps'
-                : '⫹ 1 · ซื้อขาดซอร์สโค้ด & ระบบพร้อมติดตั้ง (Source Code & Setup)'}
+                : 'โซน 1 · ซื้อขาดซอร์สโค้ด & ระบบพร้อมติดตั้ง (Source Code & Setup)'}
             </p>
           </div>
         </div>

@@ -214,7 +214,7 @@ export function CodeRentalSection({
             <span>
               {isEn
                 ? 'Zone 2 · Monthly / Yearly System Rental Subscriptions'
-                : '⫹ 2 · เช่าใช้งานระบบ รายเดือน / รายปี (Software Subscriptions)'}
+                : 'โซน 2 · เช่าใช้งานระบบ รายเดือน / รายปี (Software Subscriptions)'}
             </span>
           </div>
           <h3 className="font-display text-xl sm:text-2xl font-bold text-navy-900 mt-1.5">

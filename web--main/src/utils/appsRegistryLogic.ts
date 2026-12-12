@@ -49,10 +49,10 @@ export const APP_REGISTRY_PRICING_MODELS: AppRegistryPricingModel[] = [
 export const INITIAL_APPS_REGISTRY: AppRegistryItem[] = [
   {
     App_ID: 'APP-GALAXY-PM',
-    Title: 'Galaxy STAFF Service — ระบบแจ้งซ่อมอาคาร & Ἱ PM',
+    Title: 'Galaxy STAFF Service — ระบบแจ้งซ่อมอาคาร & แผน PM',
     Category: 'ระบบองค์กร',
     Description:
-      'เว็บแอปจัดการใบแจ้งซ่อมอาคาร Ἱ PM รายเดือน คลังอะไหล่ตัดสต็อก และแจ้งเตือนงานด่วนผ่าน LINE OA พร้อมใช้งานบนมือถือและคอมพิวเตอร์',
+      'เว็บแอปจัดการใบแจ้งซ่อมอาคาร แผน PM รายเดือน คลังอะไหล่ตัดสต็อก และแจ้งเตือนงานด่วนผ่าน LINE OA พร้อมใช้งานบนมือถือและคอมพิวเตอร์',
     Live_URL: '',
     Pricing_Model: 'เช่ารายเดือน-รายปี',
     Monthly_Price: 1500,

@@ -240,7 +240,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
             <span className="inline-flex items-center gap-1.5">
               <Zap className="h-3.5 w-3.5 text-amber-600" /> การใช้ไฟฟ้า
             </span>
-            <span className="font-mono text-amber-950">฿{Math.round(summary.electricCost).toLocaleString('th-TH')}</span>
+            <span className="font-mono text-amber-950">฿{Math.round(Number(summary.electricCost) || 0).toLocaleString('th-TH')}</span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold text-amber-950 tabular-nums">
@@ -257,7 +257,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
             <span className="inline-flex items-center gap-1.5">
               <Droplets className="h-3.5 w-3.5 text-sky-600" /> การใช้น้ำประปา
             </span>
-            <span className="font-mono text-sky-950">฿{Math.round(summary.waterCost).toLocaleString('th-TH')}</span>
+            <span className="font-mono text-sky-950">฿{Math.round(Number(summary.waterCost) || 0).toLocaleString('th-TH')}</span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold text-sky-950 tabular-nums">
@@ -283,7 +283,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
                 <strong>
                   +{(Number(r.usage) || 0).toLocaleString('th-TH')} {r.unit}
                 </strong>{' '}
-                (~฿{Math.round(r.estimatedCost).toLocaleString('th-TH')}){r.note ? ` — ${r.note}` : ''}
+                (~฿{Math.round(Number(r.estimatedCost) || 0).toLocaleString('th-TH')}){r.note ? ` — ${r.note}` : ''}
               </li>
             ))}
           </ul>
@@ -299,7 +299,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
               สรุปการใช้น้ำ-ไฟแยกตามจุดมิเตอร์ ({summary.monthLabelThai})
             </h3>
             <span className="font-mono text-xs font-bold text-[#0B3D91] tabular-nums">
-              รวมประมาณ ฿{Math.round(summary.totalUtilityCost).toLocaleString('th-TH')}
+              รวมประมาณ ฿{Math.round(Number(summary.totalUtilityCost) || 0).toLocaleString('th-TH')}
             </span>
           </div>
 
@@ -320,7 +320,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
                         <span className="font-normal text-slate-400">({item.location})</span>
                       </span>
                       <span className="shrink-0 font-mono font-bold text-slate-900 tabular-nums">
-                        {(Number(item.usage) || 0).toLocaleString('th-TH')} {item.unit} · ฿{Math.round(item.cost).toLocaleString('th-TH')}
+                        {(Number(item.usage) || 0).toLocaleString('th-TH')} {item.unit} · ฿{Math.round(Number(item.cost) || 0).toLocaleString('th-TH')}
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-slate-100">

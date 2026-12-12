@@ -828,7 +828,7 @@ export function OwnerSaasControlSection({
     event.target.value = '';
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      setBannerError('ไฟล์สำรองข้อมูลมีขนาดใหญ่เกินไป (จำกѴ 5 MB)');
+      setBannerError('ไฟล์สำรองข้อมูลมีขนาดใหญ่เกินไป (จำกัด 5 MB)');
       return;
     }
     const reader = new FileReader();
@@ -985,13 +985,13 @@ export function OwnerSaasControlSection({
     >
       {/* Minimalist Top Bar for Dedicated Owner Workspace */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <span className="font-display text-base font-bold text-navy-900 truncate">
               ระบบจัดการหลังบ้าน
             </span>
             <span className="hidden sm:inline text-slate-300" aria-hidden="true">
-              ยท
+              ·
             </span>
             <span className="hidden sm:inline text-xs text-slate-500 truncate">
               {profile.fullName}
@@ -1088,7 +1088,7 @@ export function OwnerSaasControlSection({
                 </strong>
               </span>
               <span className="text-slate-300" aria-hidden="true">
-                ยท
+                ·
               </span>
               <span>
                 รายเดือน (MRR){' '}
@@ -1097,7 +1097,7 @@ export function OwnerSaasControlSection({
                 </strong>
               </span>
               <span className="text-slate-300" aria-hidden="true">
-                ยท
+                ·
               </span>
               <span>
                 บิลเก็บแล้ว{' '}
@@ -1108,7 +1108,7 @@ export function OwnerSaasControlSection({
               {urgentMaCount > 0 && (
                 <>
                   <span className="text-slate-300" aria-hidden="true">
-                    ยท
+                    ·
                   </span>
                   <span className="font-semibold text-amber-700">
                     เตือนประกัน MA {urgentMaCount} รายการ
@@ -1181,7 +1181,7 @@ export function OwnerSaasControlSection({
               onClick={() => setBannerNotice(null)}
               className="text-blue-700 hover:text-navy-900 font-semibold"
             >
-              ปԴ
+              ปิด
             </button>
           </div>
         )}
@@ -1220,11 +1220,11 @@ export function OwnerSaasControlSection({
                   <div className="min-w-0">
                     <span className="font-semibold text-navy-900">{alert.app.companyName}</span>
                     <span className="mx-1.5 text-amber-700/60" aria-hidden="true">
-                      ยท
+                      ·
                     </span>
                     <span className="text-slate-700">{alert.app.appName}</span>
                     <span className="mx-1.5 text-amber-700/60" aria-hidden="true">
-                      ยท
+                      ·
                     </span>
                     <span
                       className={`font-semibold ${
@@ -1306,7 +1306,7 @@ export function OwnerSaasControlSection({
                 {(
                   [
                     { id: 'ALL', label: `ทั้งหมด (${summary.totalApps})` },
-                    { id: 'ONE_TIME', label: `ขายขҴ (${summary.oneTimeCount})` },
+                    { id: 'ONE_TIME', label: `ขายขาด (${summary.oneTimeCount})` },
                     { id: 'MONTHLY_SAAS', label: `รายเดือน (${summary.monthlyCount})` },
                   ] as const
                 ).map((item) => {
@@ -1435,7 +1435,7 @@ export function OwnerSaasControlSection({
                           htmlFor="saas-sale-price"
                           className="block text-xs font-semibold text-slate-700 mb-1.5"
                         >
-                          ราคาขายขҴ (บҷ) *
+                          ราคาขายขาด (บาท) *
                         </label>
                         <input
                           id="saas-sale-price"
@@ -1474,7 +1474,7 @@ export function OwnerSaasControlSection({
                           htmlFor="saas-monthly-fee"
                           className="block text-xs font-semibold text-slate-700 mb-1.5"
                         >
-                          ค่าบริการรายเดือน (บҷ) *
+                          ค่าบริการรายเดือน (บาท) *
                         </label>
                         <input
                           id="saas-monthly-fee"
@@ -1573,7 +1573,7 @@ export function OwnerSaasControlSection({
                         htmlFor="saas-ma-renewal-fee"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        ค่าต่ออายุสัญญา MA (บҷ)
+                        ค่าต่ออายุสัญญา MA (บาท)
                       </label>
                       <input
                         id="saas-ma-renewal-fee"
@@ -1688,11 +1688,11 @@ export function OwnerSaasControlSection({
                             >
                               {isOneTime ? 'ขายขาดโค้ด' : 'ดูแลรายเดือน'}
                             </span>
-                            <span aria-hidden="true">ยท</span>
+                            <span aria-hidden="true">·</span>
                             <span className="font-semibold text-navy-900">{app.companyName}</span>
                             {isOneTime && warranty && (
                               <>
-                                <span aria-hidden="true">ยท</span>
+                                <span aria-hidden="true">·</span>
                                 <span
                                   className={
                                     warranty.state === 'EXPIRING_SOON'
@@ -1708,7 +1708,7 @@ export function OwnerSaasControlSection({
                             )}
                             {!isOneTime && (
                               <>
-                                <span aria-hidden="true">ยท</span>
+                                <span aria-hidden="true">·</span>
                                 <span className="font-mono">ครบกำหนดวันที่ {app.dueDay}</span>
                               </>
                             )}
@@ -1834,7 +1834,7 @@ export function OwnerSaasControlSection({
                             type="button"
                             role="switch"
                             aria-checked={isActive}
-                            aria-label={`เปԴ-ปิดสิทธิ์ ${app.appName}`}
+                            aria-label={`เปิด-ปิดสิทธิ์ ${app.appName}`}
                             onClick={() => handleToggleStatus(app)}
                             className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 hover:text-navy-900"
                           >
@@ -1992,7 +1992,7 @@ export function OwnerSaasControlSection({
         )}
 
         {/* ================================================================
-            TAB 2: งานซ่อมพัสดุ (รับงานซ่อมอิเล็กทรอนิกส์ + อัปവ 4 สถานะ + บิล QR)
+            TAB 2: งานซ่อมพัสดุ (รับงานซ่อมอิเล็กทรอนิกส์ + อัปเดต 4 สถานะ + บิล QR)
             ================================================================ */}
         {activeTab === 'repairs' && (
           <OwnerRepairsTab
@@ -2006,7 +2006,7 @@ export function OwnerSaasControlSection({
         )}
 
         {/* ================================================================
-            TAB 3: โชว์รูมรถมือ 2 & สัญญาผ่อน (เพิ่ม/แก้ไขö + ถ่ายรูป + เช็กสลิป + ซิงก์ Google Sheets)
+            TAB 3: โชว์รูมรถมือ 2 & สัญญาผ่อน (เพิ่ม/แก้ไขรถ + ถ่ายรูป + เช็กสลิป + ซิงก์ Google Sheets)
             ================================================================ */}
         {activeTab === 'vehicles' && vehicleSection === 'motorcycles' && (
           <div data-testid="owner-tab-motorcycles-hub">
@@ -2226,7 +2226,7 @@ export function OwnerSaasControlSection({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-800 rounded-lg hover:bg-blue-900 whitespace-nowrap"
                   >
                     <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>คัดลอก Code.gs (8 ชյ + LockService)</span>
+                    <span>คัดลอก Code.gs (8 ชีต + LockService)</span>
                   </button>
                 </div>
               </div>
@@ -2247,7 +2247,7 @@ export function OwnerSaasControlSection({
                     {
                       id: 'storefront',
                       title: '2. ควบคุมหน้าร้าน & ข้อมูลร้าน',
-                      desc: 'เปԴ/ปิดหมวด, ประกาศ, ที่อยู่ซ่อม, มัดจำ',
+                      desc: 'เปิด/ปิดหมวด, ประกาศ, ที่อยู่ซ่อม, มัดจำ',
                       icon: Globe,
                     },
                     {
@@ -2324,7 +2324,7 @@ export function OwnerSaasControlSection({
                       ควบคุมหน้าเว็บแบบไม่ต้องแก้โค้ด (No-Code Storefront Controls)
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      เปԴ/ปิดหมวดหมู่ที่แสดงบนหน้าเว็บ แก้ไขแถบประกาศโปรโมชั่น และคัดลอกลิงก์ตรงแต่ละหน้าเพื่อโพสต์ขายได้ทันทีโดยไม่ต้องยุ่งกับโค้ด
+                      เปิด/ปิดหมวดหมู่ที่แสดงบนหน้าเว็บ แก้ไขแถบประกาศโปรโมชั่น และคัดลอกลิงก์ตรงแต่ละหน้าเพื่อโพสต์ขายได้ทันทีโดยไม่ต้องยุ่งกับโค้ด
                     </p>
                   </div>
                 </div>
@@ -2332,7 +2332,7 @@ export function OwnerSaasControlSection({
                 {/* Section Visibility Toggles */}
                 <div className="space-y-2.5">
                   <p className="text-xs font-semibold text-slate-700">
-                    เปԴ/ปิดเมนูและการ์ดแต่ละหมวดหมู่บนหน้าเว็บ
+                    เปิด/ปิดเมนูและการ์ดแต่ละหมวดหมู่บนหน้าเว็บ
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     {(
@@ -2459,7 +2459,7 @@ export function OwnerSaasControlSection({
                       URL สำหรับปุ่มเดโมภายนอก Galaxy STAFF
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      หากว่าง ระบบจะใช้ VITE_STAFF_APP_URL และเปԴ Modal ตัวอย่างในเว็บเมื่อไม่มีค่า
+                      หากว่าง ระบบจะใช้ VITE_STAFF_APP_URL และเปิด Modal ตัวอย่างในเว็บเมื่อไม่มีค่า
                     </p>
                   </div>
                   <div className="flex flex-col sm:flex-row gap-2">
@@ -2710,7 +2710,7 @@ export function OwnerSaasControlSection({
                     ส่วนที่ 1
                   </span>
                   <span>
-                    เชื่อมต่อ Google Apps Script URL เดียวคุมทั้งระบบ (My_Hub_Commerce_and_Moto · 8 ชյ)
+                    เชื่อมต่อ Google Apps Script URL เดียวคุมทั้งระบบ (My_Hub_Commerce_and_Moto · 8 ชีต)
                   </span>
                 </div>
 
@@ -2739,7 +2739,7 @@ export function OwnerSaasControlSection({
                     className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-800 rounded-lg hover:bg-blue-900 whitespace-nowrap"
                   >
                     <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>คัดลอกโค้ด Code.gs (8 ชյ Unified)</span>
+                    <span>คัดลอกโค้ด Code.gs (8 ชีต Unified)</span>
                   </button>
 
                   <a
@@ -2769,7 +2769,7 @@ export function OwnerSaasControlSection({
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
                       <span className="truncate max-w-[200px]">
-                        เปิดชյ: {commerceSheetNameInput.trim() || 'คลังอะไหล่ & งานซ่อม'}
+                        เปิดชีต: {commerceSheetNameInput.trim() || 'คลังอะไหล่ & งานซ่อม'}
                       </span>
                       <ExternalLink className="w-3 h-3 text-emerald-700 shrink-0" aria-hidden="true" />
                     </a>
@@ -2816,7 +2816,7 @@ export function OwnerSaasControlSection({
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    ชื่อเรียก Google Sheet ที่ผูกไว้ (แสดงบนปุ่มเปิดชյ — อัปเดตชื่อจริงอัตโนมัติเมื่อเชื่อมต่อ)
+                    ชื่อเรียก Google Sheet ที่ผูกไว้ (แสดงบนปุ่มเปิดชีต — อัปเดตชื่อจริงอัตโนมัติเมื่อเชื่อมต่อ)
                   </label>
                   <input
                     type="text"
@@ -3132,7 +3132,7 @@ export function OwnerSaasControlSection({
                       onClick={() => setCommerceRotateOpen(false)}
                       className="px-3 py-2 font-medium text-slate-600 hover:text-navy-900"
                     >
-                      ปԴ
+                      ปิด
                     </button>
                   </div>
 
@@ -3316,7 +3316,7 @@ export function OwnerSaasControlSection({
                       ทางลัดแอปส่วนตัว &amp; เช็กลิสต์เซ็ทอัพมาตรฐาน (App Launcher &amp; Setup Templates)
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      ทางลัด {hub.appLinks.length} รายการ · ชุดเช็กลิสต์ {hub.setupTemplates.length} ชش
+                      ทางลัด {hub.appLinks.length} รายการ · ชุดเช็กลิสต์ {hub.setupTemplates.length} ชุด
                     </p>
                   </div>
                   <AppLauncherAndTemplatesPanel

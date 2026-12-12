@@ -96,21 +96,26 @@ export function DemoSandboxPage({ onExitDemo }: DemoSandboxPageProps) {
     });
   }, []);
 
+  const demoScanSeqRef = useRef(0);
+
   const runDemoScan = useCallback(async (targetModel: MotorcycleModel) => {
     const session = demoSessionRef.current;
     if (!session) return;
+    const seq = ++demoScanSeqRef.current;
     setIsScanning(true);
     setClearFeedback(null);
     setScanModules(INITIAL_MODULES.map((m) => ({ ...m, status: 'idle', faultCount: 0 })));
 
     try {
       for (let i = 0; i < INITIAL_MODULES.length; i++) {
+        if (seq !== demoScanSeqRef.current) return;
         setScanModules((prev) =>
           prev.map((m, idx) => (idx === i ? { ...m, status: 'scanning' } : m))
         );
         await new Promise((r) => setTimeout(r, 120));
       }
       const dtcs = await session.readDtcs(targetModel);
+      if (seq !== demoScanSeqRef.current) return;
       const countsByMod: Record<string, number> = {};
       dtcs.forEach((d) => {
         const modId = mapDtcToModuleId(d.system);
@@ -126,7 +131,9 @@ export function DemoSandboxPage({ onExitDemo }: DemoSandboxPageProps) {
       setHasScanned(true);
       setLastScanTime(new Date().toTimeString().slice(0, 8));
     } finally {
-      setIsScanning(false);
+      if (seq === demoScanSeqRef.current) {
+        setIsScanning(false);
+      }
     }
   }, []);
 

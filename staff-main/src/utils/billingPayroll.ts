@@ -1,4 +1,4 @@
-﻿export interface BillingLineItem { description: string; qty: number; unitPrice: number; }
+export interface BillingLineItem { description: string; qty: number; unitPrice: number; }
 export function calcInvoiceTotals(items: BillingLineItem[], whtRate = 0.03) {
   const subtotal = items.reduce((s, x) => s + x.qty * x.unitPrice, 0);
   const vat = +(subtotal * 0.07).toFixed(2);

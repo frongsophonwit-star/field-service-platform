@@ -1056,11 +1056,17 @@ export function OwnerSurplusTab({
                 key={p.id}
                 className="bg-white border border-slate-200 rounded-xl p-4 flex gap-3.5 items-start"
               >
-                <img
-                  src={p.imageUrl}
-                  alt={p.title}
-                  className="w-20 h-16 object-cover rounded-lg border border-slate-200 shrink-0"
-                />
+                {p.imageUrl ? (
+                  <img
+                    src={p.imageUrl}
+                    alt={p.title}
+                    className="w-20 h-16 object-cover rounded-lg border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div className="w-20 h-16 rounded-lg border border-slate-200 bg-slate-100 text-slate-400 flex items-center justify-center text-[10px] font-medium shrink-0">
+                    ไม่มีรูป
+                  </div>
+                )}
                 <div className="flex-1 min-w-0 space-y-1 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <h4 className="font-bold text-navy-900 leading-snug">{p.title}</h4>

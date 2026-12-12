@@ -54,8 +54,8 @@ interface BillingInvoicesPanelProps {
     id: string,
     patch: { paidAmount?: number; status?: string; dueDate?: string; notes?: string }
   ) => Promise<void>;
-  onDeleteInvoice: (id: string) => Promise<void>;
-  onSendOverdueAlert: () => Promise<{ ok: boolean; overdueCount: number; unpaidCount: number }>;
+  onDeleteInvoice?: (id: string) => Promise<void>;
+  onSendOverdueAlert?: () => Promise<{ ok: boolean; overdueCount: number; unpaidCount: number }>;
   onGenerateMaRecurring?: (billingMonth?: string) => Promise<{ createdCount: number; billingMonth: string }>;
   onVerifySlip?: (payload: {
     invoiceId: string;
@@ -352,6 +352,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
   };
 
   const handleSendAlert = async () => {
+    if (!onSendOverdueAlert) return;
     setNotice(null);
     setSendingAlert(true);
     try {
@@ -824,7 +825,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                         </>
                       )}
 
-                      {isAdmin && (
+                      {isAdmin && onDeleteInvoice && (
                         <button
                           type="button"
                           onClick={() => void onDeleteInvoice(inv.id)}

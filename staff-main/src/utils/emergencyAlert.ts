@@ -1,4 +1,4 @@
-﻿export interface EmergencyAlertPayload {
+export interface EmergencyAlertPayload {
   eventId: string; tenantId: string; siteCode: string;
   severity: "HIGH" | "CRITICAL"; category: "SAFETY" | "EQUIPMENT" | "SECURITY" | "SLA_BREACH";
   title: string; reportedBy: string; role: string;

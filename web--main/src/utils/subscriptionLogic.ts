@@ -100,7 +100,7 @@ export const BILLING_CYCLE_LABELS: Record<SubscriptionBillingCycle, string> = {
 export const CODE_RENTAL_CATALOG: CodeRentalProduct[] = [
   {
     id: 'rental-galaxy-staff',
-    name: 'Galaxy STAFF Service — ระบบแจ้งซ่อมอาคาร & Ἱ PM',
+    name: 'Galaxy STAFF Service — ระบบแจ้งซ่อมอาคาร & แผน PM',
     shortName: 'Galaxy STAFF Service',
     category: 'ระบบอาคาร & งานช่าง PM',
     tagline: 'ระบบรับแจ้งซ่อม วางแผน PM ตัดสต็อกอะไหล่ และรายงานผลผ่านมือถือ',
@@ -333,7 +333,7 @@ export const INITIAL_CODE_SUBSCRIPTIONS: CodeSubscriptionItem[] = [
     id: 'sub-demo-01',
     subNo: 'SUB-1001',
     productId: 'rental-galaxy-staff',
-    productName: 'Galaxy STAFF Service — ระบบแจ้งซ่อมอาคาร & Ἱ PM',
+    productName: 'Galaxy STAFF Service — ระบบแจ้งซ่อมอาคาร & แผน PM',
     billingCycle: 'YEARLY',
     durationDays: 365,
     priceThb: 14900,

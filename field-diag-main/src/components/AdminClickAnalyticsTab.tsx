@@ -58,7 +58,7 @@ export function AdminClickAnalyticsTab({
             <MousePointerClick className="w-4 h-4 text-slate-400" />
           </div>
           <p className="text-2xl font-mono font-semibold tabular-nums text-slate-900 mt-1.5">
-            {summary.totalClicks.toLocaleString('th-TH')}
+            {(Number(summary.totalClicks) || 0).toLocaleString('th-TH')}
           </p>
           <p className="text-[11px] text-slate-500 mt-0.5">
             จาก {summary.rankedProducts.length} รายการสินค้าที่ถูกกดดู
@@ -71,7 +71,7 @@ export function AdminClickAnalyticsTab({
             <ShoppingBag className="w-4 h-4" />
           </div>
           <p className="text-2xl font-mono font-semibold tabular-nums text-slate-900 mt-1.5">
-            {summary.byChannel.shopee.toLocaleString('th-TH')}
+            {(Number(summary.byChannel.shopee) || 0).toLocaleString('th-TH')}
           </p>
           <p className="text-[11px] text-slate-500 mt-0.5">
             {summary.totalClicks > 0
@@ -86,7 +86,7 @@ export function AdminClickAnalyticsTab({
             <ShoppingBag className="w-4 h-4" />
           </div>
           <p className="text-2xl font-mono font-semibold tabular-nums text-slate-900 mt-1.5">
-            {summary.byChannel.lazada.toLocaleString('th-TH')}
+            {(Number(summary.byChannel.lazada) || 0).toLocaleString('th-TH')}
           </p>
           <p className="text-[11px] text-slate-500 mt-0.5">
             {summary.totalClicks > 0
@@ -101,7 +101,7 @@ export function AdminClickAnalyticsTab({
             <Store className="w-4 h-4" />
           </div>
           <p className="text-2xl font-mono font-semibold tabular-nums text-slate-900 mt-1.5">
-            {summary.byChannel.personal.toLocaleString('th-TH')}
+            {(Number(summary.byChannel.personal) || 0).toLocaleString('th-TH')}
           </p>
           <p className="text-[11px] text-slate-500 mt-0.5">
             {summary.totalClicks > 0
@@ -228,7 +228,7 @@ export function AdminClickAnalyticsTab({
                       <td className="py-3 px-4 min-w-[180px]">
                         <div className="flex items-center justify-between font-mono tabular-nums mb-1">
                           <span className="font-semibold text-slate-900">
-                            {row.clicks.toLocaleString('th-TH')} คลิก
+                            {(Number(row.clicks) || 0).toLocaleString('th-TH')} คลิก
                           </span>
                           <span className="text-[11px] text-slate-500">{row.sharePercent}%</span>
                         </div>

@@ -742,10 +742,22 @@ export async function parseSpreadsheetFile(
   file: File,
   requestedTarget: SpreadsheetImportTarget
 ): Promise<SpreadsheetImportAnalysis> {
-  const workbook = XLSX.read(await file.arrayBuffer(), {
-    type: 'array',
-    cellDates: false,
-  });
+  const lowerName = (file.name || '').toLowerCase();
+  const isTextTable =
+    lowerName.endsWith('.csv') ||
+    lowerName.endsWith('.tsv') ||
+    lowerName.endsWith('.txt') ||
+    file.type === 'text/csv' ||
+    file.type === 'text/tab-separated-values';
+  const workbook = isTextTable
+    ? XLSX.read((await file.text()).replace(/^\uFEFF/, ''), {
+        type: 'string',
+        raw: false,
+      })
+    : XLSX.read(await file.arrayBuffer(), {
+        type: 'array',
+        cellDates: false,
+      });
   return parseSpreadsheetRows(rowsFromWorkbook(workbook), requestedTarget);
 }
 
@@ -767,10 +779,12 @@ export async function parseSpreadsheetFiles(
     }
     merged.errors.push(...analysis.errors.map((error) => `${file.name}: ${error}`));
   }
-  merged.target =
-    (Object.entries(merged.categoryCounts) as Array<
+  const top = (
+    Object.entries(merged.categoryCounts) as Array<
       [SpreadsheetImportTarget, number]
-    >).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    >
+  ).sort((a, b) => b[1] - a[1])[0];
+  merged.target = top && top[1] > 0 ? top[0] : null;
   return merged;
 }
 

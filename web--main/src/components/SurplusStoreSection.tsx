@@ -76,13 +76,16 @@ const PROMO_CATEGORIES = [
 function buildCampaignUrl(rawUrl: string, source: string, content?: string): string {
   try {
     const url = new URL(rawUrl);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+      return '#';
+    }
     url.searchParams.set('utm_source', source);
     url.searchParams.set('utm_medium', 'affiliate');
     url.searchParams.set('utm_campaign', 'field-service-promo');
     if (content) url.searchParams.set('utm_content', content);
     return url.toString();
   } catch {
-    return rawUrl;
+    return '#';
   }
 }
 

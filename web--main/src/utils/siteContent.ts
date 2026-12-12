@@ -239,10 +239,21 @@ function normalizeAffiliateItem(
     value.platform === 'SHOPEE' || value.platform === 'LAZADA'
       ? value.platform
       : fallback?.platform || 'SHOPEE';
-  const affiliateUrl =
+  const rawAffiliateUrl =
     typeof value.affiliateUrl === 'string'
       ? value.affiliateUrl.trim()
       : fallback?.affiliateUrl || '';
+  let affiliateUrl = '';
+  if (rawAffiliateUrl) {
+    try {
+      const parsedUrl = new URL(rawAffiliateUrl);
+      if (parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:') {
+        affiliateUrl = parsedUrl.toString();
+      }
+    } catch {
+      affiliateUrl = '';
+    }
+  }
   return {
     id,
     title:
@@ -278,18 +289,17 @@ function normalizeAffiliateItem(
 }
 
 function mergeAffiliateItems(raw: unknown): AffiliateShowcaseItem[] {
-  const parsedItems = Array.isArray(raw) ? raw : [];
+  if (!Array.isArray(raw)) {
+    return structuredClone(DEFAULT_AFFILIATE_ITEMS);
+  }
   const merged = new Map<string, AffiliateShowcaseItem>();
-  parsedItems.forEach((item) => {
+  raw.forEach((item) => {
     if (!item || typeof item !== 'object') return;
     const id = (item as { id?: unknown }).id;
     if (typeof id !== 'string') return;
     const fallback = DEFAULT_AFFILIATE_ITEMS.find((entry) => entry.id === id);
     const normalized = normalizeAffiliateItem(item, fallback);
     if (normalized) merged.set(normalized.id, normalized);
-  });
-  DEFAULT_AFFILIATE_ITEMS.forEach((item) => {
-    if (!merged.has(item.id)) merged.set(item.id, structuredClone(item));
   });
   return Array.from(merged.values());
 }
@@ -334,14 +344,22 @@ export function parseSiteContent(raw: string | null): SiteContent {
 }
 
 export function loadSiteContent(): SiteContent {
-  const content = parseSiteContent(
-    window.localStorage.getItem(SITE_CONTENT_STORAGE_KEY)
-  );
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(SITE_CONTENT_STORAGE_KEY);
+  } catch {
+    raw = null;
+  }
+  const content = parseSiteContent(raw);
   saveSiteContent(content);
   return content;
 }
 
 export function saveSiteContent(content: SiteContent): void {
-  window.localStorage.setItem(SITE_CONTENT_STORAGE_KEY, JSON.stringify(content));
+  try {
+    window.localStorage.setItem(SITE_CONTENT_STORAGE_KEY, JSON.stringify(content));
+  } catch {
+    // Ignore storage quota or restricted browser errors
+  }
 }
 

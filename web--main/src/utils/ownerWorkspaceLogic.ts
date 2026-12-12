@@ -1,4 +1,4 @@
-﻿import {
+import {
   computeWarrantyStatus,
   getCurrentYearMonth,
   getTodayIsoDate,
@@ -197,8 +197,8 @@ export const INITIAL_OWNER_EXTRAS: OwnerWorkspaceExtras = {
       docNumber: `QT-${getTodayIsoDate().replaceAll('-', '')}-001`,
       createdDate: getTodayIsoDate(),
       validDays: 15,
-      clientName: 'นิติบุคคลอาคารชش เดอะเรสซิเดนซ์',
-      clientContact: 'ผู้จัดการนิติบุคคลอาคารชش',
+      clientName: 'นิติบุคคลอาคารชุด เดอะเรสซิเดนซ์',
+      clientContact: 'ผู้จัดการนิติบุคคลอาคารชุด',
       projectTitle: 'ระบบแจ้งซ่อมอาคาร, คลังอะไหล่, ใบเสนอราคา และแจ้งเตือน LINE OA',
       scopeSummary:
         'ระบบ Web App ใช้งานบนมือถือและคอมพิวเตอร์, บันทึกงานซ่อม/PM, ตัดสต็อกอะไหล่, ออกใบเสนอราคา และแจ้งเตือนผ่าน LINE OA',
@@ -215,7 +215,7 @@ export const INITIAL_OWNER_EXTRAS: OwnerWorkspaceExtras = {
       id: 'bill-prev-1',
       appId: 'saas-maintenance-cloud',
       appName: 'ระบบงานช่างและคลังอะไหล่ (Monthly SaaS)',
-      companyName: 'นิติบุคคลอาคารชش (ตัวอย่างรายเดือน)',
+      companyName: 'นิติบุคคลอาคารชุด (ตัวอย่างรายเดือน)',
       billingMonth: getPreviousYearMonth(),
       amountThb: 3500,
       status: 'PAID',
@@ -229,10 +229,10 @@ export const INITIAL_OWNER_EXTRAS: OwnerWorkspaceExtras = {
   futurePlans: [
     {
       id: 'plan-ma-annual',
-      title: 'แพ็กเกจสัญญาดูแลระบบรายปี (Annual MA) สำหรับลูกค้าซื้อขҴ',
+      title: 'แพ็กเกจสัญญาดูแลระบบรายปี (Annual MA) สำหรับลูกค้าซื้อขาด',
       category: 'บริการเสริม MA',
       stage: 'READY',
-      targetNote: 'เสนอราคา 4,500–6,000 บҷ/ปี หลังครบประกันแก้บั๊ก 30 วัน ครอบคลุมแก้บั๊กและปรับรายงาน',
+      targetNote: 'เสนอราคา 4,500–6,000 บาท/ปี หลังครบประกันแก้บั๊ก 30 วัน ครอบคลุมแก้บั๊กและปรับรายงาน',
       createdAt: getTodayIsoDate(),
     },
     {
@@ -603,7 +603,7 @@ export function updatePaymentProfile(
     motoBookingDepositThb < 0 ||
     motoBookingDepositThb > 100000
   ) {
-    return { ok: false, error: 'ยอดมัดจำจองรถมือ 2 ต้องอยู่ระหว่าง 0 ถึง 100,000 บҷ' };
+    return { ok: false, error: 'ยอดมัดจำจองรถมือ 2 ต้องอยู่ระหว่าง 0 ถึง 100,000 บาท' };
   }
   return {
     ok: true,
@@ -632,7 +632,7 @@ export function addExpense(
     return { ok: false, error: 'กรุณาระบุรายละเอียดรายจ่าย' };
   }
   if (!Number.isFinite(amountThb) || amountThb <= 0) {
-    return { ok: false, error: 'กรุณาระบุจำนวนเงินรายจ่ายมากกว่า 0 บҷ' };
+    return { ok: false, error: 'กรุณาระบุจำนวนเงินรายจ่ายมากกว่า 0 บาท' };
   }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(draft.date)
     ? draft.date
@@ -702,7 +702,7 @@ export function buildFinanceLedgerCsv(
   billingHistory: BillingRecord[],
   expenses: ExpenseItem[]
 ): string {
-  const headers = ['วันที่', 'ประเภท', 'หมวดหมู่', 'รายการ', 'รายรับ (บҷ)', 'รายจ่าย (บҷ)'];
+  const headers = ['วันที่', 'ประเภท', 'หมวดหมู่', 'รายการ', 'รายรับ (บาท)', 'รายจ่าย (บาท)'];
   const rows: string[][] = [];
 
   for (const app of apps) {

@@ -56,7 +56,7 @@ interface AssetQrRegistryPanelProps {
       notes: string;
     }>
   ) => Promise<boolean>;
-  onDeleteAsset: (id: string) => Promise<boolean>;
+  onDeleteAsset?: (id: string) => Promise<boolean>;
 }
 
 function buildAssetScanUrl(assetId: string): string {
@@ -499,7 +499,7 @@ export const AssetQrRegistryPanel: React.FC<AssetQrRegistryPanelProps> = ({
                         </>
                       )}
                     </button>
-                    {isAdmin && (
+                    {isAdmin && onDeleteAsset && (
                       <button
                         type="button"
                         onClick={() => onDeleteAsset(ast.id)}

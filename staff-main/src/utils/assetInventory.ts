@@ -1,4 +1,4 @@
-﻿export interface AssetItem {
+export interface AssetItem {
   assetId: string; name: string; location: string; lastServiceDate?: string;
 }
 export interface InventoryPart {

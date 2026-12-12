@@ -1,4 +1,4 @@
-﻿import { UnifiedSyncFloatingButton } from './components/UnifiedSyncFloatingButton';
+import { UnifiedSyncFloatingButton } from './components/UnifiedSyncFloatingButton';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';

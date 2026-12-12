@@ -405,7 +405,18 @@ export function EngineeringAIView({
                   type="button"
                   onClick={() => {
                     setPrompt(item.inputSummary);
-                    setResult(item.resultPayload as unknown as EngineeringAIResponse);
+                    const rawPayload = (item.resultPayload || {}) as Partial<EngineeringAIResponse>;
+                    setResult({
+                      ...rawPayload,
+                      category: rawPayload.category || item.category || 'Electrical',
+                      observations: Array.isArray(rawPayload.observations) ? rawPayload.observations : [],
+                      verified_facts: Array.isArray(rawPayload.verified_facts) ? rawPayload.verified_facts : [],
+                      possible_causes: Array.isArray(rawPayload.possible_causes) ? rawPayload.possible_causes : [],
+                      recommended_tests: Array.isArray(rawPayload.recommended_tests) ? rawPayload.recommended_tests : [],
+                      safety_warnings: Array.isArray(rawPayload.safety_warnings) ? rawPayload.safety_warnings : [],
+                      recommended_actions: Array.isArray(rawPayload.recommended_actions) ? rawPayload.recommended_actions : [],
+                      sources: Array.isArray(rawPayload.sources) ? rawPayload.sources : [],
+                    });
                   }}
                   className="w-full text-left py-3 hover:bg-slate-50 px-2 -mx-2 rounded-lg transition-colors"
                 >

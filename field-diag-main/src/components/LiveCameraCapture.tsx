@@ -37,6 +37,16 @@ export function LiveCameraCapture({
 }: LiveCameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const requestSeqRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      requestSeqRef.current += 1;
+    };
+  }, []);
 
   const [facingMode, setFacingMode] = useState<FacingMode>('environment');
   const [torchSupported, setTorchSupported] = useState(false);
@@ -69,6 +79,7 @@ export function LiveCameraCapture({
 
   const startCamera = useCallback(
     async (targetFacing: FacingMode) => {
+      const seq = ++requestSeqRef.current;
       stopStream();
       setCameraLoading(true);
       setCameraError(null);
@@ -94,6 +105,18 @@ export function LiveCameraCapture({
           },
           audio: false,
         });
+
+        // Prevent hardware MediaStream leak if unmounted or superseded while awaiting permission
+        if (!isMountedRef.current || seq !== requestSeqRef.current) {
+          stream.getTracks().forEach((t) => {
+            try {
+              t.stop();
+            } catch {
+              // ignore
+            }
+          });
+          return;
+        }
 
         streamRef.current = stream;
 

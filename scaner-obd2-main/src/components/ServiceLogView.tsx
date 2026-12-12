@@ -182,7 +182,7 @@ export function ServiceLogView({
           </div>
 
           <div className="shrink-0 flex flex-wrap items-center gap-2">
-            {!isPro ? (
+            {!isPro && (
               <button
                 type="button"
                 onClick={() =>
@@ -193,7 +193,8 @@ export function ServiceLogView({
                 <Crown className="w-3.5 h-3.5" />
                 สมัคร Pro เพื่อซิงก์คลาวด์ไม่จำกัด
               </button>
-            ) : cloudUser ? (
+            )}
+            {cloudUser ? (
               <button
                 type="button"
                 onClick={() => void onSignOutGoogle()}
@@ -206,10 +207,10 @@ export function ServiceLogView({
               <button
                 type="button"
                 onClick={() => void onSignInGoogle()}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                เข้าสู่ระบบ Google เพื่อซิงค์คลาวด์
+                เข้าสู่ระบบ Google
               </button>
             )}
           </div>

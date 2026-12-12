@@ -104,9 +104,9 @@ export function LiveDataView({
   const sensors = [
     {
       label: 'รอบเครื่องยนต์ (RPM)',
-      value: liveData ? liveData.rpm.toLocaleString() : '—',
+      value: liveData ? (Number(liveData.rpm) || 0).toLocaleString() : '—',
       unit: 'RPM',
-      status: liveData && liveData.rpm > 9500 ? 'warning' : 'normal',
+      status: liveData && (Number(liveData.rpm) || 0) > 9500 ? 'warning' : 'normal',
       refRange: 'เดินเบา 1,300–1,700'
     },
     {

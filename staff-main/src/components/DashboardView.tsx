@@ -56,6 +56,7 @@ interface DashboardViewProps {
   isInstalled: boolean;
   isIOS: boolean;
   activeEmployeeName?: string;
+  onRenameDisplayName?: (nextName: string) => void;
   employeesCount?: number;
   departmentsCount?: number;
   assetsCount?: number;
@@ -87,6 +88,7 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
   isInstalled,
   isIOS,
   activeEmployeeName,
+  onRenameDisplayName,
   employeesCount = 0,
   departmentsCount = 0,
   assetsCount = 0,
@@ -273,7 +275,11 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
                   } catch {
                     // Ignore storage write errors
                   }
-                  window.location.reload();
+                  if (onRenameDisplayName) {
+                    onRenameDisplayName(clean);
+                  } else {
+                    window.location.reload();
+                  }
                 }}
                 className="ml-1 inline-flex items-center rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
                 title="คลิกเพื่อเปลี่ยนชื่อแสดงผล (คงตำแหน่งเดิม)"

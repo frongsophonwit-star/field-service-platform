@@ -30,13 +30,21 @@ function standardLabel(std: CodeStandard): string {
 
 interface DtcLookupViewProps {
   isPro?: boolean;
+  initialQuery?: string;
   onRequestUpgrade?: (featureLabel: string) => void;
 }
 
-export function DtcLookupView({ isPro = true, onRequestUpgrade }: DtcLookupViewProps) {
-  const [query, setQuery] = useState('');
+export function DtcLookupView({ isPro = true, initialQuery = '', onRequestUpgrade }: DtcLookupViewProps) {
+  const [query, setQuery] = useState(() => initialQuery.trim());
   const [standard, setStandard] = useState<'ALL' | CodeStandard>('ALL');
-  const [expandedCode, setExpandedCode] = useState<string | null>(DTC_DATABASE[0].code);
+  const [expandedCode, setExpandedCode] = useState<string | null>(() => {
+    const q = initialQuery.trim().toUpperCase();
+    if (q) {
+      const exact = DTC_DATABASE.find((d) => d.code.toUpperCase() === q);
+      if (exact) return exact.code;
+    }
+    return DTC_DATABASE[0].code;
+  });
 
   // Interactive Honda MIL Blink Counter state
   const [longBlinks, setLongBlinks] = useState(0);

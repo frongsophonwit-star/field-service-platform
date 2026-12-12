@@ -59,7 +59,7 @@ export function computeMeterReadingMetrics(params: {
         const avg = validRecent.reduce((sum, n) => sum + n, 0) / validRecent.length;
         if (avg >= 10 && usage >= avg * 1.65) {
           anomalyFlag = 'HIGH_SPIKE';
-          anomalyReason = `สูงกว่าค่าเฉลี่ยล่าสุด (${Math.round(avg).toLocaleString('th-TH')} หน่วย) เกิน 65%`;
+          anomalyReason = `สูงกว่าค่าเฉลี่ยล่าสุด (${Math.round(Number(avg) || 0).toLocaleString('th-TH')} หน่วย) เกิน 65%`;
         }
       }
     }

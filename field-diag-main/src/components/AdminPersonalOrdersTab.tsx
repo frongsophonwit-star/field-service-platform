@@ -294,7 +294,7 @@ export function AdminPersonalOrdersTab({
                         </span>
                         <span className="font-mono font-semibold text-slate-900">
                           จำนวน {order.quantity} ชิ้น · ยอดรวม ฿
-                          {order.totalAmount.toLocaleString('th-TH')}
+                          {(Number(order.totalAmount) || 0).toLocaleString('th-TH')}
                         </span>
                         {currentStock !== null && (
                           <span

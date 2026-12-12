@@ -1,4 +1,4 @@
-﻿import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
   Activity,
   BellRing,
@@ -85,14 +85,16 @@ import {
   AffiliateShowcaseItem,
 } from '../utils/siteContent';
 import {
+  AffiliatePartnerItem,
   downloadCsvTemplatesAll,
   fetchGoogleSheetsCsv,
   parseSpreadsheetCsv,
 } from '../utils/spreadsheetImporter';
+import { SpreadsheetImportModal } from './SpreadsheetImportModal';
 import type { MotorcycleItem } from '../utils/motorcycleLogic';
 
 function formatThb(amount: number): string {
-  return `฿${Number(amount || (Number(0)) || 0).toLocaleString('th-TH')}`;
+  return `฿${(Number(amount) || 0).toLocaleString('th-TH')}`;
 }
 
 async function copyTextToClipboard(text: string): Promise<void> {
@@ -145,24 +147,59 @@ function makeEmptyAffiliateDraft(): Omit<
 
 function detectAffiliatePlatform(rawUrl: string): AffiliatePlatform | null {
   try {
-    const host = new URL(rawUrl).hostname.toLowerCase();
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
     if (
       host === 'shopee.co.th' ||
+      host.endsWith('.shopee.co.th') ||
       host === 'shope.ee' ||
+      host.endsWith('.shope.ee') ||
       host === 'shp.ee' ||
+      host.endsWith('.shp.ee') ||
       host === 'collshp.com' ||
-      host === 's.shopee.co.th'
+      host.endsWith('.collshp.com')
     ) return 'SHOPEE';
     if (
       host === 'lazada.co.th' ||
-      host === 's.lazada.co.th' ||
-      host === 'c.lazada.co.th'
+      host.endsWith('.lazada.co.th') ||
+      host === 'lazada.com' ||
+      host.endsWith('.lazada.com')
     ) return 'LAZADA';
   } catch {
     return null;
   }
 
   return null;
+}
+
+function splitDelimitedAffiliateLine(line: string): string[] {
+  if (line.includes('\t')) return line.split('\t').map((c) => c.trim().replace(/^"|"$/g, ''));
+  if (line.includes('|')) return line.split('|').map((c) => c.trim().replace(/^"|"$/g, ''));
+  if (line.includes(',')) {
+    const out: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i += 1;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === ',' && !inQuotes) {
+        out.push(current.trim());
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    out.push(current.trim());
+    return out;
+  }
+  return [line.trim()];
 }
 
 function parseBulkAffiliatePaste(
@@ -175,13 +212,31 @@ function parseBulkAffiliatePaste(
   const imported: AffiliateShowcaseItem[] = [];
   let skipped = 0;
 
-  raw.split(/\r?\n/).forEach((line) => {
-    const cells = line.split(/\t|\|/).map((cell) => cell.trim());
-    const url = (cells.length > 1 ? cells[1] : cells[0]).trim();
-    if (!url) return;
-    const platform = detectAffiliatePlatform(url);
-    if (!platform) {
-      skipped += 1;
+  raw.split(/\r?\n/).forEach((rawLine) => {
+    const line = rawLine.trim();
+    if (!line) return;
+    const cells = splitDelimitedAffiliateLine(line);
+    // Find the first cell that contains a valid Shopee/Lazada affiliate URL
+    let url = '';
+    let urlIdx = -1;
+    let platform: AffiliatePlatform | null = null;
+    for (let i = 0; i < cells.length; i += 1) {
+      const candidate = cells[i].trim();
+      const match = candidate.match(/https?:\/\/[^\s"'<>]+/i);
+      if (!match) continue;
+      const detected = detectAffiliatePlatform(match[0]);
+      if (detected) {
+        url = match[0];
+        urlIdx = i;
+        platform = detected;
+        break;
+      }
+    }
+    if (!url || !platform) {
+      // Skip header lines silently unless the line contains http
+      if (/https?:\/\//i.test(line) || cells.length === 1) {
+        skipped += 1;
+      }
       return;
     }
     const normalizedUrl = url.toLowerCase();
@@ -191,17 +246,28 @@ function parseBulkAffiliatePaste(
     }
     seen.add(normalizedUrl);
     const host = new URL(url).hostname.replace(/^www[.]/, '');
-    const title = cells.length > 1 && cells[0]
-      ? cells[0]
-      : `สินค้าแนะนำ ${platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}`;
+    const nonUrlCells = cells.filter((_, idx) => idx !== urlIdx && Boolean(cells[idx]));
+    const firstTitle =
+      urlIdx > 0 && cells[0] && !/^\d+$/.test(cells[0])
+        ? cells[0]
+        : nonUrlCells.find((c) => !/^[฿\d.,\s%-]+$/.test(c) && !/^https?:\/\//i.test(c)) || '';
+    const priceCell =
+      nonUrlCells.find((c) => /^฿?\s*[\d,]+(\.\d+)?$/.test(c)) ||
+      (urlIdx === 1 ? cells[2] || '' : '');
+    const categoryCell =
+      urlIdx === 1 && cells[3]
+        ? cells[3]
+        : nonUrlCells.find((c) => c !== firstTitle && c !== priceCell && !/^https?:\/\//i.test(c)) ||
+          'สินค้าแนะนำ';
+    const title = firstTitle || `สินค้าแนะนำ ${platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}`;
     imported.push({
       id: `affiliate-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       title,
       shopName: host,
       platform,
-      category: cells[3] || 'สินค้าแนะนำ',
+      category: categoryCell,
       specNote: '',
-      priceHint: cells[2] || '',
+      priceHint: priceCell,
       imageUrl: '',
       affiliateUrl: url,
       status: 'ACTIVE',
@@ -228,6 +294,7 @@ export function AffiliateManagerTab({
   const [linkError, setLinkError] = useState<string | null>(null);
   const [bulkPaste, setBulkPaste] = useState('');
   const [bulkError, setBulkError] = useState<string | null>(null);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
 
   const visibleItems = items.filter((item) =>
@@ -359,6 +426,54 @@ export function AffiliateManagerTab({
     setBulkPaste('');
   };
 
+  const handleImportAffiliateCsv = async (
+    importedRows: AffiliatePartnerItem[]
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const seen = new Set(items.map((item) => item.affiliateUrl.trim().toLowerCase()).filter(Boolean));
+    const converted: AffiliateShowcaseItem[] = [];
+    let skipped = 0;
+    for (const row of importedRows) {
+      const url = (row.affiliateUrl || '').trim();
+      const platform = url ? detectAffiliatePlatform(url) : null;
+      if (url && !platform) {
+        skipped += 1;
+        continue;
+      }
+      if (url && seen.has(url.toLowerCase())) {
+        skipped += 1;
+        continue;
+      }
+      if (url) seen.add(url.toLowerCase());
+      const resolvedPlatform: AffiliatePlatform =
+        platform || (String(row.platform || '').toUpperCase().includes('LAZADA') ? 'LAZADA' : 'SHOPEE');
+      const priceHintText = String(row.priceRange || '').trim();
+      converted.push({
+        id: row.id || `affiliate-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        title: row.productName || `สินค้าแนะนำ ${resolvedPlatform === 'SHOPEE' ? 'Shopee' : 'Lazada'}`,
+        shopName: row.shopName || (resolvedPlatform === 'SHOPEE' ? 'Shopee Partner' : 'Lazada Partner'),
+        platform: resolvedPlatform,
+        category: row.category || 'สินค้าแนะนำ',
+        specNote: row.specNote || '',
+        priceHint: priceHintText,
+        imageUrl: '',
+        affiliateUrl: url,
+        status: url ? 'ACTIVE' : 'PENDING_LINK',
+        isVisible: row.isActive !== false,
+      });
+    }
+    if (!converted.length) {
+      return { ok: false, error: 'ไม่พบรายการสินค้าพาร์ทเนอร์ใหม่ที่นำเข้าได้ (อาจซ้ำหรือลิงก์ไม่รองรับ)' };
+    }
+    const nextItems = [...items, ...converted];
+    onUpdateItems(nextItems);
+    const syncResult = onSyncGoogleSheets ? await onSyncGoogleSheets() : null;
+    setBulkNotice(
+      `นำเข้าสินค้า Shopee/Lazada Affiliate ${converted.length} รายการแล้ว${skipped ? ` · ข้าม ${skipped} รายการซ้ำ/ไม่รองรับ` : ''}${syncResult ? ` · ${syncResult.ok ? 'ซิงก์ Google Sheets สำเร็จ' : syncResult.message}` : ''}`
+    );
+    setCsvImportOpen(false);
+    return { ok: true };
+  };
+
   return (
     <div data-testid="owner-affiliate-manager" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -367,45 +482,68 @@ export function AffiliateManagerTab({
             ร้านแนะนำ Shopee / Lazada (Affiliate)
           </h3>
           <p className="text-xs text-slate-600 mt-0.5">
-            วางลิงก์รับค่าคอมได้เฉพาะโดเมนที่รองรับ ระบบตรวจจับแพลตฟอร์มอัตโนมัติ
+            วางลิงก์รับค่าคอมหรืออัปโหลดไฟล์ CSV/Excel จาก Shopee Affiliate ได้โดยตรง ระบบตรวจจับแพลตฟอร์มอัตโนมัติ
           </p>
         </div>
 
-        <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 space-y-3 text-white">
-          <div>
-            <h4 className="text-sm font-bold">⚡ วางลิงก์แบบกลุ่ม (Bulk Paste)</h4>
-            <p className="mt-1 text-xs text-slate-300">
-              รองรับ URL ล้วนหรือ <code>ชื่อ | URL | ราคา | หมวดหมู่</code> และ Tab จาก Excel
-            </p>
-          </div>
-          <textarea
-            value={bulkPaste}
-            onChange={(event) => setBulkPaste(event.target.value)}
-            rows={6}
-            placeholder={'https://shopee.co.th/...\\nชื่อสินค้า | https://lazada.co.th/... | ฿290 | เครื่องมือช่าง'}
-            className="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
-          />
-          {bulkError && <p className="text-xs text-red-300">{bulkError}</p>}
-          {bulkNotice && <p className="text-xs text-emerald-300">{bulkNotice}</p>}
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => void handleBulkImport()}
-            disabled={!bulkPaste.trim()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg disabled:opacity-50"
+            data-testid="affiliate-csv-import-btn"
+            onClick={() => setCsvImportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-orange-800 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg"
           >
-            ⚡ แปลงและเปิดขายทั้งหมดในคลิกเดียว
+            <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>นำเข้า CSV / Excel Shopee</span>
           </button>
-        </section>
+          <button
+            type="button"
+            data-testid="affiliate-add-btn"
+            onClick={openAdd}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>+ เพิ่มสินค้า/ร้านแนะนำ</span>
+          </button>
+        </div>
+      </div>
+
+      <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 space-y-3 text-white">
+        <div>
+          <h4 className="text-sm font-bold">⚡ วางลิงก์แบบกลุ่ม (Bulk Paste · รองรับ CSV / TSV / Pipe / URL ล้วน)</h4>
+          <p className="mt-1 text-xs text-slate-300">
+            รองรับ URL ล้วน, <code>ชื่อ | URL | ราคา | หมวดหมู่</code>, ตาราง CSV/Tab จาก Shopee Affiliate และโดเมน <code>shopee.co.th</code>, <code>s.shopee.co.th</code>, <code>th.shp.ee</code>, <code>collshp.com</code>, <code>lazada.co.th</code>
+          </p>
+        </div>
+        <textarea
+          value={bulkPaste}
+          onChange={(event) => setBulkPaste(event.target.value)}
+          rows={5}
+          placeholder={'https://s.shopee.co.th/...\nชื่อสินค้า | https://shopee.co.th/... | ฿290 | เครื่องมือช่าง'}
+          className="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
+        />
+        {bulkError && <p className="text-xs text-red-300">{bulkError}</p>}
+        {bulkNotice && <p className="text-xs text-emerald-300">{bulkNotice}</p>}
         <button
           type="button"
-          data-testid="affiliate-add-btn"
-          onClick={openAdd}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg"
+          onClick={() => void handleBulkImport()}
+          disabled={!bulkPaste.trim()}
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg disabled:opacity-50"
         >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>+ เพิ่มสินค้า/ร้านแนะนำ</span>
+          ⚡ แปลงและเปิดขายทั้งหมดในคลิกเดียว
         </button>
-      </div>
+      </section>
+
+      {csvImportOpen && (
+        <SpreadsheetImportModal
+          target="affiliate"
+          onClose={() => setCsvImportOpen(false)}
+          onConfirm={(imported) =>
+            handleImportAffiliateCsv(imported as AffiliatePartnerItem[])
+          }
+          onMoveTarget={() => setCsvImportOpen(false)}
+        />
+      )}
 
       <div className="flex flex-wrap gap-2">
         {(
@@ -742,7 +880,7 @@ export function QuotationsTab({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-display text-base font-semibold text-navy-900">
-              คลังใบเสนอราคา (Quotation Builder · ขายขҴ vs รายเดือน)
+              คลังใบเสนอราคา (Quotation Builder · ขายขาด vs รายเดือน)
             </h3>
             {leadCount > 0 && (
               <span
@@ -839,7 +977,7 @@ export function QuotationsTab({
                 onChange={(e) =>
                   setDraft((prev) => ({ ...prev, clientName: e.target.value }))
                 }
-                placeholder="เช่น นิติบุคคลอาคารชش เดอะสกาย"
+                placeholder="เช่น นิติบุคคลอาคารชุด เดอะสกาย"
                 className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
               />
             </div>
@@ -905,7 +1043,7 @@ export function QuotationsTab({
                 htmlFor="qt-onetime-price"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ราคาขายขาดซอร์สโค้ด (บҷ)
+                ราคาขายขาดซอร์สโค้ด (บาท)
               </label>
               <input
                 id="qt-onetime-price"
@@ -928,7 +1066,7 @@ export function QuotationsTab({
                 htmlFor="qt-monthly-fee"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ค่าบริการดูแลรายเดือน (บҷ/เดือน)
+                ค่าบริการดูแลรายเดือน (บาท/เดือน)
               </label>
               <input
                 id="qt-monthly-fee"
@@ -951,7 +1089,7 @@ export function QuotationsTab({
                 htmlFor="qt-setup-fee"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ค่าติดตั้งเริ่มต้นแบบรายเดือน (บҷ)
+                ค่าติดตั้งเริ่มต้นแบบรายเดือน (บาท)
               </label>
               <input
                 id="qt-setup-fee"
@@ -988,7 +1126,7 @@ export function QuotationsTab({
                   }
                   className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
                 >
-                  <option value="BOTH">เทียบทั้งขายขҴ &amp; รายเดือน</option>
+                  <option value="BOTH">เทียบทั้งขายขาด &amp; รายเดือน</option>
                   <option value="ONE_TIME">เฉพาะขายขาดโค้ด</option>
                   <option value="MONTHLY_SAAS">เฉพาะดูแลรายเดือน</option>
                 </select>
@@ -1072,7 +1210,7 @@ export function QuotationsTab({
                         <span className="font-mono font-semibold text-blue-800">
                           {q.docNumber}
                         </span>
-                        <span aria-hidden="true">ยท</span>
+                        <span aria-hidden="true">·</span>
                         <span className="font-mono">ยืนราคาถึง {validUntil}</span>
                       </div>
                       <h4 className="font-display text-base font-semibold text-navy-900 mt-1">
@@ -1115,7 +1253,7 @@ export function QuotationsTab({
                   ) : (
                     <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 border border-slate-200 rounded-lg p-3">
                       <div>
-                        <p className="text-slate-500">ขายขҴ (One-Time)</p>
+                        <p className="text-slate-500">ขายขาด (One-Time)</p>
                         <p className="font-mono text-base font-bold text-navy-900 tabular-nums mt-0.5">
                           {formatThb(q.oneTimePriceThb)}
                         </p>
@@ -1296,7 +1434,7 @@ export function BillingHistoryTab({
           className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
         >
           <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>ออกใบแจ้งหนี้ &amp; เปԴ PDF</span>
+          <span>ออกใบแจ้งหนี้ &amp; เปิด PDF</span>
         </button>
       </form>
 
@@ -1509,7 +1647,7 @@ export function MaAndRoadmapTab({
                         {app.companyName}
                       </span>
                       <span className="text-slate-300" aria-hidden="true">
-                        ยท
+                        ·
                       </span>
                       <span
                         className={`font-semibold ${
@@ -1523,7 +1661,7 @@ export function MaAndRoadmapTab({
                         {warranty.label}
                       </span>
                       <span className="text-slate-300" aria-hidden="true">
-                        ยท
+                        ·
                       </span>
                       <span className="font-mono text-slate-500">
                         สิ้นสุด {warranty.warrantyEndDate}
@@ -1666,7 +1804,7 @@ export function MaAndRoadmapTab({
                   type="text"
                   value={planNote}
                   onChange={(e) => setPlanNote(e.target.value)}
-                  placeholder="เช่น ขายคู่กับระบบแจ้งซ่อมสำหรับคอนโด 100–300 ยูนԵ"
+                  placeholder="เช่น ขายคู่กับระบบแจ้งซ่อมสำหรับคอนโด 100–300 ยูนิต"
                   className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
                 />
               </div>
@@ -2002,7 +2140,7 @@ export function SystemSettingsTab({
         const analysis = parseSpreadsheetCsv(csv, 'motorcycle');
         if (analysis.target !== 'motorcycle') {
           setMotoApiError(
-            'ไฟล์นี้ไม่ใช่ข้อมูลโชว์รูมรถ กรุณาใช้ลิงก์ชյö'
+            'ไฟล์นี้ไม่ใช่ข้อมูลโชว์รูมรถ กรุณาใช้ลิงก์ชีตรถ'
           );
           return;
         }
@@ -2262,7 +2400,7 @@ export function SystemSettingsTab({
                 ระบบหลังบ้านอัตโนมัติ: ฐานข้อมูลรถ, สลิป Google Drive &amp; แจ้งเตือน LINE (Code.gs)
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                คัดลอกโค้ด Code.gs ไปวางใน Google Sheets เพื่อสร้างครบ 4 ชյ (<code className="font-mono text-slate-700">Motorcycles</code>,{' '}
+                คัดลอกโค้ด Code.gs ไปวางใน Google Sheets เพื่อสร้างครบ 4 ชีต (<code className="font-mono text-slate-700">Motorcycles</code>,{' '}
                 <code className="font-mono text-slate-700">Installment_Contracts</code>,{' '}
                 <code className="font-mono text-slate-700">Payment_Receipts</code>,{' '}
                 <code className="font-mono text-slate-700">MA_Contracts</code>) อัปโหลดสลิปลง Google Drive และตั้งเตือนเข้า LINE อัตโนมัติทุกเช้า 08:00 น.
@@ -2327,7 +2465,7 @@ export function SystemSettingsTab({
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
               <span className="truncate max-w-[200px]">
-                เปิดชյ: {motoSheetNameInput.trim() || 'โชว์รูมรถมือ 2'}
+                เปิดชีต: {motoSheetNameInput.trim() || 'โชว์รูมรถมือ 2'}
               </span>
               <ExternalLink className="w-3 h-3 text-emerald-700 shrink-0" aria-hidden="true" />
             </a>
@@ -2417,7 +2555,7 @@ export function SystemSettingsTab({
               htmlFor="settings-moto-sheet-name"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              ชื่อเรียก Google Sheet ที่ผูกไว้ (แสดงบนปุ่มเปิดชյ — อัปเดตชื่อจริงอัตโนมัติเมื่อเชื่อมต่อ)
+              ชื่อเรียก Google Sheet ที่ผูกไว้ (แสดงบนปุ่มเปิดชีต — อัปเดตชื่อจริงอัตโนมัติเมื่อเชื่อมต่อ)
             </label>
             <input
               id="settings-moto-sheet-name"
@@ -2647,7 +2785,7 @@ export function SystemSettingsTab({
                 onClick={() => setMotoRotateOpen(false)}
                 className="px-3 py-2 font-medium text-slate-600 hover:text-navy-900"
               >
-                ปԴ
+                ปิด
               </button>
             </div>
 
@@ -3348,7 +3486,7 @@ export function FinanceAndPromptPayTab({
                 htmlFor="pp-moto-booking-deposit"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                ยอดมัดจำจองรถมือ 2 (บҷ · สร้าง PromptPay QR หน้าจองö)
+                ยอดมัดจำจองรถมือ 2 (บาท · สร้าง PromptPay QR หน้าจองรถ)
               </label>
               <input
                 id="pp-moto-booking-deposit"
@@ -3395,7 +3533,7 @@ export function FinanceAndPromptPayTab({
                   <QrCodeSvg
                     value={previewQrPayload}
                     size={92}
-                    label={`QR พร้อมเพย์ ${quickQrAmount} บҷ`}
+                    label={`QR พร้อมเพย์ ${quickQrAmount} บาท`}
                   />
                 ) : (
                   <div className="w-[92px] h-[92px] flex items-center justify-center text-[11px] text-slate-400 text-center">
@@ -3473,7 +3611,7 @@ export function FinanceAndPromptPayTab({
                 สรุปรายรับ-รายจ่าย &amp; กำไรสุทธิ (Income &amp; Expense Ledger)
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                รวมยอดขายขҴ + บิลรายเดือนที่ชำระแล้ว หักต้นทุน/ค่าใช้จ่าย พร้อมส่งออกไฟล์ Excel (.csv) เก็บทำบัญชี
+                รวมยอดขายขาด + บิลรายเดือนที่ชำระแล้ว หักต้นทุน/ค่าใช้จ่าย พร้อมส่งออกไฟล์ Excel (.csv) เก็บทำบัญชี
               </p>
             </div>
           </div>
@@ -3496,7 +3634,7 @@ export function FinanceAndPromptPayTab({
               {formatThb(finance.totalIncomeThb)}
             </p>
             <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
-              ขายขҴ {formatThb(finance.oneTimeIncomeThb)} · รายเดือน{' '}
+              ขายขาด {formatThb(finance.oneTimeIncomeThb)} · รายเดือน{' '}
               {formatThb(finance.recurringIncomeThb)}
             </p>
           </div>
@@ -3572,7 +3710,7 @@ export function FinanceAndPromptPayTab({
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="exp-amt" className="block text-xs font-semibold text-slate-700 mb-1">
-              จำนวนเงิน (บҷ)
+              จำนวนเงิน (บาท)
             </label>
             <input
               id="exp-amt"
@@ -3769,7 +3907,7 @@ export function AppsRegistryManagerTab({
               onClick={() => setFormOpen(false)}
               className="text-slate-500 hover:text-navy-900"
             >
-              ปԴ
+              ปิด
             </button>
           </div>
 
@@ -3906,7 +4044,7 @@ export function AppsRegistryManagerTab({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ราคาซื้อขҴ (Buyout_Price)
+                  ราคาซื้อขาด (Buyout_Price)
                 </label>
                 <input
                   type="number"
@@ -3957,7 +4095,7 @@ export function AppsRegistryManagerTab({
                 <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
                   <span className="font-mono font-semibold text-blue-800">{app.App_ID}</span>
                   <span>
-                    {app.Category} ยท{' '}
+                    {app.Category} ·{' '}
                     <strong className={isHidden ? 'text-amber-700' : 'text-emerald-700'}>
                       {app.Visibility} ({app.Badge_Text})
                     </strong>
@@ -3968,21 +4106,28 @@ export function AppsRegistryManagerTab({
                 <p className="font-mono text-[11px] text-slate-500 truncate">{app.Live_URL}</p>
                 <p className="font-mono text-[11px] text-navy-900 tabular-nums pt-1">
                   {app.Pricing_Model} · รายเดือน ฿{(Number(app.Monthly_Price) || 0).toLocaleString('th-TH')} · รายปี ฿
-                  {(Number(app.Yearly_Price) || 0).toLocaleString('th-TH')} · ซื้อขҴ ฿
+                  {(Number(app.Yearly_Price) || 0).toLocaleString('th-TH')} · ซื้อขาด ฿
                   {(Number(app.Buyout_Price) || 0).toLocaleString('th-TH')}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
-                <a
-                  href={app.Live_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-800 hover:underline"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>เปิดลิงก์แอป</span>
-                </a>
+                {/^https?:\/\//i.test((app.Live_URL || '').trim()) ? (
+                  <a
+                    href={app.Live_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-800 hover:underline"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>เปิดลิงก์แอป</span>
+                  </a>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>ยังไม่ได้ตั้งค่า URL</span>
+                  </span>
+                )}
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"

@@ -845,7 +845,7 @@ export function GalaxyStaffLiveDemo({
               }}
               className="p-4 text-left hover:bg-slate-50 transition-colors"
             >
-              <p className="text-xs text-slate-500">Ἱ PM เดือนนี้</p>
+              <p className="text-xs text-slate-500">แผน PM เดือนนี้</p>
               <p className="font-mono text-2xl font-bold text-emerald-700 tabular-nums mt-1">
                 {metrics.pmCompletionPct}%
               </p>
@@ -1096,7 +1096,7 @@ export function GalaxyStaffLiveDemo({
                     : 'text-slate-600 hover:text-navy-900'
                 }`}
               >
-                Ἱ PM ({metrics.pmCompletionPct}%)
+                แผน PM ({metrics.pmCompletionPct}%)
               </button>
             </div>
 

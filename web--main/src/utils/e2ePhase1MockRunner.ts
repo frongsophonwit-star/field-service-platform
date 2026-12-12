@@ -783,7 +783,7 @@ export function formatPhase1UatReportText(
   const lines = [
     `รายงานทดสอบระบบแบบครบวงจร (Phase 1 E2E & UAT)`,
     `เคสทดสอบ: ${report.scenarioTitle}`,
-    `องค์กร (tenant_id): ${report.tenantId} | 㺧ҹ (job_id): ${report.jobId}`,
+    `องค์กร (tenant_id): ${report.tenantId} | ใบงาน (job_id): ${report.jobId}`,
     `ผลทดสอบอัตโนมัติ (Mock Runner): ${report.passedCount}/${report.totalCount} ขั้นตอน (${report.allPassed ? 'ผ่านครบทั้งหมด' : 'มีรายการต้องแก้ไข'})`,
     `ผลตรวจหน้าจอโดยผู้ทดสอบ (UAT Checklist): ${uatDone}/${report.uatChecklist.length} รายการ`,
     '',

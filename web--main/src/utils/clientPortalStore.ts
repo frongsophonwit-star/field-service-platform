@@ -1,4 +1,4 @@
-﻿export interface ClientTicket {
+export interface ClientTicket {
   id: string; tenantId: string; siteCode: string; title: string; priority: "NORMAL" | "URGENT";
   status: "OPEN" | "IN_PROGRESS" | "SIGNED_OFF"; createdAt: string; signedBy?: string; signedAt?: string;
 }

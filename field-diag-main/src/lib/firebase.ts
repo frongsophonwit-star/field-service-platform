@@ -66,6 +66,18 @@ export function extractFirebaseAuthCode(error: unknown): string {
   return match ? match[0].toLowerCase() : '';
 }
 
+const POPUP_FALLBACK_AUTH_CODES = new Set([
+  'auth/popup-blocked',
+  'auth/cancelled-popup-request',
+  'auth/operation-not-supported-in-this-environment',
+  'auth/web-storage-unsupported',
+]);
+
+export function isPopupFallbackAuthError(error: unknown): boolean {
+  const code = extractFirebaseAuthCode(error);
+  return POPUP_FALLBACK_AUTH_CODES.has(code);
+}
+
 export function isPermissionDeniedAuthError(error: unknown): boolean {
   const rawCode =
     typeof error === 'object' && error !== null && 'code' in error

@@ -356,13 +356,36 @@ export default function App() {
 
   const [incomingAddonPayload, setIncomingAddonPayload] = useState<AddonDiagnosticPayload | null>(() => {
     if (typeof window === 'undefined') return null;
-    return parseAddonPayloadFromQuery(window.location.search);
+    const fromQuery = parseAddonPayloadFromQuery(window.location.search);
+    if (fromQuery) {
+      try {
+        window.sessionStorage.setItem('techflow_pending_addon_payload_v1', JSON.stringify(fromQuery));
+      } catch {
+        // Ignore sessionStorage errors
+      }
+      return fromQuery;
+    }
+    try {
+      const saved = window.sessionStorage.getItem('techflow_pending_addon_payload_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved) as AddonDiagnosticPayload;
+        if (parsed && typeof parsed.jobId === 'string' && typeof parsed.summary === 'string') {
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore corrupt sessionStorage
+    }
+    return null;
   });
 
   const [publicCustomerMode, setPublicCustomerMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
-    return params.get('mode') === 'customer' || Boolean((params.get('asset') || '').trim());
+    return (
+      params.get('mode') === 'customer' ||
+      Boolean((params.get('asset') || params.get('asset_id') || '').trim())
+    );
   });
   const [lockScreenInitialMode, setLockScreenInitialMode] = useState<'customer' | 'staff'>('customer');
 
@@ -554,11 +577,70 @@ export default function App() {
 
   useEffect(() => {
     if (!incomingAddonPayload) return;
+    try {
+      window.sessionStorage.setItem(
+        'techflow_pending_addon_payload_v1',
+        JSON.stringify(incomingAddonPayload)
+      );
+    } catch {
+      // Ignore storage errors
+    }
     stripAddonQueryParamsFromUrl();
     if (authToken && currentUser && canAccessView(currentUser, 'staff')) {
       setActiveView('staff');
     }
   }, [incomingAddonPayload, authToken, currentUser]);
+
+  // Listen for live cross-app diagnostic sync via BroadcastChannel / postMessage
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const ingestRawPayload = (raw: unknown) => {
+      if (!raw || typeof raw !== 'object') return;
+      const obj = raw as Record<string, unknown>;
+      if (obj.type !== 'TECHFLOW_DIAG_SYNC' && !obj.sourceApp && !obj.source_app) return;
+      const body = (obj.payload && typeof obj.payload === 'object' ? obj.payload : obj) as Record<string, unknown>;
+      const rawSource = String(body.sourceApp ?? body.source_app ?? '').trim().toLowerCase();
+      const sourceApp: 'enghelper' | 'obd2' | null =
+        rawSource === 'enghelper' || rawSource === 'field_diag' || rawSource === 'field-diag'
+          ? 'enghelper'
+          : rawSource === 'obd2' || rawSource === 'obd2_scanner' || rawSource === 'obd2-scanner'
+            ? 'obd2'
+            : null;
+      const jobId = String(body.jobId ?? body.job_id ?? '').trim();
+      const summary = String(body.summary ?? '').trim();
+      if (!sourceApp || !jobId || !summary) return;
+      setIncomingAddonPayload({
+        jobId,
+        sourceApp,
+        summary,
+        timestamp: String(body.timestamp || new Date().toISOString()),
+        ...(Array.isArray(body.dtcCodes) ? { dtcCodes: body.dtcCodes.map(String) } : {}),
+        ...(Array.isArray(body.recommendedParts) ? { recommendedParts: body.recommendedParts.map(String) } : {}),
+        ...(typeof body.reportUrl === 'string' && /^https?:\/\//i.test(body.reportUrl)
+          ? { reportUrl: body.reportUrl }
+          : {}),
+      });
+    };
+
+    const onMessage = (event: MessageEvent) => {
+      ingestRawPayload(event.data);
+    };
+    window.addEventListener('message', onMessage);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        channel = new BroadcastChannel('techflow_unified_sync_v1');
+        channel.onmessage = (event) => ingestRawPayload(event.data);
+      } catch {
+        channel = null;
+      }
+    }
+    return () => {
+      window.removeEventListener('message', onMessage);
+      channel?.close();
+    };
+  }, []);
 
   const showToast = useCallback((msg: string, type: 'success' | 'error' = 'success') => {
     setToastType(type);
@@ -816,6 +898,9 @@ export default function App() {
   );
 
   const openQuickCreateSheet = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      return;
+    }
     setQuickCreateOpen((prev) => {
       if (prev) {
         if (readGalaxyHistoryState()?.overlay === 'quickCreate') {
@@ -5882,9 +5967,15 @@ export default function App() {
             setLockScreenInitialMode('staff');
             setPublicCustomerMode(false);
             if (typeof window !== 'undefined') {
-              if (window.location.search.includes('mode=customer')) {
-                const url = new URL(window.location.href);
+              const url = new URL(window.location.href);
+              const hadCustomerParams =
+                url.searchParams.has('mode') ||
+                url.searchParams.has('asset') ||
+                url.searchParams.has('asset_id');
+              if (hadCustomerParams) {
                 url.searchParams.delete('mode');
+                url.searchParams.delete('asset');
+                url.searchParams.delete('asset_id');
                 window.history.replaceState({}, '', url.pathname + url.search);
               } else if (readGalaxyHistoryState()?.galaxyPublicCustomer) {
                 window.history.back();
@@ -6563,6 +6654,12 @@ export default function App() {
                     isInstalled={isInstalled}
                     isIOS={isIOS}
                     activeEmployeeName={loggedInDisplayName}
+                    onRenameDisplayName={(nextName) => {
+                      const clean = nextName.trim();
+                      if (!clean) return;
+                      setCurrentUser((prev) => (prev ? { ...prev, name: clean } : prev));
+                      showToast(`เปลี่ยนชื่อแสดงผลเป็น "${clean}" เรียบร้อยแล้ว`);
+                    }}
                     employeesCount={employees.length}
                     departmentsCount={departments.length}
                     assetsCount={assets.length}
@@ -6702,7 +6799,12 @@ export default function App() {
                           currentDepartment={effectiveDepartment}
                           currentUserName={loggedInDisplayName}
                           isAdmin={isAdmin}
-                          onOpenQuickRepair={() => setActiveView('form')}
+                          onOpenQuickRepair={() => navigateTo('form')}
+                          onOpenQuotations={
+                            canAccessView(currentUser, 'quotations')
+                              ? () => navigateTo('quotations')
+                              : undefined
+                          }
                           onNotify={showToast}
                         />
                         <MeterOcrScanner />
@@ -6768,7 +6870,14 @@ export default function App() {
                           packageTier={branding.packageTier}
                           currentUserGranular={currentUser?.granular}
                           incomingAddonPayload={incomingAddonPayload}
-                          onConsumeIncomingAddonPayload={() => setIncomingAddonPayload(null)}
+                          onConsumeIncomingAddonPayload={() => {
+                            setIncomingAddonPayload(null);
+                            try {
+                              window.sessionStorage.removeItem('techflow_pending_addon_payload_v1');
+                            } catch {
+                              // Ignore storage errors
+                            }
+                          }}
                         />
                       </div>
                     );

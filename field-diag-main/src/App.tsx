@@ -40,7 +40,14 @@ import {
   listAnalysisHistory,
 } from './services/firestoreService';
 import { loadVisionHubCache, saveVisionHubCache } from './utils/fieldDraftQueue';
-import { pushToUnifiedSheet } from './utils/unifiedBridge';
+import {
+  broadcastDiagnosticToStaff,
+  publishLiveDiagnosticSnapshot,
+  pushToUnifiedSheet,
+  resolveDeepLinkContext,
+  resolveUnifiedGasConfig,
+} from './utils/unifiedBridge';
+import { UnifiedSyncFloatingButton } from './components/UnifiedSyncFloatingButton';
 import { apiClient, type SystemHealthResponse } from './services/apiClient';
 import { buildSparePartStoreUrl } from './utils/sparePartStore';
 import { TechnicianSidebar } from './components/TechnicianSidebar';
@@ -407,21 +414,21 @@ function EngineeringWorkspace() {
     }, 4500);
   }, []);
 
-  // Sync browser URL with /admin route (pushState & back/forward popstate)
+  // Sync browser URL with /admin route while preserving deep-link params (job_id, asset_id, tenant_id, return_url)
   const syncUrlForNav = useCallback((next: NavSection) => {
     if (typeof window === 'undefined') return;
     try {
       const targetPath = next === 'admin' ? '/admin' : '/';
       const currentFull = `${window.location.pathname}${window.location.search}`;
-      let targetFull = targetPath;
+      const params = new URLSearchParams(window.location.search);
       if (next !== 'admin') {
-        const params = new URLSearchParams();
         params.set('industry_type', industryContext.industryType);
         if (industryContext.templateId) {
           params.set('template_id', industryContext.templateId);
         }
-        targetFull = `/?${params.toString()}`;
       }
+      const query = params.toString();
+      const targetFull = query ? `${targetPath}?${query}` : targetPath;
       if (currentFull !== targetFull) {
         window.history.pushState({ nav: next }, '', targetFull);
       }
@@ -429,6 +436,45 @@ function EngineeringWorkspace() {
       // ignore restricted history environments
     }
   }, [industryContext]);
+
+  // Persist inbound deep-link params on mount and publish latest diagnostic snapshot for UnifiedSyncFloatingButton
+  useEffect(() => {
+    resolveDeepLinkContext();
+  }, []);
+
+  useEffect(() => {
+    const latestAnalysis = analyses[0];
+    const latestJob = userJobs[0];
+    if (latestAnalysis) {
+      const payload = (latestAnalysis.resultPayload || {}) as Record<string, unknown>;
+      const summary =
+        typeof payload.summary === 'string' && payload.summary.trim()
+          ? payload.summary.trim()
+          : `${latestAnalysis.title} — ${latestAnalysis.inputSummary}`;
+      const parts = Array.isArray(payload.suggested_parts)
+        ? payload.suggested_parts.map(String)
+        : Array.isArray(payload.recommended_parts)
+          ? payload.recommended_parts.map(String)
+          : undefined;
+      publishLiveDiagnosticSnapshot({
+        title: latestAnalysis.title,
+        summary,
+        recommendedParts: parts,
+        extra: { analysis_id: latestAnalysis.analysisId, mode: latestAnalysis.mode, category: latestAnalysis.category },
+      });
+    } else if (latestJob) {
+      const payload = (latestJob.resultPayload || {}) as Record<string, unknown>;
+      const summary =
+        typeof payload.summary === 'string' && payload.summary.trim()
+          ? payload.summary.trim()
+          : latestJob.title || latestJob.userQuestion || 'ผลวิเคราะห์ภาพหน้างาน';
+      publishLiveDiagnosticSnapshot({
+        title: latestJob.title,
+        summary,
+        extra: { job_record_id: latestJob.jobId, discipline: latestJob.discipline },
+      });
+    }
+  }, [analyses, userJobs]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -620,39 +666,51 @@ function EngineeringWorkspace() {
   const handleUnifiedSync = useCallback(async () => {
     if (typeof window === 'undefined') return;
     const latestAnalysis = analyses[0];
-    if (!latestAnalysis) {
-      notify('ยังไม่มีผลวิเคราะห์สำหรับส่งเข้าใบงานกลาง', 'error');
+    const latestJob = userJobs[0];
+    const ctx = resolveDeepLinkContext();
+    const cfg = resolveUnifiedGasConfig();
+    const summaryText = latestAnalysis
+      ? `${latestAnalysis.title}: ${latestAnalysis.inputSummary}`
+      : latestJob
+        ? `${latestJob.title}${latestJob.userQuestion ? ` — ${latestJob.userQuestion}` : ''}`
+        : `Diagnostic sync from FIELD_DIAG (${activeNav})`;
+
+    broadcastDiagnosticToStaff({
+      sourceApp: 'FIELD_DIAG',
+      jobId: ctx.jobId || 'STANDALONE',
+      assetId: ctx.assetId || 'UNASSIGNED',
+      summary: summaryText,
+    });
+
+    if (!cfg.gasUrl || !cfg.apiKey) {
+      notify('ยังไม่ได้ตั้งค่า Unified Sheet — กรุณากดปุ่มส่งผลตรวจมุมขวาล่างเพื่อระบุ GAS URL และ API Key', 'error');
       return;
     }
 
     setIsUnifiedSyncing(true);
     try {
-      const params = new URLSearchParams(window.location.search);
-      const gasUrl =
-        import.meta.env.VITE_UNIFIED_GAS_URL || import.meta.env.VITE_GAS_URL || '';
-      const apiKey =
-        import.meta.env.VITE_UNIFIED_API_KEY || import.meta.env.VITE_GAS_API_KEY || '';
-      const result = await pushToUnifiedSheet(gasUrl, apiKey, {
-        tenantId: import.meta.env.VITE_TENANT_ID || 'default',
-        siteCode: import.meta.env.VITE_SITE_CODE || 'default',
+      const result = await pushToUnifiedSheet(cfg.gasUrl, cfg.apiKey, {
+        tenantId: cfg.tenantId,
+        siteCode: cfg.siteCode,
         sourceApp: 'FIELD_DIAG',
         eventType: 'DIAG_RESULT',
-        jobId: (params.get('job_id') || '').trim(),
-        assetId: (params.get('asset_id') || '').trim(),
+        jobId: ctx.jobId || 'STANDALONE',
+        assetId: ctx.assetId || 'UNASSIGNED',
         eventId: `field_diag_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         record: {
-          analysis_id: latestAnalysis.analysisId,
-          mode: latestAnalysis.mode,
-          category: latestAnalysis.category,
-          title: latestAnalysis.title,
-          input_summary: latestAnalysis.inputSummary,
-          result: latestAnalysis.resultPayload,
+          summary: summaryText,
+          analysis_id: latestAnalysis?.analysisId || latestJob?.jobId || '',
+          mode: latestAnalysis?.mode || 'image',
+          category: latestAnalysis?.category || latestJob?.discipline || '',
+          title: latestAnalysis?.title || latestJob?.title || 'Field Diagnosis',
+          input_summary: latestAnalysis?.inputSummary || latestJob?.userQuestion || '',
+          result: latestAnalysis?.resultPayload || latestJob?.resultPayload || {},
           active_nav: activeNav,
-          industry_context: industryContext
-        }
+          industry_context: industryContext,
+        },
       });
-      if (result.skipped) {
-        notify('ยังไม่ได้ตั้งค่า Unified Sheet (VITE_UNIFIED_GAS_URL / API_KEY)', 'error');
+      if (!result.ok || result.skipped) {
+        notify('ยังไม่ได้ตั้งค่า Unified Sheet (GAS URL / API Key)', 'error');
         return;
       }
       notify('ส่งผลตรวจเข้าใบงานกลางสำเร็จ');
@@ -661,7 +719,7 @@ function EngineeringWorkspace() {
     } finally {
       setIsUnifiedSyncing(false);
     }
-  }, [activeNav, analyses, industryContext, notify]);
+  }, [activeNav, analyses, userJobs, industryContext, notify]);
 
   if (!authReady) {
     return (
@@ -970,6 +1028,7 @@ function EngineeringWorkspace() {
 
       {/* Mobile PWA Install Banner (auto-hidden when standalone or dismissed) */}
       <PWAInstallBanner />
+      <UnifiedSyncFloatingButton sourceApp="FIELD_DIAG" />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-﻿export interface TelemetryMetricSample {
+export interface TelemetryMetricSample {
   metricName: string;
   value: number;
   unit: string;

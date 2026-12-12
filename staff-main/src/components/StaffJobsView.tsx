@@ -448,13 +448,24 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     const sourceAllowed =
       incomingAddonPayload.sourceApp === 'obd2' ? addonFlags.obd2 : addonFlags.enghelper;
     if (!sourceAllowed) {
+      setAddonJsonError(
+        `สิทธิ์หรือแพ็กเกจปัจจุบันยังไม่รองรับผลวิเคราะห์จาก ${getAddonAppLabel(incomingAddonPayload.sourceApp)}`
+      );
       onConsumeIncomingAddonPayload?.();
       return;
     }
     const matched = repairs.find(
       (r) => r.id.trim().toLowerCase() === incomingAddonPayload.jobId.trim().toLowerCase()
     );
-    if (!matched) return;
+    if (!matched) {
+      if (repairs.length > 0) {
+        setAddonJsonError(
+          `ได้รับผลตรวจจาก ${getAddonAppLabel(incomingAddonPayload.sourceApp)} แต่ไม่พบใบงานรหัส ${incomingAddonPayload.jobId} ในรายการปัจจุบัน`
+        );
+        onConsumeIncomingAddonPayload?.();
+      }
+      return;
+    }
     setWorkspaceTab('jobs');
     setFilter('ALL');
     setSelectedJobId(matched.id);
@@ -885,7 +896,11 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setDetailModalOpen(false);
+        if (readGalaxyHistoryState()?.subPanel === 'staff-detail') {
+          window.history.back();
+        } else {
+          setDetailModalOpen(false);
+        }
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -1433,10 +1448,20 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
 
               {/* Add-on Apps Bridge (Feature-flagged by packageTier: starter / pro / enterprise) */}
               {addonFlags.anyEnabled && (() => {
+                const activeTenantId =
+                  typeof window !== 'undefined'
+                    ? (
+                        window.localStorage.getItem('techflow_tenant_id') ||
+                        window.localStorage.getItem('staff_tenant_id') ||
+                        'default-tenant'
+                      ).trim()
+                    : 'default-tenant';
                 const engHelperUrl = addonFlags.enghelper
                   ? buildAddonDeepLink('enghelper', {
                       jobId: job.id,
+                      assetId: job.assetId || undefined,
                       assetName: job.assetName || job.department,
+                      tenantId: activeTenantId,
                       category: job.issueGroup,
                       industryType: job.industryType,
                       templateId: job.templateId,
@@ -1445,7 +1470,9 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                 const obd2Url = addonFlags.obd2
                   ? buildAddonDeepLink('obd2', {
                       jobId: job.id,
+                      assetId: job.assetId || undefined,
                       assetName: job.assetName || job.department,
+                      tenantId: activeTenantId,
                       category: job.issueGroup,
                       industryType: job.industryType,
                       templateId: job.templateId,
@@ -2765,7 +2792,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         />
       )}
 
-      {workspaceTab === 'assets' && onCreateAsset && onUpdateAsset && onDeleteAsset && (
+      {workspaceTab === 'assets' && onCreateAsset && onUpdateAsset && (
         <AssetQrRegistryPanel
           assets={assets}
           repairs={repairs}
@@ -2779,9 +2806,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
 
       {workspaceTab === 'contracts' &&
         onCreateContract &&
-        onUpdateContract &&
-        onDeleteContract &&
-        onSendContractExpiringAlert && (
+        onUpdateContract && (
           <MAContractsPanel
             contracts={contracts}
             repairs={repairs}

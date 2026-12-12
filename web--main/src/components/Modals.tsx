@@ -299,7 +299,7 @@ export function ResumePreviewModal({
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>ดาวน์โหลด PDF Ṻ</span>
+                <span>ดาวน์โหลด PDF แนบ</span>
               </a>
             )}
             <button

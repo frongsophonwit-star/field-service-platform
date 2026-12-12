@@ -239,7 +239,7 @@ export function AdminCsvPreviewModal({
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                       <p className="font-semibold text-slate-900">
                         {row.draft.price && row.draft.price > 0
-                          ? `฿${row.draft.price.toLocaleString('th-TH')}`
+                          ? `฿${(Number(row.draft.price) || 0).toLocaleString('th-TH')}`
                           : '—'}
                       </p>
                       <p className="text-[11px] text-slate-500">

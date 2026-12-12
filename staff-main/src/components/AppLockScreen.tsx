@@ -167,7 +167,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const rawAssetId = (new URLSearchParams(window.location.search).get('asset') || '').trim();
+    const urlParams = new URLSearchParams(window.location.search);
+    const rawAssetId = (urlParams.get('asset') || urlParams.get('asset_id') || '').trim();
     if (!rawAssetId) return;
     let active = true;
     setAssetLoading(true);
@@ -210,8 +211,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const submitPin = async (pinValue: string) => {
     setError('');
     const trimmed = pinValue.replace(/\D/g, '').slice(0, 6);
-    if (trimmed.length !== 6) {
-      setError('กรุณากรอกรหัส PIN ตัวเลข 6 หลัก');
+    if (trimmed.length < 4 || trimmed.length > 6) {
+      setError('กรุณากรอกรหัส PIN ตัวเลข 4–6 หลัก');
       return;
     }
 
@@ -1477,7 +1478,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
 
             <button
               type="submit"
-              disabled={loading || pin.length !== 6}
+              disabled={loading || pin.length < 4 || pin.length > 6}
               className="min-h-[48px] w-full rounded-xl bg-[#0B3D91] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60"
             >
               {loading ? 'กำลังตรวจสอบสิทธิ์ผู้ใช้งาน...' : 'เข้าสู่ระบบ'}

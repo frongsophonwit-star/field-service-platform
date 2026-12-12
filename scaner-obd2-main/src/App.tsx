@@ -56,7 +56,14 @@ import {
   ObdDiagnosticSession
 } from './services/obdTransport';
 import { applyPwaUpdate, subscribePwaUpdate } from './services/pwaUpdate';
-import { pushToUnifiedSheet } from './utils/unifiedBridge';
+import {
+  broadcastDiagnosticToStaff,
+  publishLiveDiagnosticSnapshot,
+  pushToUnifiedSheet,
+  resolveDeepLinkContext,
+  resolveUnifiedGasConfig,
+  updateDeepLinkJobId,
+} from './utils/unifiedBridge';
 import {
   analyzePredictiveHealth,
   type PredictiveHealthAlert,
@@ -132,11 +139,16 @@ export default function App() {
     return new URLSearchParams(window.location.search).get('mode') === 'demo';
   });
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [initialDeepLink] = useState(() => resolveDeepLinkContext());
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     if (typeof window === 'undefined') return 'scan';
-    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
     if (tabParam === 'live' || tabParam === 'tools' || tabParam === 'lookup' || tabParam === 'logs') {
       return tabParam;
+    }
+    if (params.get('dtc') || params.get('code') || params.get('dtc_code')) {
+      return 'lookup';
     }
     return 'scan';
   });
@@ -196,15 +208,15 @@ export default function App() {
   const [simEngineRunning, setSimEngineRunning] = useState(true);
 
   // Cloud Auth, Membership & Service Logs state
-  const [plateOrVin, setPlateOrVin] = useState('');
-  const [technicianNote, setTechnicianNote] = useState('');
+  const [plateOrVin, setPlateOrVin] = useState(() => initialDeepLink.assetName || '');
+  const [technicianNote, setTechnicianNote] = useState(() =>
+    [initialDeepLink.symptom, initialDeepLink.context].filter(Boolean).join(' · ')
+  );
   const [reportPhotos, setReportPhotos] = useState<string[]>([]);
-  const [jobId, setJobId] = useState(() => {
-    if (typeof window === 'undefined') return '';
-    const params = new URLSearchParams(window.location.search);
-    return (params.get('job_id') || params.get('jobId') || '').trim().slice(0, 80);
-  });
+  const [jobId, setJobId] = useState(() => initialDeepLink.jobId.slice(0, 80));
   const [jobIdDraft, setJobIdDraft] = useState(jobId);
+  const [syncNotice, setSyncNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const scanSeqRef = useRef(0);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
   const isOnline = useOnlineStatus();
@@ -491,6 +503,7 @@ export default function App() {
     async (targetModel: MotorcycleModel, recordLog = true) => {
       const session = sessionRef.current;
       if (!session) return;
+      const seq = ++scanSeqRef.current;
       setIsScanning(true);
       setClearFeedback(null);
 
@@ -498,6 +511,7 @@ export default function App() {
 
       try {
         for (let i = 0; i < INITIAL_MODULES.length; i++) {
+          if (seq !== scanSeqRef.current) return;
           setScanModules((prev) =>
             prev.map((m, idx) => (idx === i ? { ...m, status: 'scanning' } : m))
           );
@@ -505,6 +519,7 @@ export default function App() {
         }
 
         const dtcs = await session.readDtcs(targetModel);
+        if (seq !== scanSeqRef.current) return;
         const countsByMod: Record<string, number> = {};
         dtcs.forEach((d) => {
           const modId = mapDtcToModuleId(d.system);
@@ -547,12 +562,15 @@ export default function App() {
           );
         }
       } catch (err) {
+        if (seq !== scanSeqRef.current) return;
         setClearFeedback({
           type: 'error',
           message: err instanceof Error ? err.message : 'ไม่สามารถอ่านข้อมูลจากกล่อง ECU ได้'
         });
       } finally {
-        setIsScanning(false);
+        if (seq === scanSeqRef.current) {
+          setIsScanning(false);
+        }
       }
     },
     [appendLog, plateOrVin, technicianNote]
@@ -915,6 +933,28 @@ export default function App() {
     }
   };
 
+  // Publish live OBD2 scan snapshot for UnifiedSyncFloatingButton
+  useEffect(() => {
+    const dtcCodes = scannedDtcs.map((d) => d.code);
+    const summaryParts = [
+      `${currentModel.brand} ${currentModel.name}`,
+      plateOrVin ? `ทะเบียน/VIN: ${plateOrVin}` : '',
+      dtcCodes.length > 0 ? `พบโค้ด ${dtcCodes.join(', ')}` : hasScanned ? 'ไม่พบรหัสปัญหา (ปกติ)' : '',
+      technicianNote ? `หมายเหตุ: ${technicianNote}` : '',
+    ].filter(Boolean);
+    publishLiveDiagnosticSnapshot({
+      title: `OBD2 Scan · ${currentModel.brand} ${currentModel.name}`,
+      summary: summaryParts.join(' · '),
+      dtcCodes,
+      extra: {
+        model_id: currentModel.id,
+        ecu_unit: currentModel.ecuUnit,
+        plate_or_vin: plateOrVin,
+        last_scan_time: lastScanTime,
+      },
+    });
+  }, [currentModel, scannedDtcs, hasScanned, plateOrVin, technicianNote, lastScanTime]);
+
   const handleBindPendingJobId = useCallback(async () => {
     if (!isOnline) {
       setCloudError('ผูก job_id ได้เมื่อกลับมาออนไลน์ กรุณารอการเชื่อมต่ออินเทอร์เน็ต');
@@ -926,6 +966,7 @@ export default function App() {
       await queueRef.current?.bindPendingJobId(normalized);
       setJobId(normalized);
       setJobIdDraft(normalized);
+      updateDeepLinkJobId(normalized);
       await refreshPendingSyncCount();
       await syncOfflineQueue();
     } catch (error) {
@@ -935,22 +976,48 @@ export default function App() {
 
   const handleUnifiedSync = useCallback(async () => {
     if (typeof window === 'undefined') return;
+    setSyncNotice(null);
+    const ctx = resolveDeepLinkContext();
+    const cfg = resolveUnifiedGasConfig();
+    const resolvedJobId = (jobId || ctx.jobId || 'STANDALONE').trim();
+    const resolvedAssetId = (ctx.assetId || 'UNASSIGNED').trim();
+    const dtcCodes = scannedDtcs.map((d) => d.code);
+    const summaryText = [
+      `${currentModel.brand} ${currentModel.name}`,
+      dtcCodes.length > 0 ? `DTC: ${dtcCodes.join(', ')}` : 'ไม่พบโค้ดผิดปกติ',
+      technicianNote || '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    broadcastDiagnosticToStaff({
+      sourceApp: 'OBD2_SCANNER',
+      jobId: resolvedJobId,
+      assetId: resolvedAssetId,
+      summary: summaryText,
+      dtcCodes,
+    });
+
+    if (!cfg.gasUrl || !cfg.apiKey) {
+      const msg = 'ยังไม่ได้ตั้งค่า Unified Sheet — กดปุ่มส่งผลตรวจมุมขวาล่างเพื่อกรอก GAS URL และ API Key';
+      setCloudError(msg);
+      setSyncNotice({ type: 'err', text: msg });
+      return;
+    }
+
     setIsUnifiedSyncing(true);
     try {
-      const params = new URLSearchParams(window.location.search);
-      const gasUrl =
-        import.meta.env.VITE_UNIFIED_GAS_URL || import.meta.env.VITE_GAS_URL || '';
-      const apiKey =
-        import.meta.env.VITE_UNIFIED_API_KEY || import.meta.env.VITE_GAS_API_KEY || '';
-      const result = await pushToUnifiedSheet(gasUrl, apiKey, {
-        tenantId: import.meta.env.VITE_TENANT_ID || 'default',
-        siteCode: import.meta.env.VITE_SITE_CODE || 'default',
+      const result = await pushToUnifiedSheet(cfg.gasUrl, cfg.apiKey, {
+        tenantId: cfg.tenantId,
+        siteCode: cfg.siteCode,
         sourceApp: 'OBD2_SCANNER',
         eventType: 'DIAG_RESULT',
-        jobId: (params.get('job_id') || '').trim(),
-        assetId: (params.get('asset_id') || '').trim(),
+        jobId: resolvedJobId,
+        assetId: resolvedAssetId,
         eventId: `obd2_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         record: {
+          summary: summaryText,
+          dtc_codes: dtcCodes.join(','),
           model: currentModel,
           dtcs: scannedDtcs,
           live_data: liveData,
@@ -960,17 +1027,23 @@ export default function App() {
           technician_note: technicianNote
         }
       });
-      if (result.skipped) {
-        setCloudError('ยังไม่ได้ตั้งค่า Unified Sheet (VITE_UNIFIED_GAS_URL / API_KEY)');
+      if (!result.ok || result.skipped) {
+        const msg = 'ยังไม่ได้ตั้งค่า Unified Sheet (GAS URL / API Key)';
+        setCloudError(msg);
+        setSyncNotice({ type: 'err', text: msg });
         return;
       }
       setCloudError(null);
+      setSyncNotice({ type: 'ok', text: `ส่งผลสแกน OBD2 เข้าใบงานกลาง (${resolvedJobId}) เรียบร้อยแล้ว ✓` });
     } catch (error) {
-      setCloudError(error instanceof Error ? error.message : 'ส่งผลตรวจเข้าใบงานกลางไม่สำเร็จ');
+      const msg = error instanceof Error ? error.message : 'ส่งผลตรวจเข้าใบงานกลางไม่สำเร็จ';
+      setCloudError(msg);
+      setSyncNotice({ type: 'err', text: msg });
     } finally {
       setIsUnifiedSyncing(false);
     }
   }, [
+    jobId,
     currentModel,
     liveData,
     lastScanTime,
@@ -1544,14 +1617,34 @@ export default function App() {
 
           {/* Right Main Diagnostic Stage */}
           <section className="flex-1 min-w-0 w-full">
-            <div className="mb-4 flex justify-end">
+            <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+              {syncNotice && (
+                <div
+                  role="status"
+                  className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium ${
+                    syncNotice.type === 'ok'
+                      ? 'bg-emerald-950/90 text-emerald-300 border border-emerald-700'
+                      : 'bg-rose-950/90 text-rose-200 border border-rose-700'
+                  }`}
+                >
+                  <span>{syncNotice.text}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSyncNotice(null)}
+                    className="opacity-70 hover:opacity-100"
+                    aria-label="ปิดการแจ้งเตือนซิงก์"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => void handleUnifiedSync()}
                 disabled={isUnifiedSyncing}
-                className="inline-flex items-center justify-center px-4 py-2 rounded-md bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-xs font-semibold text-white transition-colors"
+                className="inline-flex items-center justify-center px-4 py-2 rounded-md bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
-                ส่งผลตรวจเข้าใบงานกลาง (Sync to Staff OS)
+                {isUnifiedSyncing ? 'กำลังส่ง...' : 'ส่งผลตรวจเข้าใบงานกลาง (Sync to Staff OS)'}
               </button>
             </div>
             {activeTab === 'scan' && (
@@ -1615,7 +1708,11 @@ export default function App() {
             )}
 
             {activeTab === 'lookup' && (
-              <DtcLookupView isPro={isPro} onRequestUpgrade={openMembershipModal} />
+              <DtcLookupView
+                isPro={isPro}
+                initialQuery={initialDeepLink.dtc}
+                onRequestUpgrade={openMembershipModal}
+              />
             )}
 
             {activeTab === 'logs' && (

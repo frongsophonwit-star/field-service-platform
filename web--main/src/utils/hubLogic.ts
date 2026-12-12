@@ -73,7 +73,7 @@ export interface ServiceOfferDraft {
 export const INITIAL_SERVICE_CATALOG: ServiceOfferItem[] = [
   {
     id: 'svc-facility-app',
-    title: 'Galaxy STAFF Service — ระบบแจ้งซ่อมอาคาร, Ἱ PM และคลังอะไหล่',
+    title: 'Galaxy STAFF Service — ระบบแจ้งซ่อมอาคาร, แผน PM และคลังอะไหล่',
     category: 'เว็บแอปขายขาด',
     summary:
       'เว็บแอปสำหรับทีมช่างอาคารและนิติบุคคล ใช้งานบนมือถือและคอมพิวเตอร์ แจ้งซ่อมแนบรูป ตัดสต็อกอะไหล่ และแจ้งเตือนผ่าน LINE OA',
@@ -251,7 +251,7 @@ const SYSTEM_BASE_COSTS: Record<
   { label: string; oneTime: number; monthly: number; setup: number }
 > = {
   facility: {
-    label: 'ระบบแจ้งซ่อมอาคาร, Ἱ PM และคลังอะไหล่',
+    label: 'ระบบแจ้งซ่อมอาคาร, แผน PM และคลังอะไหล่',
     oneTime: 18500,
     monthly: 3500,
     setup: 2500,

@@ -307,7 +307,7 @@ export function recommendPackageFromLeadProfile(
   profile: LeadQualificationProfile
 ): PackageRecommendationResult {
   let tierId: SolutionTierId = 'starter';
-  let reasonTh = 'ทีมขนาดเริ่มต้น เน้นวางระบบใบงานซ่อม กะ/OT Ἱ PM และสต็อกอะไหล่ด้วย Core staff-main';
+  let reasonTh = 'ทีมขนาดเริ่มต้น เน้นวางระบบใบงานซ่อม กะ/OT แผน PM และสต็อกอะไหล่ด้วย Core staff-main';
 
   if (profile.wantObd2 || profile.businessVertical === 'auto' || profile.teamSizeBand === '30+') {
     tierId = 'enterprise';
@@ -464,7 +464,7 @@ export function buildCampaignLinkAndCta(draft: CampaignLinkBuilderDraft): Genera
   }
 
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    return { ok: false, error: 'อนุญาตเฉพาะ URL Ẻ https:// หรือ http:// เท่านั้น' };
+    return { ok: false, error: 'อนุญาตเฉพาะ URL แบบ https:// หรือ http:// เท่านั้น' };
   }
 
   if (!ALLOWED_SOURCES.includes(draft.source)) {
@@ -502,7 +502,7 @@ export function buildCampaignLinkAndCta(draft: CampaignLinkBuilderDraft): Genera
 
   const verticalHook =
     draft.vertical === 'building'
-      ? 'จัดการใบงานซ่อม กะ/OT Ἱ PM และคลังอะไหล่ครบในระบบเดียว ลดงานสรุปมือกว่า 90%'
+      ? 'จัดการใบงานซ่อม กะ/OT แผน PM และคลังอะไหล่ครบในระบบเดียว ลดงานสรุปมือกว่า 90%'
       : draft.vertical === 'general'
         ? 'วิเคราะห์อาการหน้างานจากรูปภาพและจุดเช็กมาตรฐาน แล้วส่งผลเข้าใบงานทันทีไม่ต้องพิมพ์ซ้ำ'
         : 'สแกนโค้ดไฟ MIL/DTC รถมอเตอร์ไซค์และยานยนต์ แนบผลเข้าใบงานพร้อมประวัติรายคันทันที';

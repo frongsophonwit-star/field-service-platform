@@ -14,6 +14,7 @@ import {
   Wrench
 } from 'lucide-react';
 import { DtcRepairGuideCard } from './DtcRepairGuideCard';
+import repairEcuBatteryImg from '../assets/images/repair_ecu_battery_1796219606281.jpg';
 import {
   ConnectionMode,
   ConnectionStatus,
@@ -410,7 +411,7 @@ export function ScanWorkspace({
             {/* Right: Real Under-Seat ECU & OBD2 Scanner Setup Photo */}
             <div className="lg:col-span-5 relative min-h-[240px] bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800">
               <img
-                src="/src/assets/images/repair_ecu_battery_1796219606281.jpg"
+                src={repairEcuBatteryImg}
                 alt="ภาพตัวอย่างการเสียบหัวอ่าน OBD2 Bluetooth เข้ากับปลั๊กสแกนสีแดงใต้เบาะรถจักรยานยนต์"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover min-h-[240px]"
@@ -616,28 +617,28 @@ export function ScanWorkspace({
                   <div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">รอบเครื่องยนต์</div>
                     <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                      {inspectedDtc.freezeFrame.rpm.toLocaleString()}{' '}
+                      {(Number(inspectedDtc.freezeFrame?.rpm) || 0).toLocaleString()}{' '}
                       <span className="text-[11px] font-normal text-slate-500">RPM</span>
                     </div>
                   </div>
                   <div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">อุณหภูมิเครื่อง</div>
                     <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                      {inspectedDtc.freezeFrame.engineTempC}{' '}
+                      {inspectedDtc.freezeFrame?.engineTempC ?? '—'}{' '}
                       <span className="text-[11px] font-normal text-slate-500">°C</span>
                     </div>
                   </div>
                   <div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">แรงดันแบตเตอรี่</div>
                     <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                      {inspectedDtc.freezeFrame.batteryV.toFixed(1)}{' '}
+                      {(Number(inspectedDtc.freezeFrame?.batteryV) || 0).toFixed(1)}{' '}
                       <span className="text-[11px] font-normal text-slate-500">V</span>
                     </div>
                   </div>
                   <div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">ตำแหน่งลิ้นเร่ง TPS</div>
                     <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                      {inspectedDtc.freezeFrame.tpsPercent.toFixed(1)}{' '}
+                      {(Number(inspectedDtc.freezeFrame?.tpsPercent) || 0).toFixed(1)}{' '}
                       <span className="text-[11px] font-normal text-slate-500">%</span>
                     </div>
                   </div>

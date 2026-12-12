@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addFuturePlan,
@@ -39,7 +39,7 @@ test('Quotation CRUD validates inputs, generates doc numbers, and updates status
   const ok = addQuotation(
     [],
     {
-      clientName: 'บริษัท แกรนด์ คอนโด จำกѴ',
+      clientName: 'บริษัท แกรนด์ คอนโด จำกัด',
       clientContact: 'คุณนพดล',
       projectTitle: 'ระบบแจ้งซ่อมอาคาร + LINE OA',
       scopeSummary: 'ระบบงานช่างและคลังอะไหล่ครบวงจร',
@@ -239,7 +239,7 @@ test('Preliminary Lead Quotation generates QT-EST-YYYYMMDD-XXX, marks stage LEAD
     [],
     {
       docNumber: docNo,
-      clientName: 'นิติบุคคลอาคารชش เดอะ สกาย',
+      clientName: 'นิติบุคคลอาคารชุด เดอะ สกาย',
       clientContact: '089-111-2222',
       packageName: 'Pro Setup (ติดตั้งครบระบบ)',
       priceRangeDisplay: '฿7,500–฿12,000',

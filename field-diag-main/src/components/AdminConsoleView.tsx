@@ -1521,7 +1521,7 @@ export function AdminConsoleView({
                           </td>
                           <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
                             <p className="text-sm font-semibold text-slate-900">
-                              {item.price > 0 ? `฿${item.price.toLocaleString('th-TH')}` : '—'}
+                              {item.price > 0 ? `฿${(Number(item.price) || 0).toLocaleString('th-TH')}` : '—'}
                             </p>
                             {isPersonal ? (
                               <p className="text-[11px] text-emerald-700">

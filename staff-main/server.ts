@@ -32,6 +32,7 @@ import type {
   WorkShift,
 } from './src/types/index.ts';
 import { handleTelemetryAndKnowledgeRequest } from './src/server/modules/telemetry.routes.ts';
+import { handleEnterpriseApiRequest } from './src/server/modules/enterprise.routes.ts';
 import {
   ATTENDANCE_ARCHIVE_THRESHOLD,
   DEFAULT_WORK_SHIFTS,
@@ -3129,7 +3130,7 @@ function normalizePasscodeText(value: unknown): string {
 }
 
 function isValidFourDigitPin(pin: string): boolean {
-  return /^\d{4}$/.test(pin);
+  return /^\d{4,6}$/.test(pin);
 }
 
 function timingSafePasscodeMatch(inputRaw: unknown, targetRaw: unknown): boolean {
@@ -5636,7 +5637,7 @@ function buildQuotationFlex(quotation: Quotation, actionLabel?: string) {
     messages: [
       {
         type: 'flex',
-        altText: `${heading} (${quotation.status}) — ฿${quotation.grandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}`,
+        altText: `${heading} (${quotation.status}) — ฿${(Number(quotation.grandTotal) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}`,
         contents: {
           type: 'bubble',
           size: 'giga',
@@ -5659,7 +5660,7 @@ function buildQuotationFlex(quotation: Quotation, actionLabel?: string) {
               { type: 'text', text: `โครงการ: ${quotation.projectTitle}`, color: '#38BDF8', size: 'sm', weight: 'bold', wrap: true },
               {
                 type: 'text',
-                text: `ยอดรวมสุทธิ: ฿${quotation.grandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })} · สถานะ: ${quotation.status}`,
+                text: `ยอดรวมสุทธิ: ฿${(Number(quotation.grandTotal) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })} · สถานะ: ${quotation.status}`,
                 color: '#A7F3D0',
                 size: 'sm',
                 weight: 'bold',
@@ -5941,7 +5942,7 @@ function buildDailySummaryFlex(store: AppStore) {
   bodyContents.push(
     {
       type: 'text',
-      text: `📄 ใบเสนอราคา: รอผล ${s.openQuotationCount} ใบ · อนุมัติแล้ว ${s.approvedQuotationCount} ใบ (฿${s.approvedTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })})`,
+      text: `📄 ใบเสนอราคา: รอผล ${s.openQuotationCount} ใบ · อนุมัติแล้ว ${s.approvedQuotationCount} ใบ (฿${(Number(s.approvedTotal) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })})`,
       color: '#A7F3D0',
       size: 'xs',
       wrap: true,
@@ -6133,10 +6134,22 @@ async function startServer() {
   });
 
   app.all('/api/v1/*', (req: AuthenticatedRequest & { apiTenantId?: string }, res) => {
+    const pathname = req.originalUrl.split('?')[0];
+    const body = (req.body || {}) as Record<string, unknown>;
+    const enterpriseResult = handleEnterpriseApiRequest(
+      req.method,
+      pathname,
+      req.headers as Record<string, string | undefined>,
+      body
+    );
+    if (enterpriseResult) {
+      res.status(enterpriseResult.status).json(enterpriseResult.payload);
+      return;
+    }
     const result = handleTelemetryAndKnowledgeRequest(
       req.method,
-      req.originalUrl.split('?')[0],
-      (req.body || {}) as Record<string, unknown>,
+      pathname,
+      body,
       req.apiTenantId || '',
       req.query as Record<string, unknown>
     );
@@ -6741,7 +6754,7 @@ async function startServer() {
     const store = loadStore();
     const pin = normalizePasscodeText(req.body?.passcode);
     if (!isValidFourDigitPin(pin)) {
-      res.status(400).json({ error: 'กรุณากรอกรหัส PIN ตัวเลข 4 หลัก' });
+      res.status(400).json({ error: 'กรุณากรอกรหัส PIN ตัวเลข 4–6 หลัก' });
       return;
     }
 
@@ -6834,11 +6847,11 @@ async function startServer() {
     const newPin = normalizePasscodeText(req.body?.passcode);
 
     if (!isValidFourDigitPin(currentPin)) {
-      res.status(400).json({ error: 'กรุณากรอกรหัส PIN เดิม 4 หลัก' });
+      res.status(400).json({ error: 'กรุณากรอกรหัส PIN เดิม 4–6 หลัก' });
       return;
     }
     if (!isValidFourDigitPin(newPin)) {
-      res.status(400).json({ error: 'รหัส PIN ใหม่ต้องเป็นตัวเลข 4 หลักเท่านั้น' });
+      res.status(400).json({ error: 'รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น' });
       return;
     }
 
@@ -10633,12 +10646,12 @@ async function startServer() {
         category: 'integrity' as const,
         title: `โควตาเซลล์และความครบถ้วน 14 แท็บหลัก (${spreadsheetName})`,
         status: capacityStatus,
-        metric: `${coreTabList.length - missingCoreTabs.length}/${coreTabList.length} แท็บ · ${totalRows.toLocaleString()} แถว · ใช้เซลล์ ${usagePct}%`,
+        metric: `${coreTabList.length - missingCoreTabs.length}/${coreTabList.length} แท็บ · ${(Number(totalRows) || 0).toLocaleString()} แถว · ใช้เซลล์ ${usagePct}%`,
         detail:
           missingCoreTabs.length > 0
             ? `ขาดแท็บหลัก: ${missingCoreTabs.join(', ')} (กดอัปเวอร์ชันระบบเพื่อสร้างเพิ่มได้)`
             : capacitySource === 'google_sheet'
-              ? `ตรวจจาก Google Sheet จริง (${totalAllocatedCells.toLocaleString()} / 10,000,000 เซลล์)`
+              ? `ตรวจจาก Google Sheet จริง (${(Number(totalAllocatedCells) || 0).toLocaleString()} / 10,000,000 เซลล์)`
               : 'ตรวจจากข้อมูลในระบบ (อัปเดตและ Deploy Code.gs ใหม่เพื่อวัดจำนวนเซลล์จริงจาก Google Sheet)',
         ranAt,
       },
@@ -12954,7 +12967,7 @@ async function startServer() {
       eventType: 'quotation',
       ticketId: quotation.id,
       title: `สร้างใบเสนอราคา ${quotation.id}: ${status}`,
-      message: `${quotation.customerName} · ${quotation.projectTitle} (฿${quotation.grandTotal.toLocaleString('th-TH')})`,
+      message: `${quotation.customerName} · ${quotation.projectTitle} (฿${(Number(quotation.grandTotal) || 0).toLocaleString('th-TH')})`,
       flexPayload: buildQuotationFlex(quotation, 'สร้างใบเสนอราคา'),
     });
     saveStore(store);
@@ -13057,7 +13070,7 @@ async function startServer() {
           eventType: 'quotation',
           ticketId: target.id,
           title: `อัปเดตใบเสนอราคา ${target.id}: ${target.status}`,
-          message: `${target.customerName} · ${target.projectTitle} (฿${target.grandTotal.toLocaleString('th-TH')})`,
+          message: `${target.customerName} · ${target.projectTitle} (฿${(Number(target.grandTotal) || 0).toLocaleString('th-TH')})`,
           flexPayload: buildQuotationFlex(target, 'อัปเดตใบเสนอราคา'),
         })
       : null;
@@ -13614,10 +13627,10 @@ async function startServer() {
       eventType: 'payment',
       ticketId: qt.id,
       title: `💳 บันทึก${typeLabel} ${payment.id} (${qt.id})`,
-      message: `${qt.customerName} · ยอด ฿${amount.toLocaleString('th-TH')} · ชำระสะสม ฿${(updatedQt?.paidAmount ?? amount).toLocaleString('th-TH')} · คงค้าง ฿${(updatedQt?.balanceDue ?? 0).toLocaleString('th-TH')}`,
+      message: `${qt.customerName} · ยอด ฿${(Number(amount) || 0).toLocaleString('th-TH')} · ชำระสะสม ฿${(updatedQt?.paidAmount ?? amount).toLocaleString('th-TH')} · คงค้าง ฿${(updatedQt?.balanceDue ?? 0).toLocaleString('th-TH')}`,
       flexPayload: {
         type: 'flex',
-        altText: `บันทึก${typeLabel} ${payment.id} ยอด ฿${amount.toLocaleString('th-TH')}`,
+        altText: `บันทึก${typeLabel} ${payment.id} ยอด ฿${(Number(amount) || 0).toLocaleString('th-TH')}`,
         contents: {
           type: 'bubble',
           size: 'kilo',
@@ -13643,7 +13656,7 @@ async function startServer() {
             contents: [
               { type: 'text', text: `ลูกค้า: ${qt.customerName}`, size: 'sm', weight: 'bold', wrap: true },
               { type: 'text', text: `เอกสาร: ${qt.id}`, size: 'xs', color: '#475569' },
-              { type: 'text', text: `ยอดครั้งนี้: ฿${amount.toLocaleString('th-TH')}`, size: 'sm', weight: 'bold', color: '#059669' },
+              { type: 'text', text: `ยอดครั้งนี้: ฿${(Number(amount) || 0).toLocaleString('th-TH')}`, size: 'sm', weight: 'bold', color: '#059669' },
               {
                 type: 'text',
                 text: `ชำระสะสม: ฿${(updatedQt?.paidAmount ?? amount).toLocaleString('th-TH')} · คงค้าง: ฿${(updatedQt?.balanceDue ?? 0).toLocaleString('th-TH')}`,
@@ -13689,7 +13702,7 @@ async function startServer() {
       eventType: 'payment',
       ticketId: target.id,
       title: `⚠️ ยกเลิกรายการรับชำระ ${target.id} (VOID)`,
-      message: `อ้างอิง ${target.quotationId} · ยอด ฿${target.amount.toLocaleString('th-TH')} · เหตุผล: ${target.voidReason} · โดย ${target.voidedBy}`,
+      message: `อ้างอิง ${target.quotationId} · ยอด ฿${(Number(target.amount) || 0).toLocaleString('th-TH')} · เหตุผล: ${target.voidReason} · โดย ${target.voidedBy}`,
       imageUrl: target.slipFileUrl,
       targetView: 'quotations',
       priority: 'urgent',
@@ -13844,7 +13857,7 @@ async function startServer() {
       eventType: 'expense',
       ticketId: expense.id,
       title: `💸 บันทึกค่าใช้จ่ายงาน #${jobId}`,
-      message: `${description} · ฿${amount.toLocaleString('th-TH')} (${category}) · โดย ${req.authUser?.name || 'Admin'}`,
+      message: `${description} · ฿${(Number(amount) || 0).toLocaleString('th-TH')} (${category}) · โดย ${req.authUser?.name || 'Admin'}`,
       targetView: 'summary',
     });
     saveStore(store);
@@ -14735,7 +14748,7 @@ async function startServer() {
     const previousReading = Number(meter.lastReading) || 0;
     if (currentReading < previousReading && !allowRollover) {
       res.status(400).json({
-        error: `เลขมิเตอร์ใหม่ (${currentReading.toLocaleString('th-TH')}) น้อยกว่าเลขครั้งก่อน (${previousReading.toLocaleString('th-TH')}) กรุณาตรวจสอบตัวเลข หรือติ๊ก "รีเซ็ต/เปลี่ยนมิเตอร์ใหม่"`,
+        error: `เลขมิเตอร์ใหม่ (${(Number(currentReading) || 0).toLocaleString('th-TH')}) น้อยกว่าเลขครั้งก่อน (${(Number(previousReading) || 0).toLocaleString('th-TH')}) กรุณาตรวจสอบตัวเลข หรือติ๊ก "รีเซ็ต/เปลี่ยนมิเตอร์ใหม่"`,
       });
       return;
     }
@@ -14752,7 +14765,7 @@ async function startServer() {
     } else if (usage > 0) {
       if (meter.warningThreshold && meter.warningThreshold > 0 && usage >= meter.warningThreshold) {
         anomalyFlag = 'HIGH_SPIKE';
-        anomalyReason = `เกินเกณฑ์เตือน (${meter.warningThreshold.toLocaleString('th-TH')} ${meter.unit}/รอบ)`;
+        anomalyReason = `เกินเกณฑ์เตือน (${(Number(meter.warningThreshold) || 0).toLocaleString('th-TH')} ${meter.unit}/รอบ)`;
       } else {
         const recentUsages = readings
           .filter((r) => r.meterId === meter.id && r.usage > 0)
@@ -14762,7 +14775,7 @@ async function startServer() {
           const avg = recentUsages.reduce((s, n) => s + n, 0) / recentUsages.length;
           if (avg >= 10 && usage >= avg * 1.65) {
             anomalyFlag = 'HIGH_SPIKE';
-            anomalyReason = `สูงกว่าค่าเฉลี่ยล่าสุด (${Math.round(avg).toLocaleString('th-TH')} ${meter.unit}) เกิน 65%`;
+            anomalyReason = `สูงกว่าค่าเฉลี่ยล่าสุด (${Math.round(Number(avg) || 0).toLocaleString('th-TH')} ${meter.unit}) เกิน 65%`;
           }
         }
       }
@@ -14844,7 +14857,7 @@ async function startServer() {
         eventType: 'status_change',
         ticketId: meter.code,
         title: `🚨 เตือนค่า${typeLabel}พุ่งผิดปกติ: ${meter.name}`,
-        message: `${meter.location} · ใช้ไป ${usage.toLocaleString('th-TH')} ${meter.unit} (~฿${estimatedCost.toLocaleString('th-TH')}) · ${anomalyReason} · ผู้จด: ${actorName}`,
+        message: `${meter.location} · ใช้ไป ${(Number(usage) || 0).toLocaleString('th-TH')} ${meter.unit} (~฿${(Number(estimatedCost) || 0).toLocaleString('th-TH')}) · ${anomalyReason} · ผู้จด: ${actorName}`,
         imageUrl: reading.photoUrl,
         targetView: 'staff',
         priority: 'urgent',
@@ -14855,7 +14868,7 @@ async function startServer() {
         eventType: 'utility_meter',
         ticketId: meter.code,
         title: `${icon} จดมิเตอร์ ${meter.name} เรียบร้อย`,
-        message: `${meter.location} · ใช้ไป ${usage.toLocaleString('th-TH')} ${meter.unit} (~฿${estimatedCost.toLocaleString('th-TH')}) · ผู้จด: ${actorName}`,
+        message: `${meter.location} · ใช้ไป ${(Number(usage) || 0).toLocaleString('th-TH')} ${meter.unit} (~฿${(Number(estimatedCost) || 0).toLocaleString('th-TH')}) · ผู้จด: ${actorName}`,
         imageUrl: reading.photoUrl,
         targetView: 'staff',
       });
@@ -14973,10 +14986,10 @@ async function startServer() {
     const lineLog = dispatchLineInBackground(store, {
       eventType: 'daily_summary',
       title: `📊 รายงานสรุปผู้บริหาร (${periodLabel})`,
-      message: `ซ่อม ${repairsDone}/${repairs.length} (${repairsPct}%) · PM ตรงรอบ ${pmCompliancePct}% (เลยกำหนด ${pmOverdue}) · ไฟฟ้า ${Math.round(electricUsage).toLocaleString('th-TH')} kWh · ประปา ${Math.round(waterUsage).toLocaleString('th-TH')} ลบ.ม. (~฿${Math.round(totalUtilCost).toLocaleString('th-TH')})`,
+      message: `ซ่อม ${repairsDone}/${repairs.length} (${repairsPct}%) · PM ตรงรอบ ${pmCompliancePct}% (เลยกำหนด ${pmOverdue}) · ไฟฟ้า ${Math.round(Number(electricUsage) || 0).toLocaleString('th-TH')} kWh · ประปา ${Math.round(waterUsage).toLocaleString('th-TH')} ลบ.ม. (~฿${Math.round(Number(totalUtilCost) || 0).toLocaleString('th-TH')})`,
       flexPayload: {
         type: 'flex',
-        altText: `รายงานสรุปผู้บริหาร (${periodLabel}) — งานซ่อม ${repairsPct}%, PM ${pmCompliancePct}%, ค่าน้ำ-ไฟ ฿${Math.round(totalUtilCost).toLocaleString('th-TH')}`,
+        altText: `รายงานสรุปผู้บริหาร (${periodLabel}) — งานซ่อม ${repairsPct}%, PM ${pmCompliancePct}%, ค่าน้ำ-ไฟ ฿${Math.round(Number(totalUtilCost) || 0).toLocaleString('th-TH')}`,
         contents: {
           type: 'bubble',
           size: 'giga',
@@ -15021,9 +15034,9 @@ async function startServer() {
                 spacing: 'xs',
                 contents: [
                   { type: 'text', text: '⚡💧 สาธารณูปโภค (มิเตอร์ไฟฟ้า-น้ำประปา)', size: 'xs', weight: 'bold', color: '#B45309' },
-                  { type: 'text', text: `ไฟฟ้า: ${electricUsage.toLocaleString('th-TH', { maximumFractionDigits: 1 })} kWh (~฿${Math.round(electricCost).toLocaleString('th-TH')})`, size: 'xs', color: '#1E293B' },
-                  { type: 'text', text: `น้ำประปา: ${waterUsage.toLocaleString('th-TH', { maximumFractionDigits: 1 })} ลบ.ม. (~฿${Math.round(waterCost).toLocaleString('th-TH')})`, size: 'xs', color: '#1E293B' },
-                  { type: 'text', text: `รวมค่าน้ำ-ไฟประมาณการ: ฿${Math.round(totalUtilCost).toLocaleString('th-TH')}${anomalyCount > 0 ? ` · ⚠️ ผิดปกติ ${anomalyCount} จุด` : ' · ปกติดี'}`, size: 'xs', weight: 'bold', color: anomalyCount > 0 ? '#DC2626' : '#059669', wrap: true },
+                  { type: 'text', text: `ไฟฟ้า: ${(Number(electricUsage) || 0).toLocaleString('th-TH', { maximumFractionDigits: 1 })} kWh (~฿${Math.round(Number(electricCost) || 0).toLocaleString('th-TH')})`, size: 'xs', color: '#1E293B' },
+                  { type: 'text', text: `น้ำประปา: ${(Number(waterUsage) || 0).toLocaleString('th-TH', { maximumFractionDigits: 1 })} ลบ.ม. (~฿${Math.round(Number(waterCost) || 0).toLocaleString('th-TH')})`, size: 'xs', color: '#1E293B' },
+                  { type: 'text', text: `รวมค่าน้ำ-ไฟประมาณการ: ฿${Math.round(Number(totalUtilCost) || 0).toLocaleString('th-TH')}${anomalyCount > 0 ? ` · ⚠️ ผิดปกติ ${anomalyCount} จุด` : ' · ปกติดี'}`, size: 'xs', weight: 'bold', color: anomalyCount > 0 ? '#DC2626' : '#059669', wrap: true },
                 ],
               },
               { type: 'separator' },
@@ -15367,7 +15380,7 @@ async function startServer() {
       eventType: 'billing',
       ticketId: record.id,
       title: `🧾 ออกเอกสาร ${record.id} (${record.customerName})`,
-      message: `${record.projectTitle} · ยอดสุทธิ ฿${record.grandTotal.toLocaleString('th-TH')} · ครบกำหนด ${record.dueDate}`,
+      message: `${record.projectTitle} · ยอดสุทธิ ฿${(Number(record.grandTotal) || 0).toLocaleString('th-TH')} · ครบกำหนด ${record.dueDate}`,
       targetView: 'quotations',
     });
     saveStore(store);
@@ -15425,7 +15438,7 @@ async function startServer() {
       eventType: 'billing',
       ticketId: updated.id,
       title: `🧾 อัปเดตใบวางบิล ${updated.id} (${updated.status})`,
-      message: `${updated.customerName} · ชำระแล้ว ฿${updated.paidAmount.toLocaleString('th-TH')} / คงค้าง ฿${updated.balanceDue.toLocaleString('th-TH')}`,
+      message: `${updated.customerName} · ชำระแล้ว ฿${(Number(updated.paidAmount) || 0).toLocaleString('th-TH')} / คงค้าง ฿${(Number(updated.balanceDue) || 0).toLocaleString('th-TH')}`,
       targetView: 'quotations',
       priority: updated.status === 'OVERDUE' ? 'urgent' : 'normal',
     });
@@ -15461,7 +15474,7 @@ async function startServer() {
 
     const previewLines = (overdue.length > 0 ? overdue : unpaid)
       .slice(0, 5)
-      .map((i) => `• ${i.id} ${i.customerName}: ค้าง ฿${i.balanceDue.toLocaleString('th-TH')} (ครบกำหนด ${i.dueDate})`);
+      .map((i) => `• ${i.id} ${i.customerName}: ค้าง ฿${(Number(i.balanceDue) || 0).toLocaleString('th-TH')} (ครบกำหนด ${i.dueDate})`);
 
     const flexPayload = {
       type: 'bubble',
@@ -15489,7 +15502,7 @@ async function startServer() {
         contents: [
           {
             type: 'text',
-            text: `ยอดค้างชำระรวม: ฿${totalUnpaid.toLocaleString('th-TH')} | เกินกำหนด: ฿${totalOverdue.toLocaleString('th-TH')}`,
+            text: `ยอดค้างชำระรวม: ฿${(Number(totalUnpaid) || 0).toLocaleString('th-TH')} | เกินกำหนด: ฿${(Number(totalOverdue) || 0).toLocaleString('th-TH')}`,
             weight: 'bold',
             size: 'sm',
             color: '#0F172A',
@@ -15512,7 +15525,7 @@ async function startServer() {
       eventType: 'status_change',
       ticketId: 'AR-AGING',
       title: `สรุปลูกหนี้คงค้าง ${unpaid.length} ใบ (เกินกำหนด ${overdue.length} ใบ)`,
-      message: `ยอดค้างรวม ฿${totalUnpaid.toLocaleString('th-TH')} · เกินกำหนด ฿${totalOverdue.toLocaleString('th-TH')}`,
+      message: `ยอดค้างรวม ฿${(Number(totalUnpaid) || 0).toLocaleString('th-TH')} · เกินกำหนด ฿${(Number(totalOverdue) || 0).toLocaleString('th-TH')}`,
       flexPayload,
     });
     saveStore(store);
@@ -15589,8 +15602,8 @@ async function startServer() {
       eventType: 'contract',
       ticketId: record.contractNo,
       title: `📑 สร้างสัญญา MA ใหม่: ${record.contractNo}`,
-      message: `${record.customerName} · ${record.title} · ค่าบริการ ฿${record.annualFee.toLocaleString('th-TH')}/ปี · หมดอายุ ${record.endDate}`,
-      targetView: 'quotations',
+      message: `${record.customerName} · ${record.title} · ค่าบริการ ฿${(Number(record.annualFee) || 0).toLocaleString('th-TH')}/ปี · หมดอายุ ${record.endDate}`,
+      targetView: 'staff',
     });
     saveStore(store);
     scheduleGasAutoSync();
@@ -16143,13 +16156,13 @@ async function startServer() {
           action: 'VERIFY_SLIP_AND_RECORD_PAYMENT',
           entityType: 'PAYMENT',
           entityId: payment.id,
-          summary: `ตรวจสลิป AI ผ่านและบันทึกชำระ ฿${payAmount.toLocaleString()} สำหรับ ${inv.id} (Ref: ${refNo})`,
+          summary: `ตรวจสลิป AI ผ่านและบันทึกชำระ ฿${(Number(payAmount) || 0).toLocaleString()} สำหรับ ${inv.id} (Ref: ${refNo})`,
           after: { invoiceId: inv.id, amount: payAmount, ref: refNo },
         });
         publishMobileNotification(store, {
           eventType: 'payment',
           ticketId: inv.id,
-          title: `รับชำระเงิน PromptPay สำเร็จ ฿${payAmount.toLocaleString()}`,
+          title: `รับชำระเงิน PromptPay สำเร็จ ฿${(Number(payAmount) || 0).toLocaleString()}`,
           message: `ใบแจ้งหนี้ ${inv.id} (${inv.customerName}) · AI ตรวจสลิป ${verification.bankName} Ref: ${refNo} ผ่านและตัดยอดแล้ว`,
           imageUrl: slipUrl,
           targetView: 'quotations',
@@ -16492,14 +16505,14 @@ async function startServer() {
       action: 'CREATE_AUTO_PR',
       entityType: 'PROCUREMENT',
       entityId: pr.id,
-      summary: `สร้างใบขอซื้ออัตโนมัติ ${pr.id} (${items.length} รายการ · ประมาณการ ฿${totalAmount.toLocaleString()})`,
+      summary: `สร้างใบขอซื้ออัตโนมัติ ${pr.id} (${items.length} รายการ · ประมาณการ ฿${(Number(totalAmount) || 0).toLocaleString()})`,
       after: { prId: pr.id, itemCount: items.length, totalAmount },
     });
     dispatchLineInBackground(store, {
       eventType: 'low_stock',
       ticketId: pr.id,
       title: `ใบขอซื้ออัตโนมัติใหม่ ${pr.id} (รออนุมัติ)`,
-      message: `รายการอะไหล่ต่ำกว่าเกณฑ์ ${items.length} รายการ · ประมาณการ ฿${totalAmount.toLocaleString()} · ผู้ขอ: ${pr.requestedBy}`,
+      message: `รายการอะไหล่ต่ำกว่าเกณฑ์ ${items.length} รายการ · ประมาณการ ฿${(Number(totalAmount) || 0).toLocaleString()} · ผู้ขอ: ${pr.requestedBy}`,
       targetView: 'strack',
       priority: 'urgent',
     });
@@ -16609,7 +16622,7 @@ async function startServer() {
       eventType: 'procurement',
       ticketId: updated.poNumber || updated.id,
       title: `📦 อัปเดตใบจัดซื้อ ${updated.poNumber || updated.id} → ${nextStatus}`,
-      message: `${updated.items.length} รายการ · ฿${updated.totalAmount.toLocaleString('th-TH')} · คลัง ${updated.warehouseName || 'คลังกลาง'} · โดย ${req.authUser?.name || 'Admin'}`,
+      message: `${updated.items.length} รายการ · ฿${(Number(updated.totalAmount) || 0).toLocaleString('th-TH')} · คลัง ${updated.warehouseName || 'คลังกลาง'} · โดย ${req.authUser?.name || 'Admin'}`,
       targetView: 'strack',
       priority: nextStatus === 'REJECTED' ? 'urgent' : 'normal',
     });

@@ -97,10 +97,14 @@ export class EdgeInferenceProvider {
 
   private resolveTenantId(): string {
     if (typeof window !== 'undefined') {
-      const saved = window.localStorage.getItem('staff_tenant_id')?.trim();
-      if (saved) return saved;
       const queryTenant = new URLSearchParams(window.location.search).get('tenant_id')?.trim();
       if (queryTenant) return queryTenant;
+      const saved = (
+        window.localStorage.getItem('techflow_tenant_id') ||
+        window.localStorage.getItem('staff_tenant_id') ||
+        ''
+      ).trim();
+      if (saved) return saved;
     }
     return 'field-diag';
   }

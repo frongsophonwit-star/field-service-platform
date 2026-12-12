@@ -310,7 +310,22 @@ export function ImageAnalysisView({
           ]
         : []
     );
-    setResult(selectedHistoryJob.resultPayload as unknown as ImageAnalysisResponse);
+    const rawPayload = (selectedHistoryJob.resultPayload || {}) as Partial<ImageAnalysisResponse>;
+    setResult({
+      ...rawPayload,
+      image_type: rawPayload.image_type || 'field_photo',
+      summary: rawPayload.summary || selectedHistoryJob.title || '',
+      detected_equipment: Array.isArray(rawPayload.detected_equipment) ? rawPayload.detected_equipment : [],
+      extracted_text_and_labels: Array.isArray(rawPayload.extracted_text_and_labels) ? rawPayload.extracted_text_and_labels : [],
+      connection_analysis: Array.isArray(rawPayload.connection_analysis) ? rawPayload.connection_analysis : [],
+      anomalies: Array.isArray(rawPayload.anomalies) ? rawPayload.anomalies : [],
+      verified_from_image: Array.isArray(rawPayload.verified_from_image) ? rawPayload.verified_from_image : [],
+      technical_reference: Array.isArray(rawPayload.technical_reference) ? rawPayload.technical_reference : [],
+      possible_assumption: Array.isArray(rawPayload.possible_assumption) ? rawPayload.possible_assumption : [],
+      recommended_checks: Array.isArray(rawPayload.recommended_checks) ? rawPayload.recommended_checks : [],
+      safety_warnings: Array.isArray(rawPayload.safety_warnings) ? rawPayload.safety_warnings : [],
+      sources: Array.isArray(rawPayload.sources) ? rawPayload.sources : [],
+    });
   }, [selectedHistoryJob]);
 
   const activeTriageCode: TriageDisciplineCode =

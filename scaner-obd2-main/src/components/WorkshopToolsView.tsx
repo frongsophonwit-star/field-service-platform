@@ -128,6 +128,7 @@ export function WorkshopToolsView({
   const [batteryScenario, setBatteryScenario] = useState<'healthy' | 'weak_battery' | 'bad_regulator'>('healthy');
   const [runningBattery, setRunningBattery] = useState(false);
   const [batteryResult, setBatteryResult] = useState<BatteryTestResult | null>(null);
+  const [toolError, setToolError] = useState<string | null>(null);
 
   if (connectionStatus !== 'connected') {
     return (
@@ -175,10 +176,13 @@ export function WorkshopToolsView({
       onRequestUpgrade?.('สั่งทดสอบอุปกรณ์แอคชูเอเตอร์ (Active Test)');
       return;
     }
+    setToolError(null);
     setRunningActuator(id);
     try {
       const res = await onRunActuator(id);
       setActuatorResults((prev) => ({ ...prev, [id]: res }));
+    } catch (err) {
+      setToolError(err instanceof Error ? err.message : 'สั่งทดสอบแอคชูเอเตอร์ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อ ECU');
     } finally {
       setRunningActuator(null);
     }
@@ -191,10 +195,13 @@ export function WorkshopToolsView({
       onRequestUpgrade?.('รีเซ็ตพิเศษ TPS / ISC / โหมดความสูง 1–4 / Oil Reset');
       return;
     }
+    setToolError(null);
     setRunningSpecial(fnType);
     try {
       const res = await onRunSpecial(fnType, altitudeLevel);
       setSpecialResult(res);
+    } catch (err) {
+      setToolError(err instanceof Error ? err.message : 'ส่งคำสั่งรีเซ็ตไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อ ECU');
     } finally {
       setRunningSpecial(null);
     }
@@ -205,10 +212,13 @@ export function WorkshopToolsView({
       onRequestUpgrade?.('ทดสอบแบตเตอรี่ แรงดันสตาร์ท และแผ่นชาร์จ');
       return;
     }
+    setToolError(null);
     setRunningBattery(true);
     try {
       const res = await onRunBatteryTest(batteryScenario);
       setBatteryResult(res);
+    } catch (err) {
+      setToolError(err instanceof Error ? err.message : 'ทดสอบระบบแบตเตอรี่ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อ');
     } finally {
       setRunningBattery(false);
     }
@@ -230,6 +240,21 @@ export function WorkshopToolsView({
 
   return (
     <div className="space-y-5">
+      {toolError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-500/40 bg-rose-950/60 px-4 py-3 text-xs text-rose-200 flex items-center justify-between gap-2"
+        >
+          <span>{toolError}</span>
+          <button
+            type="button"
+            onClick={() => setToolError(null)}
+            className="text-rose-300 hover:text-white font-semibold"
+          >
+            ปิด
+          </button>
+        </div>
+      )}
       {/* Sub-navigation Toolbar */}
       <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121821] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>

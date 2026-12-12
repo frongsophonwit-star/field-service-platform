@@ -225,60 +225,66 @@ export function SparePartsView({
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
       onNotify('ไฟล์ CSV ต้องมีขนาดไม่เกิน 2 MB', 'error');
+      e.target.value = '';
       return;
     }
-    const text = await file.text();
-    const parsed = parseProductsCsv(text);
-    if (parsed.length === 0) {
-      onNotify('ไม่พบแถวข้อมูลสินค้าในไฟล์ CSV (ต้องมีคอลัมน์ productName และ partNumber)', 'error');
-      return;
-    }
-
-    let imported = 0;
-    let skipped = 0;
-    for (const row of parsed.slice(0, 40)) {
-      const partNo = row.partNumber || '';
-      const exists = products.some(
-        (p) =>
-          p.partNumber.toUpperCase() === partNo.toUpperCase() &&
-          p.marketplace === (row.marketplace || 'Manual Catalog')
-      );
-      if (exists) {
-        skipped += 1;
-        continue;
+    try {
+      const text = await file.text();
+      const parsed = parseProductsCsv(text);
+      if (parsed.length === 0) {
+        onNotify('ไม่พบแถวข้อมูลสินค้าในไฟล์ CSV (ต้องมีคอลัมน์ productName และ partNumber)', 'error');
+        return;
       }
-      await createProduct(uid, {
-        productName: row.productName || 'Imported Part',
-        brand: row.brand || '',
-        partNumber: partNo,
-        oemNumber: row.oemNumber || '',
-        modelNumber: row.modelNumber || '',
-        category: 'Electrical',
-        specifications: row.specifications || '',
-        compatibleModels: row.compatibleModels || [],
-        compatibilityStatus: row.compatibilityStatus || 'NOT VERIFIED',
-        productImage: '',
-        marketplace: row.marketplace || 'Manual Catalog',
-        marketplaceProductId: '',
-        sellerName: row.sellerName || '',
-        price: row.price || 0,
-        currency: row.currency || 'THB',
-        stockStatus: 'Unknown',
-        rating: row.rating || 0,
-        reviewCount: row.reviewCount || 0,
-        productUrl: row.productUrl || '',
-        affiliateUrl: '',
-        sourceType: 'CSV_IMPORT',
-        sourceReference: file.name,
-        verifiedAt: new Date().toISOString(),
-        isActive: true,
-        visibility: 'workspace',
-      });
-      imported += 1;
+
+      let imported = 0;
+      let skipped = 0;
+      for (const row of parsed.slice(0, 40)) {
+        const partNo = row.partNumber || '';
+        const exists = products.some(
+          (p) =>
+            p.partNumber.toUpperCase() === partNo.toUpperCase() &&
+            p.marketplace === (row.marketplace || 'Manual Catalog')
+        );
+        if (exists) {
+          skipped += 1;
+          continue;
+        }
+        await createProduct(uid, {
+          productName: row.productName || 'Imported Part',
+          brand: row.brand || '',
+          partNumber: partNo,
+          oemNumber: row.oemNumber || '',
+          modelNumber: row.modelNumber || '',
+          category: 'Electrical',
+          specifications: row.specifications || '',
+          compatibleModels: row.compatibleModels || [],
+          compatibilityStatus: row.compatibilityStatus || 'NOT VERIFIED',
+          productImage: '',
+          marketplace: row.marketplace || 'Manual Catalog',
+          marketplaceProductId: '',
+          sellerName: row.sellerName || '',
+          price: row.price || 0,
+          currency: row.currency || 'THB',
+          stockStatus: 'Unknown',
+          rating: row.rating || 0,
+          reviewCount: row.reviewCount || 0,
+          productUrl: row.productUrl || '',
+          affiliateUrl: '',
+          sourceType: 'CSV_IMPORT',
+          sourceReference: file.name,
+          verifiedAt: new Date().toISOString(),
+          isActive: true,
+          visibility: 'workspace',
+        });
+        imported += 1;
+      }
+      onRefresh();
+      onNotify(`นำเข้า CSV สำเร็จ ${imported} รายการ (ข้ามรายการซ้ำ ${skipped} รายการ)`, 'success');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'นำเข้า CSV ไม่สำเร็จ', 'error');
+    } finally {
+      e.target.value = '';
     }
-    onRefresh();
-    onNotify(`นำเข้า CSV สำเร็จ ${imported} รายการ (ข้ามรายการซ้ำ ${skipped} รายการ)`, 'success');
-    e.target.value = '';
   };
 
   const handleDownloadCsvTemplate = () => {
@@ -808,7 +814,7 @@ export function SparePartsView({
                         </p>
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-900">
-                        {item.price > 0 ? item.price.toLocaleString('th-TH') : 'ยังไม่ระบุ'}
+                        {item.price > 0 ? (Number(item.price) || 0).toLocaleString('th-TH') : 'ยังไม่ระบุ'}
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">

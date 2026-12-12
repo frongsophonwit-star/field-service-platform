@@ -449,7 +449,7 @@ export function CalculatorView() {
                   <div key={i} className="px-4 py-3 flex items-center justify-between gap-4">
                     <span className="text-sm text-slate-700">{r.label}</span>
                     <span className="text-base font-semibold font-mono tabular-nums text-slate-900">
-                      {r.value.toLocaleString('en-US', { maximumFractionDigits: 4 })}{' '}
+                      {(Number(r.value) || 0).toLocaleString('en-US', { maximumFractionDigits: 4 })}{' '}
                       <span className="text-xs font-normal text-slate-500">{r.unit}</span>
                     </span>
                   </div>

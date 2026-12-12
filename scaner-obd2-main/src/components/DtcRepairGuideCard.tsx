@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import { Check, Crown, Lock, Maximize2, Wrench, X } from 'lucide-react';
 import { DtcDefinition, SystemCategory } from '../types/diagnostic';
 import { suggestRelatedParts } from '../data/dtcDatabase';
+import repairThrottleTpsImg from '../assets/images/repair_throttle_tps_1796219603078.jpg';
+import repairFuelInjectorImg from '../assets/images/repair_fuel_injector_1796219604183.jpg';
+import repairCkpIgnitionImg from '../assets/images/repair_ckp_ignition_1796219605097.jpg';
+import repairO2CoolantImg from '../assets/images/repair_o2_coolant_1796219605054.jpg';
+import repairEcuBatteryImg from '../assets/images/repair_ecu_battery_1796219606281.jpg';
+import repairAbsWheelImg from '../assets/images/repair_abs_wheel_1796219606373.jpg';
 
 interface VisualRepairProfile {
   imageSrc: string;
@@ -16,7 +22,7 @@ interface VisualRepairProfile {
 
 const REPAIR_VISUAL_BY_SYSTEM: Record<SystemCategory, VisualRepairProfile> = {
   'เซ็นเซอร์ลิ้นเร่งและอากาศ': {
-    imageSrc: '/src/assets/images/repair_throttle_tps_1796219603078.jpg',
+    imageSrc: repairThrottleTpsImg,
     imageAlt: 'ภาพการตรวจเช็คเรือนลิ้นเร่งและวัดแรงดันปลั๊กเซ็นเซอร์ TPS และ MAP ด้วยมัลติมิเตอร์',
     caption: 'ตัวอย่างจุดวัดไฟเลี้ยง 5V และสัญญาณเซ็นเซอร์ TPS / MAP ที่เรือนลิ้นเร่งด้วยมัลติมิเตอร์',
     locationTh: 'ชุดเรือนลิ้นเร่งใต้เบาะ / ท่อไอดีหลังหม้อกรองอากาศ',
@@ -26,7 +32,7 @@ const REPAIR_VISUAL_BY_SYSTEM: Record<SystemCategory, VisualRepairProfile> = {
     difficultyTh: 'ระดับกลาง'
   },
   'เชื้อเพลิงและหัวฉีด': {
-    imageSrc: '/src/assets/images/repair_fuel_injector_1796219604183.jpg',
+    imageSrc: repairFuelInjectorImg,
     imageAlt: 'ภาพการวัดความต้านทานขดลวดหัวฉีดน้ำมันและตรวจแรงดันปั๊มเชื้อเพลิงบนโต๊ะช่าง',
     caption: 'ตัวอย่างการวัดความต้านทานขั้วหัวฉีด (9–14 Ω) และเช็คแรงดันท่อน้ำมันเชื้อเพลิง',
     locationTh: 'หัวฉีดบริเวณคอหรีดไอดี และชุดปั๊มติ๊กใต้ถังน้ำมัน',
@@ -36,7 +42,7 @@ const REPAIR_VISUAL_BY_SYSTEM: Record<SystemCategory, VisualRepairProfile> = {
     difficultyTh: 'ระดับกลาง'
   },
   'จุดระเบิดและเพลาข้อเหวี่ยง': {
-    imageSrc: '/src/assets/images/repair_ckp_ignition_1796219605097.jpg',
+    imageSrc: repairCkpIgnitionImg,
     imageAlt: 'ภาพการตรวจเช็คเซ็นเซอร์เพลาข้อเหวี่ยง CKP ขดลวดมัดไฟ ปลั๊กสายไฟ และคอยล์จุดระเบิด',
     caption: 'ตัวอย่างการตรวจปลั๊กมัดไฟ เซ็นเซอร์ CKP ข้างแคร้งเครื่อง และคอยล์หัวเทียน',
     locationTh: 'ฝาครอบจานไฟข้างแคร้งเครื่อง (CKP) และโครงรถเหนือฝาสูบ (คอยล์)',
@@ -46,7 +52,7 @@ const REPAIR_VISUAL_BY_SYSTEM: Record<SystemCategory, VisualRepairProfile> = {
     difficultyTh: 'แนะนำช่างผู้ชำนาญ'
   },
   'อุณหภูมิและระบายความร้อน': {
-    imageSrc: '/src/assets/images/repair_o2_coolant_1796219605054.jpg',
+    imageSrc: repairO2CoolantImg,
     imageAlt: 'ภาพการตรวจเช็คเซ็นเซอร์อุณหภูมิเครื่องยนต์ ECT/EOT บริเวณฝาสูบและสายไฟใกล้ท่อไอเสีย',
     caption: 'ตัวอย่างจุดตรวจปลั๊กเซ็นเซอร์อุณหภูมิเครื่องยนต์ (ECT/EOT) ที่ฝาสูบ/เสื้อสูบ',
     locationTh: 'ข้างเสื้อสูบ (รุ่นลม) หรือฝาสูบใกล้เทอร์โมสตัท (รุ่นหม้อน้ำ)',
@@ -56,7 +62,7 @@ const REPAIR_VISUAL_BY_SYSTEM: Record<SystemCategory, VisualRepairProfile> = {
     difficultyTh: 'ทำเองได้ไม่ยาก'
   },
   'ไอเสียและ O2 เซ็นเซอร์': {
-    imageSrc: '/src/assets/images/repair_o2_coolant_1796219605054.jpg',
+    imageSrc: repairO2CoolantImg,
     imageAlt: 'ภาพการตรวจเช็คเซ็นเซอร์ออกซิเจน O2 ที่คอท่อไอเสียและสายไฟด้วยประแจและไฟส่อง',
     caption: 'ตัวอย่างจุดตรวจเซ็นเซอร์ออกซิเจน (O2 Sensor) ที่คอท่อไอเสียและแนวสายไฟกันความร้อน',
     locationTh: 'คอท่อไอเสียใกล้ฝาสูบ และปลั๊กสาย O2 ใต้แฟริ่งข้างเครื่อง',
@@ -66,7 +72,7 @@ const REPAIR_VISUAL_BY_SYSTEM: Record<SystemCategory, VisualRepairProfile> = {
     difficultyTh: 'ทำเองได้ไม่ยาก'
   },
   'ระบบไฟฟ้าและกล่อง ECM': {
-    imageSrc: '/src/assets/images/repair_ecu_battery_1796219606281.jpg',
+    imageSrc: repairEcuBatteryImg,
     imageAlt: 'ภาพกล่อง ECU แบตเตอรี่ 12V กล่องฟิวส์ และปลั๊กสแกนสีแดงที่ต่อหัวอ่าน OBD2 ใต้เบาะรถ',
     caption: 'ตัวอย่างจุดเช็คขั้วแบตเตอรี่ กล่องฟิวส์ ปลั๊กกล่อง ECU และปลั๊กสแกน DLC ใต้เบาะ',
     locationTh: 'ช่องเก็บของใต้เบาะ / ฝาข้างแบตเตอรี่และกล่องฟิวส์หลัก',
@@ -76,7 +82,7 @@ const REPAIR_VISUAL_BY_SYSTEM: Record<SystemCategory, VisualRepairProfile> = {
     difficultyTh: 'ทำเองได้ไม่ยาก'
   },
   'ความปลอดภัยและ ABS': {
-    imageSrc: '/src/assets/images/repair_abs_wheel_1796219606373.jpg',
+    imageSrc: repairAbsWheelImg,
     imageAlt: 'ภาพการวัดระยะห่างเซ็นเซอร์ความเร็วล้อ ABS กับจานเฟือง Tone Ring ด้วยฟีลเลอร์เกจ',
     caption: 'ตัวอย่างการวัดช่องว่างระหว่างหัวเซ็นเซอร์ ABS กับจานเฟืองล้อ (Tone Ring) ด้วยฟีลเลอร์เกจ',
     locationTh: 'บริเวณแกนล้อหน้า-หลัง ข้างจานดิสก์เบรก และชุดปั๊ม ABS ใต้แฟริ่ง',
@@ -86,7 +92,7 @@ const REPAIR_VISUAL_BY_SYSTEM: Record<SystemCategory, VisualRepairProfile> = {
     difficultyTh: 'ระดับกลาง'
   },
   'สมาร์ทคีย์และระบบสื่อสาร CAN': {
-    imageSrc: '/src/assets/images/repair_ecu_battery_1796219606281.jpg',
+    imageSrc: repairEcuBatteryImg,
     imageAlt: 'ภาพการตรวจปลั๊กกล่อง ECU แบตเตอรี่ และสายสัญญาณสื่อสาร CAN ใต้เบาะรถมอเตอร์ไซค์',
     caption: 'ตัวอย่างการตรวจปลั๊กสาย CAN-Bus, กล่อง ECU และแรงดันไฟแบตเตอรี่ที่เสถียรใต้เบาะ',
     locationTh: 'ใต้เบาะ / หลังบังลมหน้า (ชุดกล่อง SCU Smart Key และสาย CAN)',

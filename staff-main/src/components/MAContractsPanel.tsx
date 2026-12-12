@@ -30,8 +30,8 @@ interface MAContractsPanelProps {
     notes?: string;
   }) => Promise<void>;
   onUpdateContract: (id: string, patch: Partial<MAContract>) => Promise<void>;
-  onDeleteContract: (id: string) => Promise<void>;
-  onSendExpiringAlert: () => Promise<{ ok: boolean; expiringCount: number }>;
+  onDeleteContract?: (id: string) => Promise<void>;
+  onSendExpiringAlert?: () => Promise<{ ok: boolean; expiringCount: number }>;
 }
 
 function todayYmd(): string {
@@ -153,6 +153,7 @@ export const MAContractsPanel: React.FC<MAContractsPanelProps> = ({
   };
 
   const handleSendAlert = async () => {
+    if (!onSendExpiringAlert) return;
     setNotice(null);
     setSendingAlert(true);
     try {
@@ -429,14 +430,16 @@ export const MAContractsPanel: React.FC<MAContractsPanelProps> = ({
                       >
                         +1 ครั้งเข้าตรวจ
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => void onDeleteContract(c.id)}
-                        title="ลบสัญญา"
-                        className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-red-600"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {onDeleteContract && (
+                        <button
+                          type="button"
+                          onClick={() => void onDeleteContract(c.id)}
+                          title="ลบสัญญา"
+                          className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

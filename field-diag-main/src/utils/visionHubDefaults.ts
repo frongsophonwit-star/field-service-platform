@@ -1,4 +1,5 @@
 import { validateSafeExternalUrl } from './marketplaceMatcher';
+import { resolveDeepLinkContext } from './unifiedBridge';
 import type {
   DisciplineBlockConfig,
   SpecialToolSlotConfig,
@@ -318,6 +319,22 @@ export function buildSpecialToolLaunchUrl(
     }
     if (payload.discipline) {
       url.searchParams.set('discipline', payload.discipline);
+    }
+    const ctx = resolveDeepLinkContext();
+    if (ctx.jobId && !url.searchParams.has('job_id')) {
+      url.searchParams.set('job_id', ctx.jobId);
+    }
+    if (ctx.assetId && !url.searchParams.has('asset_id')) {
+      url.searchParams.set('asset_id', ctx.assetId);
+    }
+    if (ctx.assetName && !url.searchParams.has('asset_name')) {
+      url.searchParams.set('asset_name', ctx.assetName);
+    }
+    if (ctx.tenantId && !url.searchParams.has('tenant_id')) {
+      url.searchParams.set('tenant_id', ctx.tenantId);
+    }
+    if (ctx.returnUrl && !url.searchParams.has('return_url')) {
+      url.searchParams.set('return_url', ctx.returnUrl);
     }
     url.searchParams.set('source', 'enghelper');
 

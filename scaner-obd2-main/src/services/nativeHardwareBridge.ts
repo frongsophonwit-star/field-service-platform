@@ -1,4 +1,4 @@
-﻿export type TransportRuntimeMode = 'WEB_BLUETOOTH' | 'WEB_SERIAL' | 'CAPACITOR_NATIVE_BLE' | 'CAPACITOR_USB_SERIAL';
+export type TransportRuntimeMode = 'WEB_BLUETOOTH' | 'WEB_SERIAL' | 'CAPACITOR_NATIVE_BLE' | 'CAPACITOR_USB_SERIAL';
 
 export interface HardwareHealthSnapshot {
   runtimeMode: TransportRuntimeMode;

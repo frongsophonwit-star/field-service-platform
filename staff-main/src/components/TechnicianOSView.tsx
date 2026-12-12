@@ -81,6 +81,7 @@ interface TechnicianOSViewProps {
   currentUserName?: string;
   isAdmin?: boolean;
   onOpenQuickRepair?: () => void;
+  onOpenQuotations?: () => void;
   onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
@@ -722,6 +723,7 @@ export function TechnicianOSView({
   currentUserName = '',
   isAdmin = false,
   onOpenQuickRepair,
+  onOpenQuotations,
   onNotify,
 }: TechnicianOSViewProps) {
   const [gate, setGate] = useState<LotoSafetyGate>({
@@ -1171,7 +1173,6 @@ export function TechnicianOSView({
       onNotify?.('ต้องบันทึกเวลาเข้าก่อนจึงจะบันทึกเวลาออกได้', 'error');
       return;
     }
-    clockRequestInFlightRef.current = true;
     setPendingClock({ date, type });
     clockPhotoInputRef.current?.click();
   };
@@ -1183,6 +1184,7 @@ export function TechnicianOSView({
       clockRequestInFlightRef.current = false;
       return;
     }
+    clockRequestInFlightRef.current = true;
     try {
       const compressed = await compressImageFile(file, {
         maxWidth: 1280,
@@ -1478,7 +1480,6 @@ export function TechnicianOSView({
       },
       ...current,
     ]);
-    setAdminReason('');
   };
 
   const handleAttendanceImport = async (file: File | null) => {
@@ -1618,10 +1619,15 @@ export function TechnicianOSView({
   };
 
   const handleIssueInvoice = () => {
+    if (onOpenQuotations) {
+      onOpenQuotations();
+      onNotify?.('เปิดหน้าใบเสนอราคา / ใบแจ้งหนี้ (QT/INV) เรียบร้อยแล้ว', 'success');
+      return;
+    }
     try {
       const totals = calcInvoiceTotals([]);
       onNotify?.(
-        `ออกใบแจ้งหนี้ QT/INV แล้ว ยอดรวม ${(Number(totals.grandTotal) || 0).toLocaleString('th-TH')} บาท`,
+        `ยอดตั้งต้น QT/INV ${(Number(totals.grandTotal) || 0).toLocaleString('th-TH')} บาท — กรุณาไปที่เมนูใบเสนอราคา/วางบิลเพื่อเลือกรายการ`,
         'success'
       );
     } catch (error) {
@@ -1632,13 +1638,33 @@ export function TechnicianOSView({
 
   const handleExportOtCsv = () => {
     try {
+      const hoursByEmpId = new Map<string, { normal: number; ot: number }>();
+      for (const row of attendanceRows) {
+        const key = row.employeeId;
+        const acc = hoursByEmpId.get(key) || { normal: 0, ot: 0 };
+        if (row.checkInAt && row.checkOutAt) {
+          const inMs = Date.parse(row.checkInAt);
+          const outMs = Date.parse(row.checkOutAt);
+          if (Number.isFinite(inMs) && Number.isFinite(outMs) && outMs > inMs) {
+            const totalHrs = (outMs - inMs) / 3_600_000;
+            acc.normal += Math.min(8, totalHrs);
+            acc.ot += Math.max(0, totalHrs - 8);
+          }
+        } else if (row.status === 'COMPLETED') {
+          acc.normal += 8;
+        }
+        hoursByEmpId.set(key, acc);
+      }
       const csv = exportPayrollCsv(
-        employees.map((employee) => ({
-          staffId: employee.id,
-          name: employee.name,
-          normalHours: 0,
-          otHours: 0,
-        }))
+        employees.map((employee) => {
+          const h = hoursByEmpId.get(employee.id) || { normal: 0, ot: 0 };
+          return {
+            staffId: employee.id,
+            name: employee.name,
+            normalHours: Number(h.normal.toFixed(2)),
+            otHours: Number(h.ot.toFixed(2)),
+          };
+        })
       );
       const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -2678,13 +2704,17 @@ export function TechnicianOSView({
                           <input
                             type="datetime-local"
                             value={toDateTimeLocal(row.checkInAt)}
-                            onChange={(event) =>
-                              handleAttendanceUpdate(row, {
-                                checkInAt: event.target.value
-                                  ? new Date(event.target.value).toISOString()
-                                  : undefined,
-                              })
-                            }
+                            onChange={(event) => {
+                              const raw = event.target.value;
+                              if (!raw) {
+                                handleAttendanceUpdate(row, { checkInAt: undefined });
+                                return;
+                              }
+                              const parsed = new Date(raw);
+                              if (!Number.isNaN(parsed.getTime())) {
+                                handleAttendanceUpdate(row, { checkInAt: parsed.toISOString() });
+                              }
+                            }}
                             disabled={isBackdatedSaveBlocked(row.date, adminReason)}
                             className="rounded-lg border border-slate-300 px-2 py-1"
                           />
@@ -2697,13 +2727,17 @@ export function TechnicianOSView({
                           <input
                             type="datetime-local"
                             value={toDateTimeLocal(row.checkOutAt)}
-                            onChange={(event) =>
-                              handleAttendanceUpdate(row, {
-                                checkOutAt: event.target.value
-                                  ? new Date(event.target.value).toISOString()
-                                  : undefined,
-                              })
-                            }
+                            onChange={(event) => {
+                              const raw = event.target.value;
+                              if (!raw) {
+                                handleAttendanceUpdate(row, { checkOutAt: undefined });
+                                return;
+                              }
+                              const parsed = new Date(raw);
+                              if (!Number.isNaN(parsed.getTime())) {
+                                handleAttendanceUpdate(row, { checkOutAt: parsed.toISOString() });
+                              }
+                            }}
                             disabled={isBackdatedSaveBlocked(row.date, adminReason)}
                             className="rounded-lg border border-slate-300 px-2 py-1"
                           />

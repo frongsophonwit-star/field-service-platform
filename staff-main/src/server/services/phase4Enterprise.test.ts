@@ -1,4 +1,4 @@
-﻿import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { mapFaultCodesToSpareParts } from './sparePartsMapper';
 import { evaluateTelemetryHealth } from './predictiveMaintenance';
 import { buildETaxInvoicePayload } from '../modules/enterprise.routes';

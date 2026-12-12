@@ -28,7 +28,9 @@ export interface EffectiveAddonAccess extends AddonFeatureFlags {
 
 export interface AddonDeepLinkParams {
   jobId: string;
+  assetId?: string;
   assetName?: string;
+  tenantId?: string;
   category?: string;
   returnUrl?: string;
   baseUrl?: string;
@@ -74,7 +76,17 @@ const ADDON_QUERY_KEYS = [
 ] as const;
 
 const VALID_TIERS: ReadonlySet<string> = new Set(['starter', 'pro', 'enterprise']);
-const VALID_SOURCES: ReadonlySet<string> = new Set(['enghelper', 'obd2']);
+
+function normalizeAddonSourceApp(raw: unknown): AddonSourceApp | null {
+  const cleaned = String(raw ?? '').trim().toLowerCase();
+  if (cleaned === 'enghelper' || cleaned === 'field_diag' || cleaned === 'field-diag' || cleaned === 'fielddiag') {
+    return 'enghelper';
+  }
+  if (cleaned === 'obd2' || cleaned === 'obd2_scanner' || cleaned === 'obd2-scanner' || cleaned === 'scanner') {
+    return 'obd2';
+  }
+  return null;
+}
 
 function readViteEnv(key: string): string | undefined {
   try {
@@ -260,9 +272,19 @@ export function buildAddonDeepLink(
     url.searchParams.set('job_id', jobId);
   }
 
+  const assetId = (params.assetId || '').trim().slice(0, 80);
+  if (assetId) {
+    url.searchParams.set('asset_id', assetId);
+  }
+
   const assetName = (params.assetName || '').trim().slice(0, 160);
   if (assetName) {
     url.searchParams.set('asset_name', assetName);
+  }
+
+  const tenantId = (params.tenantId || '').trim().slice(0, 80);
+  if (tenantId) {
+    url.searchParams.set('tenant_id', tenantId);
   }
 
   const category = (params.category || '').trim().slice(0, 120);
@@ -316,11 +338,11 @@ function normalizePayloadRecord(
   record: Record<string, unknown>,
   fallbackJobId?: string
 ): AddonJsonParseResult {
-  const rawSource = String(record.sourceApp ?? record.source_app ?? '').trim().toLowerCase();
-  if (!VALID_SOURCES.has(rawSource)) {
+  const normalizedSource = normalizeAddonSourceApp(record.sourceApp ?? record.source_app);
+  if (!normalizedSource) {
     return {
       ok: false,
-      error: 'ค่า sourceApp ไม่ถูกต้อง (รองรับเฉพาะ "enghelper" หรือ "obd2")',
+      error: 'ค่า sourceApp ไม่ถูกต้อง (รองรับเฉพาะ "enghelper" / "FIELD_DIAG" หรือ "obd2" / "OBD2_SCANNER")',
     };
   }
 
@@ -357,7 +379,7 @@ function normalizePayloadRecord(
 
   const payload: AddonDiagnosticPayload = {
     jobId: rawJobId,
-    sourceApp: rawSource as AddonSourceApp,
+    sourceApp: normalizedSource,
     summary: rawSummary,
     timestamp,
     ...(dtcCodes ? { dtcCodes } : {}),

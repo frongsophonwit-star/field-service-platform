@@ -1,4 +1,4 @@
-﻿export type CaseCategory = 'all' | 'electrical' | 'hvac' | 'plumbing_other' | 'it_system';
+export type CaseCategory = 'all' | 'electrical' | 'hvac' | 'plumbing_other' | 'it_system';
 
 export interface SkillSystem {
   id: string;
@@ -105,7 +105,7 @@ export const SKILL_SYSTEMS: SkillSystem[] = [
     index: '01.',
     titleTh: 'ระบบไฟฟ้ากำลัง',
     titleEn: 'Electrical',
-    levelLabel: 'เชี่ยวชาญหลัก · มีใบอนุญҵ',
+    levelLabel: 'เชี่ยวชาญหลัก · มีใบอนุญาต',
     isPrimary: true,
     summary:
       'ตรวจเช็ค ตู้ MDB/DB, ไฟ 1-3 เฟส, Emergency Light, ตรวจวัดค่าทางไฟฟ้าด้วย Clamp Meter / Megger',
@@ -320,7 +320,7 @@ export const PM_CHECKLIST_SAMPLE: PmChecklistItem[] = [
     system: 'ระบบปรับอากาศ (HVAC)',
     task: 'ถอดล้างฟิลเตอร์ ตรวจสภาพคอยล์เย็น-คอยล์ร้อน และวัดกระแสคอมเพรสเซอร์',
     frequency: 'ทุก 3 เดือน',
-    standardValue: 'อุณหภูมิลมออก 12–15°C, กระแสอยู่ในพิกѴ Nameplate',
+    standardValue: 'อุณหภูมิลมออก 12–15°C, กระแสอยู่ในพิกัด Nameplate',
     sampleResult: 'ปกติ (ล้างทำความสะอาดเรียบร้อย)',
   },
   {
@@ -337,7 +337,7 @@ export const PM_CHECKLIST_SAMPLE: PmChecklistItem[] = [
     task: 'ตรวจแรงดันตัด-ต่อ Pressure Switch, เช็กรั่วซึม Mechanical Seal และสลับการทำงานปั๊ม',
     frequency: 'รายสัปดาห์ / รายเดือน',
     standardValue: 'แรงดันคงที่ 3.5–5.0 Bar, สลับปั๊ม Auto ปกติ',
-    sampleResult: 'ปกติ (4.2 Bar / สลับทำงานครบชش)',
+    sampleResult: 'ปกติ (4.2 Bar / สลับทำงานครบชุด)',
   },
   {
     code: 'PM-FP-01',
@@ -380,7 +380,7 @@ export const WORK_EXPERIENCE: WorkExperienceItem[] = [
     period: '2568 – ปัจจุบัน',
     role: 'ผู้ให้บริการโซลูชันซอฟต์แวร์ & ช่างซ่อมบำรุงระบบอาคาร (Solutions & Building MEP)',
     organization: 'Galaxy Place และงานรับพัฒนาโปรเจกต์อิสระ',
-    buildingTypes: 'อาคารชش · สำนักงาน · ระบบเว็บแอปสำหรับร้านค้าและนิติบุคคล · โชว์รูมรถ & อะไหล่',
+    buildingTypes: 'อาคารชุด · สำนักงาน · ระบบเว็บแอปสำหรับร้านค้าและนิติบุคคล · โชว์รูมรถ & อะไหล่',
     responsibilities: [
       'ออกแบบและพัฒนาเว็บแอป/ระบบหลังบ้าน (Custom Web App + Google Sheets/Drive + PromptPay QR) สำหรับงานแจ้งซ่อมอาคาร สต็อกอะไหล่ และบริหารสัญญาผ่อน',
       'ดูแลและวางแผนซ่อมบำรุงเชิงป้องกัน (PM) ระบบประกอบอาคารครบ 5 ระบบ พร้อมจัดทำรายงานสรุปผลดิจิทัล',
@@ -391,7 +391,7 @@ export const WORK_EXPERIENCE: WorkExperienceItem[] = [
     id: 'exp-mep-2564',
     period: '2564 – 2567',
     role: 'ช่างเทคนิค / ช่างซ่อมบำรุงระบบอาคาร (Building Maintenance Technician — MEP & Civil)',
-    organization: 'งานดูแลระบบอาคารชش สำนักงาน และงานหน้างานภาคสนาม (ประสบการณ์รวม 5 ปี)',
+    organization: 'งานดูแลระบบอาคารชุด สำนักงาน และงานหน้างานภาคสนาม (ประสบการณ์รวม 5 ปี)',
     buildingTypes: 'ระบบไฟฟ้า (MDB/DB) · ระบบปรับอากาศ (Split/VRV/Cooling Tower) · ประปา/ปั๊มน้ำ · ป้องกันอัคคีภัย',
     responsibilities: [
       'ปฏิบัติงานตรวจเช็กและแก้ไขปัญหาฉุกเฉิน (CM) ระบบไฟฟ้า 1–3 เฟส, เครื่องปรับอากาศ, ปั๊มน้ำ Booster/Transfer และระบบแจ้งเหตุเพลิงไหม้',
@@ -470,7 +470,7 @@ export const TOOLS_AND_INSTRUMENTS: ToolCategoryGroup[] = [
       },
       {
         name: 'LAN / Wi-Fi / CCTV Support',
-        detailTh: 'ดูแลเครือข่ายสำนักงาน กล้องวงจรปԴ และอุปกรณ์ IT ประจำอาคาร',
+        detailTh: 'ดูแลเครือข่ายสำนักงาน กล้องวงจรปิด และอุปกรณ์ IT ประจำอาคาร',
         detailEn: 'Office network, CCTV troubleshooting & IT asset maintenance',
       },
     ],
@@ -617,7 +617,7 @@ export const OWNER_BILLING_PRESETS: OwnerBillingPreset[] = [
   },
   {
     id: 'preset-pro-setup',
-    shortLabel: 'Pro Setup ครบชش (฿9,500)',
+    shortLabel: 'Pro Setup ครบชุด (฿9,500)',
     projectTitle: 'แพ็กเกจพร้อมใช้งานเต็มรูปแบบ (Pro Setup)',
     scopeSummary:
       'ติดตั้ง Google Sheets + Code.gs + เชื่อม LINE + นำเข้าข้อมูลอะไหล่/เครื่องจักร + สร้างไฟล์ QR Code พร้อมพิมพ์ + เทรนนิ่งแยกแอดมินและทีมช่าง',

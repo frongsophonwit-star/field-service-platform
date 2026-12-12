@@ -1,4 +1,4 @@
-﻿/* Mobile Horizontal Overflow Guard for staff-main */
+/* Mobile Horizontal Overflow Guard for staff-main */
 html,
 body,
 #root {
@@ -37,11 +37,13 @@ code {
   overflow-x: auto;
 }
 
-table {
-  display: block;
-  max-width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+@media (max-width: 640px) {
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 /* บังคับแถบแท็บ/ปุ่มที่เรียงแนวนอนให้เลื่อนในกรอบตัวเอง */

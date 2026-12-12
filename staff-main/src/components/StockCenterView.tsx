@@ -841,6 +841,8 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
       )}
 
       {/* Clean Minimalist 1-Row-Per-Item Master Inventory List */}
+      {stockTab === 'inventory' && (
+      <>
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="flex flex-col gap-2.5 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
@@ -1849,6 +1851,8 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
           </table>
         </div>
       </section>
+      </>
+      )}
 
       {/* Admin VOID Modal */}
       {isAdmin && voidTarget && (

@@ -598,7 +598,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Top Document Type Switcher: Quotations vs Billing/Invoices & AR Aging */}
-      {isAdmin && onCreateInvoice && onUpdateInvoice && onDeleteInvoice && onSendInvoiceOverdueAlert && (
+      {onCreateInvoice && onUpdateInvoice && (
         <div className="no-print flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 w-fit">
           <button
             type="button"
@@ -628,11 +628,8 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
       )}
 
       {docSectionTab === 'invoices' &&
-      isAdmin &&
       onCreateInvoice &&
-      onUpdateInvoice &&
-      onDeleteInvoice &&
-      onSendInvoiceOverdueAlert ? (
+      onUpdateInvoice ? (
         <BillingInvoicesPanel
           invoices={invoices}
           quotations={quotations}
@@ -1137,6 +1134,14 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                                         ? `ออกใบเสร็จ PDF (${p.id}) บน Google Drive เรียบร้อยแล้ว`
                                         : `พร้อมเปิดใบเสร็จ ${p.id} ผ่านหน้าลิงก์ลูกค้าแล้ว`,
                                     });
+                                  } catch (err) {
+                                    setActionMsg({
+                                      text:
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'ออกใบเสร็จรับเงิน PDF ไม่สำเร็จ',
+                                      isError: true,
+                                    });
                                   } finally {
                                     setBusyPayment(false);
                                   }
@@ -1162,8 +1167,27 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                               <button
                                 type="button"
                                 disabled={busyPayment}
-                                onClick={() => void onVoidPayment(p.id)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                                onClick={async () => {
+                                  if (!window.confirm(`ยืนยันการยกเลิก (VOID) รายการรับเงิน ${p.id} ยอด ฿${formatCurrency(p.amount)}?`)) {
+                                    return;
+                                  }
+                                  setBusyPayment(true);
+                                  try {
+                                    await onVoidPayment(p.id);
+                                    setActionMsg({ text: `ยกเลิกรายการรับเงิน ${p.id} (VOID) เรียบร้อยแล้ว` });
+                                  } catch (err) {
+                                    setActionMsg({
+                                      text:
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'ยกเลิกรายการรับเงินไม่สำเร็จ',
+                                      isError: true,
+                                    });
+                                  } finally {
+                                    setBusyPayment(false);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                               >
                                 <Ban className="h-3 w-3" />
                                 VOID
@@ -1235,7 +1259,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                       </strong>
                     </div>
                     <div className="font-mono text-slate-600 tabular-nums">
-                      วันที่ออก: {activeQuotation.createdAt.split(',')[0]}
+                      วันที่ออก: {(activeQuotation.createdAt || '').split(',')[0] || '-'}
                     </div>
                     <div className="font-mono text-slate-600 tabular-nums">
                       ยืนยันราคาถึง: {activeQuotation.validUntil}

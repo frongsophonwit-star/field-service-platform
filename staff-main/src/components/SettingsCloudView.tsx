@@ -424,12 +424,12 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
     const cleanedCurrent = currentPin.replace(/\D/g, '').trim();
     const cleanedNew = newPin.replace(/\D/g, '').trim();
 
-    if (!/^\d{4}$/.test(cleanedCurrent)) {
-      setSecMsg({ text: 'กรุณากรอกรหัส PIN เดิม 4 หลัก', isError: true });
+    if (!/^\d{4,6}$/.test(cleanedCurrent)) {
+      setSecMsg({ text: 'กรุณากรอกรหัส PIN เดิม 4–6 หลัก', isError: true });
       return;
     }
-    if (!/^\d{4}$/.test(cleanedNew)) {
-      setSecMsg({ text: 'รหัส PIN ใหม่ต้องเป็นตัวเลข 4 หลักเท่านั้น', isError: true });
+    if (!/^\d{4,6}$/.test(cleanedNew)) {
+      setSecMsg({ text: 'รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น', isError: true });
       return;
     }
     setBusySec(true);

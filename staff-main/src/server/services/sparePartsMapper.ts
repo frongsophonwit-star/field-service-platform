@@ -1,4 +1,4 @@
-﻿export interface SparePartRecommendation {
+export interface SparePartRecommendation {
   sku: string;
   partName: string;
   category: 'AUTO_OBD2' | 'BUILDING_MEP' | 'ELECTRONICS_REPAIR';

@@ -266,7 +266,7 @@ export function validateMotoApiUrl(rawUrl: string): MotoValidationResult<string>
   if (!res.ok) {
     return {
       ok: false,
-      error: res.error || 'กรุณาระบุ Web App URL Ẻ https:// ที่ถูกต้อง',
+      error: res.error || 'กรุณาระบุ Web App URL แบบ https:// ที่ถูกต้อง',
     };
   }
   return { ok: true, value: res.value || '' };
@@ -495,7 +495,7 @@ export function buildMotorcycleLineBookingMessage(
   plan: InstallmentCalculationResult
 ): string {
   return [
-    `ʹ㨨ͧ / สอบถามรถมอเตอร์ไซค์: ${bike.model} (ปี ${bike.year})`,
+    `สนใจจอง / สอบถามรถมอเตอร์ไซค์: ${bike.model} (ปี ${bike.year})`,
     `เลขไมล์: ${(Number(bike.mileageKm) || 0).toLocaleString('th-TH')} กม. · สี${bike.color}`,
     `ราคาเงินสด: ฿${(Number(plan.cashPriceThb) || 0).toLocaleString('th-TH')}`,
     `แผนผ่อนที่คำนวณไว้: ดาวน์ ฿${(Number(plan.downPaymentThb) || 0).toLocaleString('th-TH')} · ผ่อน ${plan.termMonths} งวด`,

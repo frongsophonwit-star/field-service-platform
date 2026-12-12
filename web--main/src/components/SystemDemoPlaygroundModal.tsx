@@ -1,4 +1,4 @@
-﻿import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
@@ -144,7 +144,7 @@ function WebMainCommerceDemo({
     );
     setSelectedId(id);
     setActivityLog((prev) => [
-      `ล็อกสต็อก ${target.sku} (${(Number(target.priceThb) || 0).toLocaleString('th-TH')} บҷ) และสร้าง PromptPay QR แล้ว`,
+      `ล็อกสต็อก ${target.sku} (${(Number(target.priceThb) || 0).toLocaleString('th-TH')} บาท) และสร้าง PromptPay QR แล้ว`,
       ...prev,
     ]);
   };
@@ -257,9 +257,9 @@ function WebMainCommerceDemo({
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 text-xs text-slate-500">
                       <span className="font-mono font-semibold text-slate-700">{item.sku}</span>
-                      <span aria-hidden="true">ยท</span>
+                      <span aria-hidden="true">·</span>
                       <span>{item.category}</span>
-                      <span aria-hidden="true">ยท</span>
+                      <span aria-hidden="true">·</span>
                       <span
                         className={
                           item.status === 'AVAILABLE'
@@ -798,7 +798,7 @@ function MotoDiagEcuDemo({
                 ไม่พบโค้ดความผิดปกติ (System Normal · 0 DTCs)
               </p>
               <p className="text-xs text-emerald-800">
-                ไฟเตือนหัวฉմ MIL ดับปกติ สามารถส่งมอบรถให้ลูกค้าได้ทันที
+                ไฟเตือนหัวฉีด MIL ดับปกติ สามารถส่งมอบรถให้ลูกค้าได้ทันที
               </p>
             </div>
           ) : (
@@ -824,9 +824,9 @@ function MotoDiagEcuDemo({
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-red-700">{fault.dtc}</span>
-                      <span aria-hidden="true">ยท</span>
+                      <span aria-hidden="true">·</span>
                       <span className="font-mono text-slate-600">{fault.milBlink}</span>
-                      <span aria-hidden="true">ยท</span>
+                      <span aria-hidden="true">·</span>
                       <span className="font-semibold text-amber-800">
                         {fault.severity === 'HIGH' ? 'ควรซ่อมด่วน' : 'ตรวจเช็กตามรอบ'}
                       </span>
@@ -857,7 +857,7 @@ function MotoDiagEcuDemo({
                 type="text"
                 value={plateSearch}
                 onChange={(e) => setPlateSearch(e.target.value)}
-                placeholder="ค้นหาด้วยเลขทะเบียน รุ่นö หรือรหัสใบงาน..."
+                placeholder="ค้นหาด้วยเลขทะเบียน รุ่นรถ หรือรหัสใบงาน..."
                 className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
               />
             </div>
@@ -871,14 +871,14 @@ function MotoDiagEcuDemo({
               type="text"
               value={newPlate}
               onChange={(e) => setNewPlate(e.target.value)}
-              placeholder="ทะเบียนö เช่น 2กข 5590 กทม"
+              placeholder="ทะเบียนรถ เช่น 2กข 5590 กทม"
               className="sm:col-span-3 px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg"
             />
             <input
               type="text"
               value={newModel}
               onChange={(e) => setNewModel(e.target.value)}
-              placeholder="รุ่นö เช่น Forza 350"
+              placeholder="รุ่นรถ เช่น Forza 350"
               className="sm:col-span-3 px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg"
             />
             <input
@@ -892,7 +892,7 @@ function MotoDiagEcuDemo({
               type="number"
               value={newPrice}
               onChange={(e) => setNewPrice(e.target.value)}
-              placeholder="บҷ"
+              placeholder="บาท"
               className="sm:col-span-1 px-2 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg"
             />
             <button
@@ -914,9 +914,9 @@ function MotoDiagEcuDemo({
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       <span className="font-mono font-bold text-navy-900">{job.id}</span>
-                      <span aria-hidden="true">ยท</span>
+                      <span aria-hidden="true">·</span>
                       <span className="font-semibold text-blue-800">{job.plate}</span>
-                      <span aria-hidden="true">ยท</span>
+                      <span aria-hidden="true">·</span>
                       <span>{job.bikeModel}</span>
                     </div>
                     <p className="text-xs text-slate-700">{job.symptom}</p>
@@ -932,7 +932,7 @@ function MotoDiagEcuDemo({
                         : job.status === 'REPAIRING'
                           ? 'กำลังซ่อม'
                           : job.status === 'READY'
-                            ? 'พร้อมรับö'
+                            ? 'พร้อมรับรถ'
                             : 'ชำระเงินแล้ว'}
                     </span>
                     {job.status !== 'PAID' && (
@@ -993,7 +993,7 @@ function MotoDiagEcuDemo({
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th className="py-2 text-left font-semibold">รายการซ่อม / อะไหล่</th>
-                  <th className="py-2 text-right font-semibold">จำนวนเงิน (บҷ)</th>
+                  <th className="py-2 text-right font-semibold">จำนวนเงิน (บาท)</th>
                 </tr>
               </thead>
               <tbody>
@@ -1157,12 +1157,12 @@ function CustomerPortalDemo({
 
           {/* Motorcycle Installment */}
           <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-2.5">
-            <p className="text-xs font-mono text-slate-500">CNT-2569-005 · สัญญาผ่อนö</p>
+            <p className="text-xs font-mono text-slate-500">CNT-2569-005 · สัญญาผ่อนรถ</p>
             <h4 className="text-sm font-bold text-navy-900">Honda PCX 160 ABS ปี 2023</h4>
             <p className="text-xs text-slate-600">
-              ค่างǴ <span className="font-mono font-bold text-navy-900 tabular-nums">฿2,850/เดือน</span> · ชำระแล้ว{' '}
+              ค่างวด <span className="font-mono font-bold text-navy-900 tabular-nums">฿2,850/เดือน</span> · ชำระแล้ว{' '}
               <span className="font-mono font-bold text-emerald-700 tabular-nums">
-                {installmentPaidCount}/24 งǴ
+                {installmentPaidCount}/24 งวด
               </span>
             </p>
             <button
@@ -1303,7 +1303,7 @@ function SheetsEngineDemo() {
       rows: [
         {
           id: `${clean.slice(0, 3).toUpperCase()}-001`,
-          title: `รายการตัวอย่างในชյ ${clean}`,
+          title: `รายการตัวอย่างในชีต ${clean}`,
           status: 'ACTIVE',
           createdAt: '2026-12-06',
         },
@@ -1329,7 +1329,7 @@ function SheetsEngineDemo() {
         s.name === activeSheet.name ? { ...s, rows: [...s.rows, newRow] } : s
       )
     );
-    setSheetNotice(`เพิ่มข้อมูลแถวที่ ${rowNum} ลงชյ "${activeSheet.name}" สำเร็จ`);
+    setSheetNotice(`เพิ่มข้อมูลแถวที่ ${rowNum} ลงชีต "${activeSheet.name}" สำเร็จ`);
   };
 
   const runSimulatedApi = (action: 'getAll' | 'getSheets' | 'ping') => {
@@ -1415,7 +1415,7 @@ function ensureAllSheetsAndSort(ss) {
       <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
         {(
           [
-            { id: 'sheets', label: `1. ตาราง ${sheets.length} ชյ & เพิ่มชีตใหม่` },
+            { id: 'sheets', label: `1. ตาราง ${sheets.length} ชีต & เพิ่มชีตใหม่` },
             { id: 'api', label: '2. ทดสอบ JSON API (doGet)' },
             { id: 'code', label: '3. โครงสร้าง Code.gs' },
           ] as const
@@ -1915,7 +1915,7 @@ export function SystemDemoPlaygroundModal({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
             >
               <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>ดูแพ็กเกจขายขҴ / เช่าระบบ</span>
+              <span>ดูแพ็กเกจขายขาด / เช่าระบบ</span>
             </button>
           </div>
         </div>

@@ -69,7 +69,7 @@ export function LandingThreeZoneShowcase({
       aria-label={
         isEn
           ? 'Three Core Solution Zones'
-          : 'โครงสร้างบริการและโซลูชันหลัก 3 ⫹'
+          : 'โครงสร้างบริการและโซลูชันหลัก 3 โซน'
       }
       className="bg-white border-b border-slate-200 py-14 sm:py-18"
     >
@@ -80,7 +80,7 @@ export function LandingThreeZoneShowcase({
             <p className="text-xs font-semibold text-blue-800">
               {isEn
                 ? 'Solution Architecture · 3 Clear Zones'
-                : 'โครงสร้างบริการและซอฟต์แวร์ · แยกชัดเจน 3 ⫹'}
+                : 'โครงสร้างบริการและซอฟต์แวร์ · แยกชัดเจน 3 โซน'}
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-navy-900 tracking-tight text-balance">
               {isEn
@@ -148,7 +148,7 @@ export function LandingThreeZoneShowcase({
             <p className="text-sm text-slate-600 leading-relaxed">
               {isEn
                 ? 'Executed by licensed building technicians with field-tested instruments—covering emergency CM, scheduled PM, mail-in electronics repair, and inspected surplus gear.'
-                : 'ดูแลโดยช่างระบบอาคารที่มีใบอนุญาตและประสบการณ์หน้างานจริง 5 ปี ครอบคลุมงานแก้ไขฉุกเฉิน Ἱ PM ส่งซ่อมบอร์ดทางพัสดุ และคลังอะไหล่พร้อมส่ง'}
+                : 'ดูแลโดยช่างระบบอาคารที่มีใบอนุญาตและประสบการณ์หน้างานจริง 5 ปี ครอบคลุมงานแก้ไขฉุกเฉิน แผน PM ส่งซ่อมบอร์ดทางพัสดุ และคลังอะไหล่พร้อมส่ง'}
             </p>
 
             <div className="pt-2 flex flex-wrap items-center gap-2.5">
@@ -228,7 +228,7 @@ export function LandingThreeZoneShowcase({
               <p className="text-sm text-slate-300 leading-relaxed">
                 {isEn
                   ? 'Built around real technician workflows: shifts & OT, repair work orders, PM schedules, spare parts stock, printable A4 documents, and role-based access.'
-                  : 'ออกแบบจากหน้างานจริงของทีมช่างอาคารและองค์กร ครอบคลุมตั้งแต่ตารางกะ/OT, ใบงานซ่อม, Ἱ PM, สต็อกอะไหล่, เอกสาร A4 จนถึงการแยกสิทธิ์ผู้ใช้งานอย่างปลอดภัย'}
+                  : 'ออกแบบจากหน้างานจริงของทีมช่างอาคารและองค์กร ครอบคลุมตั้งแต่ตารางกะ/OT, ใบงานซ่อม, แผน PM, สต็อกอะไหล่, เอกสาร A4 จนถึงการแยกสิทธิ์ผู้ใช้งานอย่างปลอดภัย'}
               </p>
             </div>
 

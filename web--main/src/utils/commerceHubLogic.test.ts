@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   addRepairJob,
@@ -188,7 +188,7 @@ test('In-app Mail-in Repair Request validates 1-7 photos, creates REP-XXXX, supp
     customerName: 'คุณวิชัย ช่างแอร์',
     customerPhone: '081-222-3344',
     deviceName: 'บอร์ดคอยล์ร้อน Daikin Inverter',
-    faultDescription: 'เปิดไม่ติด ฟิวส์ขҴ ไฟกระพริบแดง',
+    faultDescription: 'เปิดไม่ติด ฟิวส์ขาด ไฟกระพริบแดง',
     faultPhotos: [],
   });
   assert.equal(zeroPhotos.ok, false);
@@ -198,7 +198,7 @@ test('In-app Mail-in Repair Request validates 1-7 photos, creates REP-XXXX, supp
     customerName: 'คุณวิชัย ช่างแอร์',
     customerPhone: '081-222-3344',
     deviceName: 'บอร์ดคอยล์ร้อน Daikin Inverter',
-    faultDescription: 'เปิดไม่ติด ฟิวส์ขҴ ไฟกระพริบแดง',
+    faultDescription: 'เปิดไม่ติด ฟิวส์ขาด ไฟกระพริบแดง',
     faultPhotos: Array.from({ length: MAX_REPAIR_FAULT_PHOTOS + 1 }, () => sampleImg),
   });
   assert.equal(eightPhotos.ok, false);
@@ -208,7 +208,7 @@ test('In-app Mail-in Repair Request validates 1-7 photos, creates REP-XXXX, supp
     customerName: 'คุณวิชัย ช่างแอร์',
     customerPhone: '081-222-3344',
     deviceName: 'บอร์ดคอยล์ร้อน Daikin Inverter',
-    faultDescription: 'เปิดไม่ติด ฟิวส์ขҴ ไฟกระพริบแดง',
+    faultDescription: 'เปิดไม่ติด ฟิวส์ขาด ไฟกระพริบแดง',
     faultPhotos: Array.from({ length: 6 }, () => sampleImg),
   });
   assert.equal(created.ok, true);
@@ -222,12 +222,12 @@ test('In-app Mail-in Repair Request validates 1-7 photos, creates REP-XXXX, supp
   const quoted = updateRepairJob(created.value!, created.created!.id, {
     repairFeeThb: 950,
     returnShippingFeeThb: 60,
-    quoteNote: 'คาดว่าไอซีสวิตชิ่งและฟิวส์ขҴ ซ่อมประมาณ 2 วัน',
+    quoteNote: 'คาดว่าไอซีสวิตชิ่งและฟิวส์ขาด ซ่อมประมาณ 2 วัน',
     status: 'WAITING_PARCEL',
   });
   assert.equal(quoted[0].status, 'WAITING_PARCEL');
   assert.equal(quoted[0].repairFeeThb, 950);
-  assert.equal(quoted[0].quoteNote, 'คาดว่าไอซีสวิตชิ่งและฟิวส์ขҴ ซ่อมประมาณ 2 วัน');
+  assert.equal(quoted[0].quoteNote, 'คาดว่าไอซีสวิตชิ่งและฟิวส์ขาด ซ่อมประมาณ 2 วัน');
   assert.equal(countPendingRepairNotifications(quoted), 0);
 
   // Customer inbound tracking rejects mismatched phone
