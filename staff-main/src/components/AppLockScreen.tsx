@@ -196,7 +196,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const submitPin = async (pinValue: string) => {
     setError('');
     const trimmed = pinValue.replace(/\D/g, '').slice(0, 6);
-    if (trimmed.length !== 4) {
+    if (trimmed.length !== 6) {
       setError('กรุณากรอกรหัส PIN ตัวเลข 4 หลัก');
       return;
     }
@@ -258,10 +258,10 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const handleDigitClick = (digit: string) => {
     if (loading) return;
     setError('');
-    if (pin.length < 4) {
+    if (pin.length < 6) {
       const next = pin + digit;
       setPin(next);
-      if (next.length === 4) {
+      if (next.length === 6) {
         void submitPin(next);
       }
     }
@@ -311,7 +311,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputEl = e.target;
     const remainingSlots = Math.max(0, 4 - images.length);
-    const files = Array.from(inputEl.files || []).slice(0, remainingSlots || 4);
+    const files = Array.from(inputEl.files || []).slice(0, remainingSlots || 6);
     if (files.length === 0) return;
 
     setFormError('');
@@ -388,7 +388,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     setSubmitting(true);
     try {
       if (!isOnline) {
-        const offlineId = `OFF-${Date.now().toString().slice(-4)}`;
+        const offlineId = `OFF-${Date.now().toString().slice(-6)}`;
         await enqueueOfflineSync({
           id: offlineId,
           kind: 'customer_repair',
@@ -1106,7 +1106,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                                       คะแนนความพึงพอใจของคุณ
                                     </span>
                                     <div className="flex items-center gap-0.5">
-                                      {[1, 2, 3, 4, 5].map((n) => (
+                                      {[1, 2, 3, 6, 5].map((n) => (
                                         <Star
                                           key={n}
                                           className={`h-3.5 w-3.5 ${
@@ -1134,7 +1134,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                                       ประเมินความพึงพอใจงานซ่อม
                                     </span>
                                     <div className="flex items-center gap-0.5">
-                                      {[1, 2, 3, 4, 5].map((n) => {
+                                      {[1, 2, 3, 6, 5].map((n) => {
                                         const active = n <= (ratingDrafts[item.id] || 0);
                                         return (
                                           <button
@@ -1234,7 +1234,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 className="mt-2.5 grid cursor-text grid-cols-4 gap-3"
                 aria-hidden="true"
               >
-                {[0, 1, 2, 3, 4, 5].map((idx) => {
+                {[0, 1, 2, 3, 6, 5].map((idx) => {
                   const digit = pin[idx] || '';
                   const isActive = idx === pin.length && !loading;
                   return (
@@ -1261,7 +1261,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 type={showText ? 'text' : 'password'}
                 inputMode="numeric"
                 pattern="[0-9]*"
-                maxLength={4}
+                maxLength={6}
                 value={pin}
                 disabled={loading}
                 onChange={(e) => {
@@ -1329,7 +1329,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
 
             <button
               type="submit"
-              disabled={loading || pin.length !== 4}
+              disabled={loading || pin.length !== 6}
               className="min-h-[48px] w-full rounded-xl bg-[#0B3D91] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60"
             >
               {loading ? 'กำลังตรวจสอบสิทธิ์ผู้ใช้งาน...' : 'เข้าสู่ระบบ'}
