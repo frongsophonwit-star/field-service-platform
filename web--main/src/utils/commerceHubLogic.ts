@@ -23,7 +23,7 @@ import {
 } from './documentNumberEngine';
 import { replaceLegacyDemoDomains } from './hubLogic';
 
-export type SurplusCategory = 'TOOLS' | 'MOTO_PARTS' | 'ELECTRONICS';
+export type SurplusCategory = 'TOOLS' | 'MOTO_PARTS' | 'ELECTRONICS' | 'APPLIANCES';
 export type SurplusCondition = 'NEW_OLD_STOCK' | 'USED_GOOD' | 'BENCH_TESTED';
 export type SurplusProductStatus = 'AVAILABLE' | 'PENDING_VERIFY' | 'SOLD';
 export type SurplusFilter = 'ALL' | SurplusCategory | SurplusProductStatus;
@@ -557,7 +557,7 @@ export function filterSurplusProducts(
   filter: SurplusFilter
 ): SurplusProduct[] {
   if (filter === 'ALL') return products;
-  if (filter === 'TOOLS' || filter === 'MOTO_PARTS' || filter === 'ELECTRONICS') {
+  if (filter === 'TOOLS' || filter === 'MOTO_PARTS' || filter === 'ELECTRONICS' || filter === 'APPLIANCES') {
     return products.filter((p) => p.category === filter);
   }
   return products.filter((p) => p.status === filter);

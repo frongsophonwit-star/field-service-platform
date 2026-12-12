@@ -464,7 +464,7 @@ function MotoDiagEcuDemo({
             unit: 'V',
             status: activeBike.batteryVoltage < 12.2 ? 'WARNING' : 'NORMAL',
           },
-          { label: 'Coolant', value: String(activeBike.coolantTempC), unit: 'ยฐC', status: 'NORMAL' },
+          { label: 'Coolant', value: String(activeBike.coolantTempC), unit: '°C', status: 'NORMAL' },
           { label: 'Idle RPM', value: String(activeBike.idleRpm), unit: 'RPM', status: 'NORMAL' },
           { label: 'O2 Sensor', value: activeBike.o2Voltage.toFixed(2), unit: 'V', status: 'NORMAL' },
         ],
@@ -761,7 +761,7 @@ function MotoDiagEcuDemo({
                   activeBike.coolantTempC >= 100 ? 'text-red-400' : 'text-white'
                 }`}
               >
-                {activeBike.coolantTempC} ยฐC
+                {activeBike.coolantTempC} °C
               </p>
             </div>
             <div className="p-3 rounded-lg bg-slate-900 text-white">

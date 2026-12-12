@@ -50,6 +50,7 @@ interface SurplusStoreSectionProps {
 const FILTER_OPTIONS: Array<{ id: SurplusFilter; labelTh: string; labelEn: string }> = [
   { id: 'ALL', labelTh: 'ทั้งหมด', labelEn: 'All' },
   { id: 'TOOLS', labelTh: 'เครื่องมือช่าง', labelEn: 'Tools' },
+  { id: 'APPLIANCES', labelTh: 'เครื่องใช้ไฟฟ้า', labelEn: 'Appliances' },
   { id: 'MOTO_PARTS', labelTh: 'อะไหล่มอเตอร์ไซค์', labelEn: 'Moto Parts' },
   { id: 'ELECTRONICS', labelTh: 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์', labelEn: 'Electronics' },
   { id: 'AVAILABLE', labelTh: 'พร้อมส่ง', labelEn: 'Available' },

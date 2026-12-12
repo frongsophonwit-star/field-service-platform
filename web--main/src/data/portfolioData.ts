@@ -320,7 +320,7 @@ export const PM_CHECKLIST_SAMPLE: PmChecklistItem[] = [
     system: 'ระบบปรับอากาศ (HVAC)',
     task: 'ถอดล้างฟิลเตอร์ ตรวจสภาพคอยล์เย็น-คอยล์ร้อน และวัดกระแสคอมเพรสเซอร์',
     frequency: 'ทุก 3 เดือน',
-    standardValue: 'อุณหภูมิลมออก 12–15ยฐC, กระแสอยู่ในพิกѴ Nameplate',
+    standardValue: 'อุณหภูมิลมออก 12–15°C, กระแสอยู่ในพิกѴ Nameplate',
     sampleResult: 'ปกติ (ล้างทำความสะอาดเรียบร้อย)',
   },
   {

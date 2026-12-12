@@ -190,10 +190,10 @@ const TARGET_SIGNATURES: Record<SpreadsheetImportTarget, string[]> = {
 
 const GEAR_ALIASES = {
   id: ['id', 'รหัส', 'รหัสสินค้า', 'sku'],
-  name: ['name', 'title', 'ชื่อ', 'ชื่อสินค้า', 'สินค้า'],
-  category: ['category', 'หมวดหมู่', 'ประเภท'],
+  name: ['name', 'title', 'product_name', 'item_name', 'ชื่อ', 'ชื่อสินค้า', 'รายการ', 'รายการสินค้า', 'สินค้า'],
+  category: ['category', 'cat', 'type', 'group', 'หมวดหมู่', 'หมวด', 'ประเภท', 'ประเภทสินค้า', 'กลุ่มสินค้า'],
   conditionLabel: ['condition_label', 'condition', 'สภาพ'],
-  price: ['price', 'price_thb', 'ราคา', 'ราคาขาย'],
+  price: ['price', 'price_thb', 'sale_price', 'amount', 'ราคา', 'ราคาขาย', 'ราคาปกติ', 'ราคาเริ่มต้น', 'ราคา (บาท)'],
   shippingFee: ['shipping_fee', 'shipping', 'ค่าจัดส่ง', 'ค่าขนส่ง'],
   stockQty: ['stock_qty', 'quantity', 'จำนวน', 'สต็อก'],
   status: ['status', 'สถานะ'],
