@@ -56,7 +56,9 @@ interface RepairFormViewProps {
   quotations?: Quotation[];
   departmentOptions?: string[];
   industryProfile?: IndustryProfileConfig;
-  onSubmitRepair: (input: RepairFormSubmitPayload) => Promise<void>;
+  onSubmitRepair: (
+    input: RepairFormSubmitPayload
+  ) => Promise<{ mode?: 'SERVER_SYNCED' | 'LOCAL_DEVICE_ONLY'; syncLabel?: string } | void>;
   onCancel: () => void;
 }
 
@@ -103,6 +105,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
 
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [syncBadge, setSyncBadge] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [previewImg, setPreviewImg] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
@@ -213,7 +216,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
       });
     }
     try {
-      await onSubmitRepair({
+      const submitRes = await onSubmitRepair({
         name: finalName,
         company: company.trim(),
         department: finalDepartment,
@@ -244,13 +247,18 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
       setCustomFieldValues({});
       setShowMore(false);
       setUploadProgress(null);
+      const isLocalOnly = submitRes?.mode === 'LOCAL_DEVICE_ONLY' || !isOnline;
+      setSyncBadge(
+        submitRes?.syncLabel || (isLocalOnly ? 'Local Device Only' : 'Synced to Server/Worker')
+      );
       setSuccessMsg(
-        isOnline
-          ? 'ส่งใบแจ้งซ่อมเรียบร้อยแล้ว แจ้งเตือนทีมช่างในแอปและบันทึกข้อมูลอัตโนมัติเรียบร้อย'
-          : 'บันทึกใบแจ้งซ่อมในโหมดออฟไลน์แล้ว ระบบจะซิงก์ขึ้นคลาวด์ทันทีเมื่อออนไลน์'
+        isLocalOnly
+          ? 'บันทึกใบแจ้งซ่อมลงอุปกรณ์เรียบร้อยแล้ว ระบบจะซิงก์ขึ้นคลาวด์ทันทีเมื่อเชื่อมต่อได้'
+          : 'ส่งใบแจ้งซ่อมเรียบร้อยแล้ว แจ้งเตือนทีมช่างในแอปและบันทึกข้อมูลอัตโนมัติเรียบร้อย'
       );
     } catch (err) {
       setUploadProgress(null);
+      setSyncBadge(null);
       setError(err instanceof Error ? err.message : 'ส่งใบแจ้งซ่อมไม่สำเร็จ');
     } finally {
       setSubmitting(false);
@@ -642,9 +650,22 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
           )}
 
           {successMsg && (
-            <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span>{successMsg}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>{successMsg}</span>
+              </div>
+              {syncBadge && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    syncBadge === 'Synced to Server/Worker'
+                      ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                      : 'bg-amber-100 text-amber-900 border border-amber-300'
+                  }`}
+                >
+                  {syncBadge}
+                </span>
+              )}
             </div>
           )}
 

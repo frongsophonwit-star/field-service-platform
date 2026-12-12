@@ -69,7 +69,8 @@ import type { WorkOrderWorkflowOverlay } from '../services/coreDataAdapter';
 import { RoleKpiPanel } from './RoleKpiPanel';
 import { exportClosedWorkOrderPdf } from '../utils/workOrderPdfReport';
 import { compressImageFile } from '../utils/imageCompressor';
-import { parseSpreadsheetFile } from '../utils/spreadsheetImport';
+import { parseSpreadsheetFile } from '../utils/spreadsheetImporter';
+import { safeJsonParse } from '../utils/safeStorage';
 import {
   buildTechnicianDashboard,
   buildTechnicianDashboardCsv,
@@ -398,8 +399,8 @@ function readStorage<T>(
   try {
     const stored = localStorage.getItem(key);
     if (!stored) return fallback;
-    const parsed: unknown = JSON.parse(stored);
-    if (validate && !validate(parsed)) {
+    const parsed: unknown = safeJsonParse<unknown>(stored, null);
+    if (parsed === null || (validate && !validate(parsed))) {
       throw new Error('Stored data has an invalid shape');
     }
     return parsed as T;
@@ -1470,50 +1471,64 @@ export function TechnicianOSView({
     void handleInventoryMovement('ISSUE');
   };
 
+  const [exportingSummaryPdf, setExportingSummaryPdf] = useState(false);
+
   const handleExportSummaryPdf = () => {
-    const targetJobId = reportWorkOrderCode.trim() || workOrderCode || 'WO-REPORT';
-    const matchedRepair = repairs.find((r) => r.id === targetJobId);
-    const fallbackJob: RepairTicket = matchedRepair || {
-      id: targetJobId,
-      timestamp: new Date().toISOString(),
-      description: rootCause.trim() || 'รายงานปิดงานซ่อมบำรุง',
-      imageUrls: [],
-      assetId: reportAssetCode.trim() || assetCode || '',
-      assetName: reportAssetCode.trim() || assetCode || '',
-      signedByName: customerSignature.trim() || '',
-      signedAt: reportSummary?.closed_at || new Date().toISOString(),
-      name: customerSignature.trim() || 'ผู้ตรวจรับงาน',
-      department: currentDepartment || 'แผนกช่างอาคาร (MEP)',
-      issueGroup: 'บำรุงรักษา',
-      status: 'ดำเนินการเสร็จสิ้น',
-      technician: currentUserName || 'เจ้าหน้าที่ช่าง',
-      note: rootCause.trim(),
-      completedAt: reportSummary?.closed_at || new Date().toISOString(),
-      history: [],
-      updatedAt: new Date().toISOString(),
-      rootCause: rootCause.trim(),
-      resolutionSummary: rootCause.trim(),
-    };
-    const res = exportClosedWorkOrderPdf({
-      companyName,
-      job: fallbackJob,
-      workflow: workflowOverlays[fallbackJob.id],
-      lotoRecord: smartLotoRecord || workflowOverlays[fallbackJob.id]?.lotoRecord,
-      measurements: phase2Measurements.filter(
-        (m) =>
-          m.jobId === fallbackJob.id ||
-          (fallbackJob.assetId && m.assetId === fallbackJob.assetId)
-      ),
-      stockTransactions: transactions,
-      inventoryMovements,
-      exportedBy: currentUserName || 'เจ้าหน้าที่ช่าง',
-    });
-    onNotify?.(
-      res.mode === 'print'
-        ? `เปิดหน้าต่างพิมพ์ PDF รายงานปิดงาน ${fallbackJob.id} แล้ว`
-        : `ดาวน์โหลดรายงานปิดงาน ${fallbackJob.id} สำหรับพิมพ์เป็น PDF แล้ว`,
-      'success'
-    );
+    setExportingSummaryPdf(true);
+    setReportError('');
+    try {
+      const targetJobId = reportWorkOrderCode.trim() || workOrderCode || 'WO-REPORT';
+      const matchedRepair = repairs.find((r) => r.id === targetJobId);
+      const fallbackJob: RepairTicket = matchedRepair || {
+        id: targetJobId,
+        timestamp: new Date().toISOString(),
+        description: rootCause.trim() || 'รายงานปิดงานซ่อมบำรุง',
+        imageUrls: [],
+        assetId: reportAssetCode.trim() || assetCode || '',
+        assetName: reportAssetCode.trim() || assetCode || '',
+        signedByName: customerSignature.trim() || '',
+        signedAt: reportSummary?.closed_at || new Date().toISOString(),
+        name: customerSignature.trim() || 'ผู้ตรวจรับงาน',
+        department: currentDepartment || 'แผนกช่างอาคาร (MEP)',
+        issueGroup: 'บำรุงรักษา',
+        status: 'ดำเนินการเสร็จสิ้น',
+        technician: currentUserName || 'เจ้าหน้าที่ช่าง',
+        note: rootCause.trim(),
+        completedAt: reportSummary?.closed_at || new Date().toISOString(),
+        history: [],
+        updatedAt: new Date().toISOString(),
+        rootCause: rootCause.trim(),
+        resolutionSummary: rootCause.trim(),
+      };
+      const res = exportClosedWorkOrderPdf({
+        companyName,
+        job: fallbackJob,
+        workflow: workflowOverlays[fallbackJob.id],
+        lotoRecord: smartLotoRecord || workflowOverlays[fallbackJob.id]?.lotoRecord,
+        measurements: phase2Measurements.filter(
+          (m) =>
+            m.jobId === fallbackJob.id ||
+            (fallbackJob.assetId && m.assetId === fallbackJob.assetId)
+        ),
+        stockTransactions: transactions,
+        inventoryMovements,
+        exportedBy: currentUserName || 'เจ้าหน้าที่ช่าง',
+      });
+      onNotify?.(
+        res.mode === 'print'
+          ? `เปิดหน้าต่างพิมพ์ PDF รายงานปิดงาน ${fallbackJob.id} แล้ว`
+          : res.mode === 'iframe_print'
+            ? `เปิดคำสั่งพิมพ์รายงานปิดงาน ${fallbackJob.id} ผ่านโหมดสำรองอัตโนมัติแล้ว`
+            : `ดาวน์โหลดรายงานปิดงาน ${fallbackJob.id} (.html พร้อมพิมพ์เป็น PDF) แล้ว`,
+        'success'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ส่งออกรายงาน PDF ไม่สำเร็จ กรุณาลองใหม่';
+      setReportError(msg);
+      onNotify?.(msg, 'error');
+    } finally {
+      setExportingSummaryPdf(false);
+    }
   };
 
   const getShiftEntry = (date: string): ShiftEntry =>
@@ -2740,11 +2755,12 @@ export function TechnicianOSView({
           </button>
           <button
             type="button"
+            disabled={exportingSummaryPdf}
             onClick={handleExportSummaryPdf}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0B3D91] px-5 py-2 text-sm font-bold text-white hover:bg-[#1565C0]"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0B3D91] px-5 py-2 text-sm font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 cursor-pointer"
           >
             <Download className="h-4 w-4" />
-            <span>Export PDF รายงานปิดงาน</span>
+            <span>{exportingSummaryPdf ? 'กำลังสร้างรายงาน PDF...' : 'Export PDF รายงานปิดงาน'}</span>
           </button>
         </div>
         {reportSummary && (

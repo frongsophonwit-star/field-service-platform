@@ -1,4 +1,6 @@
 import { sanitizeSheetRecord } from './sheetSanitizer';
+import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from './safeHttp';
+import { safeJsonParse, safeStorageSet } from './safeStorage';
 
 export type GasMode = 'PROD' | 'DEV';
 
@@ -60,7 +62,7 @@ function readEnv(key: string): string {
 function readStoredConfig(mode: GasMode, storage: Storage): Partial<GasModeConfig> {
   const raw = storage.getItem(GAS_MODE_STORAGE_KEYS[mode]);
   if (!raw) return {};
-  const parsed = JSON.parse(raw) as Partial<GasModeConfig>;
+  const parsed = safeJsonParse<Partial<GasModeConfig>>(raw, {});
   const storedMode = normalizeMode(parsed.envMode);
   if (parsed.envMode !== undefined && storedMode !== mode) {
     throw new Error(`${GAS_MODE_STORAGE_KEYS[mode]} มี envMode ไม่ตรงกับโหมด ${mode}`);
@@ -100,8 +102,8 @@ export function saveGasModeConfig(
   if (config.envMode !== mode) {
     throw new Error(`config envMode ไม่ตรงกับโหมด ${mode}`);
   }
-  storage.setItem(GAS_MODE_STORAGE_KEYS[mode], JSON.stringify(config));
-  storage.setItem(GAS_ENV_MODE_STORAGE_KEY, mode);
+  safeStorageSet(GAS_MODE_STORAGE_KEYS[mode], config, storage);
+  safeStorageSet(GAS_ENV_MODE_STORAGE_KEY, mode, storage);
 }
 
 export function assertProdTenantLock(config: GasModeConfig): void {
@@ -128,16 +130,16 @@ export function createGasModeClient(
     url.searchParams.set('action', action);
     const headers = new Headers(init?.headers);
     headers.set('X-GAS-API-Key', config.gasApiKey);
-    const response = await fetch(url.toString(), { ...init, headers });
-    const payload = await response.json();
-    if (!response.ok) {
-      const message =
-        typeof payload === 'object' && payload !== null && 'error' in payload
-          ? String(payload.error)
-          : `GAS ${mode} ตอบกลับ ${response.status}`;
-      throw new Error(message);
+    const res = await safeFetchJson<Record<string, unknown>>(url.toString(), {
+      ...init,
+      headers,
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      allowTextJson: true,
+    });
+    if (!res.ok) {
+      throw new Error(res.error || `GAS ${mode} ตอบกลับ ${res.status}`);
     }
-    return payload;
+    return res.data ?? {};
   };
 
   return {

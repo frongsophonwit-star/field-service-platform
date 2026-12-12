@@ -10,6 +10,8 @@ import type {
   MandatoryLotoPolicy,
   MeasurementGroupId,
   OwnerTenantRecord,
+  PMSchedule,
+  RepairTicket,
   SmartLotoRecord,
   StockProduct,
   StockStatus,
@@ -25,6 +27,20 @@ import type {
   WorkOrderStage,
   WorkOrderSubStatus,
 } from '../types';
+import {
+  DEFAULT_HTTP_TIMEOUT_MS,
+  SYNC_STATUS_BADGE_LABELS,
+  fetchWithTimeout,
+  safeFetchJson,
+  type SyncDeliveryMode,
+} from '../utils/safeHttp';
+import { safeJsonParse, safeStorageSet } from '../utils/safeStorage';
+import {
+  buildIdempotencyKey,
+  upsertRecordsById,
+  type ImportedPmScheduleItem,
+  type ImportedShiftRosterItem,
+} from '../utils/spreadsheetImporter';
 import {
   DEFAULT_MANDATORY_LOTO_EQUIPMENT_TYPES,
   validateEngineeringMeasurementSubmission,
@@ -342,6 +358,54 @@ export interface WorkOrderWorkflowOverlay {
   updatedBy: string;
 }
 
+export interface SubmitRepairTicketInput {
+  name: string;
+  company?: string;
+  department: string;
+  branch?: string;
+  issueGroup: string;
+  description: string;
+  imageUrls: string[];
+  assetId?: string;
+  scheduledDate?: string;
+  scheduledTime?: string;
+  note?: string;
+  priority?: 'ปกติ' | 'ด่วน' | 'ด่วนมาก';
+  industryType?: string;
+  templateId?: string;
+  customFields?: Record<string, string>;
+  idempotencyKey?: string;
+}
+
+export interface SubmitRepairTicketResult {
+  ticket: RepairTicket;
+  mode: SyncDeliveryMode;
+  syncLabel: string;
+  lineLog?: LineNotificationLog;
+  forceLogout?: boolean;
+  forceLogoutReason?: string;
+}
+
+export interface SaveShiftRosterBatchResult {
+  upsertedCount: number;
+  deduplicatedCount: number;
+  mode: SyncDeliveryMode;
+  syncLabel: string;
+  gasSynced?: boolean;
+}
+
+export interface BatchImportPmSchedulesResult {
+  ok: boolean;
+  pmSchedules: PMSchedule[];
+  createdCount: number;
+  updatedCount: number;
+  deduplicatedCount: number;
+  mode: SyncDeliveryMode;
+  syncLabel: string;
+  error?: string;
+  forceLogout?: boolean;
+}
+
 export interface CoreDataAdapter {
   readonly kind: CoreAdapterKind;
   readonly envMode: CoreEnvMode;
@@ -564,6 +628,22 @@ export interface CoreDataAdapter {
     },
     actor: AuditActor
   ): Promise<{ record: ToolRequisitionRecord; deduplicated: boolean }>;
+
+  // 10. Work Order Submission & Unified Spreadsheet Imports (18s Timeout + Local Fallback + Audit Log)
+  submitRepairTicket(
+    input: SubmitRepairTicketInput,
+    actor: AuditActor
+  ): Promise<SubmitRepairTicketResult>;
+  saveShiftRosterBatch(
+    items: ImportedShiftRosterItem[],
+    actor: AuditActor,
+    options?: { storageCacheKey?: string }
+  ): Promise<SaveShiftRosterBatchResult>;
+  batchImportPmSchedules(
+    items: ImportedPmScheduleItem[],
+    existingSchedules: readonly PMSchedule[],
+    actor: AuditActor
+  ): Promise<BatchImportPmSchedulesResult>;
 }
 
 // ============================================================================
@@ -865,19 +945,14 @@ function getDefaultStorage(): KeyValueStorage {
 function readJsonStorage<T>(storage: KeyValueStorage, key: string, fallback: T): T {
   try {
     const raw = storage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    return safeJsonParse<T>(raw, fallback);
   } catch {
     return fallback;
   }
 }
 
 function writeJsonStorage<T>(storage: KeyValueStorage, key: string, value: T): void {
-  try {
-    storage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore quota or restricted storage errors gracefully
-  }
+  safeStorageSet(key, value, storage);
 }
 
 // ============================================================================
@@ -1034,7 +1109,13 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     this.envMode = options.envMode || getControlCenterEnvMode(options.storage);
     this.cacheTtlMs = clampCacheTtlMs(options.cacheTtlMs);
     this.apiBaseUrl = (options.apiBaseUrl || '').replace(/\/+$/, '');
-    this.fetchImpl = options.fetchImpl || globalThis.fetch.bind(globalThis);
+    const rawFetch = options.fetchImpl || globalThis.fetch.bind(globalThis);
+    this.fetchImpl = ((input: RequestInfo | URL, init?: RequestInit) =>
+      fetchWithTimeout(typeof input === 'string' ? input : input.toString(), {
+        ...(init || {}),
+        timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+        fetchImpl: rawFetch,
+      })) as typeof fetch;
     this.storage = options.storage || getDefaultStorage();
     this.nowFn = options.nowFn || (() => Date.now());
     this.cache = new ClientTtlCache(this.cacheTtlMs, this.nowFn);
@@ -3090,7 +3171,7 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
         const parsed: EngineeringMeasurementEntry[] = [];
         for (const rec of logsRes.records) {
           try {
-            const payload = JSON.parse(rec.payload_json) as Partial<EngineeringMeasurementEntry>;
+            const payload = safeJsonParse<Partial<EngineeringMeasurementEntry>>(rec.payload_json, {});
             if (!payload || !payload.parameterKey || !payload.group) continue;
             if (options?.group && payload.group !== options.group) continue;
             parsed.push({
@@ -3919,7 +4000,7 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
 
   private parseToolRequisitionFromLog(rec: SafetyMeasurementLogRecord): ToolRequisitionRecord | null {
     try {
-      const payload = JSON.parse(rec.payload_json) as Partial<ToolRequisitionRecord>;
+      const payload = safeJsonParse<Partial<ToolRequisitionRecord>>(rec.payload_json, {});
       if (!payload || !payload.toolCode || !payload.toolName) return null;
       const safeEvidence = sanitizeSafeEvidenceImageUrl(payload.evidencePhotoUrl);
       const todayIso = new Date(this.nowFn()).toISOString().slice(0, 10);
@@ -3990,10 +4071,10 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
         >();
         for (const ret of returnLogs.records) {
           try {
-            const payload = JSON.parse(ret.payload_json) as {
+            const payload = safeJsonParse<{
               requisitionId?: string;
               returnNote?: string;
-            };
+            }>(ret.payload_json, {});
             const reqId = String(payload?.requisitionId || '').trim();
             if (reqId && !returnByReqId.has(reqId)) {
               returnByReqId.set(reqId, {
@@ -4243,6 +4324,412 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     };
     return { record: updatedRecord, deduplicated: false };
   }
+
+  // --------------------------------------------------------------------------
+  // 10. Work Order Submission & Unified Spreadsheet Imports (18s Timeout + Local Fallback)
+  // --------------------------------------------------------------------------
+
+  private formatThaiNow(): string {
+    try {
+      return new Intl.DateTimeFormat('th-TH', {
+        timeZone: 'Asia/Bangkok',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(new Date(this.nowFn()));
+    } catch {
+      return new Date(this.nowFn()).toISOString();
+    }
+  }
+
+  public async submitRepairTicket(
+    input: SubmitRepairTicketInput,
+    actor: AuditActor
+  ): Promise<SubmitRepairTicketResult> {
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const nowThai = this.formatThaiNow();
+    const idempotencyKey =
+      input.idempotencyKey ||
+      buildIdempotencyKey('repair_submit', input.department, input.issueGroup, input.name, nowIso);
+
+    const buildOfflineTicket = (reasonNote: string): RepairTicket => ({
+      id: `OFF-${String(this.nowFn()).slice(-4)}`,
+      timestamp: nowThai,
+      description: sanitizeOutboundString(input.description, 1500),
+      imageUrls: Array.isArray(input.imageUrls) ? input.imageUrls : [],
+      assetId: input.assetId ? sanitizeOutboundString(input.assetId, 80) : undefined,
+      scheduledDate: input.scheduledDate,
+      scheduledTime: input.scheduledTime,
+      priority: input.priority || 'ปกติ',
+      name: sanitizeOutboundString(input.name, 120),
+      company: input.company ? sanitizeOutboundString(input.company, 120) : '',
+      department: sanitizeOutboundString(input.department, 120),
+      branch: input.branch ? sanitizeOutboundString(input.branch, 120) : undefined,
+      issueGroup: sanitizeOutboundString(input.issueGroup, 120),
+      industryType: input.industryType as RepairTicket['industryType'],
+      templateId: input.templateId,
+      customFields: input.customFields,
+      status: 'รอดำเนินการ',
+      technician: '',
+      note: input.note ? sanitizeOutboundString(input.note, 600) : '',
+      completedAt: '',
+      history: [
+        {
+          id: `H-${this.nowFn()}`,
+          timestamp: nowThai,
+          status: 'รอดำเนินการ',
+          technician: '',
+          note: reasonNote,
+          actor: sanitizeOutboundString(input.name || actor.name || 'เจ้าหน้าที่', 100),
+        },
+      ],
+      syncState: 'pending',
+      updatedAt: nowIso,
+    });
+
+    const isOffline =
+      (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+      !this.authToken ||
+      isLocalFallbackAuthToken(this.authToken);
+
+    if (isOffline) {
+      const offlineTicket = buildOfflineTicket('บันทึกในโหมดออฟไลน์ (Local Device Only — รอซิงก์ขึ้นคลาวด์)');
+      await this.appendAuditEvent({
+        actor,
+        action: 'REPAIR_SUBMIT_LOCAL_FALLBACK',
+        targetType: 'WORK_ORDER',
+        targetId: offlineTicket.id,
+        summary: `ส่งใบแจ้งซ่อม ${offlineTicket.id} (${offlineTicket.department}) [Local Device Only · key=${idempotencyKey}]`,
+        severity: 'INFO',
+      });
+      return {
+        ticket: offlineTicket,
+        mode: 'LOCAL_DEVICE_ONLY',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+      };
+    }
+
+    const res = await safeFetchJson<{
+      ticket?: RepairTicket;
+      lineLog?: LineNotificationLog;
+      error?: string;
+      forceLogout?: boolean;
+    }>(this.endpoint('/api/repairs'), {
+      method: 'POST',
+      headers: this.buildHeaders(true),
+      body: JSON.stringify({ ...input, idempotencyKey }),
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      fetchImpl: this.fetchImpl,
+    });
+
+    if (res.ok && res.data?.ticket) {
+      await this.appendAuditEvent({
+        actor,
+        action: 'REPAIR_SUBMIT_SERVER',
+        targetType: 'WORK_ORDER',
+        targetId: res.data.ticket.id,
+        summary: `ส่งใบแจ้งซ่อม ${res.data.ticket.id} (${res.data.ticket.department}) [Synced to Server/Worker]`,
+        severity: 'INFO',
+      });
+      return {
+        ticket: res.data.ticket,
+        mode: 'SERVER_SYNCED',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.SERVER_SYNCED,
+        lineLog: res.data.lineLog,
+      };
+    }
+
+    if (res.data?.forceLogout) {
+      return {
+        ticket: buildOfflineTicket('เซสชันหมดอายุ — เก็บสำรองไว้บนอุปกรณ์ชั่วคราว'),
+        mode: 'LOCAL_DEVICE_ONLY',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+        forceLogout: true,
+        forceLogoutReason: res.data.error || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
+      };
+    }
+
+    // Explicit 4xx business validation errors should surface immediately to user
+    if (!res.shouldFallbackLocal && res.status >= 400 && res.status < 500 && !res.isNonJson) {
+      throw new Error(res.error || 'ส่งใบแจ้งซ่อมไม่สำเร็จ กรุณาตรวจสอบข้อมูลอีกครั้ง');
+    }
+
+    // Network error / 18s Timeout / Non-JSON / 5xx -> Local Device Fallback
+    const reason = res.timedOut
+      ? 'หมดเวลาเชื่อมต่อเซิร์ฟเวอร์ (18 วินาที) — บันทึกลงอุปกรณ์และรอซิงก์อัตโนมัติ'
+      : 'ไม่สามารถติดต่อเซิร์ฟเวอร์ได้ — บันทึกลงอุปกรณ์ (Local Device Only)';
+    const offlineTicket = buildOfflineTicket(reason);
+    await this.appendAuditEvent({
+      actor,
+      action: 'REPAIR_SUBMIT_LOCAL_FALLBACK',
+      targetType: 'WORK_ORDER',
+      targetId: offlineTicket.id,
+      summary: `ส่งใบแจ้งซ่อม ${offlineTicket.id} (${offlineTicket.department}) [Local Device Only: ${res.error || 'offline'}]`,
+      severity: 'WARNING',
+    });
+    return {
+      ticket: offlineTicket,
+      mode: 'LOCAL_DEVICE_ONLY',
+      syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+    };
+  }
+
+  public async saveShiftRosterBatch(
+    items: ImportedShiftRosterItem[],
+    actor: AuditActor,
+    options?: { storageCacheKey?: string }
+  ): Promise<SaveShiftRosterBatchResult> {
+    const validItems = items.filter((i) => i.valid !== false && i.employeeId && i.workDate);
+    if (validItems.length === 0) {
+      throw new Error('ไม่มีรายการกะงานที่ถูกต้องสำหรับบันทึก');
+    }
+
+    const dedupStorageKey = `techflow_shift_roster_idemp_v1_${this.envMode}`;
+    const existingKeys = new Set<string>(readJsonStorage<string[]>(this.storage, dedupStorageKey, []));
+
+    const upsertRes = upsertRecordsById<ImportedShiftRosterItem>([], validItems, {
+      getId: (row) => `${row.employeeId}|${row.workDate}`,
+      getIdempotencyKey: (row) =>
+        row.idempotencyKey || buildIdempotencyKey('shift_roster', row.employeeId, row.workDate, row.shiftCode),
+      existingIdempotencyKeys: existingKeys,
+    });
+
+    const payloadItems = upsertRes.merged.length > 0 ? upsertRes.merged : validItems;
+    const isOffline =
+      (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+      !this.authToken ||
+      isLocalFallbackAuthToken(this.authToken);
+
+    const persistLocal = async (reason?: string): Promise<SaveShiftRosterBatchResult> => {
+      if (options?.storageCacheKey) {
+        const currentMap = readJsonStorage<Record<string, string>>(this.storage, options.storageCacheKey, {});
+        for (const item of payloadItems) {
+          const mapKey = `${item.employeeId}|${item.workDate}`;
+          if (item.shiftCode) currentMap[mapKey] = item.shiftCode;
+          else delete currentMap[mapKey];
+        }
+        writeJsonStorage(this.storage, options.storageCacheKey, currentMap);
+      }
+      writeJsonStorage(
+        this.storage,
+        dedupStorageKey,
+        Array.from(new Set([...existingKeys, ...upsertRes.appliedIdempotencyKeys])).slice(-3000)
+      );
+      await this.appendAuditEvent({
+        actor,
+        action: 'SHIFT_ROSTER_IMPORT_LOCAL',
+        targetType: 'SYSTEM',
+        targetId: `ROSTER-${payloadItems.length}`,
+        summary: `นำเข้าตารางกะ ${payloadItems.length} ช่อง (ข้ามซ้ำ ${upsertRes.deduplicatedCount}) [Local Device Only${reason ? `: ${reason}` : ''}]`,
+        severity: 'INFO',
+      });
+      return {
+        upsertedCount: payloadItems.length,
+        deduplicatedCount: upsertRes.deduplicatedCount,
+        mode: 'LOCAL_DEVICE_ONLY',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+        gasSynced: false,
+      };
+    };
+
+    if (isOffline) {
+      return persistLocal('offline');
+    }
+
+    const res = await safeFetchJson<{
+      ok?: boolean;
+      error?: string;
+      upserted?: number;
+      gasSynced?: boolean;
+    }>(this.endpoint('/api/shift-rosters'), {
+      method: 'POST',
+      headers: this.buildHeaders(true),
+      body: JSON.stringify({ items: payloadItems }),
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      fetchImpl: this.fetchImpl,
+    });
+
+    if (res.ok && res.data?.ok) {
+      writeJsonStorage(
+        this.storage,
+        dedupStorageKey,
+        Array.from(new Set([...existingKeys, ...upsertRes.appliedIdempotencyKeys])).slice(-3000)
+      );
+      await this.appendAuditEvent({
+        actor,
+        action: 'SHIFT_ROSTER_IMPORT_SERVER',
+        targetType: 'SYSTEM',
+        targetId: `ROSTER-${res.data.upserted ?? payloadItems.length}`,
+        summary: `นำเข้าตารางกะ ${res.data.upserted ?? payloadItems.length} ช่อง (ข้ามซ้ำ ${upsertRes.deduplicatedCount}) [Synced to Server/Worker]`,
+        severity: 'INFO',
+      });
+      return {
+        upsertedCount: res.data.upserted ?? payloadItems.length,
+        deduplicatedCount: upsertRes.deduplicatedCount,
+        mode: 'SERVER_SYNCED',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.SERVER_SYNCED,
+        gasSynced: Boolean(res.data.gasSynced),
+      };
+    }
+
+    if (!res.shouldFallbackLocal && res.status >= 400 && res.status < 500 && !res.isNonJson) {
+      throw new Error(res.error || 'บันทึกตารางกะไม่สำเร็จ');
+    }
+
+    return persistLocal(res.error);
+  }
+
+  public async batchImportPmSchedules(
+    items: ImportedPmScheduleItem[],
+    existingSchedules: readonly PMSchedule[],
+    actor: AuditActor
+  ): Promise<BatchImportPmSchedulesResult> {
+    const validItems = items.filter((i) => i.valid !== false && i.title && i.department);
+    if (validItems.length === 0) {
+      return {
+        ok: false,
+        pmSchedules: [...existingSchedules],
+        createdCount: 0,
+        updatedCount: 0,
+        deduplicatedCount: 0,
+        mode: 'LOCAL_DEVICE_ONLY',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+        error: 'ไม่พบรายการแผน PM ที่ถูกต้องสำหรับนำเข้า',
+      };
+    }
+
+    const dedupStorageKey = `techflow_pm_import_idemp_v1_${this.envMode}`;
+    const existingKeys = new Set<string>(readJsonStorage<string[]>(this.storage, dedupStorageKey, []));
+
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const mappedIncoming: PMSchedule[] = validItems.map((row, idx) => ({
+      id: row.id || `PM-IMP-${this.nowFn().toString(36).toUpperCase()}-${idx + 1}`,
+      title: sanitizeOutboundString(row.title, 200),
+      department: sanitizeOutboundString(row.department, 120),
+      branch: row.branch ? sanitizeOutboundString(row.branch, 120) : undefined,
+      issueGroup: sanitizeOutboundString(row.issueGroup || 'ระบบปรับอากาศ (HVAC)', 120),
+      frequencyDays: Math.max(1, Math.min(3650, Number(row.frequencyDays) || 30)),
+      nextDueDate: row.nextDueDate,
+      scheduledDaysOfMonth: row.scheduledDaysOfMonth,
+      assignedTechnician: row.assignedTechnician ? sanitizeOutboundString(row.assignedTechnician, 120) : undefined,
+      checklistNote: row.checklistNote ? sanitizeOutboundString(row.checklistNote, 1000) : undefined,
+      assetId: row.assetId ? sanitizeOutboundString(row.assetId, 80) : undefined,
+      status: 'ACTIVE',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    }));
+
+    const localUpsert = upsertRecordsById<PMSchedule>(existingSchedules, mappedIncoming, {
+      getId: (pm) => `${pm.title.trim().toLowerCase()}|${pm.department.trim().toLowerCase()}`,
+      getIdempotencyKey: (pm) => buildIdempotencyKey('pm_schedule', pm.title, pm.department, pm.nextDueDate),
+      existingIdempotencyKeys: existingKeys,
+    });
+
+    const runLocalFallback = async (reason?: string): Promise<BatchImportPmSchedulesResult> => {
+      writeJsonStorage(
+        this.storage,
+        dedupStorageKey,
+        Array.from(new Set([...existingKeys, ...localUpsert.appliedIdempotencyKeys])).slice(-2000)
+      );
+      await this.appendAuditEvent({
+        actor,
+        action: 'PM_BATCH_IMPORT_LOCAL',
+        targetType: 'SYSTEM',
+        targetId: `PM-BATCH-${validItems.length}`,
+        summary: `นำเข้าแผน PM เพิ่มใหม่ ${localUpsert.insertedCount} / อัปเดต ${localUpsert.updatedCount} / ข้ามซ้ำ ${localUpsert.deduplicatedCount} [Local Device Only${reason ? `: ${reason}` : ''}]`,
+        severity: 'INFO',
+      });
+      return {
+        ok: true,
+        pmSchedules: localUpsert.merged,
+        createdCount: localUpsert.insertedCount,
+        updatedCount: localUpsert.updatedCount,
+        deduplicatedCount: localUpsert.deduplicatedCount,
+        mode: 'LOCAL_DEVICE_ONLY',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+      };
+    };
+
+    const isOffline =
+      (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+      !this.authToken ||
+      isLocalFallbackAuthToken(this.authToken);
+    if (isOffline) {
+      return runLocalFallback('offline');
+    }
+
+    const res = await safeFetchJson<{
+      ok?: boolean;
+      pmSchedules?: PMSchedule[];
+      createdCount?: number;
+      updatedCount?: number;
+      error?: string;
+      forceLogout?: boolean;
+    }>(this.endpoint('/api/pm/batch-import'), {
+      method: 'POST',
+      headers: this.buildHeaders(true),
+      body: JSON.stringify({ items: validItems }),
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      fetchImpl: this.fetchImpl,
+    });
+
+    if (res.ok && res.data?.ok) {
+      writeJsonStorage(
+        this.storage,
+        dedupStorageKey,
+        Array.from(new Set([...existingKeys, ...localUpsert.appliedIdempotencyKeys])).slice(-2000)
+      );
+      await this.appendAuditEvent({
+        actor,
+        action: 'PM_BATCH_IMPORT_SERVER',
+        targetType: 'SYSTEM',
+        targetId: `PM-BATCH-${validItems.length}`,
+        summary: `นำเข้าแผน PM เพิ่มใหม่ ${res.data.createdCount ?? localUpsert.insertedCount} / อัปเดต ${res.data.updatedCount ?? localUpsert.updatedCount} [Synced to Server/Worker]`,
+        severity: 'INFO',
+      });
+      return {
+        ok: true,
+        pmSchedules: Array.isArray(res.data.pmSchedules) ? res.data.pmSchedules : localUpsert.merged,
+        createdCount: res.data.createdCount ?? localUpsert.insertedCount,
+        updatedCount: res.data.updatedCount ?? localUpsert.updatedCount,
+        deduplicatedCount: localUpsert.deduplicatedCount,
+        mode: 'SERVER_SYNCED',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.SERVER_SYNCED,
+      };
+    }
+
+    if (res.data?.forceLogout) {
+      return {
+        ok: false,
+        pmSchedules: [...existingSchedules],
+        createdCount: 0,
+        updatedCount: 0,
+        deduplicatedCount: 0,
+        mode: 'LOCAL_DEVICE_ONLY',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+        error: res.data.error || 'เซสชันหมดอายุ',
+        forceLogout: true,
+      };
+    }
+
+    if (!res.shouldFallbackLocal && res.status >= 400 && res.status < 500 && !res.isNonJson) {
+      return {
+        ok: false,
+        pmSchedules: [...existingSchedules],
+        createdCount: 0,
+        updatedCount: 0,
+        deduplicatedCount: 0,
+        mode: 'LOCAL_DEVICE_ONLY',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+        error: res.error || 'นำเข้าแผนบำรุงรักษาไม่สำเร็จ',
+      };
+    }
+
+    return runLocalFallback(res.error);
+  }
 }
 
 // ============================================================================
@@ -4304,15 +4791,16 @@ export class PostgresCoreAdapter implements CoreDataAdapter {
     if (this.authToken) {
       headers.Authorization = `Bearer ${this.authToken}`;
     }
-    const res = await this.fetchImpl(`${this.apiBaseUrl}${path}`, {
+    const res = await safeFetchJson<T & { error?: string }>(`${this.apiBaseUrl}${path}`, {
       ...init,
       headers: { ...headers, ...(init?.headers as Record<string, string> | undefined) },
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      fetchImpl: this.fetchImpl,
     });
-    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-    if (!res.ok) {
-      throw new Error(data.error || `PostgreSQL API Error (HTTP ${res.status})`);
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || `PostgreSQL API Error (HTTP ${res.status})`);
     }
-    return data;
+    return res.data;
   }
 
   public getConnectorDescriptor(): ConnectorDescriptor {
@@ -4933,6 +5421,37 @@ export class PostgresCoreAdapter implements CoreDataAdapter {
     return this.pgRequest(`/safety/tool-requisitions/${encodeURIComponent(safeId)}/return`, {
       method: 'POST',
       body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor }, 2000)),
+    });
+  }
+
+  public async submitRepairTicket(
+    input: SubmitRepairTicketInput,
+    actor: AuditActor
+  ): Promise<SubmitRepairTicketResult> {
+    return this.pgRequest('/repairs', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor }, 2000)),
+    });
+  }
+
+  public async saveShiftRosterBatch(
+    items: ImportedShiftRosterItem[],
+    actor: AuditActor
+  ): Promise<SaveShiftRosterBatchResult> {
+    return this.pgRequest('/shift-rosters/batch', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ items, actor }, 2000)),
+    });
+  }
+
+  public async batchImportPmSchedules(
+    items: ImportedPmScheduleItem[],
+    _existingSchedules: readonly PMSchedule[],
+    actor: AuditActor
+  ): Promise<BatchImportPmSchedulesResult> {
+    return this.pgRequest('/pm/batch-import', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ items, actor }, 2000)),
     });
   }
 }

@@ -43,6 +43,8 @@ import {
   REPAIR_ISSUE_GROUPS,
   validateCustomerRepairInput,
 } from '../utils/repairLogic';
+import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from '../utils/safeHttp';
+import { safeJsonParse } from '../utils/safeStorage';
 import { enqueueOfflineSync } from '../services/offlineStore';
 import { ImagePreviewModal } from './ImagePreviewModal';
 import { UploadProgressBanner, type UploadProgressState } from './UploadProgressBanner';
@@ -489,20 +491,41 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
           completedAt: '',
         });
       } else {
-        const res = await fetch('/api/customer/repairs', {
+        const res = await safeFetchJson<{
+          ticket?: PublicRepairTrackingItem;
+          error?: string;
+        }>('/api/customer/repairs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
+          timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
         });
-        const data = (await res.json().catch(() => ({}))) as {
-          ticket?: PublicRepairTrackingItem;
-          error?: string;
-        };
-        if (!res.ok || !data.ticket) {
-          setFormError(data.error || 'ส่งคำขอแจ้งซ่อมไม่สำเร็จ กรุณาลองใหม่');
+        if (res.ok && res.data?.ticket) {
+          setSubmittedTicket(res.data.ticket);
+        } else if (res.shouldFallbackLocal) {
+          const offlineId = `OFF-${Date.now().toString().slice(-4)}`;
+          await enqueueOfflineSync({
+            id: offlineId,
+            kind: 'customer_repair',
+            label: `ลูกค้าแจ้งซ่อม: ${payload.department}`,
+            payload,
+            createdAt: new Date().toISOString(),
+          });
+          setSubmittedTicket({
+            id: offlineId,
+            timestamp: formatThaiDateTime(),
+            department: payload.department,
+            issueGroup: payload.issueGroup,
+            description: payload.description,
+            priority: payload.priority,
+            status: 'รอดำเนินการ',
+            technician: 'รอจัดสรรช่าง (Local Device Only — รอซิงก์อัตโนมัติ)',
+            completedAt: '',
+          });
+        } else {
+          setFormError(res.error || 'ส่งคำขอแจ้งซ่อมไม่สำเร็จ กรุณาลองใหม่');
           return;
         }
-        setSubmittedTicket(data.ticket);
       }
 
       setName('');
@@ -530,17 +553,18 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     setTrackLoading(true);
     setHasSearched(true);
     try {
-      const res = await fetch(`/api/customer/track?q=${encodeURIComponent(q)}`);
-      const data = (await res.json().catch(() => ({}))) as {
+      const res = await safeFetchJson<{
         results?: PublicRepairTrackingItem[];
         error?: string;
-      };
+      }>(`/api/customer/track?q=${encodeURIComponent(q)}`, {
+        timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      });
       if (!res.ok) {
-        setTrackError(data.error || 'ค้นหาข้อมูลไม่สำเร็จ');
+        setTrackError(res.error || 'ค้นหาข้อมูลไม่สำเร็จ');
         setTrackResults([]);
         return;
       }
-      setTrackResults(data.results || []);
+      setTrackResults(res.data?.results || []);
     } catch {
       setTrackError('ไม่สามารถเชื่อมต่อระบบค้นหาสถานะได้ในขณะนี้');
       setTrackResults([]);

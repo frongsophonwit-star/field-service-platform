@@ -175,7 +175,14 @@ interface StaffJobsViewProps {
   industryProfile?: IndustryProfileConfig;
   onBatchImportPm?: (
     items: PmImportRow[]
-  ) => Promise<{ ok: boolean; createdCount?: number; updatedCount?: number; error?: string }>;
+  ) => Promise<{
+    ok: boolean;
+    createdCount?: number;
+    updatedCount?: number;
+    deduplicatedCount?: number;
+    syncLabel?: string;
+    error?: string;
+  }>;
   onClaimJob?: (id: string) => Promise<void>;
   onRequestBackup?: (
     id: string,
@@ -510,6 +517,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     pendingTargetStage?: WorkOrderStage;
     autoSaveOnConfirm?: boolean;
   } | null>(null);
+  const [exportingPdfJobId, setExportingPdfJobId] = useState<string | null>(null);
 
   const canManageLotoPolicy = useMemo(
     () => canConfigureMandatoryLotoPolicy(currentUserRole, Boolean(isAdmin)),
@@ -1024,8 +1032,10 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   const handleReturnPart = (job: RepairTicket) => handleInventoryAction(job, 'RETURN');
 
   const handleExportJobPdf = async (job: RepairTicket) => {
+    setExportingPdfJobId(job.id);
+    setFeedback(null);
     try {
-      const [measRes, invRes] = await Promise.all([
+      const [measSettled, invSettled] = await Promise.allSettled([
         coreAdapter.listEngineeringMeasurements({
           jobId: job.id,
           limit: 50,
@@ -1035,14 +1045,23 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
           limit: 50,
         }),
       ]);
+      const measEntries =
+        measSettled.status === 'fulfilled' && Array.isArray(measSettled.value?.entries)
+          ? measSettled.value.entries
+          : [];
+      const invMovements =
+        invSettled.status === 'fulfilled' && Array.isArray(invSettled.value?.movements)
+          ? invSettled.value.movements
+          : [];
+
       const result = exportClosedWorkOrderPdf({
         companyName: companyName || 'Tech Flow',
         job,
         workflow: getEffectiveOverlay(job),
         lotoRecord: getEffectiveLoto(job),
-        measurements: measRes.entries,
+        measurements: measEntries,
         stockTransactions: transactions,
-        inventoryMovements: invRes.movements,
+        inventoryMovements: invMovements,
         exportedBy: currentUserName || 'เจ้าหน้าที่ช่าง',
       });
       setFeedback({
@@ -1050,7 +1069,9 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         text:
           result.mode === 'print'
             ? `เปิดหน้าต่างพิมพ์ PDF รายงานปิดงาน ${job.id} เรียบร้อยแล้ว`
-            : `ดาวน์โหลดไฟล์รายงานปิดงาน ${job.id} สำหรับพิมพ์เป็น PDF แล้ว`,
+            : result.mode === 'iframe_print'
+              ? `เปิดคำสั่งพิมพ์รายงานปิดงาน ${job.id} ผ่านโหมดสำรองอัตโนมัติแล้ว (เบราว์เซอร์บล็อกป๊อปอัป)`
+              : `ดาวน์โหลดไฟล์รายงานปิดงาน ${job.id} (.html พร้อมพิมพ์เป็น PDF) เรียบร้อยแล้ว`,
       });
     } catch (err) {
       setFeedback({
@@ -1058,6 +1079,8 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         text: err instanceof Error ? err.message : 'ส่งออก PDF รายงานปิดงานไม่สำเร็จ',
         isError: true,
       });
+    } finally {
+      setExportingPdfJobId(null);
     }
   };
 
@@ -2752,11 +2775,14 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
           <button
             type="button"
             data-testid={`export-pdf-btn-${job.id}`}
+            disabled={exportingPdfJobId === job.id}
             onClick={() => void handleExportJobPdf(job)}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#1565C0] cursor-pointer"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#1565C0] disabled:opacity-60 cursor-pointer"
           >
             <FileCheck2 className="h-4 w-4" />
-            <span>Export PDF รายงานปิดงาน</span>
+            <span>
+              {exportingPdfJobId === job.id ? 'กำลังสร้างรายงาน PDF...' : 'Export PDF รายงานปิดงาน'}
+            </span>
           </button>
         </div>
 

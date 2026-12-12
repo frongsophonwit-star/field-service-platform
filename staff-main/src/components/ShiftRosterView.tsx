@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Calendar,
   CheckCircle2,
   CloudUpload,
+  Download,
   FileSpreadsheet,
   Filter,
   Link2,
@@ -23,12 +25,18 @@ import type {
   UserAccessRole,
   WorkShift,
 } from '../types';
+import { createCoreDataAdapter } from '../services/coreDataAdapter';
+import { safeFetchJson } from '../utils/safeHttp';
+import { safeStorageGet, safeStorageSet } from '../utils/safeStorage';
 import {
+  buildUnifiedImportPreview,
+  downloadUnifiedCsvTemplate,
+  fetchGoogleSheetsCsvWithMeta,
   mapSheetToShiftRosterPreview,
   parseGoogleSheetsCsv,
   parseSpreadsheetFile,
   type ShiftRosterImportRow,
-} from '../utils/spreadsheetImport';
+} from '../utils/spreadsheetImporter';
 
 interface ShiftRosterViewProps {
   employees: Employee[];
@@ -213,6 +221,10 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
     sourceName: string;
     rows: ShiftRosterImportRow[];
     warnings: string[];
+    validCount: number;
+    errorCount: number;
+    sheetCount: number;
+    mismatchMessage?: string;
   } | null>(null);
 
   const deptOptions = useMemo(() => {
@@ -259,28 +271,22 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
       const headers: Record<string, string> = {};
       if (authToken) headers.Authorization = `Bearer ${authToken}`;
 
-      const res = await fetch(`/api/shift-rosters?${params.toString()}`, { headers });
-      if (!res.ok) throw new Error('ไม่สามารถโหลดตารางกะจากเซิร์ฟเวอร์ได้');
-      const data = (await res.json()) as { items?: ShiftRosterEntry[] };
+      const res = await safeFetchJson<{ items?: ShiftRosterEntry[] }>(
+        `/api/shift-rosters?${params.toString()}`,
+        { headers }
+      );
+      if (!res.ok || !res.data) throw new Error(res.error || 'ไม่สามารถโหลดตารางกะจากเซิร์ฟเวอร์ได้');
       const map: Record<string, string> = {};
-      for (const item of data.items || []) {
+      for (const item of res.data.items || []) {
         map[`${item.employeeId}__${item.workDate}`] = item.shiftCode;
       }
       setRosterMap(map);
       setDirtyKeys(new Set());
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify(map));
-      } catch {
-        // ignore storage quota
-      }
+      safeStorageSet(cacheKey, map);
     } catch (err) {
-      try {
-        const cached = localStorage.getItem(cacheKey);
-        if (cached) {
-          setRosterMap(JSON.parse(cached) as Record<string, string>);
-        }
-      } catch {
-        // ignore
+      const cached = safeStorageGet<Record<string, string> | null>(cacheKey, null);
+      if (cached) {
+        setRosterMap(cached);
       }
       setErrorMsg(err instanceof Error ? err.message : 'โหลดตารางกะไม่สำเร็จ');
     } finally {
@@ -402,27 +408,48 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
     setErrorMsg(null);
     setStatusMsg(null);
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (authToken) headers.Authorization = `Bearer ${authToken}`;
-      const res = await fetch('/api/shift-rosters', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ items: itemsToSave }),
-      });
-      const data = (await res.json()) as { ok?: boolean; error?: string; upserted?: number; gasSynced?: boolean };
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || 'บันทึกตารางกะไม่สำเร็จ');
-      }
+      const adapter = createCoreDataAdapter({ authToken: authToken || '' });
+      const normalizedRows: ShiftRosterImportRow[] = itemsToSave.map((item) => ({
+        employeeId: item.employeeId,
+        employeeName: item.employeeName,
+        department: item.department,
+        branch: item.branch,
+        workDate: item.workDate,
+        shiftCode: item.shiftCode,
+        valid: Boolean(item.employeeId && item.workDate),
+      }));
+      const result = await adapter.saveShiftRosterBatch(
+        normalizedRows,
+        {
+          id: currentUserId || 'STAFF',
+          name: currentUserName || 'เจ้าหน้าที่',
+          role: currentUserRole,
+        },
+        { storageCacheKey: cacheKey }
+      );
       setDirtyKeys(new Set());
-      const msg = `บันทึกตารางกะรายเดือนสำเร็จ ${data.upserted ?? itemsToSave.length} ช่อง${
-        data.gasSynced ? ' และซิงก์ขึ้น Google Sheets แล้ว' : ''
+      if (result.mode === 'LOCAL_DEVICE_ONLY') {
+        setRosterMap((prev) => {
+          const next = { ...prev };
+          for (const item of normalizedRows) {
+            next[`${item.employeeId}__${item.workDate}`] = item.shiftCode;
+          }
+          safeStorageSet(cacheKey, next);
+          return next;
+        });
+      }
+      const dedupText = result.deduplicatedCount ? ` (ข้ามซ้ำ ${result.deduplicatedCount})` : '';
+      const msg = `บันทึกตารางกะรายเดือนสำเร็จ ${result.upsertedCount} ช่อง${dedupText} [${result.syncLabel}]${
+        result.gasSynced ? ' และซิงก์ขึ้น Google Sheets แล้ว' : ''
       }`;
       setStatusMsg(msg);
       onToast?.(msg);
       if (overrideItems) {
         setShowImportModal(false);
         setImportPreview(null);
-        await loadRosters();
+        if (result.mode === 'SERVER_SYNCED') {
+          await loadRosters();
+        }
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'บันทึกตารางกะไม่สำเร็จ');
@@ -445,14 +472,22 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
         cycleMode: cycleMode === '16-15' ? 'cycle_16_15' : 'cycle_1_end',
         defaultDepartment: selectedDept !== 'ALL' ? selectedDept : myDeptName || 'ฝ่ายอาคาร',
       });
-      const warnings = Array.from(new Set(rows.map((r) => r.warning).filter((w): w is string => Boolean(w))));
-      if (rows.length === 0) {
-        throw new Error(warnings[0] || 'ไม่พบข้อมูลกะงานที่นำเข้าได้ในไฟล์นี้');
+      const summary = buildUnifiedImportPreview({
+        sheet: parsed,
+        expectedCategory: 'shift_roster',
+        items: rows,
+      });
+      if (summary.items.length === 0) {
+        throw new Error(summary.warnings[0] || summary.errors[0] || 'ไม่พบข้อมูลกะงานที่นำเข้าได้ในไฟล์นี้');
       }
       setImportPreview({
-        sourceName: parsed.sourceName || file.name,
-        rows,
-        warnings,
+        sourceName: summary.sourceName,
+        rows: summary.items,
+        warnings: summary.warnings,
+        validCount: summary.validCount,
+        errorCount: summary.errorCount,
+        sheetCount: summary.sheetCount,
+        mismatchMessage: summary.mismatchMessage,
       });
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'อ่านไฟล์ไม่สำเร็จ');
@@ -472,18 +507,11 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
     setImportError(null);
     setImportPreview(null);
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (authToken) headers.Authorization = `Bearer ${authToken}`;
-      const res = await fetch('/api/import/google-sheet', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ url: trimmed }),
+      const fetched = await fetchGoogleSheetsCsvWithMeta(trimmed, {
+        proxyEndpoint: authToken ? '/api/import/google-sheet' : undefined,
+        authToken: authToken || undefined,
       });
-      const data = (await res.json()) as { ok?: boolean; csv?: string; error?: string };
-      if (!res.ok || !data.ok || !data.csv) {
-        throw new Error(data.error || 'ดึงข้อมูลจาก Google Sheets ไม่สำเร็จ');
-      }
-      const parsed = parseGoogleSheetsCsv(data.csv);
+      const parsed = parseGoogleSheetsCsv(fetched.csvText, 'Google Sheets (ออนไลน์)');
       const defaultMonthKey = `${year}-${pad2(month + 1)}`;
       const rows = mapSheetToShiftRosterPreview(parsed, {
         employees,
@@ -491,14 +519,22 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
         cycleMode: cycleMode === '16-15' ? 'cycle_16_15' : 'cycle_1_end',
         defaultDepartment: selectedDept !== 'ALL' ? selectedDept : myDeptName || 'ฝ่ายอาคาร',
       });
-      const warnings = Array.from(new Set(rows.map((r) => r.warning).filter((w): w is string => Boolean(w))));
-      if (rows.length === 0) {
-        throw new Error(warnings[0] || 'ไม่พบข้อมูลกะงานในชีต Google Sheets นี้');
+      const summary = buildUnifiedImportPreview({
+        sheet: parsed,
+        expectedCategory: 'shift_roster',
+        items: rows,
+      });
+      if (summary.items.length === 0) {
+        throw new Error(summary.warnings[0] || summary.errors[0] || 'ไม่พบข้อมูลกะงานในชีต Google Sheets นี้');
       }
       setImportPreview({
-        sourceName: 'Google Sheets (ออนไลน์)',
-        rows,
-        warnings,
+        sourceName: summary.sourceName,
+        rows: summary.items,
+        warnings: summary.warnings,
+        validCount: summary.validCount,
+        errorCount: summary.errorCount,
+        sheetCount: summary.sheetCount,
+        mismatchMessage: summary.mismatchMessage,
       });
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'ไม่สามารถนำเข้าจาก Google Sheets ได้');
@@ -898,15 +934,25 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                     onChange={(e) => void handleFileSelected(e.target.files?.[0] || null)}
                     className="hidden"
                   />
-                  <button
-                    type="button"
-                    disabled={importingBusy}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="mt-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#0B3D91] text-white hover:bg-[#1565C0] disabled:opacity-60"
-                  >
-                    {importingBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                    เลือกไฟล์ .xlsx / .xls / .csv
-                  </button>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={importingBusy}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#0B3D91] text-white hover:bg-[#1565C0] disabled:opacity-60"
+                    >
+                      {importingBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                      เลือกไฟล์ .xlsx / .xls / .csv
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadUnifiedCsvTemplate('shift_roster')}
+                      className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      ไฟล์แม่แบบ .csv
+                    </button>
+                  </div>
                 </div>
 
                 {/* Google Sheets Link */}
@@ -949,12 +995,29 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                 <div className="space-y-2.5 border border-emerald-200 rounded-xl p-4 bg-emerald-50/40">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-xs font-bold text-emerald-900">
-                      ตัวอย่างข้อมูลก่อนบันทึก: {importPreview.sourceName} (พบ {importPreview.rows.length} ช่องกะงาน)
+                      ตัวอย่างข้อมูลก่อนบันทึก: {importPreview.sourceName}
+                      {importPreview.sheetCount > 1 ? ` (${importPreview.sheetCount} ชีต)` : ''}
                     </div>
-                    <span className="text-[11px] text-emerald-700 font-semibold">
-                      แสดงตัวอย่าง 30 รายการแรก
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800">
+                        ผ่าน {(Number(importPreview.validCount) || 0).toLocaleString('th-TH')} ช่อง
+                      </span>
+                      {importPreview.errorCount > 0 && (
+                        <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-rose-800">
+                          ผิดพลาด {(Number(importPreview.errorCount) || 0).toLocaleString('th-TH')} ช่อง
+                        </span>
+                      )}
+                      <span className="text-emerald-700 font-semibold">
+                        แสดงตัวอย่าง 30 รายการแรก
+                      </span>
+                    </div>
                   </div>
+                  {importPreview.mismatchMessage && (
+                    <div className="flex items-start gap-2 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-[11px] font-semibold text-orange-900">
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-orange-600 mt-0.5" />
+                      <span>{importPreview.mismatchMessage}</span>
+                    </div>
+                  )}
 
                   {importPreview.warnings.length > 0 && (
                     <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 space-y-0.5">

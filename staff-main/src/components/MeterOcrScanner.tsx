@@ -7,6 +7,8 @@ import {
   type UtilityMeterType,
 } from '@field-service/contracts/meter-ocr';
 import { Loader2, Camera, Edit3, X } from 'lucide-react';
+import { fetchWithTimeout } from '../utils/safeHttp';
+import { safeStorageGet, safeStorageSet } from '../utils/safeStorage';
 import { compressImageFile } from '../utils/imageCompressor';
 import { scanMeterImageWithOcr } from '../utils/meterOcrClient';
 
@@ -40,14 +42,9 @@ export const MeterOcrScanner: React.FC<MeterOcrScannerProps> = ({
   const [reviewRecord, setReviewRecord] = useState<ExtendedMeterReadingRecord | null>(null);
   const [reviewInput, setReviewInput] = useState('');
 
-  const [records, setRecords] = useState<ExtendedMeterReadingRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('smart_meter_ocr_records_v1');
-      return saved ? (JSON.parse(saved) as ExtendedMeterReadingRecord[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [records, setRecords] = useState<ExtendedMeterReadingRecord[]>(() =>
+    safeStorageGet<ExtendedMeterReadingRecord[]>('smart_meter_ocr_records_v1', [])
+  );
 
   const preprocessAndScanImage = async (file: File) => {
     setIsProcessing(true);
@@ -156,7 +153,7 @@ export const MeterOcrScanner: React.FC<MeterOcrScannerProps> = ({
 
     if (sheetWebhookUrl) {
       try {
-        await fetch(sheetWebhookUrl, {
+        await fetchWithTimeout(sheetWebhookUrl, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'application/json' },

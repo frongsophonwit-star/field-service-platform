@@ -206,6 +206,7 @@ import {
   validatePersonalPinChange,
   type PinSyncMode,
 } from './utils/pinSecurity';
+import { safeJsonParse, safeStorageSet } from './utils/safeStorage';
 import { createCoreDataAdapter } from './services/coreDataAdapter';
 
 const CustomerRepairView = lazy(() =>
@@ -383,7 +384,7 @@ export default function App() {
     try {
       const saved = window.sessionStorage.getItem('techflow_pending_addon_payload_v1');
       if (saved) {
-        const parsed = JSON.parse(saved) as AddonDiagnosticPayload;
+        const parsed = safeJsonParse<AddonDiagnosticPayload | null>(saved, null);
         if (parsed && typeof parsed.jobId === 'string' && typeof parsed.summary === 'string') {
           return parsed;
         }
@@ -1391,7 +1392,7 @@ export default function App() {
                 if (pullData.backupConfig) setBackupConfig(pullData.backupConfig);
 
                 try {
-                  window.localStorage.setItem('galaxy_cloud_hydrated_v1', new Date().toISOString());
+                  safeStorageSet('galaxy_cloud_hydrated_v1', new Date().toISOString());
                 } catch {
                   // Ignore storage restrictions in strict Incognito mode
                 }
@@ -2276,130 +2277,46 @@ export default function App() {
     // Handled reliably server-side via scheduleGasAutoSync() on every mutation
   };
 
-  const handleSubmitRepair = async (input: RepairFormSubmitPayload) => {
-    if (!isOnline || !authToken || authToken === 'offline-verified') {
-      const nowStr = formatThaiDateTime();
-      const offlineTicket: RepairTicket = {
-        id: `OFF-${Date.now().toString().slice(-4)}`,
-        timestamp: nowStr,
-        description: input.description,
-        imageUrls: input.imageUrls,
-        assetId: input.assetId,
-        scheduledDate: input.scheduledDate,
-        scheduledTime: input.scheduledTime,
-        priority: input.priority || 'ปกติ',
-        name: input.name,
-        company: input.company,
-        department: input.department,
-        branch: input.branch,
-        issueGroup: input.issueGroup,
-        industryType: input.industryType,
-        templateId: input.templateId,
-        customFields: input.customFields,
-        status: 'รอดำเนินการ',
-        technician: '',
-        note: input.note || '',
-        completedAt: '',
-        history: [
-          {
-            id: `H-${Date.now()}`,
-            timestamp: nowStr,
-            status: 'รอดำเนินการ',
-            technician: '',
-            note: 'บันทึกในโหมดออฟไลน์ (รอซิงก์ขึ้นคลาวด์)',
-            actor: input.name,
-          },
-        ],
-        syncState: 'pending',
-        updatedAt: new Date().toISOString(),
-      };
-      const updated = [offlineTicket, ...repairs];
-      setRepairs(updated);
-      await cacheRepairsOffline(updated);
+  const handleSubmitRepair = async (
+    input: RepairFormSubmitPayload
+  ): Promise<{ mode: 'SERVER_SYNCED' | 'LOCAL_DEVICE_ONLY'; syncLabel: string }> => {
+    const actorUser = currentUserRef.current || currentUser;
+    const adapter = createCoreDataAdapter({ authToken: authToken || '' });
+    const result = await adapter.submitRepairTicket(input, {
+      id: actorUser?.id || 'STAFF',
+      name: actorUser?.name || input.name || 'เจ้าหน้าที่',
+      role: actorUser?.orgRole || actorUser?.accessRole || 'Staff',
+    });
+
+    if (result.forceLogout) {
+      handleLogout(result.forceLogoutReason);
+      throw new Error(result.forceLogoutReason || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+    }
+
+    const nextRepairs = [result.ticket, ...repairs];
+    setRepairs(nextRepairs);
+    await cacheRepairsOffline(nextRepairs);
+
+    if (result.mode === 'LOCAL_DEVICE_ONLY') {
       await enqueueOfflineSync({
-        id: offlineTicket.id,
+        id: result.ticket.id,
         kind: 'create_repair',
         label: `แจ้งซ่อมใหม่: ${input.department} (${input.issueGroup})`,
         payload: { ...input },
         createdAt: new Date().toISOString(),
       });
-      return;
-    }
-
-    try {
-      const res = await fetch('/api/repairs', {
-        method: 'POST',
-        headers: authHeaders(authToken),
-        body: JSON.stringify(input),
-      });
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { error?: string; forceLogout?: boolean };
-        if (err.forceLogout) handleLogout(err.error);
-        throw new Error(err.error || 'ส่งใบแจ้งซ่อมไม่สำเร็จ');
-      }
-      const data = (await res.json()) as {
-        ticket: RepairTicket;
-        lineLog?: LineNotificationLog;
-      };
-      const nextRepairs = [data.ticket, ...repairs];
-      setRepairs(nextRepairs);
-      await cacheRepairsOffline(nextRepairs);
-      if (data.lineLog) {
-        setLineLogs((prev) => [data.lineLog!, ...prev]);
+      showToast(
+        `บันทึกใบแจ้งซ่อม ${result.ticket.id} เรียบร้อย [${result.syncLabel}] — จะซิงก์ขึ้นคลาวด์อัตโนมัติเมื่อเชื่อมต่อได้`
+      );
+    } else {
+      if (result.lineLog) {
+        setLineLogs((prev) => [result.lineLog!, ...prev]);
       }
       maybeAutoBackup(nextRepairs, products, transactions, employees, quotations);
-    } catch (err) {
-      if (err instanceof TypeError || !navigator.onLine) {
-        const nowStr = formatThaiDateTime();
-        const offlineTicket: RepairTicket = {
-          id: `OFF-${Date.now().toString().slice(-4)}`,
-          timestamp: nowStr,
-          description: input.description,
-          imageUrls: input.imageUrls,
-          assetId: input.assetId,
-          scheduledDate: input.scheduledDate,
-          scheduledTime: input.scheduledTime,
-          priority: input.priority || 'ปกติ',
-          name: input.name,
-          company: input.company,
-          department: input.department,
-          branch: input.branch,
-          issueGroup: input.issueGroup,
-          industryType: input.industryType,
-          templateId: input.templateId,
-          customFields: input.customFields,
-          status: 'รอดำเนินการ',
-          technician: '',
-          note: input.note || '',
-          completedAt: '',
-          history: [
-            {
-              id: `H-${Date.now()}`,
-              timestamp: nowStr,
-              status: 'รอดำเนินการ',
-              technician: '',
-              note: 'บันทึกในโหมดออฟไลน์อัตโนมัติ (รอซิงก์ขึ้นคลาวด์)',
-              actor: input.name,
-            },
-          ],
-          syncState: 'pending',
-          updatedAt: new Date().toISOString(),
-        };
-        const updated = [offlineTicket, ...repairs];
-        setRepairs(updated);
-        await cacheRepairsOffline(updated);
-        await enqueueOfflineSync({
-          id: offlineTicket.id,
-          kind: 'create_repair',
-          label: `แจ้งซ่อมใหม่: ${input.department} (${input.issueGroup})`,
-          payload: { ...input },
-          createdAt: new Date().toISOString(),
-        });
-        showToast('สัญญาณขาดหาย — บันทึกใบแจ้งซ่อมลงคิวออฟไลน์แล้ว จะส่งขึ้นชีตอัตโนมัติเมื่อต่อเน็ตได้');
-        return;
-      }
-      throw err;
+      showToast(`ส่งใบแจ้งซ่อม ${result.ticket.id} เรียบร้อย [${result.syncLabel}]`);
     }
+
+    return { mode: result.mode, syncLabel: result.syncLabel };
   };
 
   const handleUpdateJob = async (
@@ -2984,7 +2901,7 @@ export default function App() {
         setBackupConfig(data.backupConfig);
       }
       try {
-        window.localStorage.setItem('galaxy_cloud_hydrated_v1', new Date().toISOString());
+        safeStorageSet('galaxy_cloud_hydrated_v1', new Date().toISOString());
       } catch {
         // Ignore storage restrictions in Incognito
       }
@@ -5419,38 +5336,39 @@ export default function App() {
 
   const handleBatchImportPm = async (
     items: PmImportRow[]
-  ): Promise<{ ok: boolean; createdCount?: number; updatedCount?: number; error?: string }> => {
-    if (!authToken || authToken === 'offline-verified') {
-      return { ok: false, error: 'กรุณาเชื่อมต่อออนไลน์เพื่อนำเข้าแผน PM' };
-    }
-    const res = await fetch('/api/pm/batch-import', {
-      method: 'POST',
-      headers: authHeaders(authToken),
-      body: JSON.stringify({ items }),
+  ): Promise<{
+    ok: boolean;
+    createdCount?: number;
+    updatedCount?: number;
+    deduplicatedCount?: number;
+    syncLabel?: string;
+    error?: string;
+  }> => {
+    const actorUser = currentUserRef.current || currentUser;
+    const adapter = createCoreDataAdapter({ authToken: authToken || '' });
+    const result = await adapter.batchImportPmSchedules(items, pmSchedules, {
+      id: actorUser?.id || 'ADMIN',
+      name: actorUser?.name || 'Admin',
+      role: actorUser?.orgRole || actorUser?.accessRole || 'Admin',
     });
-    const data = (await res.json().catch(() => ({}))) as {
-      ok?: boolean;
-      pmSchedules?: PMSchedule[];
-      createdCount?: number;
-      updatedCount?: number;
-      error?: string;
-      forceLogout?: boolean;
-    };
-    if (!res.ok || !data.ok) {
-      if (data.forceLogout) handleLogout(data.error);
-      return { ok: false, error: data.error || 'นำเข้าแผนบำรุงรักษาไม่สำเร็จ' };
+    if (result.forceLogout) {
+      handleLogout(result.error);
+      return { ok: false, error: result.error || 'เซสชันหมดอายุ' };
     }
-    if (Array.isArray(data.pmSchedules)) {
-      setPmSchedules(data.pmSchedules);
-      await cachePmSchedulesOffline(data.pmSchedules);
+    if (!result.ok) {
+      return { ok: false, error: result.error || 'นำเข้าแผนบำรุงรักษาไม่สำเร็จ' };
     }
+    setPmSchedules(result.pmSchedules);
+    await cachePmSchedulesOffline(result.pmSchedules);
     showToast(
-      `นำเข้าแผน PM สำเร็จ (เพิ่มใหม่ ${data.createdCount || 0} / อัปเดต ${data.updatedCount || 0} รายการ)`
+      `นำเข้าแผน PM สำเร็จ (เพิ่มใหม่ ${result.createdCount} / อัปเดต ${result.updatedCount} รายการ) [${result.syncLabel}]`
     );
     return {
       ok: true,
-      createdCount: data.createdCount || 0,
-      updatedCount: data.updatedCount || 0,
+      createdCount: result.createdCount,
+      updatedCount: result.updatedCount,
+      deduplicatedCount: result.deduplicatedCount,
+      syncLabel: result.syncLabel,
     };
   };
 

@@ -6,7 +6,12 @@ import type {
   StockTransaction,
 } from '../types';
 import type { WorkOrderWorkflowOverlay } from '../services/coreDataAdapter';
-import { getNonLotoReasonLabel, getSubStatusLabel, mapLegacyStatusToStage, STAGE_META_MAP } from './workOrderWorkflow';
+import {
+  getNonLotoReasonLabel,
+  getSubStatusLabel,
+  mapLegacyStatusToStage,
+  STAGE_META_MAP,
+} from './workOrderWorkflow';
 
 export interface ClosedWorkOrderPdfParams {
   companyName?: string;
@@ -20,7 +25,17 @@ export interface ClosedWorkOrderPdfParams {
   exportedAt?: string;
 }
 
-function escapeHtml(raw: unknown): string {
+export type WorkOrderPdfExportMode = 'print' | 'iframe_print' | 'download';
+
+export interface WorkOrderPdfExportResult {
+  ok: boolean;
+  mode: WorkOrderPdfExportMode;
+  html: string;
+  filename: string;
+  error?: string;
+}
+
+export function escapeHtml(raw: unknown): string {
   return String(raw ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -29,7 +44,13 @@ function escapeHtml(raw: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-function isSafeImageHref(url?: string): boolean {
+function safeStr(raw: unknown, fallback = ''): string {
+  if (raw === null || raw === undefined) return fallback;
+  const s = String(raw).trim();
+  return s || fallback;
+}
+
+function isSafeImageHref(url?: unknown): url is string {
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim();
   return (
@@ -41,39 +62,53 @@ function isSafeImageHref(url?: string): boolean {
 }
 
 /**
- * Generates a self-contained, XSS-safe, A4 print-ready HTML document for Closed Work Order PDF Export.
+ * Generates a self-contained, XSS-safe, null-safe, A4 print-ready HTML document
+ * for Closed Work Order PDF Export.
  */
 export function buildClosedWorkOrderPdfHtml(params: ClosedWorkOrderPdfParams): string {
-  const {
-    companyName = 'Tech Flow',
-    job,
-    workflow,
-    lotoRecord,
-    measurements = [],
-    stockTransactions = [],
-    inventoryMovements = [],
-    exportedBy = 'Tech Flow User',
-    exportedAt = new Date().toISOString(),
-  } = params;
+  const safeParams = params || ({} as ClosedWorkOrderPdfParams);
+  const job = (safeParams.job || {}) as Partial<RepairTicket>;
+  const companyName = safeStr(safeParams.companyName, 'Tech Flow');
+  const workflow = safeParams.workflow;
+  const lotoRecord = safeParams.lotoRecord;
+  const measurements = Array.isArray(safeParams.measurements) ? safeParams.measurements : [];
+  const stockTransactions = Array.isArray(safeParams.stockTransactions)
+    ? safeParams.stockTransactions
+    : [];
+  const inventoryMovements = Array.isArray(safeParams.inventoryMovements)
+    ? safeParams.inventoryMovements
+    : [];
+  const exportedBy = safeStr(safeParams.exportedBy, 'Tech Flow User');
+  const exportedAt = safeStr(safeParams.exportedAt, new Date().toISOString());
 
-  const stage = mapLegacyStatusToStage(job.status, workflow?.workflowStage || job.workflowStage);
-  const stageMeta = STAGE_META_MAP[stage];
+  const jobId = safeStr(job.id, 'WO-UNKNOWN');
+  const normalizedJobId = jobId.toUpperCase();
+  const stage = mapLegacyStatusToStage(
+    (job.status || 'รอดำเนินการ') as RepairTicket['status'],
+    workflow?.workflowStage || job.workflowStage
+  );
+  const stageMeta = STAGE_META_MAP[stage] || { labelTh: 'รอดำเนินการ' };
   const subStatus = workflow?.subStatus || job.subStatus || '';
-  const building = workflow?.building || job.building || '-';
-  const floor = workflow?.floor || job.floor || '-';
-  const locationDetail = workflow?.locationDetail || job.locationDetail || job.department || '-';
-  const rootCause = workflow?.rootCause || job.rootCause || '-';
-  const resolution = workflow?.resolutionSummary || job.resolutionSummary || job.note || '-';
-  const startedAt = workflow?.startedAt || job.startedAt || job.timestamp || '-';
-  const closedAt = workflow?.closedAt || job.closedAt || job.completedAt || '-';
+  const building = safeStr(workflow?.building || job.building, '-');
+  const floor = safeStr(workflow?.floor || job.floor, '-');
+  const locationDetail = safeStr(
+    workflow?.locationDetail || job.locationDetail || job.department,
+    '-'
+  );
+  const rootCause = safeStr(workflow?.rootCause || job.rootCause, '-');
+  const resolution = safeStr(workflow?.resolutionSummary || job.resolutionSummary || job.note, '-');
+  const startedAt = safeStr(workflow?.startedAt || job.startedAt || job.timestamp, '-');
+  const closedAt = safeStr(workflow?.closedAt || job.closedAt || job.completedAt, '-');
   const activeLoto = lotoRecord || workflow?.lotoRecord || job.lotoRecord || null;
 
   // Consolidate parts used from StockTransaction (canonical) or InventoryMovementRecord fallback
-  const jobStockTx = stockTransactions.filter(
-    (t) =>
-      (t.status || 'ACTIVE') !== 'VOID' &&
-      t.ref.trim().toUpperCase() === job.id.trim().toUpperCase()
-  );
+  const jobStockTx = stockTransactions.filter((t) => {
+    if (!t || typeof t !== 'object') return false;
+    const txStatus = safeStr(t.status, 'ACTIVE').toUpperCase();
+    const txRef = safeStr(t.ref).toUpperCase();
+    return txStatus !== 'VOID' && txRef !== '' && txRef === normalizedJobId;
+  });
+
   const partsRows: Array<{
     sku: string;
     name: string;
@@ -87,22 +122,26 @@ export function buildClosedWorkOrderPdfHtml(params: ClosedWorkOrderPdfParams): s
           const qty = Number(t.qty) || 0;
           const unitCost = Number(t.unitCostSnapshot) || 0;
           return {
-            sku: t.sku,
-            name: t.productName,
+            sku: safeStr(t.sku, '-'),
+            name: safeStr(t.productName, '-'),
             action: t.type === 'OUT' ? 'เบิกใช้ (ISSUE)' : 'คืนคลัง (RETURN)',
             qty,
-            unit: t.unit || 'ชิ้น',
+            unit: safeStr(t.unit, 'ชิ้น'),
             totalCost: t.type === 'OUT' ? unitCost * qty : -(unitCost * qty),
           };
         })
       : inventoryMovements
-          .filter((m) => m.job_id.trim().toUpperCase() === job.id.trim().toUpperCase())
+          .filter((m) => {
+            if (!m || typeof m !== 'object') return false;
+            const mJobId = safeStr(m.job_id).toUpperCase();
+            return mJobId !== '' && mJobId === normalizedJobId;
+          })
           .map((m) => ({
-            sku: m.sku,
-            name: m.part_name,
+            sku: safeStr(m.sku, '-'),
+            name: safeStr(m.part_name, '-'),
             action: m.action === 'ISSUE' ? 'เบิกใช้ (ISSUE)' : 'คืนคลัง (RETURN)',
             qty: Number(m.qty) || 0,
-            unit: m.unit || 'ชิ้น',
+            unit: safeStr(m.unit, 'ชิ้น'),
             totalCost:
               m.action === 'ISSUE'
                 ? Number(m.total_cost_thb) || 0
@@ -111,30 +150,32 @@ export function buildClosedWorkOrderPdfHtml(params: ClosedWorkOrderPdfParams): s
 
   const totalPartsCost = partsRows.reduce((sum, r) => sum + (Number(r.totalCost) || 0), 0);
 
-  const lotoHtml = activeLoto
-    ? activeLoto.startCheck.decision === 'REQUIRED'
+  const lotoStart = activeLoto?.startCheck;
+  const lotoHtml = lotoStart
+    ? lotoStart.decision === 'REQUIRED'
       ? `
         <div class="box">
-          <strong>Smart LOTO:</strong> ดำเนินการ LOTO แล้ว · เลขใบอนุญาต: ${escapeHtml(activeLoto.startCheck.permitNumber || 'แนบรูปหลักฐาน')}
-          <br/>PPE: ${activeLoto.startCheck.ppeChecked ? '✓ ผ่าน' : '✗'} · ตัดแยก/คล้องกุญแจ: ${activeLoto.startCheck.isolatedAndLocked ? '✓ ผ่าน' : '✗'} · <strong>Live-Dead-Live Test:</strong> ${activeLoto.startCheck.liveDeadLiveVerified ? '✓ ผ่าน' : '✗'}
-          <br/>ผู้ประเมิน: ${escapeHtml(activeLoto.startCheck.assessorName)} (${escapeHtml(activeLoto.startCheck.assessedAt)})
+          <strong>Smart LOTO:</strong> ดำเนินการ LOTO แล้ว · เลขใบอนุญาต: ${escapeHtml(lotoStart.permitNumber || 'แนบรูปหลักฐาน')}
+          <br/>PPE: ${lotoStart.ppeChecked ? '✓ ผ่าน' : '✗'} · ตัดแยก/คล้องกุญแจ: ${lotoStart.isolatedAndLocked ? '✓ ผ่าน' : '✗'} · <strong>Live-Dead-Live Test:</strong> ${lotoStart.liveDeadLiveVerified ? '✓ ผ่าน' : '✗'}
+          <br/>ผู้ประเมิน: ${escapeHtml(safeStr(lotoStart.assessorName, '-'))} (${escapeHtml(safeStr(lotoStart.assessedAt, '-'))})
           <br/><strong>ด่านถอด LOTO และจ่ายไฟกลับ:</strong> ${
-            activeLoto.deisolationCheck?.reenergizedVerified
-              ? `✓ ยืนยันถอด LOTO และจ่ายไฟกลับแล้ว โดย ${escapeHtml(activeLoto.deisolationCheck.confirmedBy)} (${escapeHtml(activeLoto.deisolationCheck.confirmedAt)})`
+            activeLoto?.deisolationCheck?.reenergizedVerified
+              ? `✓ ยืนยันถอด LOTO และจ่ายไฟกลับแล้ว โดย ${escapeHtml(safeStr(activeLoto.deisolationCheck.confirmedBy, '-'))} (${escapeHtml(safeStr(activeLoto.deisolationCheck.confirmedAt, '-'))})`
               : '⚠ ยังไม่ยืนยันถอด LOTO'
           }
         </div>`
       : `
         <div class="box">
           <strong>Smart LOTO:</strong> ไม่ต้องทำ LOTO (Exempt Approved)
-          <br/>เหตุผลมาตรฐาน: ${escapeHtml(getNonLotoReasonLabel(activeLoto.startCheck.nonLotoReasonCode))}
-          ${activeLoto.startCheck.nonLotoReasonNote ? `<br/>หมายเหตุ: ${escapeHtml(activeLoto.startCheck.nonLotoReasonNote)}` : ''}
-          <br/>ผู้ประเมิน: ${escapeHtml(activeLoto.startCheck.assessorName)} (${escapeHtml(activeLoto.startCheck.assessedAt)})
+          <br/>เหตุผลมาตรฐาน: ${escapeHtml(getNonLotoReasonLabel(lotoStart.nonLotoReasonCode))}
+          ${lotoStart.nonLotoReasonNote ? `<br/>หมายเหตุ: ${escapeHtml(lotoStart.nonLotoReasonNote)}` : ''}
+          <br/>ผู้ประเมิน: ${escapeHtml(safeStr(lotoStart.assessorName, '-'))} (${escapeHtml(safeStr(lotoStart.assessedAt, '-'))})
         </div>`
     : `<div class="box muted">ยังไม่มีบันทึก Smart LOTO ในใบงานนี้</div>`;
 
+  const validMeasurements = measurements.filter((m) => m && typeof m === 'object');
   const measRowsHtml =
-    measurements.length > 0
+    validMeasurements.length > 0
       ? `<table>
           <thead>
             <tr>
@@ -147,21 +188,25 @@ export function buildClosedWorkOrderPdfHtml(params: ClosedWorkOrderPdfParams): s
             </tr>
           </thead>
           <tbody>
-            ${measurements
-              .map(
-                (m) => `<tr>
+            ${validMeasurements
+              .map((m) => {
+                const statusLabel = safeStr(m.status, 'INSUFFICIENT_DATA');
+                const unitLabel = safeStr(m.unit, '');
+                const normalMin = Number(m.threshold?.normalMin) || 0;
+                const normalMax = Number(m.threshold?.normalMax) || 0;
+                return `<tr>
                   <td>${m.phase === 'AFTER_REPAIR' ? 'หลังซ่อม' : 'ก่อนซ่อม'}</td>
-                  <td>${escapeHtml(m.parameterLabel)}</td>
+                  <td>${escapeHtml(safeStr(m.parameterLabel, '-'))}</td>
                   <td><strong>${
-                    m.measuredValue === null
+                    m.measuredValue === null || m.measuredValue === undefined
                       ? 'N/A'
-                      : `${(Number(m.measuredValue) || 0).toLocaleString('th-TH')} ${escapeHtml(m.unit)}`
+                      : `${(Number(m.measuredValue) || 0).toLocaleString('th-TH')} ${escapeHtml(unitLabel)}`
                   }</strong></td>
-                  <td>${(Number(m.threshold.normalMin) || 0).toLocaleString('th-TH')}–${(Number(m.threshold.normalMax) || 0).toLocaleString('th-TH')} ${escapeHtml(m.unit)}</td>
-                  <td><span class="badge badge-${escapeHtml(m.status.toLowerCase())}">${escapeHtml(m.status)}</span></td>
-                  <td>${escapeHtml(m.instrumentNameCode)}${m.preliminaryRootCause ? `<br/><em>สาเหตุ: ${escapeHtml(m.preliminaryRootCause)}</em>` : ''}</td>
-                </tr>`
-              )
+                  <td>${normalMin.toLocaleString('th-TH')}–${normalMax.toLocaleString('th-TH')} ${escapeHtml(unitLabel)}</td>
+                  <td><span class="badge badge-${escapeHtml(statusLabel.toLowerCase())}">${escapeHtml(statusLabel)}</span></td>
+                  <td>${escapeHtml(safeStr(m.instrumentNameCode, '-'))}${m.preliminaryRootCause ? `<br/><em>สาเหตุ: ${escapeHtml(m.preliminaryRootCause)}</em>` : ''}</td>
+                </tr>`;
+              })
               .join('')}
           </tbody>
         </table>`
@@ -199,15 +244,19 @@ export function buildClosedWorkOrderPdfHtml(params: ClosedWorkOrderPdfParams): s
         </table>`
       : `<div class="box muted">ไม่มีรายการเบิก/คืนอะไหล่ในใบงานนี้</div>`;
 
-  const beforePhotos = (job.beforePhotoUrls || []).filter(isSafeImageHref).slice(0, 2);
-  const afterPhotos = (job.afterPhotoUrls || []).filter(isSafeImageHref).slice(0, 2);
+  const beforePhotos = (Array.isArray(job.beforePhotoUrls) ? job.beforePhotoUrls : [])
+    .filter(isSafeImageHref)
+    .slice(0, 2);
+  const afterPhotos = (Array.isArray(job.afterPhotoUrls) ? job.afterPhotoUrls : [])
+    .filter(isSafeImageHref)
+    .slice(0, 2);
   const signatureImg = isSafeImageHref(job.customerSignatureUrl) ? job.customerSignatureUrl : '';
 
   return `<!doctype html>
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <title>รายงานปิดงาน ${escapeHtml(job.id)} — ${escapeHtml(companyName)}</title>
+  <title>รายงานปิดงาน ${escapeHtml(jobId)} — ${escapeHtml(companyName)}</title>
   <style>
     @page { size: A4; margin: 14mm; }
     * { box-sizing: border-box; }
@@ -236,17 +285,22 @@ export function buildClosedWorkOrderPdfHtml(params: ClosedWorkOrderPdfParams): s
     .sig-box { border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; text-align: center; min-height: 110px; }
     .sig-box img { max-height: 64px; margin: 4px auto; display: block; }
     .footer { margin-top: 16px; padding-top: 8px; border-top: 1px solid #E2E8F0; font-size: 10px; color: #64748B; display: flex; justify-content: space-between; }
+    .print-bar { margin-bottom: 12px; display: flex; justify-content: flex-end; gap: 8px; }
+    .print-btn { background: #0B3D91; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
     @media print { .no-print { display: none; } body { padding: 0; } }
   </style>
 </head>
 <body>
+  <div class="print-bar no-print">
+    <button type="button" class="print-btn" onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button>
+  </div>
   <div class="header">
     <div>
       <div class="brand">${escapeHtml(companyName)}</div>
       <div class="sub">รายงานปิดใบงานซ่อมบำรุง (Digital Work Order Service Report)</div>
     </div>
     <div class="doc-id">
-      <div class="code">${escapeHtml(job.id)}</div>
+      <div class="code">${escapeHtml(jobId)}</div>
       <div class="sub">สถานะ: <strong>${escapeHtml(stageMeta.labelTh)} (${escapeHtml(stage)})</strong>${subStatus ? ` · ${escapeHtml(getSubStatusLabel(subStatus))}` : ''}</div>
     </div>
   </div>
@@ -254,18 +308,18 @@ export function buildClosedWorkOrderPdfHtml(params: ClosedWorkOrderPdfParams): s
   <h2>1. ข้อมูลใบงานและสถานที่ (Work Order Info)</h2>
   <div class="grid">
     <div class="box">
-      <strong>ผู้แจ้ง / แผนก:</strong> ${escapeHtml(job.name)} (${escapeHtml(job.department)})<br/>
+      <strong>ผู้แจ้ง / แผนก:</strong> ${escapeHtml(safeStr(job.name, '-'))} (${escapeHtml(safeStr(job.department, '-'))})<br/>
       <strong>อาคาร / ชั้น / ตำแหน่ง:</strong> ${escapeHtml(building)} / ${escapeHtml(floor)} / ${escapeHtml(locationDetail)}<br/>
-      <strong>เครื่องจักร (Asset):</strong> ${escapeHtml(job.assetName || '-')} (${escapeHtml(job.assetId || '-')})
+      <strong>เครื่องจักร (Asset):</strong> ${escapeHtml(safeStr(job.assetName, '-'))} (${escapeHtml(safeStr(job.assetId, '-'))})
     </div>
     <div class="box">
-      <strong>หมวดอาการ:</strong> ${escapeHtml(job.issueGroup)}<br/>
-      <strong>ช่างผู้รับผิดชอบ:</strong> ${escapeHtml(job.technician || '-')}<br/>
+      <strong>หมวดอาการ:</strong> ${escapeHtml(safeStr(job.issueGroup, '-'))}<br/>
+      <strong>ช่างผู้รับผิดชอบ:</strong> ${escapeHtml(safeStr(job.technician, '-'))}<br/>
       <strong>เวลาเริ่ม → ปิดงาน:</strong> ${escapeHtml(startedAt)} → ${escapeHtml(closedAt)}
     </div>
   </div>
   <div class="box" style="margin-top:8px;">
-    <strong>อาการแจ้งซ่อม:</strong> ${escapeHtml(job.description || '-')}<br/>
+    <strong>อาการแจ้งซ่อม:</strong> ${escapeHtml(safeStr(job.description, '-'))}<br/>
     <strong>สาเหตุ (Root Cause):</strong> ${escapeHtml(rootCause)}<br/>
     <strong>วิธีแก้ไข (Resolution):</strong> ${escapeHtml(resolution)}
   </div>
@@ -292,13 +346,13 @@ export function buildClosedWorkOrderPdfHtml(params: ClosedWorkOrderPdfParams): s
   <div class="sig-grid">
     <div class="sig-box">
       <div><strong>ช่างผู้ปฏิบัติงาน</strong></div>
-      <div style="margin-top:28px;">${escapeHtml(job.technician || exportedBy)}</div>
+      <div style="margin-top:28px;">${escapeHtml(safeStr(job.technician, exportedBy))}</div>
       <div class="sub">วันที่: ${escapeHtml(closedAt)}</div>
     </div>
     <div class="sig-box">
       <div><strong>ผู้ตรวจรับงาน / ลูกค้า</strong></div>
       ${signatureImg ? `<img src="${escapeHtml(signatureImg)}" alt="ลายเซ็นผู้ตรวจรับ" />` : '<div style="height:40px;"></div>'}
-      <div>${escapeHtml(job.signedByName || job.name || '-')}</div>
+      <div>${escapeHtml(safeStr(job.signedByName || job.name, '-'))}</div>
       <div class="sub">${job.signedAt ? `ลงนามเมื่อ: ${escapeHtml(job.signedAt)}` : 'รอลงนามตรวจรับ'}</div>
     </div>
   </div>
@@ -311,40 +365,229 @@ export function buildClosedWorkOrderPdfHtml(params: ClosedWorkOrderPdfParams): s
 </html>`;
 }
 
-export function exportClosedWorkOrderPdf(params: ClosedWorkOrderPdfParams): {
-  mode: 'print' | 'download';
-  html: string;
-} {
-  const html = buildClosedWorkOrderPdfHtml(params);
-  if (typeof window === 'undefined') {
-    return { mode: 'download', html };
+export interface PdfExportEnvironment {
+  win?: {
+    open?: (url?: string, target?: string, features?: string) => {
+      document?: {
+        open?: () => void;
+        write?: (html: string) => void;
+        close?: () => void;
+      };
+      focus?: () => void;
+      print?: () => void;
+    } | null;
+    setTimeout?: typeof setTimeout;
+  };
+  doc?: {
+    body?: {
+      appendChild: (node: unknown) => void;
+      removeChild: (node: unknown) => void;
+    } | null;
+    createElement: (tag: string) => unknown;
+  };
+  urlApi?: {
+    createObjectURL: (blob: Blob) => string;
+    revokeObjectURL: (url: string) => void;
+  };
+}
+
+export function buildWorkOrderPdfFilename(jobId?: string): string {
+  const safeId = safeStr(jobId, 'WORK_ORDER').replace(/[^A-Za-z0-9_-]/g, '_') || 'WORK_ORDER';
+  return `TechFlow_WorkOrder_${safeId}.html`;
+}
+
+interface PrintableIframeLike {
+  style?: Record<string, string>;
+  setAttribute?: (k: string, v: string) => void;
+  contentDocument?: { open?: () => void; write?: (s: string) => void; close?: () => void } | null;
+  contentWindow?: {
+    document?: { open?: () => void; write?: (s: string) => void; close?: () => void };
+    focus?: () => void;
+    print?: () => void;
+  } | null;
+}
+
+interface DownloadAnchorLike {
+  href: string;
+  download: string;
+  style?: Record<string, string>;
+  click: () => void;
+}
+
+interface PdfExportDocumentLike {
+  body?: {
+    appendChild: (node: unknown) => void;
+    removeChild: (node: unknown) => void;
+  } | null;
+  createElement: (tag: string) => unknown;
+}
+
+/**
+ * Tier 2 fallback when window.open() is blocked: prints via a hidden <iframe>.
+ */
+export function printHtmlViaHiddenIframe(
+  html: string,
+  env?: PdfExportEnvironment
+): boolean {
+  const doc = (env?.doc ?? (typeof document !== 'undefined' ? document : undefined)) as
+    | PdfExportDocumentLike
+    | undefined;
+  const win = env?.win ?? (typeof window !== 'undefined' ? window : undefined);
+  if (!doc || !doc.body || typeof doc.createElement !== 'function') {
+    return false;
   }
 
-  const popup = window.open('', '_blank', 'width=920,height=780');
-  if (popup) {
-    popup.document.open();
-    popup.document.write(html);
-    popup.document.close();
-    popup.focus();
-    window.setTimeout(() => {
+  let iframe: PrintableIframeLike | null = null;
+
+  try {
+    iframe = doc.createElement('iframe') as PrintableIframeLike | null;
+    if (!iframe) return false;
+    if (iframe.style) {
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.style.visibility = 'hidden';
+    }
+    iframe.setAttribute?.('aria-hidden', 'true');
+    iframe.setAttribute?.('title', 'Work Order Print Frame');
+    doc.body.appendChild(iframe);
+
+    const frameWin = iframe.contentWindow;
+    const frameDoc = iframe.contentDocument || frameWin?.document;
+    if (!frameWin || !frameDoc || typeof frameDoc.write !== 'function' || typeof frameWin.print !== 'function') {
       try {
-        popup.print();
+        doc.body.removeChild(iframe);
       } catch {
-        // Ignore print dialog error
+        // ignore
       }
-    }, 250);
-    return { mode: 'print', html };
+      return false;
+    }
+
+    frameDoc.open?.();
+    frameDoc.write(html);
+    frameDoc.close?.();
+    frameWin.focus?.();
+    frameWin.print();
+
+    const targetFrame = iframe;
+    const scheduleCleanup = win?.setTimeout ?? setTimeout;
+    scheduleCleanup(() => {
+      try {
+        if (targetFrame && doc.body) doc.body.removeChild(targetFrame);
+      } catch {
+        // already removed
+      }
+    }, 1500);
+    return true;
+  } catch {
+    if (iframe && doc.body) {
+      try {
+        doc.body.removeChild(iframe);
+      } catch {
+        // ignore
+      }
+    }
+    return false;
+  }
+}
+
+/**
+ * Tier 3 fallback: downloads a self-contained Print-Ready .html file.
+ */
+export function downloadWorkOrderPrintHtml(
+  html: string,
+  filename: string,
+  env?: PdfExportEnvironment
+): boolean {
+  const doc = (env?.doc ?? (typeof document !== 'undefined' ? document : undefined)) as
+    | PdfExportDocumentLike
+    | undefined;
+  const urlApi = env?.urlApi ?? (typeof URL !== 'undefined' ? URL : undefined);
+  if (!doc || !doc.body || !urlApi || typeof urlApi.createObjectURL !== 'function') {
+    return false;
   }
 
-  // Fallback when browser blocks popups: download printable HTML file
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `TechFlow_WorkOrder_${params.job.id.replace(/[^A-Za-z0-9_-]/g, '_')}.html`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-  return { mode: 'download', html };
+  let objectUrl = '';
+  try {
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    objectUrl = urlApi.createObjectURL(blob);
+    const link = doc.createElement('a') as DownloadAnchorLike;
+    link.href = objectUrl;
+    link.download = filename;
+    if (link.style) link.style.display = 'none';
+    doc.body.appendChild(link);
+    link.click();
+    doc.body.removeChild(link);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (objectUrl) {
+      try {
+        urlApi.revokeObjectURL(objectUrl);
+      } catch {
+        // ignore
+      }
+    }
+  }
+}
+
+/**
+ * Exports a Closed Work Order PDF with resilient 3-tier fallback:
+ * 1) window.open() popup print
+ * 2) hidden <iframe> print() (when browser blocks popups)
+ * 3) automatic Print-Ready .html file download (when iframe print is unavailable)
+ */
+export function exportClosedWorkOrderPdf(
+  params: ClosedWorkOrderPdfParams,
+  env?: PdfExportEnvironment
+): WorkOrderPdfExportResult {
+  const html = buildClosedWorkOrderPdfHtml(params);
+  const filename = buildWorkOrderPdfFilename(params?.job?.id);
+
+  const win = env?.win ?? (typeof window !== 'undefined' ? window : undefined);
+  if (!win && !env?.doc) {
+    return { ok: true, mode: 'download', html, filename };
+  }
+
+  // Tier 1: Popup print window
+  if (typeof win?.open === 'function') {
+    try {
+      const popup = win.open('', '_blank', 'width=920,height=780');
+      if (popup && popup.document && typeof popup.document.write === 'function') {
+        popup.document.open?.();
+        popup.document.write(html);
+        popup.document.close?.();
+        popup.focus?.();
+        const schedule = win.setTimeout ?? setTimeout;
+        schedule(() => {
+          try {
+            popup.print?.();
+          } catch {
+            // Print dialog dismissed or restricted
+          }
+        }, 250);
+        return { ok: true, mode: 'print', html, filename };
+      }
+    } catch {
+      // Fall through to Tier 2 hidden iframe print
+    }
+  }
+
+  // Tier 2: Hidden <iframe> print fallback (bypasses popup blockers)
+  if (printHtmlViaHiddenIframe(html, env)) {
+    return { ok: true, mode: 'iframe_print', html, filename };
+  }
+
+  // Tier 3: Download Print-Ready .html file
+  if (downloadWorkOrderPrintHtml(html, filename, env)) {
+    return { ok: true, mode: 'download', html, filename };
+  }
+
+  throw new Error(
+    'ไม่สามารถเปิดหน้าต่างพิมพ์หรือดาวน์โหลดไฟล์รายงานได้ กรุณาตรวจสอบสิทธิ์ป๊อปอัป/ดาวน์โหลดของเบราว์เซอร์แล้วลองใหม่'
+  );
 }

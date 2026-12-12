@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   CloudUpload,
+  Download,
   Edit3,
   FileSpreadsheet,
   LayoutGrid,
@@ -33,11 +34,14 @@ import type {
 import { compressImageFile, formatFileSizeLabel } from '../utils/imageCompressor';
 import { getTodayBangkokDateKey, REPAIR_DEPARTMENTS } from '../utils/repairLogic';
 import {
+  buildUnifiedImportPreview,
+  downloadUnifiedCsvTemplate,
+  fetchGoogleSheetsCsvWithMeta,
   mapSheetToPmSchedulePreview,
   parseGoogleSheetsCsv,
   parseSpreadsheetFile,
   type PmImportRow,
-} from '../utils/spreadsheetImport';
+} from '../utils/spreadsheetImporter';
 import {
   buildPmAnnualMatrix,
   parsePmChecklistItems,
@@ -94,7 +98,14 @@ interface PMSchedulePanelProps {
     }>
   ) => Promise<boolean>;
   onDeletePm?: (id: string) => Promise<boolean>;
-  onBatchImportPm?: (items: PmImportRow[]) => Promise<{ ok: boolean; createdCount?: number; updatedCount?: number; error?: string }>;
+  onBatchImportPm?: (items: PmImportRow[]) => Promise<{
+    ok: boolean;
+    createdCount?: number;
+    updatedCount?: number;
+    deduplicatedCount?: number;
+    syncLabel?: string;
+    error?: string;
+  }>;
   onConvertPmToJob: (id: string) => Promise<string | null>;
   onCompletePmChecklist?: (
     id: string,
@@ -272,6 +283,10 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
     sourceName: string;
     rows: PmImportRow[];
     warnings: string[];
+    validCount: number;
+    errorCount: number;
+    sheetCount: number;
+    mismatchMessage?: string;
   } | null>(null);
 
   // Digital Checklist Sign-Off Modal state
@@ -485,14 +500,22 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
       const rows = defaultBranch
         ? rawRows.map((r) => ({ ...r, branch: r.branch || defaultBranch }))
         : rawRows;
-      const warnings = Array.from(new Set(rows.map((r) => r.warning).filter((w): w is string => Boolean(w))));
-      if (rows.length === 0) {
-        throw new Error(warnings[0] || 'ไม่พบรายการแผน PM ในไฟล์นี้');
+      const summary = buildUnifiedImportPreview({
+        sheet: parsed,
+        expectedCategory: 'pm_schedule',
+        items: rows,
+      });
+      if (summary.items.length === 0) {
+        throw new Error(summary.warnings[0] || summary.errors[0] || 'ไม่พบรายการแผน PM ในไฟล์นี้');
       }
       setImportPreview({
-        sourceName: parsed.sourceName || file.name,
-        rows,
-        warnings,
+        sourceName: summary.sourceName,
+        rows: summary.items,
+        warnings: summary.warnings,
+        validCount: summary.validCount,
+        errorCount: summary.errorCount,
+        sheetCount: summary.sheetCount,
+        mismatchMessage: summary.mismatchMessage,
       });
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'ไม่สามารถอ่านไฟล์ได้');
@@ -512,18 +535,11 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
     setImportError(null);
     setImportPreview(null);
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (authToken) headers.Authorization = `Bearer ${authToken}`;
-      const res = await fetch('/api/import/google-sheet', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ url: trimmed }),
+      const fetched = await fetchGoogleSheetsCsvWithMeta(trimmed, {
+        proxyEndpoint: authToken ? '/api/import/google-sheet' : undefined,
+        authToken: authToken || undefined,
       });
-      const data = (await res.json()) as { ok?: boolean; csv?: string; error?: string };
-      if (!res.ok || !data.ok || !data.csv) {
-        throw new Error(data.error || 'ดึงข้อมูลจาก Google Sheets ไม่สำเร็จ');
-      }
-      const parsed = parseGoogleSheetsCsv(data.csv);
+      const parsed = parseGoogleSheetsCsv(fetched.csvText, 'Google Sheets (ออนไลน์)');
       const monthKey = `${monthlyYear}-${String(monthlyMonth).padStart(2, '0')}`;
       const rawRows = mapSheetToPmSchedulePreview(parsed, {
         defaultDepartment: effectiveDepartments[0] || 'ฝ่ายอาคาร',
@@ -534,14 +550,22 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
       const rows = defaultBranch
         ? rawRows.map((r) => ({ ...r, branch: r.branch || defaultBranch }))
         : rawRows;
-      const warnings = Array.from(new Set(rows.map((r) => r.warning).filter((w): w is string => Boolean(w))));
-      if (rows.length === 0) {
-        throw new Error(warnings[0] || 'ไม่พบรายการแผน PM ใน Google Sheets นี้');
+      const summary = buildUnifiedImportPreview({
+        sheet: parsed,
+        expectedCategory: 'pm_schedule',
+        items: rows,
+      });
+      if (summary.items.length === 0) {
+        throw new Error(summary.warnings[0] || summary.errors[0] || 'ไม่พบรายการแผน PM ใน Google Sheets นี้');
       }
       setImportPreview({
-        sourceName: 'Google Sheets (ออนไลน์)',
-        rows,
-        warnings,
+        sourceName: summary.sourceName,
+        rows: summary.items,
+        warnings: summary.warnings,
+        validCount: summary.validCount,
+        errorCount: summary.errorCount,
+        sheetCount: summary.sheetCount,
+        mismatchMessage: summary.mismatchMessage,
       });
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'นำเข้าจาก Google Sheets ไม่สำเร็จ');
@@ -555,15 +579,21 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
     setImportSaving(true);
     setImportError(null);
     try {
+      const validRows = importPreview.rows.filter((r) => r.valid !== false);
+      if (validRows.length === 0) {
+        throw new Error('ไม่มีแถวข้อมูลที่ผ่านการตรวจสอบสำหรับบันทึก');
+      }
       if (onBatchImportPm) {
-        const result = await onBatchImportPm(importPreview.rows);
+        const result = await onBatchImportPm(validRows);
         if (!result.ok) throw new Error(result.error || 'บันทึกแผน PM ไม่สำเร็จ');
+        const badgeText = result.syncLabel ? ` [${result.syncLabel}]` : '';
+        const dedupText = result.deduplicatedCount ? `, ข้ามซ้ำ ${result.deduplicatedCount} รายการ` : '';
         setImportSuccess(
-          `นำเข้าแผน PM สำเร็จ: เพิ่มใหม่ ${result.createdCount ?? 0} รายการ, อัปเดต ${result.updatedCount ?? 0} รายการ`
+          `นำเข้าแผน PM สำเร็จ: เพิ่มใหม่ ${result.createdCount ?? 0} รายการ, อัปเดต ${result.updatedCount ?? 0} รายการ${dedupText}${badgeText}`
         );
       } else {
         let okCount = 0;
-        for (const row of importPreview.rows) {
+        for (const row of validRows) {
           const ok = await onCreatePm({
             title: row.title,
             department: row.department,
@@ -1600,15 +1630,25 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                     onChange={(e) => void handleImportFileChange(e.target.files?.[0] || null)}
                     className="hidden"
                   />
-                  <button
-                    type="button"
-                    disabled={importBusy}
-                    onClick={() => importFileRef.current?.click()}
-                    className="mt-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#0B3D91] text-white hover:bg-[#1565C0] disabled:opacity-60"
-                  >
-                    {importBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                    เลือกไฟล์ .xlsx / .xls / .csv
-                  </button>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={importBusy}
+                      onClick={() => importFileRef.current?.click()}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#0B3D91] text-white hover:bg-[#1565C0] disabled:opacity-60"
+                    >
+                      {importBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                      เลือกไฟล์ .xlsx / .xls / .csv
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadUnifiedCsvTemplate('pm_schedule')}
+                      className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      ไฟล์แม่แบบ .csv
+                    </button>
+                  </div>
                 </div>
 
                 <div className="border border-slate-200 rounded-xl p-4 bg-white flex flex-col justify-between gap-2">
@@ -1650,9 +1690,26 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                 <div className="space-y-2.5 border border-emerald-200 rounded-xl p-4 bg-emerald-50/40">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-xs font-bold text-emerald-900">
-                      ตัวอย่างแผน PM ก่อนบันทึก: {importPreview.sourceName} (พบ {importPreview.rows.length} รายการ)
+                      ตัวอย่างแผน PM ก่อนบันทึก: {importPreview.sourceName}
+                      {importPreview.sheetCount > 1 ? ` (${importPreview.sheetCount} ชีต)` : ''}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800">
+                        ผ่าน {(Number(importPreview.validCount) || 0).toLocaleString('th-TH')} แถว
+                      </span>
+                      {importPreview.errorCount > 0 && (
+                        <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-rose-800">
+                          ผิดพลาด {(Number(importPreview.errorCount) || 0).toLocaleString('th-TH')} แถว
+                        </span>
+                      )}
                     </div>
                   </div>
+                  {importPreview.mismatchMessage && (
+                    <div className="flex items-start gap-2 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-[11px] font-semibold text-orange-900">
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-orange-600 mt-0.5" />
+                      <span>{importPreview.mismatchMessage}</span>
+                    </div>
+                  )}
                   {importPreview.warnings.length > 0 && (
                     <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
                       {importPreview.warnings.slice(0, 4).map((w, idx) => (

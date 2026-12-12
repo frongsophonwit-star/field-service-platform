@@ -39,6 +39,7 @@ import {
 } from '../utils/repairLogic';
 import { CustomerQrPosterCard } from './CustomerQrPosterCard';
 import { QuickSetupChecklistCard } from './QuickSetupChecklistCard';
+import { safeStorageGet, safeStorageSet } from '../utils/safeStorage';
 
 interface DashboardViewProps {
   repairs: RepairTicket[];
@@ -246,35 +247,14 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
                   const next = window.prompt('กรอกชื่อ-นามสกุล หรือชื่อเล่นใหม่ของคุณ (ตำแหน่งและสิทธิ์ยังคงเดิม):', cur);
                   if (!next || !next.trim()) return;
                   const clean = next.trim();
-                  let map: Record<string, string> = {};
-                  try {
-                    const parsedMap = JSON.parse(localStorage.getItem('techflow_custom_names') || '{}');
-                    if (parsedMap && typeof parsedMap === 'object') {
-                      map = parsedMap as Record<string, string>;
-                    }
-                  } catch {
-                    map = {};
-                  }
-                  let sess: { user?: { id?: string } } = {};
-                  try {
-                    const parsedSess = JSON.parse(
-                      localStorage.getItem('techflow_staff_session') ||
-                        localStorage.getItem('staff_session') ||
-                        '{}'
-                    );
-                    if (parsedSess && typeof parsedSess === 'object') {
-                      sess = parsedSess as { user?: { id?: string } };
-                    }
-                  } catch {
-                    sess = {};
-                  }
+                  const map = safeStorageGet<Record<string, string>>('techflow_custom_names', {});
+                  const sess = safeStorageGet<{ user?: { id?: string } }>(
+                    'techflow_staff_session',
+                    safeStorageGet<{ user?: { id?: string } }>('staff_session', {})
+                  );
                   if (sess?.user?.id) map[sess.user.id] = clean;
                   map[cur] = clean;
-                  try {
-                    localStorage.setItem('techflow_custom_names', JSON.stringify(map));
-                  } catch {
-                    // Ignore storage write errors
-                  }
+                  safeStorageSet('techflow_custom_names', map);
                   if (onRenameDisplayName) {
                     onRenameDisplayName(clean);
                   } else {
