@@ -28,6 +28,8 @@ const TARGET_LABEL: Record<AuditTargetType, string> = {
   USER: 'ผู้ใช้งาน & สิทธิ์',
   ENVIRONMENT: 'สภาพแวดล้อม',
   CONNECTOR: 'ตัวเชื่อมต่อ',
+  WORK_ORDER: 'ใบงานซ่อม',
+  LOTO_SAFETY: 'ความปลอดภัย LOTO',
   SYSTEM: 'ระบบหลัก',
 };
 

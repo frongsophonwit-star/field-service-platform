@@ -1,4 +1,4 @@
-﻿export interface LotoSafetyGate {
+export interface LotoSafetyGate {
   requires_loto: boolean;
   loto_verified: boolean;
   ppe_checked: boolean;
@@ -63,3 +63,179 @@ export function validateServiceReportReady(report: DigitalServiceReportPayload):
     report.customer_signature_data.trim().length > 0
   );
 }
+
+// ============================================================================
+// Tech Flow Phase 1 — Lean 5-Stage Work Order & Smart LOTO Gate Contracts
+// ============================================================================
+
+export type WorkOrderStage = 'OPEN' | 'IN_PROGRESS' | 'WAITING' | 'DONE' | 'CLOSED';
+
+export type WorkOrderSubStatus =
+  | 'WAITING_PARTS'
+  | 'WAITING_VENDOR'
+  | 'ON_HOLD'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export type LotoDecisionMode = 'REQUIRED' | 'NOT_REQUIRED';
+
+export const DEFAULT_MANDATORY_LOTO_EQUIPMENT_TYPES: readonly string[] = [
+  'MDB',
+  'Transformer',
+  'Chiller',
+  'Generator',
+  'Fire Pump',
+] as const;
+
+export interface MandatoryLotoPolicy {
+  equipmentTypes: string[];
+  updatedAt: string;
+  updatedBy: string;
+  updatedByRole: string;
+}
+
+export interface SmartLotoStartCheck {
+  decision: LotoDecisionMode;
+  // Branch A: LOTO Required
+  ppeChecked: boolean;
+  isolatedAndLocked: boolean;
+  liveDeadLiveVerified: boolean;
+  permitNumber?: string;
+  evidencePhotoDataUrl?: string;
+  // Branch B: LOTO Not Required
+  nonLotoReasonCode?: string;
+  nonLotoReasonNote?: string;
+  // Audit metadata
+  assessorName: string;
+  assessorId?: string;
+  assessedAt: string;
+  mandatoryPolicyMatched?: string | null;
+}
+
+export interface SmartLotoDeisolationCheck {
+  areaCleared: boolean;
+  guardsRestored: boolean;
+  locksAndTagsRemoved: boolean;
+  reenergizedVerified: boolean;
+  confirmedBy: string;
+  confirmedAt: string;
+  note?: string;
+}
+
+export interface SmartLotoRecord {
+  jobId: string;
+  assetId?: string;
+  assetName?: string;
+  startCheck: SmartLotoStartCheck;
+  deisolationCheck?: SmartLotoDeisolationCheck;
+  status: 'LOCKED_IN_PROGRESS' | 'EXEMPT_APPROVED' | 'DEISOLATED_CLOSED';
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export function matchMandatoryLotoEquipment(
+  candidateText: string,
+  equipmentTypes: readonly string[] = DEFAULT_MANDATORY_LOTO_EQUIPMENT_TYPES
+): string | null {
+  const normalized = (candidateText || '').trim().toLowerCase();
+  if (!normalized) return null;
+  for (const rawType of equipmentTypes) {
+    const keyword = (rawType || '').trim();
+    if (!keyword) continue;
+    if (normalized.includes(keyword.toLowerCase())) {
+      return keyword;
+    }
+  }
+  return null;
+}
+
+export function evaluateSmartLotoStartGate(
+  check: Partial<SmartLotoStartCheck> | null | undefined,
+  mandatoryMatched: string | null
+): { allowed: boolean; reason?: string } {
+  if (!check || !check.decision) {
+    return {
+      allowed: false,
+      reason: 'LOTO_DECISION_REQUIRED: กรุณาเลือกการประเมิน LOTO (ต้องทำ LOTO หรือ ไม่ต้องทำ LOTO) ก่อนเริ่มงาน',
+    };
+  }
+
+  if (mandatoryMatched && check.decision === 'NOT_REQUIRED') {
+    return {
+      allowed: false,
+      reason: `MANDATORY_LOTO_POLICY: เครื่องจักรกลุ่ม "${mandatoryMatched}" ถูกบังคับทำ LOTO ตามนโยบายหัวหน้าช่าง ไม่สามารถเลือก "ไม่ต้องทำ LOTO" ได้`,
+    };
+  }
+
+  if (!check.assessorName || !check.assessorName.trim()) {
+    return {
+      allowed: false,
+      reason: 'LOTO_ASSESSOR_REQUIRED: ต้องระบุชื่อผู้ประเมินความปลอดภัยก่อนบันทึก',
+    };
+  }
+
+  if (check.decision === 'REQUIRED') {
+    if (!check.ppeChecked) {
+      return { allowed: false, reason: 'LOTO_PPE_REQUIRED: ต้องยืนยันการสวมอุปกรณ์ PPE ครบถ้วน' };
+    }
+    if (!check.isolatedAndLocked) {
+      return {
+        allowed: false,
+        reason: 'LOTO_ISOLATION_REQUIRED: ต้องยืนยันการตัดแยกพลังงานและคล้องกุญแจ/ติดป้าย LOTO แล้ว',
+      };
+    }
+    if (!check.liveDeadLiveVerified) {
+      return {
+        allowed: false,
+        reason: 'LOTO_LIVE_DEAD_LIVE_REQUIRED: ต้องผ่านการทดสอบ Live-Dead-Live Test เพื่อยืนยันศูนย์พลังงาน',
+      };
+    }
+    const hasPermit = Boolean(check.permitNumber && check.permitNumber.trim().length > 0);
+    const hasPhoto = Boolean(check.evidencePhotoDataUrl && check.evidencePhotoDataUrl.trim().length > 0);
+    if (!hasPermit && !hasPhoto) {
+      return {
+        allowed: false,
+        reason: 'LOTO_EVIDENCE_REQUIRED: กรุณาระบุเลขใบอนุญาต LOTO/PTW หรือแนบรูปหลักฐานการคล้องกุญแจอย่างน้อย 1 อย่าง',
+      };
+    }
+    return { allowed: true };
+  }
+
+  // NOT_REQUIRED branch (only allowed when mandatoryMatched is null)
+  if (!check.nonLotoReasonCode || !check.nonLotoReasonCode.trim()) {
+    return {
+      allowed: false,
+      reason: 'NON_LOTO_REASON_REQUIRED: กรุณาเลือกเหตุผลมาตรฐานที่ไม่ต้องทำ LOTO เพื่อบันทึกลง Audit Log',
+    };
+  }
+
+  return { allowed: true };
+}
+
+export function evaluateSmartLotoCloseGate(
+  record?: SmartLotoRecord | null
+): { allowed: boolean; reason?: string } {
+  if (!record) {
+    return { allowed: true };
+  }
+  if (record.startCheck.decision !== 'REQUIRED') {
+    return { allowed: true };
+  }
+  const deiso = record.deisolationCheck;
+  if (
+    !deiso ||
+    !deiso.areaCleared ||
+    !deiso.guardsRestored ||
+    !deiso.locksAndTagsRemoved ||
+    !deiso.reenergizedVerified ||
+    !deiso.confirmedBy?.trim()
+  ) {
+    return {
+      allowed: false,
+      reason:
+        'LOTO_DEISOLATION_LOCK: งานนี้มีการทำ LOTO ต้องผ่านด่าน "ยืนยันถอด LOTO และจ่ายไฟกลับ" ครบทุกข้อก่อนปิดงาน',
+    };
+  }
+  return { allowed: true };
+}
+

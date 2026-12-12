@@ -25,11 +25,25 @@ import {
   calculateAssetHealth,
   canStartWorkOrder,
   evaluateDiagnostic,
+  matchMandatoryLotoEquipment,
   validateServiceReportReady,
   type DiagnosticInput,
   type DigitalServiceReportPayload,
   type LotoSafetyGate,
+  type MandatoryLotoPolicy,
+  type SmartLotoDeisolationCheck,
+  type SmartLotoRecord,
+  type SmartLotoStartCheck,
 } from '@field-service/contracts/technician-os-phase52';
+import {
+  createCoreDataAdapter,
+  type AuditActor,
+} from '../services/coreDataAdapter';
+import {
+  buildDefaultMandatoryLotoPolicy,
+  canConfigureMandatoryLotoPolicy,
+} from '../utils/workOrderWorkflow';
+import { SmartLotoGateModal, type SmartLotoModalMode } from './SmartLotoGateModal';
 import type { OutboxSyncItem } from '@field-service/contracts/offline-sync-engine';
 import {
   resolveRolePolicy,
@@ -734,6 +748,12 @@ export function TechnicianOSView({
     permit_number: '',
   });
   const [workStarted, setWorkStarted] = useState(false);
+  const coreAdapter = useMemo(() => createCoreDataAdapter({ authToken: '' }), []);
+  const [mandatoryLotoPolicy, setMandatoryLotoPolicy] = useState<MandatoryLotoPolicy>(() =>
+    buildDefaultMandatoryLotoPolicy()
+  );
+  const [smartLotoRecord, setSmartLotoRecord] = useState<SmartLotoRecord | null>(null);
+  const [lotoModalMode, setLotoModalMode] = useState<SmartLotoModalMode | null>(null);
   const [diagnostic, setDiagnostic] = useState<DiagnosticInput>(INITIAL_DIAGNOSTIC);
   const [diagnostics, setDiagnostics] = useState<DiagnosticRecord[]>([]);
   const [diagnosticError, setDiagnosticError] = useState<string | null>(null);
@@ -1044,9 +1064,128 @@ export function TechnicianOSView({
     setWorkStarted(false);
   };
 
+  const canManageLotoPolicy = useMemo(
+    () => canConfigureMandatoryLotoPolicy(operationalRole, isAdmin),
+    [operationalRole, isAdmin]
+  );
+
+  const lotoActor: AuditActor = useMemo(
+    () => ({
+      id: currentUserName || 'TECH-OS',
+      name: currentUserName || 'เจ้าหน้าที่ช่าง',
+      role: isAdmin ? 'MANAGER' : operationalRole || 'TECH',
+    }),
+    [currentUserName, operationalRole, isAdmin]
+  );
+
+  const mandatoryMatchedEquipment = useMemo(
+    () =>
+      matchMandatoryLotoEquipment(
+        [assetCode, reportAssetCode, assetFilter].filter(Boolean).join(' '),
+        mandatoryLotoPolicy.equipmentTypes
+      ),
+    [assetCode, reportAssetCode, assetFilter, mandatoryLotoPolicy.equipmentTypes]
+  );
+
+  useEffect(() => {
+    let active = true;
+    void coreAdapter
+      .getMandatoryLotoPolicy()
+      .then((policy) => {
+        if (active) setMandatoryLotoPolicy(policy);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [coreAdapter]);
+
+  const handleConfirmSmartLotoStart = async (startCheck: SmartLotoStartCheck) => {
+    const targetJobId = workOrderCode || reportWorkOrderCode || 'TECH-OS-JOB';
+    const targetAssetId = reportAssetCode || assetCode || assetFilter || '';
+    const nowIso = new Date().toISOString();
+    const record: SmartLotoRecord = {
+      jobId: targetJobId,
+      assetId: targetAssetId,
+      assetName: targetAssetId,
+      startCheck,
+      status: startCheck.decision === 'REQUIRED' ? 'LOCKED_IN_PROGRESS' : 'EXEMPT_APPROVED',
+      updatedAt: nowIso,
+      updatedBy: startCheck.assessorName || lotoActor.name,
+    };
+    await coreAdapter.appendSafetyMeasurementLog(
+      {
+        jobId: targetJobId,
+        assetId: targetAssetId,
+        recordType: startCheck.decision === 'REQUIRED' ? 'LOTO_START' : 'LOTO_EXEMPT',
+        payload: { ...startCheck },
+        status: record.status,
+        idempotencyKey: `techos-loto-start:${targetJobId}:${startCheck.assessedAt}`,
+      },
+      lotoActor
+    );
+    setSmartLotoRecord(record);
+    setGate({
+      requires_loto: startCheck.decision === 'REQUIRED',
+      loto_verified: startCheck.decision === 'REQUIRED' ? startCheck.liveDeadLiveVerified : false,
+      ppe_checked: startCheck.decision === 'REQUIRED' ? startCheck.ppeChecked : true,
+      risk_assessed: true,
+      permit_number: startCheck.permitNumber || '',
+    });
+    setWorkStarted(true);
+    onNotify?.(
+      startCheck.decision === 'REQUIRED'
+        ? 'ผ่านด่าน Smart LOTO (Live-Dead-Live) และปลดล็อกเริ่มงานแล้ว'
+        : 'บันทึกผลประเมิน "ไม่ต้องทำ LOTO" ลง Audit Log และปลดล็อกเริ่มงานแล้ว',
+      'success'
+    );
+  };
+
+  const handleConfirmSmartLotoDeisolation = async (
+    deisolationCheck: SmartLotoDeisolationCheck
+  ) => {
+    if (!smartLotoRecord) return;
+    const nowIso = new Date().toISOString();
+    const updated: SmartLotoRecord = {
+      ...smartLotoRecord,
+      deisolationCheck,
+      status: 'DEISOLATED_CLOSED',
+      updatedAt: nowIso,
+      updatedBy: deisolationCheck.confirmedBy || lotoActor.name,
+    };
+    await coreAdapter.appendSafetyMeasurementLog(
+      {
+        jobId: smartLotoRecord.jobId,
+        assetId: smartLotoRecord.assetId || '',
+        recordType: 'LOTO_DEISOLATION',
+        payload: { ...deisolationCheck },
+        status: 'DEISOLATED_CLOSED',
+        idempotencyKey: `techos-loto-deiso:${smartLotoRecord.jobId}:${deisolationCheck.confirmedAt}`,
+      },
+      lotoActor
+    );
+    setSmartLotoRecord(updated);
+    onNotify?.('ยืนยันถอด LOTO และจ่ายไฟกลับเรียบร้อย พร้อมปิดใบงาน', 'success');
+  };
+
+  const handleSaveMandatoryPolicy = async (equipmentTypes: string[]) => {
+    const saved = await coreAdapter.saveMandatoryLotoPolicy(equipmentTypes, lotoActor);
+    setMandatoryLotoPolicy(saved);
+    onNotify?.(
+      `อัปเดตนโยบายบังคับ LOTO (${(Number(saved.equipmentTypes.length) || 0).toLocaleString('th-TH')} กลุ่มเครื่องจักร) แล้ว`,
+      'success'
+    );
+  };
+
   const handleStartWork = () => {
+    if (smartLotoRecord) {
+      setWorkStarted(true);
+      onNotify?.('ผ่านด่าน Smart LOTO และเริ่มงานได้', 'success');
+      return;
+    }
     if (!gateResult.allowed) {
-      onNotify?.(gateResult.reason || 'ไม่ผ่านด่านความปลอดภัย', 'error');
+      setLotoModalMode('start');
+      onNotify?.(gateResult.reason || 'กรุณาผ่านด่าน Smart LOTO ก่อนเริ่มงาน', 'error');
       return;
     }
     setWorkStarted(true);
@@ -2124,66 +2263,87 @@ export function TechnicianOSView({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="mb-4 flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-[#0B3D91]" />
-            <h2 className="text-base font-bold text-slate-900">ด่านบังคับ LOTO ก่อนเริ่มงาน</h2>
-          </div>
-          <div className="space-y-3">
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={gate.requires_loto}
-                onChange={(event) => updateGate('requires_loto', event.target.checked)}
-              />
-              งานนี้ต้องตัดแยกพลังงาน (LOTO)
-            </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={gate.ppe_checked}
-                onChange={(event) => updateGate('ppe_checked', event.target.checked)}
-              />
-              ตรวจอุปกรณ์ PPE ครบถ้วน
-            </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={gate.risk_assessed}
-                onChange={(event) => updateGate('risk_assessed', event.target.checked)}
-              />
-              ประเมินความเสี่ยงแล้ว
-            </label>
-            {gate.requires_loto && (
-              <>
-                <label className="flex items-center gap-2 text-sm text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={gate.loto_verified}
-                    onChange={(event) => updateGate('loto_verified', event.target.checked)}
-                  />
-                  ยืนยัน LOTO / ตัดแยกพลังงานแล้ว
-                </label>
-                <input
-                  type="text"
-                  value={gate.permit_number || ''}
-                  onChange={(event) => updateGate('permit_number', event.target.value)}
-                  placeholder="เลขใบอนุญาต LOTO"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                />
-              </>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-[#0B3D91]" />
+              <h2 className="text-base font-bold text-slate-900">
+                Smart LOTO Gate (2 ทางเลือก + นโยบายหัวหน้าช่าง)
+              </h2>
+            </div>
+            {canManageLotoPolicy && (
+              <button
+                type="button"
+                onClick={() => setLotoModalMode('policy')}
+                className="min-h-[36px] rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-[#0B3D91] hover:bg-blue-100"
+              >
+                ตั้งค่านโยบายบังคับ LOTO
+              </button>
             )}
           </div>
-          <div className={`mt-4 rounded-xl px-3 py-2 text-sm ${gateResult.allowed ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
-            {gateResult.allowed ? 'ผ่านด่านความปลอดภัย' : gateResult.reason}
+
+          {mandatoryMatchedEquipment && (
+            <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+              ⚠ เครื่องจักรกลุ่ม &ldquo;{mandatoryMatchedEquipment}&rdquo; บังคับทำ LOTO อัตโนมัติ (ปิดตัวเลือก &ldquo;ไม่ต้องทำ LOTO&rdquo;)
+            </div>
+          )}
+
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {mandatoryLotoPolicy.equipmentTypes.map((eq) => (
+              <span
+                key={eq}
+                className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700"
+              >
+                บังคับ LOTO: {eq}
+              </span>
+            ))}
           </div>
-          <button
-            type="button"
-            disabled={!gateResult.allowed}
-            onClick={handleStartWork}
-            className="mt-3 min-h-[44px] w-full rounded-xl bg-[#0B3D91] px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
+
+          <div
+            className={`rounded-xl px-3.5 py-2.5 text-xs font-bold ${
+              smartLotoRecord?.status === 'DEISOLATED_CLOSED'
+                ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                : smartLotoRecord?.status === 'LOCKED_IN_PROGRESS'
+                  ? 'border border-amber-200 bg-amber-50 text-amber-900'
+                  : smartLotoRecord?.status === 'EXEMPT_APPROVED'
+                    ? 'border border-blue-200 bg-blue-50 text-[#0B3D91]'
+                    : 'border border-rose-200 bg-rose-50 text-rose-800'
+            }`}
           >
-            {workStarted ? 'เริ่มงานแล้ว' : 'เริ่มงาน'}
-          </button>
+            {smartLotoRecord?.status === 'DEISOLATED_CLOSED'
+              ? `✓ ถอด LOTO และจ่ายไฟกลับแล้ว โดย ${smartLotoRecord.deisolationCheck?.confirmedBy || smartLotoRecord.updatedBy}`
+              : smartLotoRecord?.status === 'LOCKED_IN_PROGRESS'
+                ? `🔒 ล็อก LOTO อยู่ (ผ่าน Live-Dead-Live แล้ว · ใบอนุญาต: ${smartLotoRecord.startCheck.permitNumber || 'แนบรูปแล้ว'}) — ต้องยืนยันถอด LOTO ก่อนปิดงาน`
+                : smartLotoRecord?.status === 'EXEMPT_APPROVED'
+                  ? `✓ ประเมินแล้ว: ไม่ต้องทำ LOTO (ผู้ประเมิน: ${smartLotoRecord.startCheck.assessorName}) — บันทึก Audit Log แล้ว`
+                  : 'ยังไม่ได้ผ่านด่าน Smart LOTO — ปุ่มเริ่มงานถูกล็อกจนกว่าจะประเมินเสร็จ'}
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setLotoModalMode('start')}
+              className="min-h-[46px] flex-1 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[#1565C0]"
+            >
+              {smartLotoRecord ? 'เปิดดู / ประเมิน Smart LOTO ใหม่' : 'เปิดด่าน Smart LOTO เพื่อเริ่มงาน'}
+            </button>
+
+            {smartLotoRecord?.status === 'LOCKED_IN_PROGRESS' && (
+              <button
+                type="button"
+                onClick={() => setLotoModalMode('deisolate')}
+                className="min-h-[46px] flex-1 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
+              >
+                ยืนยันถอด LOTO และจ่ายไฟกลับ
+              </button>
+            )}
+          </div>
+
+          {/* Keep legacy quick status indicator synchronized */}
+          {workStarted && (
+            <p className="mt-2 text-[11px] font-semibold text-emerald-700">
+              ✓ ปลดล็อกเริ่มงานแล้ว ({workOrderCode || reportWorkOrderCode || 'ใบงานปัจจุบัน'}) · บันทึกลงแท็บ 12_safety_measurements_log ผ่าน CoreDataAdapter
+            </p>
+          )}
         </article>
 
         <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -2798,6 +2958,24 @@ export function TechnicianOSView({
           onUpdatePmFrequency={handlePmFrequency}
           onSavePmDayChecklist={handleSavePmDayChecklist}
           onRestoreDepartmentSeeds={handleRestoreDepartmentSeeds}
+        />
+      )}
+
+      {lotoModalMode && (
+        <SmartLotoGateModal
+          mode={lotoModalMode}
+          jobId={workOrderCode || reportWorkOrderCode || 'TECH-OS-JOB'}
+          assetId={reportAssetCode || assetCode || assetFilter || ''}
+          assetName={reportAssetCode || assetCode || assetFilter || ''}
+          existingRecord={smartLotoRecord}
+          mandatoryPolicy={mandatoryLotoPolicy}
+          mandatoryPolicyMatched={mandatoryMatchedEquipment}
+          currentUserName={currentUserName || 'เจ้าหน้าที่ช่าง'}
+          canManagePolicy={canManageLotoPolicy}
+          onClose={() => setLotoModalMode(null)}
+          onConfirmStart={handleConfirmSmartLotoStart}
+          onConfirmDeisolation={handleConfirmSmartLotoDeisolation}
+          onSavePolicy={handleSaveMandatoryPolicy}
         />
       )}
     </section>

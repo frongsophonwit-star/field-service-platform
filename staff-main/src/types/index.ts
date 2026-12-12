@@ -1,4 +1,17 @@
 import type { IndustryPackId } from '@field-service/contracts';
+import type {
+  MandatoryLotoPolicy,
+  SmartLotoRecord,
+  WorkOrderStage,
+  WorkOrderSubStatus,
+} from '@field-service/contracts/technician-os-phase52';
+
+export type {
+  MandatoryLotoPolicy,
+  SmartLotoRecord,
+  WorkOrderStage,
+  WorkOrderSubStatus,
+};
 
 export type RepairStatus = 'รอดำเนินการ' | 'กำลังดำเนินการ' | 'ดำเนินการเสร็จสิ้น';
 export type RepairPriority = 'ปกติ' | 'ด่วน' | 'ด่วนมาก';
@@ -94,6 +107,17 @@ export interface RepairTicket {
   completedAt: string;
   history: RepairHistoryEntry[];
   addonDiagnostics?: AddonDiagnosticPayload[];
+  workflowStage?: WorkOrderStage;
+  subStatus?: WorkOrderSubStatus | '';
+  building?: string;
+  floor?: string;
+  locationDetail?: string;
+  rootCause?: string;
+  resolutionSummary?: string;
+  startedAt?: string;
+  closedAt?: string;
+  lotoRecord?: SmartLotoRecord;
+  syncVersion?: number;
   syncState?: 'synced' | 'pending';
   updatedAt: string;
   is_demo?: boolean; // ป้ายกำกับข้อมูลสาธิต Sandbox แยกขาดจากข้อมูลจริงขององค์กร
@@ -997,7 +1021,7 @@ export interface CompanyBranding {
 }
 
 export const DEFAULT_COMPANY_BRANDING: CompanyBranding = {
-  companyName: 'TechFlow Service',
+  companyName: 'Tech Flow',
   companySubtitle: 'สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะงานซ่อม 24 ชม.',
   companyAddress: '',
   companyPhone: '',

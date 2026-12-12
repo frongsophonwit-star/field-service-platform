@@ -2442,10 +2442,25 @@ export default function App() {
         ticket: RepairTicket;
         lineLog?: LineNotificationLog | null;
       };
-      const nextRepairs = repairs.map((r) => (r.id === id ? data.ticket : r));
+      const mergedTicket: RepairTicket = {
+        ...data.ticket,
+        ...(updates.workflowStage ? { workflowStage: updates.workflowStage } : {}),
+        ...(updates.subStatus !== undefined ? { subStatus: updates.subStatus } : {}),
+        ...(updates.building !== undefined ? { building: updates.building } : {}),
+        ...(updates.floor !== undefined ? { floor: updates.floor } : {}),
+        ...(updates.locationDetail !== undefined ? { locationDetail: updates.locationDetail } : {}),
+        ...(updates.rootCause !== undefined ? { rootCause: updates.rootCause } : {}),
+        ...(updates.resolutionSummary !== undefined
+          ? { resolutionSummary: updates.resolutionSummary }
+          : {}),
+        ...(updates.startedAt ? { startedAt: updates.startedAt } : {}),
+        ...(updates.closedAt !== undefined ? { closedAt: updates.closedAt } : {}),
+        ...(updates.lotoRecord ? { lotoRecord: updates.lotoRecord } : {}),
+      };
+      const nextRepairs = repairs.map((r) => (r.id === id ? mergedTicket : r));
       setRepairs(nextRepairs);
       if (selectedHistoryTicket?.id === id) {
-        setSelectedHistoryTicket(data.ticket);
+        setSelectedHistoryTicket(mergedTicket);
       }
       await cacheRepairsOffline(nextRepairs);
       if (data.lineLog) {

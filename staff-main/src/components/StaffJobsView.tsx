@@ -88,6 +88,32 @@ import { MAContractsPanel } from './MAContractsPanel';
 import { SmartRoutePanel } from './SmartRoutePanel';
 import { computeRepairSlaStatus } from '../utils/enterpriseLogic';
 import {
+  createCoreDataAdapter,
+  type AuditActor,
+  type WorkOrderWorkflowOverlay,
+} from '../services/coreDataAdapter';
+import type {
+  MandatoryLotoPolicy,
+  SmartLotoDeisolationCheck,
+  SmartLotoRecord,
+  SmartLotoStartCheck,
+  WorkOrderStage,
+  WorkOrderSubStatus,
+} from '@field-service/contracts/technician-os-phase52';
+import {
+  buildDefaultMandatoryLotoPolicy,
+  canConfigureMandatoryLotoPolicy,
+  getJobMandatoryLotoMatch,
+  getSubStatusLabel,
+  mapLegacyStatusToStage,
+  mapStageToLegacyStatus,
+  STAGE_META_MAP,
+  validateWorkOrderStageTransition,
+  WORK_ORDER_STAGES,
+  WORK_ORDER_SUB_STATUSES,
+} from '../utils/workOrderWorkflow';
+import { SmartLotoGateModal, type SmartLotoModalMode } from './SmartLotoGateModal';
+import {
   pushGalaxyHistory,
   readGalaxyHistoryState,
   replaceGalaxyHistory,
@@ -102,6 +128,17 @@ export interface RepairJobUpdatePayload {
   scheduledTime?: string;
   warrantyDays?: number;
   maContractId?: string;
+  // Phase 1 Lean 5-Stage & Field Structured Fields (Additive)
+  workflowStage?: WorkOrderStage;
+  subStatus?: WorkOrderSubStatus | '';
+  building?: string;
+  floor?: string;
+  locationDetail?: string;
+  rootCause?: string;
+  resolutionSummary?: string;
+  startedAt?: string;
+  closedAt?: string;
+  lotoRecord?: SmartLotoRecord;
   // Admin-only full edit fields
   name?: string;
   customerPhone?: string;
@@ -442,6 +479,74 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   const [deleteTarget, setDeleteTarget] = useState<RepairTicket | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Phase 1: CoreDataAdapter routing for 5-Stage Workflow, Smart LOTO & Chief Eng Policy
+  const coreAdapter = useMemo(
+    () => createCoreDataAdapter({ authToken: authToken || '' }),
+    [authToken]
+  );
+  const [mandatoryLotoPolicy, setMandatoryLotoPolicy] = useState<MandatoryLotoPolicy>(() =>
+    buildDefaultMandatoryLotoPolicy()
+  );
+  const [workflowOverlays, setWorkflowOverlays] = useState<
+    Record<string, WorkOrderWorkflowOverlay>
+  >({});
+  const [lotoModalState, setLotoModalState] = useState<{
+    mode: SmartLotoModalMode;
+    job: RepairTicket;
+    pendingTargetStage?: WorkOrderStage;
+    autoSaveOnConfirm?: boolean;
+  } | null>(null);
+
+  const canManageLotoPolicy = useMemo(
+    () => canConfigureMandatoryLotoPolicy(currentUserRole, Boolean(isAdmin)),
+    [currentUserRole, isAdmin]
+  );
+
+  const lotoActor: AuditActor = useMemo(
+    () => ({
+      id: currentEmployeeId || currentUserId || 'TECH',
+      name: currentUserName || 'เจ้าหน้าที่ช่าง',
+      role: isAdmin
+        ? 'MANAGER'
+        : currentUserRole === 'Dept Head'
+          ? 'CHIEF_ENG'
+          : currentUserRole || 'TECH',
+    }),
+    [currentEmployeeId, currentUserId, currentUserName, currentUserRole, isAdmin]
+  );
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      coreAdapter.getMandatoryLotoPolicy(),
+      coreAdapter.listWorkOrderWorkflows(),
+    ])
+      .then(([policy, workflows]) => {
+        if (!active) return;
+        setMandatoryLotoPolicy(policy);
+        setWorkflowOverlays(workflows);
+      })
+      .catch(() => {
+        // Keep safe defaults
+      });
+    return () => {
+      active = false;
+    };
+  }, [coreAdapter]);
+
+  const getEffectiveOverlay = (job: RepairTicket): WorkOrderWorkflowOverlay | undefined =>
+    workflowOverlays[job.id];
+
+  const getEffectiveStage = (job: RepairTicket): WorkOrderStage => {
+    const overlay = getEffectiveOverlay(job);
+    return mapLegacyStatusToStage(job.status, overlay?.workflowStage || job.workflowStage);
+  };
+
+  const getEffectiveLoto = (job: RepairTicket): SmartLotoRecord | undefined => {
+    const overlay = getEffectiveOverlay(job);
+    return overlay?.lotoRecord || job.lotoRecord;
+  };
+
   // Auto-open target job detail when returning from an authorized add-on app with URL query payload
   useEffect(() => {
     if (!incomingAddonPayload) return;
@@ -695,17 +800,73 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   };
 
   const handleQuickCloseJob = async (job: RepairTicket) => {
+    const currentStage = getEffectiveStage(job);
+    const lotoRecord = getEffectiveLoto(job);
+    const mandatoryMatched = getJobMandatoryLotoMatch(job, mandatoryLotoPolicy.equipmentTypes);
+    const transition = validateWorkOrderStageTransition({
+      currentStage,
+      targetStage: 'DONE',
+      lotoRecord,
+      mandatoryPolicyMatched: mandatoryMatched,
+    });
+    if (!transition.allowed) {
+      if (transition.requiresDeisolationModal) {
+        setLotoModalState({
+          mode: 'deisolate',
+          job,
+          pendingTargetStage: 'DONE',
+          autoSaveOnConfirm: true,
+        });
+      } else if (transition.requiresStartLotoModal) {
+        setLotoModalState({
+          mode: 'start',
+          job,
+          pendingTargetStage: 'IN_PROGRESS',
+          autoSaveOnConfirm: true,
+        });
+      }
+      setFeedback({
+        id: job.id,
+        text: transition.reason || 'ต้องผ่านด่าน Smart LOTO ก่อนปิดงาน',
+        isError: true,
+      });
+      return;
+    }
+
     setClosingId(job.id);
     setFeedback(null);
     try {
+      const nowIso = new Date().toISOString();
+      const overlay = getEffectiveOverlay(job);
+      const savedOverlay = await coreAdapter.saveWorkOrderWorkflow(
+        {
+          jobId: job.id,
+          workflowStage: 'DONE',
+          subStatus: overlay?.subStatus || '',
+          building: overlay?.building || job.building || '',
+          floor: overlay?.floor || job.floor || '',
+          locationDetail: overlay?.locationDetail || job.locationDetail || '',
+          rootCause: overlay?.rootCause || job.rootCause || '',
+          resolutionSummary: overlay?.resolutionSummary || job.resolutionSummary || job.note || 'ปิดงานเรียบร้อยแล้ว',
+          startedAt: overlay?.startedAt || job.startedAt || job.timestamp,
+          closedAt: nowIso,
+          lotoRecord,
+        },
+        lotoActor
+      );
+      setWorkflowOverlays((prev) => ({ ...prev, [job.id]: savedOverlay }));
+
       await onUpdateJob(job.id, {
         status: 'ดำเนินการเสร็จสิ้น',
+        workflowStage: 'DONE',
         technician: job.technician || currentUserName || 'เจ้าหน้าที่ช่าง',
         note: job.note || 'ปิดงานเรียบร้อยแล้ว',
         scheduledDate: job.scheduledDate || '',
         scheduledTime: job.scheduledTime || '',
         warrantyDays: job.warrantyDays ?? 0,
         maContractId: job.maContractId || '',
+        closedAt: nowIso,
+        lotoRecord,
       });
       setDrafts((prev) => {
         const next = { ...prev };
@@ -714,7 +875,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
       });
       setFeedback({
         id: job.id,
-        text: `ปิดงาน ${job.id} เป็น "เสร็จสิ้น" และแจ้งเตือนในแอปเรียบร้อยแล้ว`,
+        text: `ปิดงาน ${job.id} เป็น "DONE (ซ่อมเสร็จ)" และบันทึกผ่าน CoreDataAdapter เรียบร้อยแล้ว`,
       });
     } catch (err) {
       setFeedback({
@@ -951,9 +1112,21 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   };
 
   const getDraft = (job: RepairTicket): RepairJobUpdatePayload => {
+    const overlay = getEffectiveOverlay(job);
+    const effectiveStage = getEffectiveStage(job);
     return (
       drafts[job.id] || {
         status: job.status,
+        workflowStage: effectiveStage,
+        subStatus: overlay?.subStatus ?? job.subStatus ?? '',
+        building: overlay?.building ?? job.building ?? '',
+        floor: overlay?.floor ?? job.floor ?? '',
+        locationDetail: overlay?.locationDetail ?? job.locationDetail ?? '',
+        rootCause: overlay?.rootCause ?? job.rootCause ?? '',
+        resolutionSummary: overlay?.resolutionSummary ?? job.resolutionSummary ?? '',
+        startedAt: overlay?.startedAt ?? job.startedAt ?? '',
+        closedAt: overlay?.closedAt ?? job.closedAt ?? '',
+        lotoRecord: overlay?.lotoRecord ?? job.lotoRecord,
         technician: job.technician,
         note: job.note,
         scheduledDate: job.scheduledDate || '',
@@ -1045,17 +1218,316 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     updateDraft(job.id, job, { technician: nextTokens.join(', ') });
   };
 
+  const handleSelectWorkflowStage = (job: RepairTicket, targetStage: WorkOrderStage) => {
+    const draft = getDraft(job);
+    const currentStage = draft.workflowStage || getEffectiveStage(job);
+    const lotoRecord = draft.lotoRecord || getEffectiveLoto(job);
+    const mandatoryMatched = getJobMandatoryLotoMatch(
+      { ...job, building: draft.building, locationDetail: draft.locationDetail },
+      mandatoryLotoPolicy.equipmentTypes
+    );
+    const check = validateWorkOrderStageTransition({
+      currentStage,
+      targetStage,
+      subStatus: draft.subStatus,
+      lotoRecord,
+      mandatoryPolicyMatched: mandatoryMatched,
+    });
+    if (!check.allowed) {
+      if (check.requiresDeisolationModal) {
+        setLotoModalState({
+          mode: 'deisolate',
+          job,
+          pendingTargetStage: targetStage,
+          autoSaveOnConfirm: false,
+        });
+      } else if (check.requiresStartLotoModal) {
+        setLotoModalState({
+          mode: 'start',
+          job,
+          pendingTargetStage: targetStage,
+          autoSaveOnConfirm: false,
+        });
+      }
+      setFeedback({
+        id: job.id,
+        text: check.reason || 'กรุณาผ่านด่าน Smart LOTO ก่อนเปลี่ยนสถานะ',
+        isError: true,
+      });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    updateDraft(job.id, job, {
+      workflowStage: targetStage,
+      status: mapStageToLegacyStatus(targetStage),
+      startedAt:
+        targetStage === 'IN_PROGRESS' && !draft.startedAt ? nowIso : draft.startedAt,
+      closedAt:
+        targetStage === 'DONE' || targetStage === 'CLOSED' ? draft.closedAt || nowIso : '',
+      subStatus: targetStage === 'OPEN' || targetStage === 'IN_PROGRESS' || targetStage === 'DONE' ? '' : draft.subStatus,
+    });
+    setFeedback(null);
+  };
+
+  const handleConfirmSmartLotoStart = async (startCheck: SmartLotoStartCheck) => {
+    if (!lotoModalState) return;
+    const { job, pendingTargetStage, autoSaveOnConfirm } = lotoModalState;
+    const nowIso = new Date().toISOString();
+    const record: SmartLotoRecord = {
+      jobId: job.id,
+      assetId: job.assetId,
+      assetName: job.assetName,
+      startCheck,
+      status: startCheck.decision === 'REQUIRED' ? 'LOCKED_IN_PROGRESS' : 'EXEMPT_APPROVED',
+      updatedAt: nowIso,
+      updatedBy: startCheck.assessorName || lotoActor.name,
+    };
+
+    await coreAdapter.appendSafetyMeasurementLog(
+      {
+        jobId: job.id,
+        assetId: job.assetId || '',
+        recordType: startCheck.decision === 'REQUIRED' ? 'LOTO_START' : 'LOTO_EXEMPT',
+        payload: { ...startCheck },
+        status: record.status,
+        idempotencyKey: `loto-start:${job.id}:${startCheck.assessedAt}`,
+      },
+      lotoActor
+    );
+
+    const draft = getDraft(job);
+    const nextStage: WorkOrderStage =
+      pendingTargetStage && pendingTargetStage !== 'OPEN' ? pendingTargetStage : 'IN_PROGRESS';
+    const safeNextStage: WorkOrderStage =
+      startCheck.decision === 'REQUIRED' &&
+      (nextStage === 'DONE' || nextStage === 'CLOSED')
+        ? 'IN_PROGRESS'
+        : nextStage;
+
+    const savedOverlay = await coreAdapter.saveWorkOrderWorkflow(
+      {
+        jobId: job.id,
+        workflowStage: safeNextStage,
+        subStatus: draft.subStatus || '',
+        building: draft.building || '',
+        floor: draft.floor || '',
+        locationDetail: draft.locationDetail || '',
+        rootCause: draft.rootCause || '',
+        resolutionSummary: draft.resolutionSummary || '',
+        startedAt: draft.startedAt || nowIso,
+        closedAt: draft.closedAt || '',
+        lotoRecord: record,
+      },
+      lotoActor
+    );
+    setWorkflowOverlays((prev) => ({ ...prev, [job.id]: savedOverlay }));
+
+    updateDraft(job.id, job, {
+      workflowStage: safeNextStage,
+      status: mapStageToLegacyStatus(safeNextStage),
+      startedAt: draft.startedAt || nowIso,
+      lotoRecord: record,
+    });
+
+    if (autoSaveOnConfirm) {
+      await onUpdateJob(job.id, {
+        ...draft,
+        workflowStage: safeNextStage,
+        status: mapStageToLegacyStatus(safeNextStage),
+        startedAt: draft.startedAt || nowIso,
+        lotoRecord: record,
+      });
+    }
+
+    setFeedback({
+      id: job.id,
+      text:
+        startCheck.decision === 'REQUIRED'
+          ? `ผ่านด่าน Smart LOTO (เลขที่ ${startCheck.permitNumber || 'แนบรูปแล้ว'}) และปลดล็อกเริ่มงานแล้ว`
+          : `บันทึกผลประเมิน "ไม่ต้องทำ LOTO" ลง Audit Log และปลดล็อกเริ่มงานแล้ว`,
+    });
+  };
+
+  const handleConfirmSmartLotoDeisolation = async (
+    deisolationCheck: SmartLotoDeisolationCheck
+  ) => {
+    if (!lotoModalState) return;
+    const { job, pendingTargetStage, autoSaveOnConfirm } = lotoModalState;
+    const existing = getDraft(job).lotoRecord || getEffectiveLoto(job);
+    if (!existing) return;
+
+    const nowIso = new Date().toISOString();
+    const updatedRecord: SmartLotoRecord = {
+      ...existing,
+      deisolationCheck,
+      status: 'DEISOLATED_CLOSED',
+      updatedAt: nowIso,
+      updatedBy: deisolationCheck.confirmedBy || lotoActor.name,
+    };
+
+    await coreAdapter.appendSafetyMeasurementLog(
+      {
+        jobId: job.id,
+        assetId: job.assetId || '',
+        recordType: 'LOTO_DEISOLATION',
+        payload: { ...deisolationCheck },
+        status: 'DEISOLATED_CLOSED',
+        idempotencyKey: `loto-deiso:${job.id}:${deisolationCheck.confirmedAt}`,
+      },
+      lotoActor
+    );
+
+    const draft = getDraft(job);
+    const targetStage: WorkOrderStage = pendingTargetStage || 'DONE';
+    const savedOverlay = await coreAdapter.saveWorkOrderWorkflow(
+      {
+        jobId: job.id,
+        workflowStage: targetStage,
+        subStatus: draft.subStatus || '',
+        building: draft.building || '',
+        floor: draft.floor || '',
+        locationDetail: draft.locationDetail || '',
+        rootCause: draft.rootCause || '',
+        resolutionSummary: draft.resolutionSummary || '',
+        startedAt: draft.startedAt || job.timestamp,
+        closedAt: nowIso,
+        lotoRecord: updatedRecord,
+      },
+      lotoActor
+    );
+    setWorkflowOverlays((prev) => ({ ...prev, [job.id]: savedOverlay }));
+
+    updateDraft(job.id, job, {
+      workflowStage: targetStage,
+      status: mapStageToLegacyStatus(targetStage),
+      closedAt: nowIso,
+      lotoRecord: updatedRecord,
+    });
+
+    if (autoSaveOnConfirm) {
+      await onUpdateJob(job.id, {
+        ...draft,
+        workflowStage: targetStage,
+        status: mapStageToLegacyStatus(targetStage),
+        closedAt: nowIso,
+        lotoRecord: updatedRecord,
+      });
+    }
+
+    setFeedback({
+      id: job.id,
+      text: `ยืนยันถอด LOTO และจ่ายไฟกลับแล้ว — ปลดล็อกสถานะ ${STAGE_META_MAP[targetStage].labelTh} เรียบร้อย`,
+    });
+  };
+
+  const handleSaveMandatoryLotoPolicy = async (equipmentTypes: string[]) => {
+    const saved = await coreAdapter.saveMandatoryLotoPolicy(equipmentTypes, lotoActor);
+    setMandatoryLotoPolicy(saved);
+    if (lotoModalState?.job) {
+      setFeedback({
+        id: lotoModalState.job.id,
+        text: `บันทึกนโยบายบังคับ LOTO (${(Number(saved.equipmentTypes.length) || 0).toLocaleString('th-TH')} ประเภทเครื่องจักร) เรียบร้อยแล้ว`,
+      });
+    }
+  };
+
   const handleSave = async (job: RepairTicket) => {
     const draft = getDraft(job);
+    const targetStage = draft.workflowStage || mapLegacyStatusToStage(draft.status);
+    const currentStage = getEffectiveStage(job);
+    const lotoRecord = draft.lotoRecord || getEffectiveLoto(job);
+    const mandatoryMatched = getJobMandatoryLotoMatch(
+      { ...job, building: draft.building, locationDetail: draft.locationDetail },
+      mandatoryLotoPolicy.equipmentTypes
+    );
+    const transition = validateWorkOrderStageTransition({
+      currentStage,
+      targetStage,
+      subStatus: draft.subStatus,
+      lotoRecord,
+      mandatoryPolicyMatched: mandatoryMatched,
+    });
+    if (!transition.allowed) {
+      if (transition.requiresDeisolationModal) {
+        setLotoModalState({
+          mode: 'deisolate',
+          job,
+          pendingTargetStage: targetStage,
+          autoSaveOnConfirm: true,
+        });
+      } else if (transition.requiresStartLotoModal) {
+        setLotoModalState({
+          mode: 'start',
+          job,
+          pendingTargetStage: targetStage,
+          autoSaveOnConfirm: true,
+        });
+      }
+      setFeedback({
+        id: job.id,
+        text: transition.reason || 'กรุณาผ่านด่าน Smart LOTO ก่อนบันทึกสถานะนี้',
+        isError: true,
+      });
+      return;
+    }
+
     setSavingId(job.id);
     setFeedback(null);
     try {
+      const nowIso = new Date().toISOString();
+      const syncedStatus = mapStageToLegacyStatus(targetStage);
+      const savedOverlay = await coreAdapter.saveWorkOrderWorkflow(
+        {
+          jobId: job.id,
+          workflowStage: targetStage,
+          subStatus: draft.subStatus || '',
+          building: draft.building || '',
+          floor: draft.floor || '',
+          locationDetail: draft.locationDetail || '',
+          rootCause: draft.rootCause || '',
+          resolutionSummary: draft.resolutionSummary || '',
+          startedAt:
+            draft.startedAt || (targetStage === 'IN_PROGRESS' ? nowIso : ''),
+          closedAt:
+            targetStage === 'DONE' || targetStage === 'CLOSED'
+              ? draft.closedAt || nowIso
+              : '',
+          lotoRecord,
+        },
+        lotoActor
+      );
+      setWorkflowOverlays((prev) => ({ ...prev, [job.id]: savedOverlay }));
+
+      const structuredSummaryParts = [
+        draft.rootCause?.trim() ? `สาเหตุ: ${draft.rootCause.trim()}` : '',
+        draft.resolutionSummary?.trim() ? `วิธีแก้: ${draft.resolutionSummary.trim()}` : '',
+      ].filter(Boolean);
+      const mergedNote =
+        draft.note?.trim() || structuredSummaryParts.join(' | ');
+
       const payload: RepairJobUpdatePayload = isAdmin
-        ? draft
+        ? {
+            ...draft,
+            status: syncedStatus,
+            workflowStage: targetStage,
+            note: mergedNote,
+            lotoRecord,
+          }
         : {
-            status: draft.status,
+            status: syncedStatus,
+            workflowStage: targetStage,
+            subStatus: draft.subStatus,
+            building: draft.building,
+            floor: draft.floor,
+            locationDetail: draft.locationDetail,
+            rootCause: draft.rootCause,
+            resolutionSummary: draft.resolutionSummary,
+            startedAt: savedOverlay.startedAt,
+            closedAt: savedOverlay.closedAt,
+            lotoRecord,
             technician: draft.technician,
-            note: draft.note,
+            note: mergedNote,
             scheduledDate: draft.scheduledDate,
             scheduledTime: draft.scheduledTime,
             warrantyDays: draft.warrantyDays,
@@ -1072,10 +1544,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
       }
       setFeedback({
         id: job.id,
-        text:
-          draft.status !== job.status
-            ? `บันทึกสถานะ "${draft.status}" และส่งแจ้งเตือนในแอปเรียลไทม์แล้ว`
-            : 'อัปเดตข้อมูลงานช่างและซิงก์ Google Sheets เรียบร้อยแล้ว',
+        text: `บันทึกสถานะ "${STAGE_META_MAP[targetStage].labelTh} (${targetStage})" ผ่าน CoreDataAdapter เรียบร้อยแล้ว`,
       });
     } catch (err) {
       setFeedback({
@@ -2413,27 +2882,288 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
           </div>
         )}
 
+        {/* Phase 1: Lean 5-Stage Mobile UI (< 60s Flow) & Smart LOTO Gate */}
+        {(() => {
+          const activeStage = draft.workflowStage || getEffectiveStage(job);
+          const activeLoto = draft.lotoRecord || getEffectiveLoto(job);
+          const mandatoryMatched = getJobMandatoryLotoMatch(
+            { ...job, building: draft.building, locationDetail: draft.locationDetail },
+            mandatoryLotoPolicy.equipmentTypes
+          );
+          const lotoLockedOpen =
+            activeLoto?.startCheck.decision === 'REQUIRED' &&
+            activeLoto.status !== 'DEISOLATED_CLOSED';
+
+          return (
+            <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
+              {/* Smart LOTO Safety Status Banner */}
+              <div
+                className={`rounded-2xl border p-3.5 ${
+                  lotoLockedOpen
+                    ? 'border-amber-300 bg-amber-50'
+                    : activeLoto?.status === 'DEISOLATED_CLOSED'
+                      ? 'border-emerald-200 bg-emerald-50/70'
+                      : activeLoto?.status === 'EXEMPT_APPROVED'
+                        ? 'border-blue-200 bg-blue-50/60'
+                        : mandatoryMatched
+                          ? 'border-rose-300 bg-rose-50'
+                          : 'border-slate-200 bg-slate-50'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+                    <ShieldCheck
+                      className={`h-4 w-4 shrink-0 ${
+                        lotoLockedOpen
+                          ? 'text-amber-700'
+                          : activeLoto
+                            ? 'text-emerald-700'
+                            : mandatoryMatched
+                              ? 'text-rose-700'
+                              : 'text-[#0B3D91]'
+                      }`}
+                    />
+                    <span>
+                      {lotoLockedOpen
+                        ? '🔒 LOTO กำลังล็อกพลังงานอยู่ (ต้องยืนยันถอด LOTO ก่อนปิดงาน)'
+                        : activeLoto?.status === 'DEISOLATED_CLOSED'
+                          ? '✓ ถอด LOTO และจ่ายไฟกลับเรียบร้อยแล้ว'
+                          : activeLoto?.status === 'EXEMPT_APPROVED'
+                            ? '✓ ประเมินแล้ว: ไม่ต้องทำ LOTO (ลง Audit Log แล้ว)'
+                            : mandatoryMatched
+                              ? `⚠ นโยบายบังคับ LOTO อัตโนมัติ (${mandatoryMatched})`
+                              : 'ด่าน Smart LOTO (ต้องประเมินก่อนเริ่มงาน)'}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {lotoLockedOpen ? (
+                      <button
+                        type="button"
+                        disabled={!canEditJob}
+                        onClick={() =>
+                          setLotoModalState({
+                            mode: 'deisolate',
+                            job,
+                            pendingTargetStage: 'DONE',
+                            autoSaveOnConfirm: false,
+                          })
+                        }
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        <Unlock className="h-3.5 w-3.5" />
+                        <span>ยืนยันถอด LOTO / จ่ายไฟกลับ</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!canEditJob}
+                        onClick={() =>
+                          setLotoModalState({
+                            mode: 'start',
+                            job,
+                            pendingTargetStage:
+                              activeStage === 'OPEN' ? 'IN_PROGRESS' : activeStage,
+                            autoSaveOnConfirm: false,
+                          })
+                        }
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3 text-xs font-extrabold text-white shadow-xs hover:bg-[#1565C0] disabled:opacity-50"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        <span>{activeLoto ? 'ดู / อัปเดต LOTO' : 'ประเมิน Smart LOTO'}</span>
+                      </button>
+                    )}
+
+                    {canManageLotoPolicy && (
+                      <button
+                        type="button"
+                        onClick={() => setLotoModalState({ mode: 'policy', job })}
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5 text-[#0B3D91]" />
+                        <span>นโยบาย LOTO</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {activeLoto && (
+                  <p className="mt-1.5 text-[11px] text-slate-600">
+                    ผู้ประเมิน: <strong>{activeLoto.startCheck.assessorName}</strong>
+                    {activeLoto.startCheck.permitNumber
+                      ? ` · เลขที่ใบอนุญาต: ${activeLoto.startCheck.permitNumber}`
+                      : ''}
+                    {activeLoto.deisolationCheck
+                      ? ` · ยืนยันถอด LOTO โดย ${activeLoto.deisolationCheck.confirmedBy}`
+                      : ''}
+                  </p>
+                )}
+              </div>
+
+              {/* 5-Stage Large Mobile Touch Buttons */}
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-800">
+                    สถานะใบงาน 5 ขั้นตอน (แตะเพื่อสลับขั้น)
+                  </span>
+                  {draft.subStatus && (
+                    <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-bold text-violet-800">
+                      {getSubStatusLabel(draft.subStatus)}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {WORK_ORDER_STAGES.map((stageMeta) => {
+                    const isActive = activeStage === stageMeta.stage;
+                    const needsLockIcon =
+                      (stageMeta.stage === 'IN_PROGRESS' && !activeLoto) ||
+                      ((stageMeta.stage === 'DONE' || stageMeta.stage === 'CLOSED') &&
+                        lotoLockedOpen);
+                    return (
+                      <button
+                        key={stageMeta.stage}
+                        type="button"
+                        disabled={!canEditJob}
+                        data-testid={`wo-stage-btn-${stageMeta.stage}`}
+                        onClick={() => handleSelectWorkflowStage(job, stageMeta.stage)}
+                        className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl border-2 px-2 py-1.5 text-center transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                          isActive
+                            ? stageMeta.activeButtonClass
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/40'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                          {needsLockIcon && <Lock className="h-3 w-3 shrink-0" />}
+                          {stageMeta.labelTh}
+                        </span>
+                        <span
+                          className={`text-[10px] font-mono ${
+                            isActive ? 'opacity-90' : 'text-slate-400'
+                          }`}
+                        >
+                          {stageMeta.shortLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Sub-status Dropdown & Structured < 60s Field Capture */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor={`substatus-${job.id}`}
+                    className="block text-xs font-semibold text-slate-600"
+                  >
+                    สถานะย่อยเสริม (ไม่บังคับ)
+                  </label>
+                  <select
+                    id={`substatus-${job.id}`}
+                    disabled={!canEditJob}
+                    value={draft.subStatus || ''}
+                    onChange={(e) => {
+                      const nextSub = e.target.value as WorkOrderSubStatus | '';
+                      const matched = WORK_ORDER_SUB_STATUSES.find((s) => s.code === nextSub);
+                      const nextStage = matched ? matched.recommendedStage : activeStage;
+                      updateDraft(job.id, job, {
+                        subStatus: nextSub,
+                        workflowStage: nextStage,
+                        status: mapStageToLegacyStatus(nextStage),
+                      });
+                    }}
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100"
+                  >
+                    <option value="">-- ปกติ (ไม่มีสถานะย่อย) --</option>
+                    {WORK_ORDER_SUB_STATUSES.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.labelTh}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600">อาคาร</label>
+                    <input
+                      type="text"
+                      disabled={!canEditJob}
+                      value={draft.building || ''}
+                      onChange={(e) => updateDraft(job.id, job, { building: e.target.value })}
+                      placeholder="เช่น อาคาร A"
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 disabled:bg-slate-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600">ชั้น / ตำแหน่ง</label>
+                    <input
+                      type="text"
+                      disabled={!canEditJob}
+                      value={draft.floor || ''}
+                      onChange={(e) => updateDraft(job.id, job, { floor: e.target.value })}
+                      placeholder="เช่น ชั้น B1 ห้องไฟ"
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 disabled:bg-slate-100"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600">
+                    สาเหตุปัญหา (Root Cause)
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!canEditJob}
+                    value={draft.rootCause || ''}
+                    onChange={(e) => updateDraft(job.id, job, { rootCause: e.target.value })}
+                    placeholder="เช่น แมกเนติกเสื่อม / สายไฟหลวม"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 disabled:bg-slate-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600">
+                    วิธีแก้ไข (Resolution)
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!canEditJob}
+                    value={draft.resolutionSummary || ''}
+                    onChange={(e) =>
+                      updateDraft(job.id, job, { resolutionSummary: e.target.value })
+                    }
+                    placeholder="เช่น เปลี่ยนแมกเนติกและขันแน่นขั้วต่อ"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 disabled:bg-slate-100"
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Quick Update Status & Technician Controls */}
-        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor={`status-${job.id}`}
               className="block text-xs font-semibold text-slate-600"
             >
-              เปลี่ยนสถานะงาน
+              สถานะซิงก์ระบบเดิม (Legacy Sync Status)
             </label>
             <select
               id={`status-${job.id}`}
               disabled={!canEditJob}
               value={draft.status}
-              onChange={(e) =>
-                updateDraft(job.id, job, { status: e.target.value as RepairStatus })
-              }
+              onChange={(e) => {
+                const nextLegacy = e.target.value as RepairStatus;
+                handleSelectWorkflowStage(job, mapLegacyStatusToStage(nextLegacy));
+              }}
               className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             >
-              <option value="รอดำเนินการ">รอดำเนินการ</option>
-              <option value="กำลังดำเนินการ">กำลังดำเนินการ</option>
-              <option value="ดำเนินการเสร็จสิ้น">ดำเนินการเสร็จสิ้น</option>
+              <option value="รอดำเนินการ">รอดำเนินการ (OPEN)</option>
+              <option value="กำลังดำเนินการ">กำลังดำเนินการ (IN PROGRESS / WAITING)</option>
+              <option value="ดำเนินการเสร็จสิ้น">ดำเนินการเสร็จสิ้น (DONE / CLOSED)</option>
             </select>
           </div>
 
@@ -3280,6 +4010,34 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         onCancel={() => setSignatureTarget(null)}
         onSubmit={handleSignatureSubmit}
       />
+
+      {lotoModalState && (
+        <SmartLotoGateModal
+          mode={lotoModalState.mode}
+          jobId={lotoModalState.job.id}
+          assetId={lotoModalState.job.assetId}
+          assetName={lotoModalState.job.assetName}
+          existingRecord={
+            getDraft(lotoModalState.job).lotoRecord || getEffectiveLoto(lotoModalState.job)
+          }
+          mandatoryPolicy={mandatoryLotoPolicy}
+          mandatoryPolicyMatched={getJobMandatoryLotoMatch(
+            {
+              ...lotoModalState.job,
+              building: getDraft(lotoModalState.job).building,
+              locationDetail: getDraft(lotoModalState.job).locationDetail,
+            },
+            mandatoryLotoPolicy.equipmentTypes
+          )}
+          currentUserName={currentUserName || 'เจ้าหน้าที่ช่าง'}
+          currentUserId={currentEmployeeId || currentUserId}
+          canManagePolicy={canManageLotoPolicy}
+          onClose={() => setLotoModalState(null)}
+          onConfirmStart={handleConfirmSmartLotoStart}
+          onConfirmDeisolation={handleConfirmSmartLotoDeisolation}
+          onSavePolicy={handleSaveMandatoryLotoPolicy}
+        />
+      )}
     </div>
   );
 };

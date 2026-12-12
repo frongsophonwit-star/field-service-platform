@@ -13,7 +13,11 @@ export interface GasModeClient {
   config: GasModeConfig;
   getHealth(): Promise<unknown>;
   appendLog(
-    sheet: '05_attendance_log' | '08_audit_log',
+    sheet:
+      | '05_attendance_log'
+      | '08_audit_log'
+      | '11_assets_registry'
+      | '12_safety_measurements_log',
     eventId: string,
     record: Record<string, unknown>
   ): Promise<unknown>;

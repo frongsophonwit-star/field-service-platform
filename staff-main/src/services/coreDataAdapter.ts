@@ -2,11 +2,16 @@ import type {
   AppPermissionKey,
   AppUser,
   AuditLogEntry,
+  MandatoryLotoPolicy,
   OwnerTenantRecord,
+  SmartLotoRecord,
   SubscriptionEntitlement,
   SubscriptionInvoice,
   UserAccessRole,
+  WorkOrderStage,
+  WorkOrderSubStatus,
 } from '../types';
+import { DEFAULT_MANDATORY_LOTO_EQUIPMENT_TYPES } from '@field-service/contracts/technician-os-phase52';
 import {
   createGasModeClient,
   getActiveGasMode,
@@ -30,6 +35,8 @@ export type AuditTargetType =
   | 'USER'
   | 'ENVIRONMENT'
   | 'CONNECTOR'
+  | 'WORK_ORDER'
+  | 'LOTO_SAFETY'
   | 'SYSTEM';
 export type AuditSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
 
@@ -220,6 +227,59 @@ export interface ControlCenterExportPayload {
   auditLogs: ControlAuditEvent[];
 }
 
+export type SafetyMeasurementRecordType =
+  | 'LOTO_START'
+  | 'LOTO_EXEMPT'
+  | 'LOTO_DEISOLATION'
+  | 'LOTO_POLICY'
+  | 'WORK_ORDER_STAGE'
+  | 'MEASUREMENT'
+  | 'ASSET_HEALTH';
+
+export interface SafetyMeasurementLogRecord {
+  id: string;
+  tenant_id: string;
+  job_id: string;
+  asset_id: string;
+  record_type: SafetyMeasurementRecordType;
+  payload_json: string;
+  status: string;
+  created_at: string;
+  created_by: string;
+  updated_at: string;
+  updated_by: string;
+  idempotency_key: string;
+  sync_version: number;
+  synced_to_remote: boolean;
+}
+
+export interface AppendSafetyMeasurementInput {
+  jobId: string;
+  assetId?: string;
+  recordType: SafetyMeasurementRecordType;
+  payload: Record<string, unknown>;
+  status: string;
+  idempotencyKey?: string;
+  syncVersion?: number;
+}
+
+export interface WorkOrderWorkflowOverlay {
+  jobId: string;
+  workflowStage: WorkOrderStage;
+  subStatus?: WorkOrderSubStatus | '';
+  building?: string;
+  floor?: string;
+  locationDetail?: string;
+  rootCause?: string;
+  resolutionSummary?: string;
+  startedAt?: string;
+  closedAt?: string;
+  lotoRecord?: SmartLotoRecord;
+  syncVersion: number;
+  updatedAt: string;
+  updatedBy: string;
+}
+
 export interface CoreDataAdapter {
   readonly kind: CoreAdapterKind;
   readonly envMode: CoreEnvMode;
@@ -309,6 +369,32 @@ export interface CoreDataAdapter {
     limit?: number;
   }): Promise<{ logs: ControlAuditEvent[]; fromCache: boolean }>;
   appendAuditEvent(input: ControlAuditInput): Promise<ControlAuditEvent>;
+
+  // 6. Operational Field Safety & Work Order Workflow (Tab 12: 12_safety_measurements_log)
+  getMandatoryLotoPolicy(options?: { forceRefresh?: boolean }): Promise<MandatoryLotoPolicy>;
+  saveMandatoryLotoPolicy(
+    equipmentTypes: string[],
+    actor: AuditActor
+  ): Promise<MandatoryLotoPolicy>;
+  listWorkOrderWorkflows(options?: {
+    forceRefresh?: boolean;
+  }): Promise<Record<string, WorkOrderWorkflowOverlay>>;
+  saveWorkOrderWorkflow(
+    overlay: Omit<WorkOrderWorkflowOverlay, 'syncVersion' | 'updatedAt' | 'updatedBy'>,
+    actor: AuditActor,
+    idempotencyKey?: string
+  ): Promise<WorkOrderWorkflowOverlay>;
+  listSafetyMeasurementLogs(options?: {
+    jobId?: string;
+    assetId?: string;
+    recordType?: SafetyMeasurementRecordType;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ records: SafetyMeasurementLogRecord[]; fromCache: boolean }>;
+  appendSafetyMeasurementLog(
+    input: AppendSafetyMeasurementInput,
+    actor: AuditActor
+  ): Promise<SafetyMeasurementLogRecord>;
 }
 
 // ============================================================================
@@ -704,6 +790,9 @@ interface UserRoleOverlay {
 const TENANT_APPS_STORAGE_PREFIX = 'core_adapter_tenant_apps_v1_';
 const AUDIT_LEDGER_STORAGE_PREFIX = 'core_adapter_audit_ledger_v1_';
 const USER_ROLE_OVERLAY_KEY = 'core_adapter_user_role_overlay_v1';
+const LOTO_POLICY_STORAGE_PREFIX = 'techflow_mandatory_loto_policy_v1_';
+const WO_WORKFLOW_STORAGE_PREFIX = 'techflow_wo_workflow_overlay_v1_';
+const SAFETY_LOG_STORAGE_PREFIX = 'techflow_safety_measurements_log_v1_';
 
 export class SheetsCoreAdapter implements CoreDataAdapter {
   public readonly kind: CoreAdapterKind = 'GOOGLE_SHEETS';
@@ -1868,6 +1957,399 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
 
     return event;
   }
+
+  // --------------------------------------------------------------------------
+  // 6. Operational Field Safety & Work Order Workflow (Tab 12)
+  // --------------------------------------------------------------------------
+
+  private getLotoPolicyStorageKey(): string {
+    return `${LOTO_POLICY_STORAGE_PREFIX}${this.envMode}`;
+  }
+
+  private getWorkflowOverlayStorageKey(): string {
+    return `${WO_WORKFLOW_STORAGE_PREFIX}${this.envMode}`;
+  }
+
+  private getSafetyLogStorageKey(): string {
+    return `${SAFETY_LOG_STORAGE_PREFIX}${this.envMode}`;
+  }
+
+  private resolveCurrentTenantId(): string {
+    try {
+      const fromTechflow = this.storage.getItem('techflow_tenant_id')?.trim();
+      if (fromTechflow) return sanitizeUtf8Strict(fromTechflow);
+      const fromStaff = this.storage.getItem('staff_tenant_id')?.trim();
+      if (fromStaff) return sanitizeUtf8Strict(fromStaff);
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const gasCfg = readGasModeConfig(this.envMode, window.localStorage);
+        if (gasCfg.tenantId) return sanitizeUtf8Strict(gasCfg.tenantId);
+      }
+    } catch {
+      // Fallback safely
+    }
+    return this.envMode === 'DEV' ? 'org-main-dev' : 'default';
+  }
+
+  public async getMandatoryLotoPolicy(options?: {
+    forceRefresh?: boolean;
+  }): Promise<MandatoryLotoPolicy> {
+    const cacheKey = `loto_policy:${this.envMode}`;
+    const res = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const fallback: MandatoryLotoPolicy = {
+          equipmentTypes: [...DEFAULT_MANDATORY_LOTO_EQUIPMENT_TYPES],
+          updatedAt: new Date(this.nowFn()).toISOString(),
+          updatedBy: 'System Default (Chief Engineer Policy)',
+          updatedByRole: 'CHIEF_ENG',
+        };
+        const stored = readJsonStorage<Partial<MandatoryLotoPolicy> | null>(
+          this.storage,
+          this.getLotoPolicyStorageKey(),
+          null
+        );
+        if (!stored || !Array.isArray(stored.equipmentTypes)) {
+          return fallback;
+        }
+        const cleanedTypes = stored.equipmentTypes
+          .map((item) => sanitizeUtf8Strict(String(item || '')).trim())
+          .filter(Boolean);
+        return {
+          equipmentTypes:
+            cleanedTypes.length > 0
+              ? cleanedTypes
+              : [...DEFAULT_MANDATORY_LOTO_EQUIPMENT_TYPES],
+          updatedAt: stored.updatedAt || fallback.updatedAt,
+          updatedBy: stored.updatedBy || fallback.updatedBy,
+          updatedByRole: stored.updatedByRole || fallback.updatedByRole,
+        };
+      },
+      Boolean(options?.forceRefresh)
+    );
+    return res.value;
+  }
+
+  public async saveMandatoryLotoPolicy(
+    equipmentTypes: string[],
+    actor: AuditActor
+  ): Promise<MandatoryLotoPolicy> {
+    const normalizedRole = sanitizeUtf8Strict(actor.role || '').toUpperCase();
+    const canManage =
+      normalizedRole === 'CHIEF_ENG' ||
+      normalizedRole === 'MANAGER' ||
+      normalizedRole === 'PRESIDENT' ||
+      normalizedRole === 'SUPER_ADMIN' ||
+      normalizedRole === 'ADMIN' ||
+      normalizedRole === 'DEPT HEAD';
+    if (!canManage) {
+      throw new Error(
+        'RBAC_DENIED: เฉพาะหัวหน้าช่าง (CHIEF_ENG) หรือผู้จัดการ (MANAGER) เท่านั้นที่แก้ไข Mandatory LOTO Policy ได้'
+      );
+    }
+
+    const deduped: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of equipmentTypes) {
+      const cleaned = sanitizeOutboundString(String(raw || ''), 64);
+      if (!cleaned) continue;
+      const key = cleaned.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      deduped.push(cleaned);
+    }
+    if (deduped.length === 0) {
+      throw new Error('กรุณาระบุประเภทเครื่องจักรบังคับ LOTO อย่างน้อย 1 รายการ');
+    }
+
+    const previous = await this.getMandatoryLotoPolicy();
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const nextPolicy: MandatoryLotoPolicy = {
+      equipmentTypes: deduped,
+      updatedAt: nowIso,
+      updatedBy: sanitizeOutboundString(actor.name || actor.id || 'Chief Engineer', 100),
+      updatedByRole: sanitizeOutboundString(actor.role || 'CHIEF_ENG', 40),
+    };
+
+    writeJsonStorage(this.storage, this.getLotoPolicyStorageKey(), nextPolicy);
+    this.cache.invalidatePrefix('loto_policy:');
+
+    await this.appendSafetyMeasurementLog(
+      {
+        jobId: 'POLICY-LOTO',
+        assetId: 'ALL_MANDATORY_ASSETS',
+        recordType: 'LOTO_POLICY',
+        payload: {
+          before: previous.equipmentTypes,
+          after: nextPolicy.equipmentTypes,
+          updatedByRole: nextPolicy.updatedByRole,
+        },
+        status: 'ACTIVE',
+        idempotencyKey: `loto-policy:${this.envMode}:${nowIso}`,
+      },
+      actor
+    );
+
+    await this.appendAuditEvent({
+      actor,
+      action: 'UPDATE_MANDATORY_LOTO_POLICY',
+      targetType: 'LOTO_SAFETY',
+      targetId: 'MANDATORY_LOTO_POLICY',
+      summary: `อัปเดตนโยบายบังคับ LOTO (${deduped.length} ประเภทเครื่องจักร)`,
+      before: previous.equipmentTypes.join(', '),
+      after: nextPolicy.equipmentTypes.join(', '),
+      severity: 'WARNING',
+    });
+
+    return nextPolicy;
+  }
+
+  public async listWorkOrderWorkflows(options?: {
+    forceRefresh?: boolean;
+  }): Promise<Record<string, WorkOrderWorkflowOverlay>> {
+    const cacheKey = `wo_workflows:${this.envMode}`;
+    const res = await this.cache.getOrFetch(
+      cacheKey,
+      async () =>
+        readJsonStorage<Record<string, WorkOrderWorkflowOverlay>>(
+          this.storage,
+          this.getWorkflowOverlayStorageKey(),
+          {}
+        ),
+      Boolean(options?.forceRefresh)
+    );
+    return res.value;
+  }
+
+  public async saveWorkOrderWorkflow(
+    overlay: Omit<WorkOrderWorkflowOverlay, 'syncVersion' | 'updatedAt' | 'updatedBy'>,
+    actor: AuditActor,
+    idempotencyKey?: string
+  ): Promise<WorkOrderWorkflowOverlay> {
+    const safeJobId = sanitizeUtf8Strict(overlay.jobId).trim();
+    if (!safeJobId) {
+      throw new Error('ต้องระบุรหัสใบงาน (jobId) ก่อนบันทึกสถานะงาน');
+    }
+
+    const currentMap = await this.listWorkOrderWorkflows({ forceRefresh: true });
+    const prev = currentMap[safeJobId];
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const nextVersion = (Number(prev?.syncVersion) || 0) + 1;
+    const actorLabel = sanitizeOutboundString(actor.name || actor.id || 'Technician', 100);
+
+    const nextOverlay: WorkOrderWorkflowOverlay = {
+      jobId: safeJobId,
+      workflowStage: overlay.workflowStage,
+      subStatus: overlay.subStatus || '',
+      building: overlay.building ? sanitizeOutboundString(overlay.building, 120) : '',
+      floor: overlay.floor ? sanitizeOutboundString(overlay.floor, 60) : '',
+      locationDetail: overlay.locationDetail
+        ? sanitizeOutboundString(overlay.locationDetail, 200)
+        : '',
+      rootCause: overlay.rootCause ? sanitizeOutboundString(overlay.rootCause, 500) : '',
+      resolutionSummary: overlay.resolutionSummary
+        ? sanitizeOutboundString(overlay.resolutionSummary, 500)
+        : '',
+      startedAt: overlay.startedAt || prev?.startedAt || '',
+      closedAt: overlay.closedAt || prev?.closedAt || '',
+      lotoRecord: overlay.lotoRecord ?? prev?.lotoRecord,
+      syncVersion: nextVersion,
+      updatedAt: nowIso,
+      updatedBy: actorLabel,
+    };
+
+    const nextMap: Record<string, WorkOrderWorkflowOverlay> = {
+      ...currentMap,
+      [safeJobId]: nextOverlay,
+    };
+    writeJsonStorage(this.storage, this.getWorkflowOverlayStorageKey(), nextMap);
+    this.cache.invalidatePrefix('wo_workflows:');
+
+    await this.appendSafetyMeasurementLog(
+      {
+        jobId: safeJobId,
+        assetId: nextOverlay.lotoRecord?.assetId || '',
+        recordType: 'WORK_ORDER_STAGE',
+        payload: {
+          workflowStage: nextOverlay.workflowStage,
+          subStatus: nextOverlay.subStatus || '',
+          building: nextOverlay.building || '',
+          floor: nextOverlay.floor || '',
+          locationDetail: nextOverlay.locationDetail || '',
+          rootCause: nextOverlay.rootCause || '',
+          resolutionSummary: nextOverlay.resolutionSummary || '',
+          lotoStatus: nextOverlay.lotoRecord?.status || 'NONE',
+          syncVersion: nextVersion,
+        },
+        status: nextOverlay.workflowStage,
+        idempotencyKey:
+          idempotencyKey || `wo-stage:${safeJobId}:v${nextVersion}:${nextOverlay.workflowStage}`,
+        syncVersion: nextVersion,
+      },
+      actor
+    );
+
+    if (!prev || prev.workflowStage !== nextOverlay.workflowStage) {
+      await this.appendAuditEvent({
+        actor,
+        action: 'WORK_ORDER_STAGE_CHANGED',
+        targetType: 'WORK_ORDER',
+        targetId: safeJobId,
+        summary: `เปลี่ยนสถานะใบงาน ${safeJobId}: ${prev?.workflowStage || 'OPEN'} → ${nextOverlay.workflowStage}${nextOverlay.subStatus ? ` (${nextOverlay.subStatus})` : ''}`,
+        before: prev?.workflowStage || 'OPEN',
+        after: nextOverlay.workflowStage,
+        severity: nextOverlay.workflowStage === 'CLOSED' ? 'INFO' : 'INFO',
+      });
+    }
+
+    return nextOverlay;
+  }
+
+  public async listSafetyMeasurementLogs(options?: {
+    jobId?: string;
+    assetId?: string;
+    recordType?: SafetyMeasurementRecordType;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ records: SafetyMeasurementLogRecord[]; fromCache: boolean }> {
+    const limit = Math.min(500, Math.max(1, Number(options?.limit) || 200));
+    const cacheKey = `safety_logs:${this.envMode}:${options?.jobId || '*'}:${options?.assetId || '*'}:${options?.recordType || '*'}:${limit}`;
+
+    const res = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const all = readJsonStorage<SafetyMeasurementLogRecord[]>(
+          this.storage,
+          this.getSafetyLogStorageKey(),
+          []
+        );
+        return all
+          .filter((item) => {
+            if (options?.jobId && item.job_id !== options.jobId) return false;
+            if (options?.assetId && item.asset_id !== options.assetId) return false;
+            if (options?.recordType && item.record_type !== options.recordType) return false;
+            return true;
+          })
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+          .slice(0, limit);
+      },
+      Boolean(options?.forceRefresh)
+    );
+
+    return { records: res.value, fromCache: res.fromCache };
+  }
+
+  public async appendSafetyMeasurementLog(
+    input: AppendSafetyMeasurementInput,
+    actor: AuditActor
+  ): Promise<SafetyMeasurementLogRecord> {
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const safeJobId = sanitizeOutboundString(input.jobId || '', 80);
+    const safeAssetId = sanitizeOutboundString(input.assetId || '', 80);
+    const actorName = sanitizeOutboundString(actor.name || actor.id || 'Technician', 100);
+    const tenantId = this.resolveCurrentTenantId();
+    const idempotencyKey = sanitizeUtf8Strict(
+      input.idempotencyKey || `${tenantId}:${input.recordType}:${safeJobId}:${nowIso}`
+    ).trim();
+
+    const existing = readJsonStorage<SafetyMeasurementLogRecord[]>(
+      this.storage,
+      this.getSafetyLogStorageKey(),
+      []
+    );
+
+    // Idempotency deduplication (prevents duplicate append on retry/offline replay)
+    const duplicate = existing.find((item) => item.idempotency_key === idempotencyKey);
+    if (duplicate) {
+      return duplicate;
+    }
+
+    const sanitizedPayload = sanitizeOutboundRecord(input.payload, 2000);
+    // Keep image data URLs untouched if present as evidencePhotoDataUrl (safe data:image/ prefix only)
+    if (
+      typeof input.payload.evidencePhotoDataUrl === 'string' &&
+      input.payload.evidencePhotoDataUrl.startsWith('data:image/')
+    ) {
+      sanitizedPayload.evidencePhotoDataUrl = input.payload.evidencePhotoDataUrl.slice(0, 120_000);
+    }
+
+    const record: SafetyMeasurementLogRecord = {
+      id: createEventId('SML'),
+      tenant_id: tenantId,
+      job_id: safeJobId,
+      asset_id: safeAssetId,
+      record_type: input.recordType,
+      payload_json: JSON.stringify(sanitizedPayload),
+      status: sanitizeOutboundString(input.status || 'RECORDED', 60),
+      created_at: nowIso,
+      created_by: actorName,
+      updated_at: nowIso,
+      updated_by: actorName,
+      idempotency_key: idempotencyKey,
+      sync_version: Number.isFinite(input.syncVersion) ? Number(input.syncVersion) : 1,
+      synced_to_remote: false,
+    };
+
+    // Best-effort append to Google Sheets tab 12_safety_measurements_log via gasModeClient (enforces DEV/PROD tenant lock)
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const gasCfg = readGasModeConfig(this.envMode, window.localStorage);
+        if (gasCfg.gasUrl && gasCfg.gasApiKey) {
+          const client = createGasModeClient(this.envMode, gasCfg);
+          await client.appendLog(
+            '12_safety_measurements_log',
+            record.idempotency_key,
+            sanitizeOutboundRecord(
+              {
+                id: record.id,
+                tenant_id: record.tenant_id,
+                job_id: record.job_id,
+                asset_id: record.asset_id,
+                record_type: record.record_type,
+                payload_json: record.payload_json,
+                status: record.status,
+                created_at: record.created_at,
+                created_by: record.created_by,
+                updated_at: record.updated_at,
+                updated_by: record.updated_by,
+              },
+              4000
+            )
+          );
+          record.synced_to_remote = true;
+        }
+      }
+    } catch {
+      // Remain queued locally with synced_to_remote = false; never block field work
+      record.synced_to_remote = false;
+    }
+
+    const nextLedger = [record, ...existing].slice(0, 1500);
+    writeJsonStorage(this.storage, this.getSafetyLogStorageKey(), nextLedger);
+    this.cache.invalidatePrefix('safety_logs:');
+
+    if (
+      input.recordType === 'LOTO_START' ||
+      input.recordType === 'LOTO_EXEMPT' ||
+      input.recordType === 'LOTO_DEISOLATION'
+    ) {
+      await this.appendAuditEvent({
+        actor,
+        action: input.recordType,
+        targetType: 'LOTO_SAFETY',
+        targetId: safeJobId || safeAssetId || record.id,
+        summary:
+          input.recordType === 'LOTO_START'
+            ? `ผ่านด่าน Smart LOTO (ตัดแยกพลังงาน + Live-Dead-Live) ใบงาน ${safeJobId}`
+            : input.recordType === 'LOTO_EXEMPT'
+              ? `บันทึกประเมิน "ไม่ต้องทำ LOTO" ใบงาน ${safeJobId} โดย ${actorName}`
+              : `ยืนยันถอด LOTO และจ่ายไฟกลับ ใบงาน ${safeJobId} โดย ${actorName}`,
+        after: record.status,
+        severity: input.recordType === 'LOTO_EXEMPT' ? 'WARNING' : 'INFO',
+      });
+    }
+
+    return record;
+  }
 }
 
 // ============================================================================
@@ -2212,6 +2694,90 @@ export class PostgresCoreAdapter implements CoreDataAdapter {
     return this.pgRequest('/audit-logs', {
       method: 'POST',
       body: JSON.stringify(sanitizeOutboundRecord({ ...input, envMode: this.envMode })),
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 6. Operational Field Safety & Work Order Workflow (PostgreSQL Stub Contract)
+  // --------------------------------------------------------------------------
+
+  public async getMandatoryLotoPolicy(options?: {
+    forceRefresh?: boolean;
+  }): Promise<MandatoryLotoPolicy> {
+    const res = await this.cache.getOrFetch(
+      `pg:loto_policy:${this.envMode}`,
+      () => this.pgRequest<MandatoryLotoPolicy>('/safety/loto-policy'),
+      Boolean(options?.forceRefresh)
+    );
+    return res.value;
+  }
+
+  public async saveMandatoryLotoPolicy(
+    equipmentTypes: string[],
+    actor: AuditActor
+  ): Promise<MandatoryLotoPolicy> {
+    this.cache.invalidatePrefix('pg:loto_policy:');
+    return this.pgRequest('/safety/loto-policy', {
+      method: 'PUT',
+      body: JSON.stringify(sanitizeOutboundRecord({ equipmentTypes, actor })),
+    });
+  }
+
+  public async listWorkOrderWorkflows(options?: {
+    forceRefresh?: boolean;
+  }): Promise<Record<string, WorkOrderWorkflowOverlay>> {
+    const res = await this.cache.getOrFetch(
+      `pg:wo_workflows:${this.envMode}`,
+      () => this.pgRequest<Record<string, WorkOrderWorkflowOverlay>>('/work-orders/workflows'),
+      Boolean(options?.forceRefresh)
+    );
+    return res.value;
+  }
+
+  public async saveWorkOrderWorkflow(
+    overlay: Omit<WorkOrderWorkflowOverlay, 'syncVersion' | 'updatedAt' | 'updatedBy'>,
+    actor: AuditActor,
+    idempotencyKey?: string
+  ): Promise<WorkOrderWorkflowOverlay> {
+    const safeJobId = sanitizeUtf8Strict(overlay.jobId).trim();
+    this.cache.invalidatePrefix('pg:wo_workflows:');
+    return this.pgRequest(`/work-orders/${encodeURIComponent(safeJobId)}/workflow`, {
+      method: 'PUT',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...overlay, actor, idempotencyKey }, 2000)),
+    });
+  }
+
+  public async listSafetyMeasurementLogs(options?: {
+    jobId?: string;
+    assetId?: string;
+    recordType?: SafetyMeasurementRecordType;
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ records: SafetyMeasurementLogRecord[]; fromCache: boolean }> {
+    const limit = Math.min(500, Math.max(1, Number(options?.limit) || 200));
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (options?.jobId) params.set('jobId', sanitizeUtf8Strict(options.jobId));
+    if (options?.assetId) params.set('assetId', sanitizeUtf8Strict(options.assetId));
+    if (options?.recordType) params.set('recordType', options.recordType);
+    const res = await this.cache.getOrFetch(
+      `pg:safety_logs:${this.envMode}:${params.toString()}`,
+      () =>
+        this.pgRequest<{ records: SafetyMeasurementLogRecord[] }>(
+          `/safety/measurements-log?${params.toString()}`
+        ),
+      Boolean(options?.forceRefresh)
+    );
+    return { records: res.value.records, fromCache: res.fromCache };
+  }
+
+  public async appendSafetyMeasurementLog(
+    input: AppendSafetyMeasurementInput,
+    actor: AuditActor
+  ): Promise<SafetyMeasurementLogRecord> {
+    this.cache.invalidatePrefix('pg:safety_logs:');
+    return this.pgRequest('/safety/measurements-log', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor }, 2000)),
     });
   }
 }
