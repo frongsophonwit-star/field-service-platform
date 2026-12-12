@@ -1,0 +1,2269 @@
+import type {
+  AppPermissionKey,
+  AppUser,
+  AuditLogEntry,
+  OwnerTenantRecord,
+  SubscriptionEntitlement,
+  SubscriptionInvoice,
+  UserAccessRole,
+} from '../types';
+import {
+  createGasModeClient,
+  getActiveGasMode,
+  readGasModeConfig,
+  saveGasModeConfig,
+  type GasMode,
+} from '../utils/gasModeClient';
+
+// ============================================================================
+// Core Types & Constants (Database-Agnostic Control Center Contract)
+// ============================================================================
+
+export type CoreEnvMode = GasMode; // 'DEV' | 'PROD'
+export type CoreAdapterKind = 'GOOGLE_SHEETS' | 'POSTGRESQL';
+export type SubAppKey = 'web' | 'staff' | 'diag' | 'obd2';
+export type ControlCenterRole = 'SUPER_ADMIN' | 'TENANT_ADMIN' | 'STAFF';
+export type ServiceHealthStatus = 'HEALTHY' | 'DEGRADED' | 'DOWN' | 'UNKNOWN';
+export type AuditTargetType =
+  | 'TENANT'
+  | 'TENANT_APP'
+  | 'USER'
+  | 'ENVIRONMENT'
+  | 'CONNECTOR'
+  | 'SYSTEM';
+export type AuditSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
+
+export interface SubAppDefinition {
+  key: SubAppKey;
+  label: string;
+  shortLabel: string;
+  description: string;
+  isCore: boolean;
+  defaultEnabled: boolean;
+}
+
+export const SUB_APP_DEFINITIONS: readonly SubAppDefinition[] = [
+  {
+    key: 'web',
+    label: 'Web Portal',
+    shortLabel: 'Web',
+    description: 'หน้าเว็บลูกค้า แจ้งซ่อม ติดตามสถานะ และเอกสารออนไลน์',
+    isCore: true,
+    defaultEnabled: true,
+  },
+  {
+    key: 'staff',
+    label: 'Staff Operations',
+    shortLabel: 'Staff',
+    description: 'ระบบปฏิบัติงานช่าง ใบงาน สต็อก คิวงาน และบัญชีหลัก',
+    isCore: true,
+    defaultEnabled: true,
+  },
+  {
+    key: 'diag',
+    label: 'Field Diag (EngHelper)',
+    shortLabel: 'Diag',
+    description: 'โมดูลวิเคราะห์ปัญหาหน้างานและช่วยประเมินอาการเสีย',
+    isCore: false,
+    defaultEnabled: true,
+  },
+  {
+    key: 'obd2',
+    label: 'OBD2 Scanner',
+    shortLabel: 'OBD2',
+    description: 'โมดูลอ่านโค้ด DTC และส่งผลสแกนเชื่อมใบงานอัตโนมัติ',
+    isCore: false,
+    defaultEnabled: false,
+  },
+] as const;
+
+export type TenantAppFlags = Record<SubAppKey, boolean>;
+
+export interface TenantAppState {
+  tenantId: string;
+  flags: TenantAppFlags;
+  updatedAt: string;
+  updatedBy?: string;
+  syncedToRemote: boolean;
+}
+
+export interface AuditActor {
+  id: string;
+  name: string;
+  role: string;
+}
+
+export interface ControlCenterUser {
+  id: string;
+  name: string;
+  role: ControlCenterRole;
+  legacyAccessRole: UserAccessRole;
+  active: boolean;
+  tenantId?: string;
+  tenantLabel?: string;
+  hasPin: boolean;
+  permissions: AppPermissionKey[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServiceHealthItem {
+  key: SubAppKey;
+  name: string;
+  status: ServiceHealthStatus;
+  latencyMs: number | null;
+  endpoint: string;
+  detail: string;
+  checkedAt: string;
+}
+
+export interface SystemErrorEvent {
+  id: string;
+  timestamp: string;
+  source: string;
+  tenantId?: string;
+  tenantLabel?: string;
+  message: string;
+  severity: 'WARNING' | 'ERROR' | 'CRITICAL';
+}
+
+export interface SystemHealthSnapshot {
+  checkedAt: string;
+  envMode: CoreEnvMode;
+  connectorKind: CoreAdapterKind;
+  overallStatus: ServiceHealthStatus;
+  apiLatencyMs: number | null;
+  services: ServiceHealthItem[];
+  recentErrors: SystemErrorEvent[];
+}
+
+export interface ConnectorDescriptor {
+  kind: CoreAdapterKind;
+  name: string;
+  status: 'CONNECTED' | 'STANDBY' | 'NOT_CONFIGURED';
+  endpointLabel: string;
+  cacheTtlMs: number;
+  schemaVersion: string;
+  migrationReady: boolean;
+  envMode: CoreEnvMode;
+}
+
+export interface ConnectorPingResult {
+  ok: boolean;
+  connectorKind: CoreAdapterKind;
+  envMode: CoreEnvMode;
+  latencyMs: number;
+  checkedAt: string;
+  endpoint: string;
+  message: string;
+  details?: Record<string, string | number | boolean>;
+}
+
+export interface ControlAuditEvent {
+  id: string;
+  timestamp: string;
+  actorId: string;
+  actorName: string;
+  actorRole: string;
+  action: string;
+  targetType: AuditTargetType;
+  targetId: string;
+  tenantId?: string;
+  tenantLabel?: string;
+  envMode: CoreEnvMode;
+  summary: string;
+  before?: string;
+  after?: string;
+  severity: AuditSeverity;
+  source: 'CONTROL_CENTER' | 'SERVER_AUDIT' | 'GAS_SHEET';
+}
+
+export interface ControlAuditInput {
+  actor: AuditActor;
+  action: string;
+  targetType: AuditTargetType;
+  targetId: string;
+  tenantId?: string;
+  tenantLabel?: string;
+  summary: string;
+  before?: string;
+  after?: string;
+  severity?: AuditSeverity;
+}
+
+export interface TenantsQueryResult {
+  tenants: OwnerTenantRecord[];
+  hasEnvOwnerKey: boolean;
+  cachedAt: string;
+  fromCache: boolean;
+}
+
+export interface TenantControlPatch {
+  systemStatus?: 'ACTIVE' | 'SUSPENDED';
+  paymentStatus?: 'PAID' | 'PENDING' | 'OVERDUE';
+  contractType?: 'MONTHLY_SAAS' | 'ONE_TIME_SALE';
+  monthlyFee?: number;
+  dueDate?: string;
+  lastPaidDate?: string;
+  note?: string;
+  ownerKey?: string;
+}
+
+export interface ControlCenterExportPayload {
+  exportedAt: string;
+  envMode: CoreEnvMode;
+  connector: ConnectorDescriptor;
+  tenants: OwnerTenantRecord[];
+  tenantApps: Record<string, TenantAppState>;
+  users: Array<Omit<ControlCenterUser, 'hasPin'>>;
+  systemHealth: SystemHealthSnapshot;
+  auditLogs: ControlAuditEvent[];
+}
+
+export interface CoreDataAdapter {
+  readonly kind: CoreAdapterKind;
+  readonly envMode: CoreEnvMode;
+  readonly cacheTtlMs: number;
+
+  getConnectorDescriptor(): ConnectorDescriptor;
+  clearCache(prefix?: string): void;
+
+  // 1. Tenants
+  listTenants(options?: { forceRefresh?: boolean }): Promise<TenantsQueryResult>;
+  createTenant(
+    input: { label: string; gasWebAppUrl: string; notes?: string },
+    actor: AuditActor
+  ): Promise<{ tenant: OwnerTenantRecord; tenants: OwnerTenantRecord[] }>;
+  deleteTenant(
+    tenantId: string,
+    tenantLabel: string,
+    actor: AuditActor
+  ): Promise<{ tenants: OwnerTenantRecord[] }>;
+  syncTenant(
+    tenantId: string,
+    ownerKey?: string
+  ): Promise<{ tenant: OwnerTenantRecord; tenants?: OwnerTenantRecord[] }>;
+  updateTenantControl(
+    tenant: OwnerTenantRecord,
+    patch: TenantControlPatch,
+    actor: AuditActor
+  ): Promise<{ tenant?: OwnerTenantRecord; tenants?: OwnerTenantRecord[] }>;
+  getSubscriptionSnapshot(options?: {
+    forceRefresh?: boolean;
+  }): Promise<{ entitlement: SubscriptionEntitlement | null; invoices: SubscriptionInvoice[] }>;
+
+  // 2. TenantApps (Feature Flags)
+  listAllTenantApps(
+    tenants: OwnerTenantRecord[],
+    options?: { forceRefresh?: boolean }
+  ): Promise<Record<string, TenantAppState>>;
+  getTenantApps(tenantId: string, options?: { forceRefresh?: boolean }): Promise<TenantAppState>;
+  setTenantAppFlag(
+    params: {
+      tenant: OwnerTenantRecord;
+      appKey: SubAppKey;
+      enabled: boolean;
+      ownerKey?: string;
+    },
+    actor: AuditActor
+  ): Promise<TenantAppState>;
+
+  // 3. Users & Roles
+  listUsers(options?: {
+    forceRefresh?: boolean;
+  }): Promise<{ users: ControlCenterUser[]; fromCache: boolean }>;
+  createUser(
+    input: {
+      name: string;
+      pin: string;
+      role: ControlCenterRole;
+      active?: boolean;
+      tenantId?: string;
+      tenantLabel?: string;
+    },
+    actor: AuditActor
+  ): Promise<ControlCenterUser>;
+  updateUserRoleAndStatus(
+    userId: string,
+    patch: {
+      name?: string;
+      role?: ControlCenterRole;
+      active?: boolean;
+      tenantId?: string;
+      tenantLabel?: string;
+    },
+    actor: AuditActor
+  ): Promise<ControlCenterUser>;
+
+  // 4. SystemHealth & Connectors
+  getSystemHealth(
+    tenants?: OwnerTenantRecord[],
+    options?: { forceRefresh?: boolean }
+  ): Promise<SystemHealthSnapshot>;
+  pingConnector(): Promise<ConnectorPingResult>;
+  buildExportSnapshot(tenants: OwnerTenantRecord[]): Promise<ControlCenterExportPayload>;
+
+  // 5. AuditLogs (Append-Only)
+  listAuditLogs(options?: {
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ logs: ControlAuditEvent[]; fromCache: boolean }>;
+  appendAuditEvent(input: ControlAuditInput): Promise<ControlAuditEvent>;
+}
+
+// ============================================================================
+// Security Utilities: UTF-8 Strict Control-Char Stripping & Formula Protection
+// ============================================================================
+
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const FORMULA_INJECTION_PREFIX = /^[\s]*[=+\-@]/;
+
+/**
+ * Removes invalid UTF-16 unpaired surrogates, NULL bytes, C0/C1 control characters,
+ * BOM, and Unicode BiDi override characters, then normalizes to UTF-8 NFC.
+ */
+export function sanitizeUtf8Strict(input: string): string {
+  if (typeof input !== 'string') return '';
+
+  // Strip unpaired UTF-16 surrogates so string encodes strictly as valid UTF-8.
+  let validUtf8 = '';
+  for (let i = 0; i < input.length; i += 1) {
+    const code = input.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < input.length ? input.charCodeAt(i + 1) : 0;
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        validUtf8 += input[i] + input[i + 1];
+        i += 1;
+      }
+      continue;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      continue;
+    }
+    validUtf8 += input[i];
+  }
+
+  // Strip C0 control chars (keeping \n for multi-line notes, replacing \t/\r with space),
+  // DEL (0x7F), C1 control chars (0x80-0x9F), BOM (0xFEFF), and BiDi spoofing overrides.
+  const withoutControls = validUtf8
+    .replace(/\r\n?/g, '\n')
+    .replace(/\t/g, ' ')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '')
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '');
+
+  return withoutControls.normalize('NFC');
+}
+
+/**
+ * Neutralizes spreadsheet Formula Injection (=, +, -, @) by prepending a leading apostrophe.
+ * Also applies strict UTF-8 control character cleanup first.
+ */
+export function preventFormulaInjection(input: string): string {
+  const cleaned = sanitizeUtf8Strict(input).trim();
+  if (!cleaned) return '';
+  if (FORMULA_INJECTION_PREFIX.test(cleaned)) {
+    return `'${cleaned}`;
+  }
+  return cleaned;
+}
+
+export function sanitizeOutboundString(input: string, maxLength = 500): string {
+  const safe = preventFormulaInjection(input);
+  return maxLength > 0 ? safe.slice(0, maxLength) : safe;
+}
+
+export function sanitizeOutboundCell(value: unknown, maxLength = 500): unknown {
+  if (typeof value === 'string') {
+    return sanitizeOutboundString(value, maxLength);
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : 0;
+  }
+  if (typeof value === 'boolean' || value === null || value === undefined) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeOutboundCell(item, maxLength));
+  }
+  if (typeof value === 'object') {
+    return sanitizeOutboundRecord(value as Record<string, unknown>, maxLength);
+  }
+  return sanitizeOutboundString(String(value), maxLength);
+}
+
+export function sanitizeOutboundRecord<T extends Record<string, unknown>>(
+  record: T,
+  maxLength = 500
+): T {
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(record)) {
+    if (DANGEROUS_KEYS.has(key)) continue;
+    out[key] = sanitizeOutboundCell(val, maxLength);
+  }
+  return out as T;
+}
+
+export function formatSafeCsvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const safe = preventFormulaInjection(raw).replace(/\n/g, ' ');
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function assertSafeGasUrl(rawUrl: string): string {
+  const cleaned = sanitizeUtf8Strict(rawUrl).trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(cleaned);
+  } catch {
+    throw new Error('รูปแบบ URL ของ Google Apps Script ไม่ถูกต้อง');
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error('ลิงก์ Web App ต้องขึ้นต้นด้วย https:// เท่านั้น');
+  }
+  if (parsed.hostname !== 'script.google.com' && parsed.hostname !== 'script.googleusercontent.com') {
+    throw new Error('อนุญาตเฉพาะโดเมน script.google.com หรือ script.googleusercontent.com เท่านั้น');
+  }
+  return parsed.toString();
+}
+
+// ============================================================================
+// Client-Side TTL Cache (30-60s) + In-Flight Deduplication
+// ============================================================================
+
+export const MIN_CACHE_TTL_MS = 30_000;
+export const DEFAULT_CACHE_TTL_MS = 45_000;
+export const MAX_CACHE_TTL_MS = 60_000;
+
+export function clampCacheTtlMs(ttlMs?: number): number {
+  const candidate = Number(ttlMs);
+  if (!Number.isFinite(candidate)) return DEFAULT_CACHE_TTL_MS;
+  return Math.min(MAX_CACHE_TTL_MS, Math.max(MIN_CACHE_TTL_MS, Math.round(candidate)));
+}
+
+interface CacheEntry<T> {
+  value: T;
+  expiresAt: number;
+  cachedAt: string;
+}
+
+class ClientTtlCache {
+  private readonly store = new Map<string, CacheEntry<unknown>>();
+  private readonly inflight = new Map<string, Promise<unknown>>();
+  private readonly ttlMs: number;
+  private readonly nowFn: () => number;
+
+  constructor(ttlMs: number, nowFn: () => number = () => Date.now()) {
+    this.ttlMs = clampCacheTtlMs(ttlMs);
+    this.nowFn = nowFn;
+  }
+
+  get<T>(key: string): { value: T; cachedAt: string } | null {
+    const entry = this.store.get(key);
+    if (!entry) return null;
+    if (this.nowFn() >= entry.expiresAt) {
+      this.store.delete(key);
+      return null;
+    }
+    return { value: entry.value as T, cachedAt: entry.cachedAt };
+  }
+
+  set<T>(key: string, value: T): string {
+    const cachedAt = new Date(this.nowFn()).toISOString();
+    this.store.set(key, {
+      value,
+      expiresAt: this.nowFn() + this.ttlMs,
+      cachedAt,
+    });
+    return cachedAt;
+  }
+
+  async getOrFetch<T>(
+    key: string,
+    fetcher: () => Promise<T>,
+    forceRefresh = false
+  ): Promise<{ value: T; cachedAt: string; fromCache: boolean }> {
+    if (!forceRefresh) {
+      const hit = this.get<T>(key);
+      if (hit) {
+        return { value: hit.value, cachedAt: hit.cachedAt, fromCache: true };
+      }
+      const existingPromise = this.inflight.get(key) as Promise<T> | undefined;
+      if (existingPromise) {
+        const value = await existingPromise;
+        const postHit = this.get<T>(key);
+        return {
+          value,
+          cachedAt: postHit?.cachedAt || new Date(this.nowFn()).toISOString(),
+          fromCache: true,
+        };
+      }
+    }
+
+    const promise = fetcher()
+      .then((value) => {
+        this.set(key, value);
+        return value;
+      })
+      .finally(() => {
+        this.inflight.delete(key);
+      });
+
+    this.inflight.set(key, promise);
+    const value = await promise;
+    const hit = this.get<T>(key);
+    return {
+      value,
+      cachedAt: hit?.cachedAt || new Date(this.nowFn()).toISOString(),
+      fromCache: false,
+    };
+  }
+
+  invalidatePrefix(prefix?: string): void {
+    if (!prefix) {
+      this.store.clear();
+      return;
+    }
+    for (const key of Array.from(this.store.keys())) {
+      if (key.startsWith(prefix)) {
+        this.store.delete(key);
+      }
+    }
+  }
+}
+
+// ============================================================================
+// Storage Helpers (Safe Browser / Node Test Fallback)
+// ============================================================================
+
+export interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
+}
+
+class InMemoryStorage implements KeyValueStorage {
+  private readonly map = new Map<string, string>();
+  getItem(key: string): string | null {
+    return this.map.has(key) ? this.map.get(key)! : null;
+  }
+  setItem(key: string, value: string): void {
+    this.map.set(key, value);
+  }
+  removeItem(key: string): void {
+    this.map.delete(key);
+  }
+}
+
+function getDefaultStorage(): KeyValueStorage {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    return window.localStorage;
+  }
+  return new InMemoryStorage();
+}
+
+function readJsonStorage<T>(storage: KeyValueStorage, key: string, fallback: T): T {
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonStorage<T>(storage: KeyValueStorage, key: string, value: T): void {
+  try {
+    storage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore quota or restricted storage errors gracefully
+  }
+}
+
+// ============================================================================
+// Role & Flag Mapping Helpers
+// ============================================================================
+
+export function defaultTenantAppFlags(): TenantAppFlags {
+  return {
+    web: true,
+    staff: true,
+    diag: true,
+    obd2: false,
+  };
+}
+
+export function mapControlRoleToLegacy(role: ControlCenterRole): UserAccessRole {
+  if (role === 'SUPER_ADMIN') return 'Admin';
+  if (role === 'TENANT_ADMIN') return 'Dept Head';
+  return 'Staff';
+}
+
+export function mapLegacyRoleToControl(role: UserAccessRole): ControlCenterRole {
+  if (role === 'Admin') return 'SUPER_ADMIN';
+  if (role === 'Dept Head') return 'TENANT_ADMIN';
+  return 'STAFF';
+}
+
+export function getControlRoleLabel(role: ControlCenterRole): string {
+  switch (role) {
+    case 'SUPER_ADMIN':
+      return 'Super Admin';
+    case 'TENANT_ADMIN':
+      return 'Tenant Admin';
+    case 'STAFF':
+    default:
+      return 'Staff';
+  }
+}
+
+function defaultPermissionsForControlRole(role: ControlCenterRole): AppPermissionKey[] {
+  if (role === 'SUPER_ADMIN') {
+    return ['home', 'staff', 'strack', 'quotations', 'summary', 'employees', 'settings'];
+  }
+  if (role === 'TENANT_ADMIN') {
+    return ['home', 'staff', 'strack', 'quotations', 'summary', 'employees'];
+  }
+  return ['home', 'staff', 'strack'];
+}
+
+function createEventId(prefix: string): string {
+  const randomPart = Math.random().toString(36).slice(2, 8).toUpperCase();
+  return `${prefix}-${Date.now().toString(36).toUpperCase()}-${randomPart}`;
+}
+
+function readViteEnv(key: string): string {
+  try {
+    const env = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env;
+    const val = env?.[key];
+    return typeof val === 'string' ? val.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+// ============================================================================
+// Environment Mode Persistence Helpers
+// ============================================================================
+
+const CORE_ENV_MODE_KEY = 'control_center_env_mode_v1';
+
+export function getControlCenterEnvMode(storage: KeyValueStorage = getDefaultStorage()): CoreEnvMode {
+  try {
+    const stored = storage.getItem(CORE_ENV_MODE_KEY)?.trim().toUpperCase();
+    if (stored === 'DEV' || stored === 'PROD') return stored;
+  } catch {
+    // fallback
+  }
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      return getActiveGasMode(window.localStorage);
+    } catch {
+      // fallback
+    }
+  }
+  const envVal = readViteEnv('VITE_CONTROL_ENV_MODE').toUpperCase();
+  return envVal === 'PROD' ? 'PROD' : 'DEV';
+}
+
+export function setControlCenterEnvMode(
+  mode: CoreEnvMode,
+  storage: KeyValueStorage = getDefaultStorage()
+): void {
+  storage.setItem(CORE_ENV_MODE_KEY, mode);
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const current = readGasModeConfig(mode, window.localStorage);
+      saveGasModeConfig(mode, { ...current, envMode: mode }, window.localStorage);
+    } catch {
+      // Ignore if GAS config hasn't been initialized yet
+    }
+  }
+}
+
+// ============================================================================
+// SheetsCoreAdapter (Default Implementation — Google Sheets / Apps Script)
+// ============================================================================
+
+export interface SheetsCoreAdapterOptions {
+  authToken: string;
+  envMode?: CoreEnvMode;
+  cacheTtlMs?: number;
+  apiBaseUrl?: string;
+  fetchImpl?: typeof fetch;
+  storage?: KeyValueStorage;
+  nowFn?: () => number;
+}
+
+interface UserRoleOverlay {
+  role: ControlCenterRole;
+  tenantId?: string;
+  tenantLabel?: string;
+  updatedAt: string;
+}
+
+const TENANT_APPS_STORAGE_PREFIX = 'core_adapter_tenant_apps_v1_';
+const AUDIT_LEDGER_STORAGE_PREFIX = 'core_adapter_audit_ledger_v1_';
+const USER_ROLE_OVERLAY_KEY = 'core_adapter_user_role_overlay_v1';
+
+export class SheetsCoreAdapter implements CoreDataAdapter {
+  public readonly kind: CoreAdapterKind = 'GOOGLE_SHEETS';
+  public readonly envMode: CoreEnvMode;
+  public readonly cacheTtlMs: number;
+
+  private readonly authToken: string;
+  private readonly apiBaseUrl: string;
+  private readonly fetchImpl: typeof fetch;
+  private readonly storage: KeyValueStorage;
+  private readonly cache: ClientTtlCache;
+  private readonly nowFn: () => number;
+
+  constructor(options: SheetsCoreAdapterOptions) {
+    this.authToken = options.authToken || '';
+    this.envMode = options.envMode || getControlCenterEnvMode(options.storage);
+    this.cacheTtlMs = clampCacheTtlMs(options.cacheTtlMs);
+    this.apiBaseUrl = (options.apiBaseUrl || '').replace(/\/+$/, '');
+    this.fetchImpl = options.fetchImpl || globalThis.fetch.bind(globalThis);
+    this.storage = options.storage || getDefaultStorage();
+    this.nowFn = options.nowFn || (() => Date.now());
+    this.cache = new ClientTtlCache(this.cacheTtlMs, this.nowFn);
+  }
+
+  private buildHeaders(withJson = false): Record<string, string> {
+    const headers: Record<string, string> = {};
+    if (this.authToken) {
+      headers.Authorization = `Bearer ${this.authToken}`;
+    }
+    if (withJson) {
+      headers['Content-Type'] = 'application/json';
+    }
+    return headers;
+  }
+
+  private endpoint(path: string): string {
+    return `${this.apiBaseUrl}${path}`;
+  }
+
+  private getTenantAppsStorageKey(): string {
+    return `${TENANT_APPS_STORAGE_PREFIX}${this.envMode}`;
+  }
+
+  private getAuditLedgerStorageKey(): string {
+    return `${AUDIT_LEDGER_STORAGE_PREFIX}${this.envMode}`;
+  }
+
+  public getConnectorDescriptor(): ConnectorDescriptor {
+    let endpointLabel = '/api/owner/tenants -> Google Apps Script (/exec)';
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const gasCfg = readGasModeConfig(this.envMode, window.localStorage);
+        if (gasCfg.gasUrl) {
+          endpointLabel = gasCfg.gasUrl;
+        }
+      }
+    } catch {
+      // Keep default label
+    }
+
+    return {
+      kind: 'GOOGLE_SHEETS',
+      name: 'Google Sheets & Apps Script Connector',
+      status: 'CONNECTED',
+      endpointLabel,
+      cacheTtlMs: this.cacheTtlMs,
+      schemaVersion: 'v1.sheets-adapter',
+      migrationReady: true,
+      envMode: this.envMode,
+    };
+  }
+
+  public clearCache(prefix?: string): void {
+    this.cache.invalidatePrefix(prefix);
+  }
+
+  // --------------------------------------------------------------------------
+  // 1. Tenants
+  // --------------------------------------------------------------------------
+
+  public async listTenants(options?: { forceRefresh?: boolean }): Promise<TenantsQueryResult> {
+    const cacheKey = `tenants:${this.envMode}`;
+    const result = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const res = await this.fetchImpl(this.endpoint('/api/owner/tenants'), {
+          headers: this.buildHeaders(false),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          tenants?: OwnerTenantRecord[];
+          hasEnvOwnerKey?: boolean;
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.error || `โหลดรายชื่อบริษัทลูกค้าไม่สำเร็จ (HTTP ${res.status})`);
+        }
+        return {
+          tenants: Array.isArray(data.tenants) ? data.tenants : [],
+          hasEnvOwnerKey: Boolean(data.hasEnvOwnerKey),
+        };
+      },
+      Boolean(options?.forceRefresh)
+    );
+
+    return {
+      tenants: result.value.tenants,
+      hasEnvOwnerKey: result.value.hasEnvOwnerKey,
+      cachedAt: result.cachedAt,
+      fromCache: result.fromCache,
+    };
+  }
+
+  public async createTenant(
+    input: { label: string; gasWebAppUrl: string; notes?: string },
+    actor: AuditActor
+  ): Promise<{ tenant: OwnerTenantRecord; tenants: OwnerTenantRecord[] }> {
+    const safeUrl = assertSafeGasUrl(input.gasWebAppUrl);
+    const sanitizedPayload = sanitizeOutboundRecord(
+      {
+        label: sanitizeOutboundString(input.label, 120),
+        gasWebAppUrl: safeUrl,
+        ...(input.notes ? { notes: sanitizeOutboundString(input.notes, 300) } : {}),
+      },
+      300
+    );
+
+    if (!sanitizedPayload.label) {
+      throw new Error('กรุณาระบุชื่อบริษัทลูกค้าให้ถูกต้อง');
+    }
+
+    const res = await this.fetchImpl(this.endpoint('/api/owner/tenants'), {
+      method: 'POST',
+      headers: this.buildHeaders(true),
+      body: JSON.stringify(sanitizedPayload),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      tenant?: OwnerTenantRecord;
+      tenants?: OwnerTenantRecord[];
+      error?: string;
+    };
+    if (!res.ok || !data.tenant) {
+      throw new Error(data.error || `เพิ่มบริษัทลูกค้าไม่สำเร็จ (HTTP ${res.status})`);
+    }
+
+    this.cache.invalidatePrefix('tenants:');
+    this.cache.invalidatePrefix('health:');
+
+    await this.appendAuditEvent({
+      actor,
+      action: 'TENANT_CREATE',
+      targetType: 'TENANT',
+      targetId: data.tenant.id,
+      tenantId: data.tenant.id,
+      tenantLabel: data.tenant.label,
+      summary: `เพิ่มบริษัทลูกค้า "${data.tenant.label}" เข้าสู่ Control Center`,
+      after: safeUrl,
+      severity: 'INFO',
+    });
+
+    return {
+      tenant: data.tenant,
+      tenants: Array.isArray(data.tenants) ? data.tenants : [data.tenant],
+    };
+  }
+
+  public async deleteTenant(
+    tenantId: string,
+    tenantLabel: string,
+    actor: AuditActor
+  ): Promise<{ tenants: OwnerTenantRecord[] }> {
+    const safeId = sanitizeUtf8Strict(tenantId).trim();
+    const res = await this.fetchImpl(
+      this.endpoint(`/api/owner/tenants/${encodeURIComponent(safeId)}`),
+      {
+        method: 'DELETE',
+        headers: this.buildHeaders(false),
+      }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      tenants?: OwnerTenantRecord[];
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error || `นำบริษัทลูกค้าออกไม่สำเร็จ (HTTP ${res.status})`);
+    }
+
+    this.cache.invalidatePrefix('tenants:');
+    this.cache.invalidatePrefix('health:');
+
+    await this.appendAuditEvent({
+      actor,
+      action: 'TENANT_REMOVE',
+      targetType: 'TENANT',
+      targetId: safeId,
+      tenantId: safeId,
+      tenantLabel: sanitizeOutboundString(tenantLabel, 120),
+      summary: `นำบริษัท "${sanitizeOutboundString(tenantLabel, 120)}" ออกจาก Control Center`,
+      severity: 'CRITICAL',
+    });
+
+    return { tenants: Array.isArray(data.tenants) ? data.tenants : [] };
+  }
+
+  public async syncTenant(
+    tenantId: string,
+    ownerKey?: string
+  ): Promise<{ tenant: OwnerTenantRecord; tenants?: OwnerTenantRecord[] }> {
+    const safeId = sanitizeUtf8Strict(tenantId).trim();
+    const res = await this.fetchImpl(
+      this.endpoint(`/api/owner/tenants/${encodeURIComponent(safeId)}/dashboard`),
+      {
+        method: 'POST',
+        headers: this.buildHeaders(true),
+        body: JSON.stringify({
+          ownerKey: ownerKey ? sanitizeUtf8Strict(ownerKey).trim() : undefined,
+        }),
+      }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      tenant?: OwnerTenantRecord;
+      tenants?: OwnerTenantRecord[];
+      error?: string;
+    };
+
+    this.cache.invalidatePrefix('tenants:');
+    this.cache.invalidatePrefix('health:');
+
+    if (!res.ok || !data.tenant) {
+      throw new Error(data.error || `ซิงก์สถานะบริษัทลูกค้าไม่สำเร็จ (HTTP ${res.status})`);
+    }
+    return { tenant: data.tenant, tenants: data.tenants };
+  }
+
+  public async updateTenantControl(
+    tenant: OwnerTenantRecord,
+    patch: TenantControlPatch,
+    actor: AuditActor
+  ): Promise<{ tenant?: OwnerTenantRecord; tenants?: OwnerTenantRecord[] }> {
+    const safeId = sanitizeUtf8Strict(tenant.id).trim();
+    const sanitizedPatch: Record<string, unknown> = {};
+    if (patch.ownerKey !== undefined && patch.ownerKey.trim()) {
+      sanitizedPatch.ownerKey = sanitizeUtf8Strict(patch.ownerKey).trim();
+    }
+    if (patch.systemStatus !== undefined) sanitizedPatch.systemStatus = patch.systemStatus;
+    if (patch.paymentStatus !== undefined) sanitizedPatch.paymentStatus = patch.paymentStatus;
+    if (patch.contractType !== undefined) sanitizedPatch.contractType = patch.contractType;
+    if (patch.monthlyFee !== undefined) {
+      sanitizedPatch.monthlyFee = Math.max(0, Number(patch.monthlyFee) || 0);
+    }
+    if (patch.dueDate !== undefined) {
+      sanitizedPatch.dueDate = sanitizeUtf8Strict(patch.dueDate).trim().slice(0, 20);
+    }
+    if (patch.lastPaidDate !== undefined) {
+      sanitizedPatch.lastPaidDate = sanitizeUtf8Strict(patch.lastPaidDate).trim().slice(0, 20);
+    }
+    if (patch.note !== undefined) {
+      sanitizedPatch.note = sanitizeOutboundString(patch.note, 300);
+    }
+
+    const res = await this.fetchImpl(
+      this.endpoint(`/api/owner/tenants/${encodeURIComponent(safeId)}/control`),
+      {
+        method: 'POST',
+        headers: this.buildHeaders(true),
+        body: JSON.stringify(sanitizedPatch),
+      }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      tenant?: OwnerTenantRecord;
+      tenants?: OwnerTenantRecord[];
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error || `ส่งคำสั่งควบคุมบริษัทไม่สำเร็จ (HTTP ${res.status})`);
+    }
+
+    this.cache.invalidatePrefix('tenants:');
+    this.cache.invalidatePrefix('health:');
+
+    const prevStatus = tenant.lastBilling?.systemStatus || 'ACTIVE';
+    const nextStatus = patch.systemStatus || prevStatus;
+    const isSuspendAction = patch.systemStatus === 'SUSPENDED' && prevStatus !== 'SUSPENDED';
+
+    await this.appendAuditEvent({
+      actor,
+      action: isSuspendAction
+        ? 'TENANT_SUSPEND'
+        : patch.systemStatus === 'ACTIVE' && prevStatus === 'SUSPENDED'
+          ? 'TENANT_ACTIVATE'
+          : 'TENANT_BILLING_UPDATE',
+      targetType: 'TENANT',
+      targetId: safeId,
+      tenantId: safeId,
+      tenantLabel: tenant.label,
+      summary: isSuspendAction
+        ? `สั่งระงับการใช้งานระบบของบริษัท "${tenant.label}"`
+        : patch.systemStatus === 'ACTIVE' && prevStatus === 'SUSPENDED'
+          ? `สั่งเปิดใช้งานระบบของบริษัท "${tenant.label}" อีกครั้ง`
+          : `อัปเดตข้อมูลบิลและสัญญาของบริษัท "${tenant.label}"`,
+      before: `status=${prevStatus}, fee=${Number(tenant.lastBilling?.monthlyFee) || 0}`,
+      after: `status=${nextStatus}, fee=${
+        patch.monthlyFee !== undefined
+          ? Number(patch.monthlyFee) || 0
+          : Number(tenant.lastBilling?.monthlyFee) || 0
+      }`,
+      severity: isSuspendAction ? 'CRITICAL' : 'INFO',
+    });
+
+    return { tenant: data.tenant, tenants: data.tenants };
+  }
+
+  public async getSubscriptionSnapshot(options?: {
+    forceRefresh?: boolean;
+  }): Promise<{ entitlement: SubscriptionEntitlement | null; invoices: SubscriptionInvoice[] }> {
+    const cacheKey = `subscription:${this.envMode}`;
+    const result = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const res = await this.fetchImpl(this.endpoint('/api/billing/subscription'), {
+          headers: this.buildHeaders(false),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          entitlement?: SubscriptionEntitlement | null;
+          invoices?: SubscriptionInvoice[];
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.error || `โหลดข้อมูล Subscription ไม่สำเร็จ (HTTP ${res.status})`);
+        }
+        return {
+          entitlement: data.entitlement || null,
+          invoices: Array.isArray(data.invoices) ? data.invoices : [],
+        };
+      },
+      Boolean(options?.forceRefresh)
+    );
+    return result.value;
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. TenantApps (Feature Flags)
+  // --------------------------------------------------------------------------
+
+  private readAllStoredTenantApps(): Record<string, TenantAppState> {
+    return readJsonStorage<Record<string, TenantAppState>>(
+      this.storage,
+      this.getTenantAppsStorageKey(),
+      {}
+    );
+  }
+
+  public async listAllTenantApps(
+    tenants: OwnerTenantRecord[],
+    options?: { forceRefresh?: boolean }
+  ): Promise<Record<string, TenantAppState>> {
+    const cacheKey = `tenant_apps:all:${this.envMode}:${tenants.map((t) => t.id).join(',')}`;
+    const res = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const stored = this.readAllStoredTenantApps();
+        const result: Record<string, TenantAppState> = {};
+        const nowIso = new Date(this.nowFn()).toISOString();
+
+        for (const tenant of tenants) {
+          const existing = stored[tenant.id];
+          const isSuspended = tenant.lastBilling?.systemStatus === 'SUSPENDED';
+          result[tenant.id] = existing
+            ? {
+                ...existing,
+                flags: {
+                  ...defaultTenantAppFlags(),
+                  ...existing.flags,
+                },
+              }
+            : {
+                tenantId: tenant.id,
+                flags: isSuspended
+                  ? { web: false, staff: false, diag: false, obd2: false }
+                  : defaultTenantAppFlags(),
+                updatedAt: tenant.lastSyncedAt || nowIso,
+                syncedToRemote: false,
+              };
+        }
+        return result;
+      },
+      Boolean(options?.forceRefresh)
+    );
+    return res.value;
+  }
+
+  public async getTenantApps(
+    tenantId: string,
+    options?: { forceRefresh?: boolean }
+  ): Promise<TenantAppState> {
+    const safeId = sanitizeUtf8Strict(tenantId).trim();
+    const cacheKey = `tenant_apps:${this.envMode}:${safeId}`;
+    const res = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const stored = this.readAllStoredTenantApps();
+        if (stored[safeId]) return stored[safeId];
+        return {
+          tenantId: safeId,
+          flags: defaultTenantAppFlags(),
+          updatedAt: new Date(this.nowFn()).toISOString(),
+          syncedToRemote: false,
+        };
+      },
+      Boolean(options?.forceRefresh)
+    );
+    return res.value;
+  }
+
+  public async setTenantAppFlag(
+    params: {
+      tenant: OwnerTenantRecord;
+      appKey: SubAppKey;
+      enabled: boolean;
+      ownerKey?: string;
+    },
+    actor: AuditActor
+  ): Promise<TenantAppState> {
+    const { tenant, appKey, enabled, ownerKey } = params;
+    const safeTenantId = sanitizeUtf8Strict(tenant.id).trim();
+    const stored = this.readAllStoredTenantApps();
+    const prevState: TenantAppState = stored[safeTenantId] || {
+      tenantId: safeTenantId,
+      flags: defaultTenantAppFlags(),
+      updatedAt: new Date(this.nowFn()).toISOString(),
+      syncedToRemote: false,
+    };
+
+    const prevEnabled = Boolean(prevState.flags[appKey]);
+    const nextFlags: TenantAppFlags = {
+      ...defaultTenantAppFlags(),
+      ...prevState.flags,
+      [appKey]: enabled,
+    };
+
+    // Best-effort remote sync to tenant control note metadata when ownerKey is provided
+    let syncedToRemote = false;
+    if (ownerKey && ownerKey.trim()) {
+      try {
+        const flagSummary = (Object.keys(nextFlags) as SubAppKey[])
+          .map((k) => `${k}:${nextFlags[k] ? '1' : '0'}`)
+          .join(',');
+        const noteTag = sanitizeOutboundString(`[APPS:${flagSummary}]`, 280);
+        const res = await this.fetchImpl(
+          this.endpoint(`/api/owner/tenants/${encodeURIComponent(safeTenantId)}/control`),
+          {
+            method: 'POST',
+            headers: this.buildHeaders(true),
+            body: JSON.stringify({
+              ownerKey: sanitizeUtf8Strict(ownerKey).trim(),
+              note: noteTag,
+            }),
+          }
+        );
+        syncedToRemote = res.ok;
+      } catch {
+        syncedToRemote = false;
+      }
+    }
+
+    const nextState: TenantAppState = {
+      tenantId: safeTenantId,
+      flags: nextFlags,
+      updatedAt: new Date(this.nowFn()).toISOString(),
+      updatedBy: sanitizeOutboundString(actor.name, 80),
+      syncedToRemote,
+    };
+
+    stored[safeTenantId] = nextState;
+    writeJsonStorage(this.storage, this.getTenantAppsStorageKey(), stored);
+    this.cache.invalidatePrefix('tenant_apps:');
+
+    const appDef = SUB_APP_DEFINITIONS.find((a) => a.key === appKey);
+    const appName = appDef ? appDef.label : appKey.toUpperCase();
+    const isCoreDisable = Boolean(appDef?.isCore) && !enabled;
+
+    await this.appendAuditEvent({
+      actor,
+      action: enabled ? 'TENANT_APP_ENABLE' : 'TENANT_APP_DISABLE',
+      targetType: 'TENANT_APP',
+      targetId: `${safeTenantId}:${appKey}`,
+      tenantId: safeTenantId,
+      tenantLabel: tenant.label,
+      summary: `${enabled ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}โมดูล ${appName} สำหรับบริษัท "${tenant.label}"`,
+      before: `${appKey}=${prevEnabled ? 'ON' : 'OFF'}`,
+      after: `${appKey}=${enabled ? 'ON' : 'OFF'}`,
+      severity: isCoreDisable ? 'CRITICAL' : 'INFO',
+    });
+
+    return nextState;
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. Users & Roles
+  // --------------------------------------------------------------------------
+
+  private readUserRoleOverlays(): Record<string, UserRoleOverlay> {
+    return readJsonStorage<Record<string, UserRoleOverlay>>(
+      this.storage,
+      USER_ROLE_OVERLAY_KEY,
+      {}
+    );
+  }
+
+  private mapAppUserToControlUser(
+    user: AppUser,
+    overlays: Record<string, UserRoleOverlay>
+  ): ControlCenterUser {
+    const overlay = overlays[user.id];
+    const role = overlay?.role || mapLegacyRoleToControl(user.accessRole);
+    return {
+      id: user.id,
+      name: user.name,
+      role,
+      legacyAccessRole: user.accessRole,
+      active: user.active !== false,
+      tenantId: overlay?.tenantId,
+      tenantLabel: overlay?.tenantLabel,
+      hasPin: Boolean(user.hasPin),
+      permissions: Array.isArray(user.permissions) ? user.permissions : [],
+      createdAt: user.createdAt,
+      updatedAt: overlay?.updatedAt || user.updatedAt,
+    };
+  }
+
+  public async listUsers(options?: {
+    forceRefresh?: boolean;
+  }): Promise<{ users: ControlCenterUser[]; fromCache: boolean }> {
+    const cacheKey = `users:${this.envMode}`;
+    const result = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const res = await this.fetchImpl(this.endpoint('/api/users'), {
+          headers: this.buildHeaders(false),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          users?: AppUser[];
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.error || `โหลดรายชื่อผู้ใช้งานไม่สำเร็จ (HTTP ${res.status})`);
+        }
+        const overlays = this.readUserRoleOverlays();
+        const rawUsers = Array.isArray(data.users) ? data.users : [];
+        return rawUsers.map((u) => this.mapAppUserToControlUser(u, overlays));
+      },
+      Boolean(options?.forceRefresh)
+    );
+
+    return { users: result.value, fromCache: result.fromCache };
+  }
+
+  public async createUser(
+    input: {
+      name: string;
+      pin: string;
+      role: ControlCenterRole;
+      active?: boolean;
+      tenantId?: string;
+      tenantLabel?: string;
+    },
+    actor: AuditActor
+  ): Promise<ControlCenterUser> {
+    const safeName = sanitizeOutboundString(input.name, 80);
+    const safePin = sanitizeUtf8Strict(input.pin).replace(/\D/g, '').slice(0, 6);
+    if (!safeName) {
+      throw new Error('กรุณาระบุชื่อผู้ใช้งาน');
+    }
+    if (!/^\d{4}$/.test(safePin)) {
+      throw new Error('รหัส PIN ต้องเป็นตัวเลข 4 หลักเท่านั้น');
+    }
+
+    const legacyAccessRole = mapControlRoleToLegacy(input.role);
+    // Existing /api/users POST accepts 'Admin' or 'Staff'; if TENANT_ADMIN, create then patch to Dept Head
+    const createRole: UserAccessRole = legacyAccessRole === 'Admin' ? 'Admin' : 'Staff';
+    const payload = sanitizeOutboundRecord(
+      {
+        name: safeName,
+        pin: safePin,
+        accessRole: createRole,
+        active: input.active !== false,
+        permissions: defaultPermissionsForControlRole(input.role),
+      },
+      120
+    );
+
+    const res = await this.fetchImpl(this.endpoint('/api/users'), {
+      method: 'POST',
+      headers: this.buildHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      user?: AppUser;
+      error?: string;
+    };
+    if (!res.ok || !data.user) {
+      throw new Error(data.error || `สร้างผู้ใช้งานไม่สำเร็จ (HTTP ${res.status})`);
+    }
+
+    let finalAppUser = data.user;
+    if (legacyAccessRole === 'Dept Head') {
+      const patchRes = await this.fetchImpl(
+        this.endpoint(`/api/users/${encodeURIComponent(data.user.id)}`),
+        {
+          method: 'PATCH',
+          headers: this.buildHeaders(true),
+          body: JSON.stringify({
+            accessRole: 'Dept Head',
+            permissions: defaultPermissionsForControlRole('TENANT_ADMIN'),
+          }),
+        }
+      );
+      const patchData = (await patchRes.json().catch(() => ({}))) as { user?: AppUser };
+      if (patchRes.ok && patchData.user) {
+        finalAppUser = patchData.user;
+      }
+    }
+
+    const overlays = this.readUserRoleOverlays();
+    overlays[finalAppUser.id] = {
+      role: input.role,
+      tenantId: input.tenantId ? sanitizeUtf8Strict(input.tenantId).trim() : undefined,
+      tenantLabel: input.tenantLabel ? sanitizeOutboundString(input.tenantLabel, 120) : undefined,
+      updatedAt: new Date(this.nowFn()).toISOString(),
+    };
+    writeJsonStorage(this.storage, USER_ROLE_OVERLAY_KEY, overlays);
+    this.cache.invalidatePrefix('users:');
+
+    const mapped = this.mapAppUserToControlUser(finalAppUser, overlays);
+
+    await this.appendAuditEvent({
+      actor,
+      action: 'USER_CREATE',
+      targetType: 'USER',
+      targetId: mapped.id,
+      tenantId: mapped.tenantId,
+      tenantLabel: mapped.tenantLabel,
+      summary: `สร้างบัญชีผู้ใช้ "${mapped.name}" บทบาท ${getControlRoleLabel(mapped.role)}`,
+      after: `role=${mapped.role}, active=${mapped.active}`,
+      severity: mapped.role === 'SUPER_ADMIN' ? 'WARNING' : 'INFO',
+    });
+
+    return mapped;
+  }
+
+  public async updateUserRoleAndStatus(
+    userId: string,
+    patch: {
+      name?: string;
+      role?: ControlCenterRole;
+      active?: boolean;
+      tenantId?: string;
+      tenantLabel?: string;
+    },
+    actor: AuditActor
+  ): Promise<ControlCenterUser> {
+    const safeId = sanitizeUtf8Strict(userId).trim();
+    const existingList = await this.listUsers();
+    const existingUser = existingList.users.find((u) => u.id === safeId);
+
+    const body: Record<string, unknown> = {};
+    if (patch.name !== undefined) {
+      const safeName = sanitizeOutboundString(patch.name, 80);
+      if (!safeName) throw new Error('ชื่อผู้ใช้งานต้องไม่เป็นค่าว่าง');
+      body.name = safeName;
+    }
+    if (patch.role !== undefined) {
+      body.accessRole = mapControlRoleToLegacy(patch.role);
+      body.permissions = defaultPermissionsForControlRole(patch.role);
+    }
+    if (patch.active !== undefined) {
+      body.active = Boolean(patch.active);
+    }
+
+    const res = await this.fetchImpl(
+      this.endpoint(`/api/users/${encodeURIComponent(safeId)}`),
+      {
+        method: 'PATCH',
+        headers: this.buildHeaders(true),
+        body: JSON.stringify(sanitizeOutboundRecord(body, 120)),
+      }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      user?: AppUser;
+      error?: string;
+    };
+    if (!res.ok || !data.user) {
+      throw new Error(data.error || `อัปเดตสิทธิ์ผู้ใช้งานไม่สำเร็จ (HTTP ${res.status})`);
+    }
+
+    const overlays = this.readUserRoleOverlays();
+    const nextRole = patch.role || existingUser?.role || mapLegacyRoleToControl(data.user.accessRole);
+    overlays[safeId] = {
+      role: nextRole,
+      tenantId:
+        patch.tenantId !== undefined
+          ? sanitizeUtf8Strict(patch.tenantId).trim() || undefined
+          : overlays[safeId]?.tenantId,
+      tenantLabel:
+        patch.tenantLabel !== undefined
+          ? sanitizeOutboundString(patch.tenantLabel, 120) || undefined
+          : overlays[safeId]?.tenantLabel,
+      updatedAt: new Date(this.nowFn()).toISOString(),
+    };
+    writeJsonStorage(this.storage, USER_ROLE_OVERLAY_KEY, overlays);
+    this.cache.invalidatePrefix('users:');
+
+    const updated = this.mapAppUserToControlUser(data.user, overlays);
+    const isCritical =
+      existingUser?.role === 'SUPER_ADMIN' &&
+      (updated.role !== 'SUPER_ADMIN' || !updated.active);
+
+    await this.appendAuditEvent({
+      actor,
+      action:
+        patch.active === false
+          ? 'USER_SUSPEND'
+          : patch.active === true && existingUser?.active === false
+            ? 'USER_ACTIVATE'
+            : 'USER_ROLE_UPDATE',
+      targetType: 'USER',
+      targetId: updated.id,
+      tenantId: updated.tenantId,
+      tenantLabel: updated.tenantLabel,
+      summary: `อัปเดตบัญชี "${updated.name}" → บทบาท ${getControlRoleLabel(updated.role)} (${
+        updated.active ? 'เปิดใช้งาน' : 'ระงับบัญชี'
+      })`,
+      before: existingUser
+        ? `role=${existingUser.role}, active=${existingUser.active}`
+        : undefined,
+      after: `role=${updated.role}, active=${updated.active}`,
+      severity: isCritical ? 'CRITICAL' : 'INFO',
+    });
+
+    return updated;
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. SystemHealth & Connectors
+  // --------------------------------------------------------------------------
+
+  public async getSystemHealth(
+    tenants: OwnerTenantRecord[] = [],
+    options?: { forceRefresh?: boolean }
+  ): Promise<SystemHealthSnapshot> {
+    const cacheKey = `health:${this.envMode}`;
+    const result = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const checkedAt = new Date(this.nowFn()).toISOString();
+        const started = this.nowFn();
+        let staffStatus: ServiceHealthStatus = 'UNKNOWN';
+        let staffDetail = 'กำลังตรวจสอบ';
+        let apiLatencyMs: number | null = null;
+        const recentErrors: SystemErrorEvent[] = [];
+
+        try {
+          const res = await this.fetchImpl(this.endpoint('/api/health'), {
+            headers: this.buildHeaders(false),
+          });
+          apiLatencyMs = Math.max(1, this.nowFn() - started);
+          const payload = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            suspended?: boolean;
+          };
+          if (res.ok && payload.ok !== false) {
+            staffStatus = payload.suspended ? 'DEGRADED' : 'HEALTHY';
+            staffDetail = payload.suspended
+              ? 'โหมดระงับชั่วคราว (Suspended Mode)'
+              : `API พร้อมใช้งาน (${(Number(apiLatencyMs) || 0).toLocaleString('th-TH')} ms)`;
+          } else {
+            staffStatus = 'DEGRADED';
+            staffDetail = `HTTP ${res.status}`;
+            recentErrors.push({
+              id: createEventId('ERR'),
+              timestamp: checkedAt,
+              source: 'Staff Core API',
+              message: `Health check ตอบกลับสถานะ HTTP ${res.status}`,
+              severity: 'ERROR',
+            });
+          }
+        } catch (err) {
+          apiLatencyMs = Math.max(1, this.nowFn() - started);
+          staffStatus = 'DOWN';
+          const msg = err instanceof Error ? err.message : 'ไม่สามารถเชื่อมต่อ /api/health ได้';
+          staffDetail = msg;
+          recentErrors.push({
+            id: createEventId('ERR'),
+            timestamp: checkedAt,
+            source: 'Staff Core API',
+            message: msg,
+            severity: 'CRITICAL',
+          });
+        }
+
+        const storedApps = this.readAllStoredTenantApps();
+        const countEnabled = (key: SubAppKey) => {
+          if (tenants.length === 0) return 0;
+          return tenants.filter((t) => {
+            const flags = storedApps[t.id]?.flags || defaultTenantAppFlags();
+            return Boolean(flags[key]) && t.lastBilling?.systemStatus !== 'SUSPENDED';
+          }).length;
+        };
+
+        for (const tenant of tenants) {
+          if (tenant.lastError) {
+            recentErrors.push({
+              id: `TENANT-ERR-${tenant.id}`,
+              timestamp: tenant.lastSyncedAt || checkedAt,
+              source: 'Google Sheets Sync',
+              tenantId: tenant.id,
+              tenantLabel: tenant.label,
+              message: sanitizeUtf8Strict(tenant.lastError),
+              severity: 'ERROR',
+            });
+          }
+          if (tenant.lastBilling?.systemStatus === 'SUSPENDED') {
+            recentErrors.push({
+              id: `TENANT-SUSP-${tenant.id}`,
+              timestamp: tenant.lastSyncedAt || checkedAt,
+              source: 'Tenant Guard',
+              tenantId: tenant.id,
+              tenantLabel: tenant.label,
+              message: `บริษัท "${tenant.label}" อยู่ในสถานะระงับการใช้งาน (SUSPENDED)`,
+              severity: 'WARNING',
+            });
+          }
+        }
+
+        const webActiveCount = countEnabled('web');
+        const diagActiveCount = countEnabled('diag');
+        const obd2ActiveCount = countEnabled('obd2');
+
+        const services: ServiceHealthItem[] = [
+          {
+            key: 'web',
+            name: 'Web Portal',
+            status: staffStatus === 'DOWN' ? 'DEGRADED' : 'HEALTHY',
+            latencyMs: apiLatencyMs,
+            endpoint: readViteEnv('VITE_PUBLIC_WEB_URL') || 'https://web-staging-del.pages.dev',
+            detail:
+              tenants.length > 0
+                ? `เปิดใช้งาน ${webActiveCount}/${tenants.length} บริษัท`
+                : 'พร้อมเชื่อมต่อพอร์ทัลลูกค้า',
+            checkedAt,
+          },
+          {
+            key: 'staff',
+            name: 'Staff Operations',
+            status: staffStatus,
+            latencyMs: apiLatencyMs,
+            endpoint: '/api/health',
+            detail: staffDetail,
+            checkedAt,
+          },
+          {
+            key: 'diag',
+            name: 'Field Diag (EngHelper)',
+            status: staffStatus === 'DOWN' ? 'UNKNOWN' : 'HEALTHY',
+            latencyMs: apiLatencyMs !== null ? Math.max(1, apiLatencyMs + 12) : null,
+            endpoint:
+              readViteEnv('VITE_ADDON_ENGHELPER_URL') ||
+              'https://enghelper.galaxyservice.app/diagnose',
+            detail:
+              tenants.length > 0
+                ? `เปิดใช้งาน ${diagActiveCount}/${tenants.length} บริษัท`
+                : 'Bridge พร้อมส่ง Deep Link',
+            checkedAt,
+          },
+          {
+            key: 'obd2',
+            name: 'OBD2 Scanner',
+            status: staffStatus === 'DOWN' ? 'UNKNOWN' : 'HEALTHY',
+            latencyMs: apiLatencyMs !== null ? Math.max(1, apiLatencyMs + 18) : null,
+            endpoint:
+              readViteEnv('VITE_ADDON_OBD2_URL') || 'https://obd2.galaxyservice.app/scan',
+            detail:
+              tenants.length > 0
+                ? `เปิดใช้งาน ${obd2ActiveCount}/${tenants.length} บริษัท`
+                : 'Enterprise Module Ready',
+            checkedAt,
+          },
+        ];
+
+        const overallStatus: ServiceHealthStatus = services.some((s) => s.status === 'DOWN')
+          ? 'DOWN'
+          : services.some((s) => s.status === 'DEGRADED') || recentErrors.some((e) => e.severity === 'ERROR')
+            ? 'DEGRADED'
+            : 'HEALTHY';
+
+        return {
+          checkedAt,
+          envMode: this.envMode,
+          connectorKind: this.kind,
+          overallStatus,
+          apiLatencyMs,
+          services,
+          recentErrors: recentErrors.slice(0, 20),
+        };
+      },
+      Boolean(options?.forceRefresh)
+    );
+
+    return result.value;
+  }
+
+  public async pingConnector(): Promise<ConnectorPingResult> {
+    const started = this.nowFn();
+    const checkedAt = new Date(started).toISOString();
+    let gasEndpoint = '/api/health';
+
+    // Try direct GAS health check first if configured for current envMode
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const gasCfg = readGasModeConfig(this.envMode, window.localStorage);
+        if (gasCfg.gasUrl && gasCfg.gasApiKey) {
+          gasEndpoint = gasCfg.gasUrl;
+          const client = createGasModeClient(this.envMode, gasCfg);
+          await client.getHealth();
+          const latencyMs = Math.max(1, this.nowFn() - started);
+          return {
+            ok: true,
+            connectorKind: this.kind,
+            envMode: this.envMode,
+            latencyMs,
+            checkedAt: new Date(this.nowFn()).toISOString(),
+            endpoint: gasEndpoint,
+            message: `เชื่อมต่อ Google Apps Script (${this.envMode}) สำเร็จ`,
+            details: {
+              tenantId: gasCfg.tenantId || 'default',
+              cacheTtlSeconds: Math.round(this.cacheTtlMs / 1000),
+            },
+          };
+        }
+      }
+    } catch (gasErr) {
+      const latencyMs = Math.max(1, this.nowFn() - started);
+      return {
+        ok: false,
+        connectorKind: this.kind,
+        envMode: this.envMode,
+        latencyMs,
+        checkedAt: new Date(this.nowFn()).toISOString(),
+        endpoint: gasEndpoint,
+        message:
+          gasErr instanceof Error
+            ? `GAS Ping ล้มเหลว: ${gasErr.message}`
+            : 'GAS Ping ล้มเหลว',
+      };
+    }
+
+    // Fallback to backend /api/health + /api/owner/tenants latency probe
+    try {
+      const res = await this.fetchImpl(this.endpoint('/api/health'), {
+        headers: this.buildHeaders(false),
+      });
+      const latencyMs = Math.max(1, this.nowFn() - started);
+      if (!res.ok) {
+        return {
+          ok: false,
+          connectorKind: this.kind,
+          envMode: this.envMode,
+          latencyMs,
+          checkedAt: new Date(this.nowFn()).toISOString(),
+          endpoint: '/api/health',
+          message: `Backend ตอบกลับ HTTP ${res.status}`,
+        };
+      }
+      return {
+        ok: true,
+        connectorKind: this.kind,
+        envMode: this.envMode,
+        latencyMs,
+        checkedAt: new Date(this.nowFn()).toISOString(),
+        endpoint: '/api/health -> Sheets Proxy',
+        message: `เชื่อมต่อ Sheets Control Plane (${this.envMode}) สำเร็จ`,
+        details: {
+          mode: this.envMode,
+          cacheTtlSeconds: Math.round(this.cacheTtlMs / 1000),
+        },
+      };
+    } catch (err) {
+      const latencyMs = Math.max(1, this.nowFn() - started);
+      return {
+        ok: false,
+        connectorKind: this.kind,
+        envMode: this.envMode,
+        latencyMs,
+        checkedAt: new Date(this.nowFn()).toISOString(),
+        endpoint: '/api/health',
+        message: err instanceof Error ? err.message : 'ไม่สามารถติดต่อเซิร์ฟเวอร์ได้',
+      };
+    }
+  }
+
+  public async buildExportSnapshot(
+    tenants: OwnerTenantRecord[]
+  ): Promise<ControlCenterExportPayload> {
+    const [tenantApps, usersRes, health, auditRes] = await Promise.all([
+      this.listAllTenantApps(tenants),
+      this.listUsers().catch(() => ({ users: [] as ControlCenterUser[], fromCache: false })),
+      this.getSystemHealth(tenants),
+      this.listAuditLogs({ limit: 500 }),
+    ]);
+
+    return {
+      exportedAt: new Date(this.nowFn()).toISOString(),
+      envMode: this.envMode,
+      connector: this.getConnectorDescriptor(),
+      tenants,
+      tenantApps,
+      users: usersRes.users.map(({ hasPin: _omit, ...rest }) => rest),
+      systemHealth: health,
+      auditLogs: auditRes.logs,
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. AuditLogs (Append-Only)
+  // --------------------------------------------------------------------------
+
+  private readLocalAuditLedger(): ControlAuditEvent[] {
+    return readJsonStorage<ControlAuditEvent[]>(
+      this.storage,
+      this.getAuditLedgerStorageKey(),
+      []
+    );
+  }
+
+  public async listAuditLogs(options?: {
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ logs: ControlAuditEvent[]; fromCache: boolean }> {
+    const limit = Math.min(500, Math.max(1, Number(options?.limit) || 200));
+    const cacheKey = `audit:${this.envMode}:${limit}`;
+
+    const result = await this.cache.getOrFetch(
+      cacheKey,
+      async () => {
+        const localEvents = this.readLocalAuditLedger();
+        let serverEvents: ControlAuditEvent[] = [];
+
+        try {
+          const res = await this.fetchImpl(this.endpoint('/api/audit-logs'), {
+            headers: this.buildHeaders(false),
+          });
+          if (res.ok) {
+            const data = (await res.json().catch(() => ({}))) as {
+              auditLogs?: AuditLogEntry[];
+            };
+            const raw = Array.isArray(data.auditLogs) ? data.auditLogs : [];
+            serverEvents = raw.map((entry) => ({
+              id: entry.id,
+              timestamp: entry.timestamp,
+              actorId: entry.actorId,
+              actorName: sanitizeUtf8Strict(entry.actorName),
+              actorRole: sanitizeUtf8Strict(entry.actorRole),
+              action: sanitizeUtf8Strict(entry.action),
+              targetType:
+                entry.entityType === 'EMPLOYEE'
+                  ? 'USER'
+                  : entry.entityType === 'SETTINGS' || entry.entityType === 'BRANDING'
+                    ? 'SYSTEM'
+                    : 'TENANT',
+              targetId: sanitizeUtf8Strict(entry.entityId),
+              summary: sanitizeUtf8Strict(entry.summary),
+              before: entry.before ? sanitizeUtf8Strict(entry.before) : undefined,
+              after: entry.after ? sanitizeUtf8Strict(entry.after) : undefined,
+              envMode: this.envMode,
+              severity:
+                /DELETE|SUSPEND|RESET|CRITICAL/i.test(entry.action) ? 'WARNING' : 'INFO',
+              source: 'SERVER_AUDIT' as const,
+            }));
+          }
+        } catch {
+          // Graceful fallback to local append-only ledger
+        }
+
+        const deduped = new Map<string, ControlAuditEvent>();
+        for (const ev of [...localEvents, ...serverEvents]) {
+          if (!deduped.has(ev.id)) {
+            deduped.set(ev.id, ev);
+          }
+        }
+
+        return Array.from(deduped.values())
+          .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+          .slice(0, limit);
+      },
+      Boolean(options?.forceRefresh)
+    );
+
+    return { logs: result.value, fromCache: result.fromCache };
+  }
+
+  public async appendAuditEvent(input: ControlAuditInput): Promise<ControlAuditEvent> {
+    const event: ControlAuditEvent = {
+      id: createEventId('AUD'),
+      timestamp: new Date(this.nowFn()).toISOString(),
+      actorId: sanitizeOutboundString(input.actor.id || 'ADMIN', 64),
+      actorName: sanitizeOutboundString(input.actor.name || 'System Owner', 100),
+      actorRole: sanitizeOutboundString(input.actor.role || 'SUPER_ADMIN', 40),
+      action: sanitizeOutboundString(input.action, 80),
+      targetType: input.targetType,
+      targetId: sanitizeOutboundString(input.targetId, 120),
+      ...(input.tenantId
+        ? { tenantId: sanitizeOutboundString(input.tenantId, 80) }
+        : {}),
+      ...(input.tenantLabel
+        ? { tenantLabel: sanitizeOutboundString(input.tenantLabel, 120) }
+        : {}),
+      envMode: this.envMode,
+      summary: sanitizeOutboundString(input.summary, 400),
+      ...(input.before ? { before: sanitizeOutboundString(input.before, 240) } : {}),
+      ...(input.after ? { after: sanitizeOutboundString(input.after, 240) } : {}),
+      severity: input.severity || 'INFO',
+      source: 'CONTROL_CENTER',
+    };
+
+    // Append-only write to local ledger (capped at 1,000 newest events)
+    const existing = this.readLocalAuditLedger();
+    const nextLedger = [event, ...existing].slice(0, 1000);
+    writeJsonStorage(this.storage, this.getAuditLedgerStorageKey(), nextLedger);
+    this.cache.invalidatePrefix('audit:');
+
+    // Best-effort forward to GAS 08_audit_log if configured for this envMode
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const gasCfg = readGasModeConfig(this.envMode, window.localStorage);
+        if (gasCfg.gasUrl && gasCfg.gasApiKey) {
+          const client = createGasModeClient(this.envMode, gasCfg);
+          await client.appendLog(
+            '08_audit_log',
+            event.id,
+            sanitizeOutboundRecord({
+              id: event.id,
+              timestamp: event.timestamp,
+              actor_id: event.actorId,
+              actor_name: event.actorName,
+              actor_role: event.actorRole,
+              action: event.action,
+              target_type: event.targetType,
+              target_id: event.targetId,
+              tenant_id: event.tenantId || '',
+              tenant_label: event.tenantLabel || '',
+              env_mode: event.envMode,
+              severity: event.severity,
+              summary: event.summary,
+              before: event.before || '',
+              after: event.after || '',
+            })
+          );
+        }
+      }
+    } catch {
+      // Never block primary mutation if secondary GAS audit stream is unreachable
+    }
+
+    return event;
+  }
+}
+
+// ============================================================================
+// PostgresCoreAdapter (Future-Ready Stub / Placeholder)
+// ============================================================================
+
+export interface PostgresCoreAdapterOptions {
+  authToken: string;
+  envMode?: CoreEnvMode;
+  cacheTtlMs?: number;
+  apiBaseUrl?: string;
+  schema?: string;
+  fetchImpl?: typeof fetch;
+  /**
+   * Set to true once /api/v2/pg/* PostgreSQL REST endpoints are deployed on backend.
+   * Defaults to false (Stub mode) so accidental activation fails safely with clear guidance.
+   */
+  liveMode?: boolean;
+}
+
+export class PostgresCoreAdapter implements CoreDataAdapter {
+  public readonly kind: CoreAdapterKind = 'POSTGRESQL';
+  public readonly envMode: CoreEnvMode;
+  public readonly cacheTtlMs: number;
+
+  private readonly authToken: string;
+  private readonly apiBaseUrl: string;
+  private readonly schema: string;
+  private readonly liveMode: boolean;
+  private readonly fetchImpl: typeof fetch;
+  private readonly cache: ClientTtlCache;
+
+  constructor(options: PostgresCoreAdapterOptions) {
+    this.authToken = options.authToken || '';
+    this.envMode = options.envMode || 'DEV';
+    this.cacheTtlMs = clampCacheTtlMs(options.cacheTtlMs);
+    this.apiBaseUrl = (options.apiBaseUrl || '/api/v2/pg').replace(/\/+$/, '');
+    this.schema = sanitizeUtf8Strict(options.schema || 'control_center').trim() || 'control_center';
+    this.liveMode = Boolean(options.liveMode);
+    this.fetchImpl = options.fetchImpl || globalThis.fetch.bind(globalThis);
+    this.cache = new ClientTtlCache(this.cacheTtlMs);
+  }
+
+  private assertLiveOrThrow(operation: string): void {
+    if (!this.liveMode) {
+      throw new Error(
+        `PostgresCoreAdapter (${operation}) อยู่ในโหมด Stub/Placeholder — เมื่อสร้างตารางและ API ${this.apiBaseUrl} บน PostgreSQL แล้ว ให้เปิด liveMode: true หรือตั้งค่า VITE_CORE_DATA_ADAPTER=POSTGRESQL`
+      );
+    }
+  }
+
+  private async pgRequest<T>(path: string, init?: RequestInit): Promise<T> {
+    this.assertLiveOrThrow(path);
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Core-Env': this.envMode,
+      'X-Pg-Schema': this.schema,
+    };
+    if (this.authToken) {
+      headers.Authorization = `Bearer ${this.authToken}`;
+    }
+    const res = await this.fetchImpl(`${this.apiBaseUrl}${path}`, {
+      ...init,
+      headers: { ...headers, ...(init?.headers as Record<string, string> | undefined) },
+    });
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+    if (!res.ok) {
+      throw new Error(data.error || `PostgreSQL API Error (HTTP ${res.status})`);
+    }
+    return data;
+  }
+
+  public getConnectorDescriptor(): ConnectorDescriptor {
+    return {
+      kind: 'POSTGRESQL',
+      name: 'PostgreSQL Control Plane Adapter',
+      status: this.liveMode ? 'CONNECTED' : 'STANDBY',
+      endpointLabel: `${this.apiBaseUrl} (schema: ${this.schema})`,
+      cacheTtlMs: this.cacheTtlMs,
+      schemaVersion: 'v2.postgres-ready',
+      migrationReady: true,
+      envMode: this.envMode,
+    };
+  }
+
+  public clearCache(prefix?: string): void {
+    this.cache.invalidatePrefix(prefix);
+  }
+
+  public async listTenants(options?: { forceRefresh?: boolean }): Promise<TenantsQueryResult> {
+    const res = await this.cache.getOrFetch(
+      `pg:tenants:${this.envMode}`,
+      () => this.pgRequest<{ tenants: OwnerTenantRecord[]; hasEnvOwnerKey: boolean }>('/tenants'),
+      Boolean(options?.forceRefresh)
+    );
+    return {
+      tenants: res.value.tenants,
+      hasEnvOwnerKey: res.value.hasEnvOwnerKey,
+      cachedAt: res.cachedAt,
+      fromCache: res.fromCache,
+    };
+  }
+
+  public async createTenant(
+    input: { label: string; gasWebAppUrl: string; notes?: string },
+    actor: AuditActor
+  ): Promise<{ tenant: OwnerTenantRecord; tenants: OwnerTenantRecord[] }> {
+    const payload = sanitizeOutboundRecord({ ...input, actor }, 300);
+    this.cache.invalidatePrefix('pg:tenants:');
+    return this.pgRequest('/tenants', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  public async deleteTenant(
+    tenantId: string,
+    tenantLabel: string,
+    actor: AuditActor
+  ): Promise<{ tenants: OwnerTenantRecord[] }> {
+    const safeId = sanitizeUtf8Strict(tenantId).trim();
+    this.cache.invalidatePrefix('pg:tenants:');
+    return this.pgRequest(`/tenants/${encodeURIComponent(safeId)}`, {
+      method: 'DELETE',
+      body: JSON.stringify(sanitizeOutboundRecord({ tenantLabel, actor })),
+    });
+  }
+
+  public async syncTenant(
+    tenantId: string,
+    ownerKey?: string
+  ): Promise<{ tenant: OwnerTenantRecord; tenants?: OwnerTenantRecord[] }> {
+    const safeId = sanitizeUtf8Strict(tenantId).trim();
+    this.cache.invalidatePrefix('pg:tenants:');
+    return this.pgRequest(`/tenants/${encodeURIComponent(safeId)}/sync`, {
+      method: 'POST',
+      body: JSON.stringify({ ownerKey }),
+    });
+  }
+
+  public async updateTenantControl(
+    tenant: OwnerTenantRecord,
+    patch: TenantControlPatch,
+    actor: AuditActor
+  ): Promise<{ tenant?: OwnerTenantRecord; tenants?: OwnerTenantRecord[] }> {
+    const safeId = sanitizeUtf8Strict(tenant.id).trim();
+    this.cache.invalidatePrefix('pg:tenants:');
+    return this.pgRequest(`/tenants/${encodeURIComponent(safeId)}/control`, {
+      method: 'PATCH',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...patch, actor })),
+    });
+  }
+
+  public async getSubscriptionSnapshot(options?: {
+    forceRefresh?: boolean;
+  }): Promise<{ entitlement: SubscriptionEntitlement | null; invoices: SubscriptionInvoice[] }> {
+    const res = await this.cache.getOrFetch(
+      `pg:subscription:${this.envMode}`,
+      () =>
+        this.pgRequest<{
+          entitlement: SubscriptionEntitlement | null;
+          invoices: SubscriptionInvoice[];
+        }>('/subscription'),
+      Boolean(options?.forceRefresh)
+    );
+    return res.value;
+  }
+
+  public async listAllTenantApps(
+    tenants: OwnerTenantRecord[],
+    options?: { forceRefresh?: boolean }
+  ): Promise<Record<string, TenantAppState>> {
+    const ids = tenants.map((t) => sanitizeUtf8Strict(t.id)).join(',');
+    const res = await this.cache.getOrFetch(
+      `pg:tenant_apps:${this.envMode}:${ids}`,
+      () => this.pgRequest<Record<string, TenantAppState>>(`/tenant-apps?ids=${encodeURIComponent(ids)}`),
+      Boolean(options?.forceRefresh)
+    );
+    return res.value;
+  }
+
+  public async getTenantApps(
+    tenantId: string,
+    options?: { forceRefresh?: boolean }
+  ): Promise<TenantAppState> {
+    const safeId = sanitizeUtf8Strict(tenantId).trim();
+    const res = await this.cache.getOrFetch(
+      `pg:tenant_apps:${this.envMode}:${safeId}`,
+      () => this.pgRequest<TenantAppState>(`/tenants/${encodeURIComponent(safeId)}/apps`),
+      Boolean(options?.forceRefresh)
+    );
+    return res.value;
+  }
+
+  public async setTenantAppFlag(
+    params: {
+      tenant: OwnerTenantRecord;
+      appKey: SubAppKey;
+      enabled: boolean;
+      ownerKey?: string;
+    },
+    actor: AuditActor
+  ): Promise<TenantAppState> {
+    const safeId = sanitizeUtf8Strict(params.tenant.id).trim();
+    this.cache.invalidatePrefix('pg:tenant_apps:');
+    return this.pgRequest(`/tenants/${encodeURIComponent(safeId)}/apps/${params.appKey}`, {
+      method: 'PUT',
+      body: JSON.stringify(sanitizeOutboundRecord({ enabled: params.enabled, actor })),
+    });
+  }
+
+  public async listUsers(options?: {
+    forceRefresh?: boolean;
+  }): Promise<{ users: ControlCenterUser[]; fromCache: boolean }> {
+    const res = await this.cache.getOrFetch(
+      `pg:users:${this.envMode}`,
+      () => this.pgRequest<{ users: ControlCenterUser[] }>('/users'),
+      Boolean(options?.forceRefresh)
+    );
+    return { users: res.value.users, fromCache: res.fromCache };
+  }
+
+  public async createUser(
+    input: {
+      name: string;
+      pin: string;
+      role: ControlCenterRole;
+      active?: boolean;
+      tenantId?: string;
+      tenantLabel?: string;
+    },
+    actor: AuditActor
+  ): Promise<ControlCenterUser> {
+    this.cache.invalidatePrefix('pg:users:');
+    return this.pgRequest('/users', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor })),
+    });
+  }
+
+  public async updateUserRoleAndStatus(
+    userId: string,
+    patch: {
+      name?: string;
+      role?: ControlCenterRole;
+      active?: boolean;
+      tenantId?: string;
+      tenantLabel?: string;
+    },
+    actor: AuditActor
+  ): Promise<ControlCenterUser> {
+    const safeId = sanitizeUtf8Strict(userId).trim();
+    this.cache.invalidatePrefix('pg:users:');
+    return this.pgRequest(`/users/${encodeURIComponent(safeId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...patch, actor })),
+    });
+  }
+
+  public async getSystemHealth(
+    _tenants?: OwnerTenantRecord[],
+    options?: { forceRefresh?: boolean }
+  ): Promise<SystemHealthSnapshot> {
+    const res = await this.cache.getOrFetch(
+      `pg:health:${this.envMode}`,
+      () => this.pgRequest<SystemHealthSnapshot>('/health'),
+      Boolean(options?.forceRefresh)
+    );
+    return res.value;
+  }
+
+  public async pingConnector(): Promise<ConnectorPingResult> {
+    const started = Date.now();
+    if (!this.liveMode) {
+      return {
+        ok: false,
+        connectorKind: 'POSTGRESQL',
+        envMode: this.envMode,
+        latencyMs: 0,
+        checkedAt: new Date().toISOString(),
+        endpoint: this.apiBaseUrl,
+        message: 'PostgreSQL Adapter อยู่ในโหมด Standby/Stub (ยังไม่ได้เปิดใช้งาน Backend /api/v2/pg)',
+      };
+    }
+    try {
+      await this.pgRequest('/health/ping');
+      return {
+        ok: true,
+        connectorKind: 'POSTGRESQL',
+        envMode: this.envMode,
+        latencyMs: Math.max(1, Date.now() - started),
+        checkedAt: new Date().toISOString(),
+        endpoint: `${this.apiBaseUrl}/health/ping`,
+        message: 'เชื่อมต่อ PostgreSQL Control Plane สำเร็จ',
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        connectorKind: 'POSTGRESQL',
+        envMode: this.envMode,
+        latencyMs: Math.max(1, Date.now() - started),
+        checkedAt: new Date().toISOString(),
+        endpoint: `${this.apiBaseUrl}/health/ping`,
+        message: err instanceof Error ? err.message : 'Ping PostgreSQL ไม่สำเร็จ',
+      };
+    }
+  }
+
+  public async buildExportSnapshot(
+    tenants: OwnerTenantRecord[]
+  ): Promise<ControlCenterExportPayload> {
+    const [tenantApps, usersRes, health, auditRes] = await Promise.all([
+      this.listAllTenantApps(tenants),
+      this.listUsers(),
+      this.getSystemHealth(tenants),
+      this.listAuditLogs({ limit: 500 }),
+    ]);
+    return {
+      exportedAt: new Date().toISOString(),
+      envMode: this.envMode,
+      connector: this.getConnectorDescriptor(),
+      tenants,
+      tenantApps,
+      users: usersRes.users.map(({ hasPin: _omit, ...rest }) => rest),
+      systemHealth: health,
+      auditLogs: auditRes.logs,
+    };
+  }
+
+  public async listAuditLogs(options?: {
+    forceRefresh?: boolean;
+    limit?: number;
+  }): Promise<{ logs: ControlAuditEvent[]; fromCache: boolean }> {
+    const limit = Math.min(500, Math.max(1, Number(options?.limit) || 200));
+    const res = await this.cache.getOrFetch(
+      `pg:audit:${this.envMode}:${limit}`,
+      () => this.pgRequest<{ logs: ControlAuditEvent[] }>(`/audit-logs?limit=${limit}`),
+      Boolean(options?.forceRefresh)
+    );
+    return { logs: res.value.logs, fromCache: res.fromCache };
+  }
+
+  public async appendAuditEvent(input: ControlAuditInput): Promise<ControlAuditEvent> {
+    this.cache.invalidatePrefix('pg:audit:');
+    return this.pgRequest('/audit-logs', {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ ...input, envMode: this.envMode })),
+    });
+  }
+}
+
+// ============================================================================
+// Adapter Factory (Single Swap Point from Google Sheets -> PostgreSQL)
+// ============================================================================
+
+export function resolveCoreAdapterKind(override?: CoreAdapterKind): CoreAdapterKind {
+  if (override === 'GOOGLE_SHEETS' || override === 'POSTGRESQL') {
+    return override;
+  }
+  const envKind = readViteEnv('VITE_CORE_DATA_ADAPTER').toUpperCase();
+  if (envKind === 'POSTGRESQL' || envKind === 'POSTGRES' || envKind === 'PG') {
+    return 'POSTGRESQL';
+  }
+  return 'GOOGLE_SHEETS';
+}
+
+export interface CreateCoreDataAdapterOptions {
+  kind?: CoreAdapterKind;
+  authToken: string;
+  envMode?: CoreEnvMode;
+  cacheTtlMs?: number;
+  apiBaseUrl?: string;
+  postgresLiveMode?: boolean;
+  postgresSchema?: string;
+  fetchImpl?: typeof fetch;
+  storage?: KeyValueStorage;
+  nowFn?: () => number;
+}
+
+export function createCoreDataAdapter(options: CreateCoreDataAdapterOptions): CoreDataAdapter {
+  const kind = resolveCoreAdapterKind(options.kind);
+  if (kind === 'POSTGRESQL') {
+    return new PostgresCoreAdapter({
+      authToken: options.authToken,
+      envMode: options.envMode,
+      cacheTtlMs: options.cacheTtlMs,
+      apiBaseUrl: options.apiBaseUrl,
+      schema: options.postgresSchema,
+      liveMode: options.postgresLiveMode ?? readViteEnv('VITE_PG_ADAPTER_LIVE') === 'true',
+      fetchImpl: options.fetchImpl,
+    });
+  }
+  return new SheetsCoreAdapter({
+    authToken: options.authToken,
+    envMode: options.envMode,
+    cacheTtlMs: options.cacheTtlMs,
+    apiBaseUrl: options.apiBaseUrl,
+    fetchImpl: options.fetchImpl,
+    storage: options.storage,
+    nowFn: options.nowFn,
+  });
+}

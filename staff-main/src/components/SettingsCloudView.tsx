@@ -1693,7 +1693,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
 
         {/* 0B. Admin-Only SaaS Owner Multi-Tenant Console */}
         {activeSection === 'owner_console' && isAdmin && (
-          <OwnerConsolePanel authToken={authToken} />
+          <OwnerConsolePanel authToken={authToken} currentUser={currentUser} />
         )}
 
       {/* 1. Security: Personal 4-Digit PIN & Biometric + Admin User Management Shortcut */}
