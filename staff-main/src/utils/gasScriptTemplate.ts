@@ -1993,7 +1993,8 @@ function upsertUserInSheet_(ss, userPayload) {
   var id = String(userPayload.id || '').trim();
   var employeeId = String(userPayload.employeeId || '').trim();
   var name = String(userPayload.name || '').trim();
-  var accessRole = String(userPayload.accessRole || 'Staff').trim() === 'Admin' ? 'Admin' : 'Staff';
+  var rawAccessRole = String(userPayload.accessRole || 'Staff').trim();
+  var accessRole = rawAccessRole === 'Admin' ? 'Admin' : rawAccessRole === 'Dept Head' ? 'Dept Head' : 'Staff';
   var active = userPayload.active !== false;
   var permissions = Array.isArray(userPayload.permissions)
     ? userPayload.permissions.map(function(p) { return String(p).trim(); }).filter(function(p) { return p.length > 0; })
@@ -2034,8 +2035,8 @@ function upsertUserInSheet_(ss, userPayload) {
   }
 
   var finalPin = pin || existingPin;
-  if (!/^\\d{4}$/.test(finalPin)) {
-    throw new Error('รหัส PIN ต้องเป็นตัวเลข 4 หลักเท่านั้น');
+  if (!/^\\d{4,6}$/.test(finalPin)) {
+    throw new Error('รหัส PIN ต้องเป็นตัวเลข 4–6 หลักเท่านั้น');
   }
 
   var nextNum = rows.length + 1;

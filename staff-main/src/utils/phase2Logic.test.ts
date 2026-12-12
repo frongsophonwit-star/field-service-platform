@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_COMPANY_BRANDING } from '../types';
-import { normalizeGranularPermissions } from './enterpriseLogic';
+import {
+  applyGranularRolePreset,
+  normalizeGranularPermissions,
+  syncAccessRoleSelection,
+} from './enterpriseLogic';
 import { resolveEffectiveAddonAccess } from './addonBridge';
 import { evaluateOnboardingChecklist } from './onboardingLogic';
 import { QUICK_GUIDE_TOPICS, getQuickGuideTopicForView } from './quickGuides';
@@ -137,4 +141,53 @@ test('quickGuides maps active views to contextual help topics with complete Thai
   assert.equal(getQuickGuideTopicForView('strack'), 'shifts_stock');
   assert.equal(getQuickGuideTopicForView('employees'), 'setup_rbac');
   assert.equal(getQuickGuideTopicForView('settings'), 'setup_rbac');
+});
+
+test('syncAccessRoleSelection & applyGranularRolePreset keep Dept Head and Presets synced without stale assignedJobsOnly', () => {
+  // Selecting Dept Head even under field-ops department must clear assignedJobsOnly and grant head menus
+  const deptHeadSynced = syncAccessRoleSelection({
+    nextRole: 'Dept Head',
+    department: 'ฝ่ายปฏิบัติการและบริการภาคสนาม',
+  });
+  assert.equal(deptHeadSynced.accessRole, 'Dept Head');
+  assert.equal(deptHeadSynced.granular.assignedJobsOnly, false);
+  assert.equal(deptHeadSynced.granular.canApprovePR, true);
+  assert.equal(deptHeadSynced.granular.canViewAuditLogs, true);
+  assert.equal(deptHeadSynced.permissions.includes('employees'), true);
+  assert.equal(deptHeadSynced.permissions.includes('summary'), true);
+  assert.equal(deptHeadSynced.permissions.includes('settings'), true);
+
+  // Manual override on Dept Head after sync is respected by normalizeGranularPermissions
+  const manualOverride = normalizeGranularPermissions(
+    { ...deptHeadSynced.granular, assignedJobsOnly: true },
+    'Dept Head'
+  );
+  assert.equal(manualOverride.assignedJobsOnly, true);
+
+  // Lead Tech preset
+  const lead = applyGranularRolePreset('lead_tech');
+  assert.ok(lead);
+  assert.equal(lead.accessRole, 'Dept Head');
+  assert.equal(lead.granular.assignedJobsOnly, false);
+  assert.equal(lead.granular.canApprovePR, true);
+  assert.equal(lead.permissions.includes('employees'), true);
+  assert.equal(lead.permissions.includes('strack'), true);
+
+  // Accounting preset
+  const acc = applyGranularRolePreset('accounting');
+  assert.ok(acc);
+  assert.equal(acc.accessRole, 'Staff');
+  assert.equal(acc.granular.assignedJobsOnly, false);
+  assert.equal(acc.granular.canViewFinancials, true);
+  assert.equal(acc.granular.canEditPrices, true);
+  assert.equal(acc.permissions.includes('quotations'), true);
+  assert.equal(acc.permissions.includes('summary'), true);
+
+  // Warehouse preset
+  const wh = applyGranularRolePreset('warehouse');
+  assert.ok(wh);
+  assert.equal(wh.accessRole, 'Staff');
+  assert.equal(wh.granular.assignedJobsOnly, false);
+  assert.equal(wh.granular.canApprovePR, true);
+  assert.equal(wh.permissions.includes('strack'), true);
 });

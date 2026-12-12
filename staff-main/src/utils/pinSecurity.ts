@@ -27,6 +27,9 @@ export interface PinStorageLike {
 export interface LocalPinRecord {
   userId: string;
   userName?: string;
+  accessRole?: UserAccessRole;
+  department?: string;
+  permissions?: AppPermissionKey[];
   pinHash: string;
   pinSalt: string;
   updatedAt: string;
@@ -141,13 +144,26 @@ export const LOCAL_FALLBACK_ACCOUNTS: readonly LocalFallbackAccountSpec[] = [
   },
 ] as const;
 
+/**
+ * Normalizes a PIN input as a strict digit string without ever converting to Number,
+ * guaranteeing leading zeros (e.g. "0619", "004210") are always preserved.
+ */
+export function normalizePinString(raw: unknown): string {
+  if (typeof raw === 'string') {
+    return raw.replace(/\D/g, '').slice(0, PIN_MAX_LENGTH);
+  }
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return String(Math.trunc(Math.abs(raw))).replace(/\D/g, '').slice(0, PIN_MAX_LENGTH);
+  }
+  return '';
+}
+
 export function sanitizePinInput(raw: string): string {
-  if (typeof raw !== 'string') return '';
-  return raw.replace(/\D/g, '').slice(0, PIN_MAX_LENGTH);
+  return normalizePinString(raw);
 }
 
 export function isValidPinFormat(pin: string): boolean {
-  return PIN_REGEX.test(pin);
+  return typeof pin === 'string' && PIN_REGEX.test(pin);
 }
 
 export function validatePersonalPinChange(
@@ -421,6 +437,73 @@ export function getLocalPinRecord(
   return store[userId] || null;
 }
 
+export function isLocalPinDuplicate(
+  candidatePinRaw: unknown,
+  excludeUserId?: string | null,
+  storage?: PinStorageLike | null
+): boolean {
+  const candidatePin = normalizePinString(candidatePinRaw);
+  if (!isValidPinFormat(candidatePin)) return false;
+
+  const store = readLocalPinStore(storage);
+  for (const [uid, rec] of Object.entries(store)) {
+    if (excludeUserId && uid === excludeUserId) continue;
+    if (verifyPinHash(candidatePin, rec.pinHash, rec.pinSalt)) {
+      return true;
+    }
+  }
+  for (const acc of LOCAL_FALLBACK_ACCOUNTS) {
+    if (excludeUserId && acc.id === excludeUserId) continue;
+    if (store[acc.id]) continue;
+    if (acc.defaultPin === candidatePin) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function registerLocalEmployeePin(params: {
+  userId: string;
+  userName: string;
+  pin: string;
+  accessRole?: UserAccessRole;
+  department?: string;
+  permissions?: AppPermissionKey[];
+  syncMode?: PinSyncMode;
+  storage?: PinStorageLike | null;
+  nowFn?: () => number;
+}): LocalPinRecord {
+  const cleanedPin = normalizePinString(params.pin);
+  if (!isValidPinFormat(cleanedPin)) {
+    throw new Error('รหัส PIN ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 0619 หรือ 482916)');
+  }
+  if (isLocalPinDuplicate(cleanedPin, params.userId, params.storage)) {
+    throw new Error('รหัส PIN นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณาใช้รหัสอื่น');
+  }
+  const now = params.nowFn ? params.nowFn() : Date.now();
+  const { pinHash, pinSalt } = createSaltedPinHash(cleanedPin);
+  const store = readLocalPinStore(params.storage);
+  const record: LocalPinRecord = {
+    userId: params.userId,
+    userName: params.userName,
+    accessRole: params.accessRole,
+    department: params.department,
+    permissions: Array.isArray(params.permissions) ? [...params.permissions] : undefined,
+    pinHash,
+    pinSalt,
+    updatedAt: new Date(now).toISOString(),
+    syncMode: params.syncMode || 'LOCAL_DEVICE_ONLY',
+    isTemporary: false,
+    tempExpiresAt: undefined,
+    tempIssuedBy: undefined,
+    tempReason: undefined,
+    locked: false,
+  };
+  store[params.userId] = record;
+  writeLocalPinStore(store, params.storage);
+  return record;
+}
+
 export function markLocalPinSynced(
   params: {
     userId: string;
@@ -432,11 +515,15 @@ export function markLocalPinSynced(
   }
 ): LocalPinRecord {
   const now = params.nowFn ? params.nowFn() : Date.now();
-  const { pinHash, pinSalt } = createSaltedPinHash(params.newPin);
+  const { pinHash, pinSalt } = createSaltedPinHash(normalizePinString(params.newPin));
   const store = readLocalPinStore(params.storage);
+  const existing = store[params.userId];
   const record: LocalPinRecord = {
     userId: params.userId,
-    userName: params.userName,
+    userName: params.userName || existing?.userName,
+    accessRole: existing?.accessRole,
+    department: existing?.department,
+    permissions: existing?.permissions,
     pinHash,
     pinSalt,
     updatedAt: new Date(now).toISOString(),
@@ -580,10 +667,14 @@ export function verifyLocalFallbackLogin(
       : {
           id: record.userId,
           name: record.userName || record.userId,
-          accessRole: 'Staff',
-          orgRole: 'TECH',
+          accessRole: record.accessRole || 'Staff',
+          orgRole: record.accessRole === 'Admin' ? 'PRESIDENT' : record.accessRole === 'Dept Head' ? 'CHIEF_ENG' : 'TECH',
+          department: record.department,
           active: true,
-          permissions: ['home', 'staff', 'form', 'portal', 'settings'],
+          permissions:
+            record.permissions && record.permissions.length > 0
+              ? Array.from(new Set<AppPermissionKey>([...record.permissions, 'settings']))
+              : ['home', 'staff', 'form', 'portal', 'settings'],
           hasPin: true,
           mustChangePin: Boolean(record.isTemporary),
           temporaryPinExpiresAt: record.isTemporary ? record.tempExpiresAt : undefined,

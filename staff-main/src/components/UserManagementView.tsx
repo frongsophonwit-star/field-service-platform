@@ -27,7 +27,13 @@ import {
 } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
 import { FactoryResetDialog } from './FactoryResetDialog';
-import { getUserPinStatusSummary, isValidPinFormat } from '../utils/pinSecurity';
+import {
+  getUserPinStatusSummary,
+  isLocalPinDuplicate,
+  isValidPinFormat,
+  normalizePinString,
+} from '../utils/pinSecurity';
+import { syncAccessRoleSelection } from '../utils/enterpriseLogic';
 
 export interface UserFormPayload {
   name: string;
@@ -171,12 +177,9 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
   };
 
   const handleRoleChange = (nextRole: UserAccessRole) => {
-    setAccessRole(nextRole);
-    if (nextRole === 'Admin') {
-      setPermissions([...ALL_APP_PERMISSIONS]);
-    } else if (permissions.length === ALL_APP_PERMISSIONS.length && !editingUser) {
-      setPermissions([...DEFAULT_STAFF_PERMISSIONS]);
-    }
+    const synced = syncAccessRoleSelection({ nextRole, department });
+    setAccessRole(synced.accessRole);
+    setPermissions(synced.permissions);
   };
 
   const handleSubmitForm = async (e: React.FormEvent) => {
@@ -185,7 +188,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     setFeedback(null);
 
     const trimmedName = name.trim();
-    const cleanedPin = pin.replace(/\D/g, '').trim();
+    const cleanedPin = normalizePinString(pin);
 
     if (!trimmedName) {
       setFormError('กรุณาระบุชื่อผู้ใช้งานหรือชื่อพนักงาน');
@@ -194,12 +197,22 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
 
     if (!editingUser) {
       if (!isValidPinFormat(cleanedPin)) {
-        setFormError('กรุณากำหนดรหัส PIN เป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 4829 หรือ 482916)');
+        setFormError('กรุณากำหนดรหัส PIN เป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 0619 หรือ 482916)');
         return;
       }
-    } else if (cleanedPin && !isValidPinFormat(cleanedPin)) {
-      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (หรือเว้นว่างไว้หากไม่เปลี่ยน)');
-      return;
+      if (isLocalPinDuplicate(cleanedPin)) {
+        setFormError('รหัส PIN นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณากำหนดรหัส PIN อื่น');
+        return;
+      }
+    } else if (cleanedPin) {
+      if (!isValidPinFormat(cleanedPin)) {
+        setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (หรือเว้นว่างไว้หากไม่เปลี่ยน)');
+        return;
+      }
+      if (isLocalPinDuplicate(cleanedPin, editingUser.id)) {
+        setFormError('รหัส PIN นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณากำหนดรหัส PIN อื่น');
+        return;
+      }
     }
 
     const finalPermissions =
@@ -471,8 +484,11 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                     inputMode="numeric"
                     maxLength={6}
                     value={pin}
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder={editingUser ? 'เว้นว่างหากใช้ PIN เดิม' : 'ตัวเลข 4–6 หลัก เช่น 482916'}
+                    onChange={(e) => {
+                      setFormError('');
+                      setPin(normalizePinString(e.target.value));
+                    }}
+                    placeholder={editingUser ? 'เว้นว่างหากใช้ PIN เดิม' : 'ตัวเลข 4–6 หลัก เช่น 0619 หรือ 482916'}
                     className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
                   />
                   <button

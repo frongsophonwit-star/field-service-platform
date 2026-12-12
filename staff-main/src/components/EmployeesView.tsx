@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -53,7 +53,9 @@ import {
 } from '../types';
 import {
   GRANULAR_ROLE_PRESETS,
+  applyGranularRolePreset,
   normalizeGranularPermissions,
+  syncAccessRoleSelection,
 } from '../utils/enterpriseLogic';
 import {
   computeEmployeeWorkload,
@@ -78,7 +80,18 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { EmployeePerformancePanel } from './EmployeePerformancePanel';
 import { ShiftRosterView } from './ShiftRosterView';
 import { WorkShiftsPanel, type WorkShiftDraftPayload } from './WorkShiftsPanel';
-import { getUserPinStatusSummary, isValidPinFormat } from '../utils/pinSecurity';
+import {
+  getUserPinStatusSummary,
+  isLocalPinDuplicate,
+  isValidPinFormat,
+  normalizePinString,
+} from '../utils/pinSecurity';
+import {
+  canActorManageUserProfile,
+  isProtectedHighRoleTarget,
+  resolveGovernanceTier,
+  type GovernanceSubject,
+} from '../utils/orgRoleHelper';
 
 function escapeCsvCell(val: unknown): string {
   const s = String(val ?? '').replace(/\r?\n/g, ' ');
@@ -111,7 +124,8 @@ export interface EmployeeUnifiedCreatePayload {
   specialty: string;
   status: EmployeeDutyStatus;
   shiftId?: string;
-  pin: string;
+  pin?: string;
+  createWithoutPin?: boolean;
   accessRole: UserAccessRole;
   active: boolean;
   permissions: AppPermissionKey[];
@@ -160,9 +174,9 @@ interface EmployeesViewProps {
     gasMessage: string;
   }>;
   onFetchArchivedAttendance?: () => Promise<AttendanceLog[]>;
-  onCreateEmployee: (input: EmployeeUnifiedCreatePayload) => Promise<void>;
-  onUpdateEmployee: (id: string, patch: EmployeeUnifiedUpdatePayload) => Promise<void>;
-  onSetEmployeePasscode: (id: string, passcode: string) => Promise<void>;
+  onCreateEmployee: (input: EmployeeUnifiedCreatePayload) => Promise<string | void>;
+  onUpdateEmployee: (id: string, patch: EmployeeUnifiedUpdatePayload) => Promise<string | void>;
+  onSetEmployeePasscode: (id: string, passcode: string) => Promise<string | void>;
   onDeleteEmployee: (id: string) => Promise<void>;
   onSetActiveEmployee: (id: string, passcode?: string) => Promise<void>;
   onCheckIn: () => Promise<void>;
@@ -298,13 +312,54 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   const [showPin, setShowPin] = useState(false);
   const [accessRole, setAccessRole] = useState<UserAccessRole>('Staff');
   const [accountActive, setAccountActive] = useState(true);
-  const [permissions, setPermissions] = useState<AppPermissionKey[]>(['home', 'staff', 'form', 'portal']);
+  const [permissions, setPermissions] = useState<AppPermissionKey[]>(['home', 'staff', 'form', 'portal', 'settings']);
   const [granular, setGranular] = useState<GranularPermissions>(() =>
     normalizeGranularPermissions(undefined, 'Staff')
   );
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
+  const formErrorRef = useRef<HTMLParagraphElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  const actorDepartment = useMemo(() => {
+    if (currentUser?.department) return currentUser.department;
+    const matched = employees.find(
+      (e) =>
+        (currentUser?.id && e.userId === currentUser.id) ||
+        (currentUser?.name && e.name.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
+    );
+    return matched?.department || '';
+  }, [currentUser, employees]);
+
+  const actorSubject: GovernanceSubject = useMemo(
+    () => ({
+      id: currentUser?.id,
+      name: currentUser?.name,
+      orgRole: currentUser?.orgRole,
+      accessRole: currentUser?.accessRole || (isAdmin ? 'Admin' : 'Staff'),
+      department: actorDepartment,
+    }),
+    [currentUser, isAdmin, actorDepartment]
+  );
+
+  const governanceTier = useMemo(() => resolveGovernanceTier(actorSubject), [actorSubject]);
+  const isDeptHeadTier = governanceTier === 'DEPT_HEAD';
+  const isManagerTier = governanceTier === 'BUILDING_MANAGER';
+  const canCreateOrEditEmployees =
+    isAdmin ||
+    governanceTier === 'OWNER_ADMIN' ||
+    governanceTier === 'BUILDING_MANAGER' ||
+    governanceTier === 'DEPT_HEAD';
+  const canSetPinDirectly =
+    governanceTier === 'OWNER_ADMIN' || governanceTier === 'BUILDING_MANAGER';
+  const canAssignAdminRole = governanceTier === 'OWNER_ADMIN';
+
+  useEffect(() => {
+    if (formError && formErrorRef.current && typeof formErrorRef.current.scrollIntoView === 'function') {
+      formErrorRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [formError]);
 
   // Per-employee 4-digit PIN editor state
   const [passTarget, setPassTarget] = useState<Employee | null>(null);
@@ -799,11 +854,13 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   };
 
   const openCreateForm = () => {
+    const initialDept = isDeptHeadTier ? actorDepartment || 'ฝ่ายอาคาร' : 'ฝ่ายอาคาร';
+    const synced = syncAccessRoleSelection({ nextRole: 'Staff', department: initialDept });
     setEditingEmployee(null);
     setName('');
     setRoles(['ช่างเทคนิค']);
     setCustomRoleInput('');
-    setDepartment('ฝ่ายอาคาร');
+    setDepartment(initialDept);
     setBranch('');
     setPhone('');
     setSpecialty('');
@@ -813,8 +870,9 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     setShowPin(false);
     setAccessRole('Staff');
     setAccountActive(true);
-    setPermissions(['home', 'staff', 'form', 'portal']);
-    setGranular(normalizeGranularPermissions(undefined, 'Staff'));
+    setPermissions(synced.permissions);
+    setGranular(synced.granular);
+    setActivePresetId(synced.matchedPresetId);
     setFormError('');
     setFormOpen(true);
   };
@@ -848,14 +906,16 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         ? [...ALL_APP_PERMISSIONS]
         : emp.permissions && emp.permissions.length > 0
           ? [...emp.permissions]
-          : ['home', 'staff', 'form', 'portal']
+          : syncAccessRoleSelection({ nextRole: resolvedAccessRole, department: emp.department }).permissions
     );
     setGranular(normalizeGranularPermissions(emp.granular, resolvedAccessRole));
+    setActivePresetId(null);
     setFormError('');
     setFormOpen(true);
   };
 
   const handleDepartmentInputChange = (nextDept: string) => {
+    if (isDeptHeadTier) return;
     setDepartment(nextDept);
     // Auto-pull department defaults on BOTH add & edit (skip EMP-ADMIN to protect primary admin)
     const isPrimaryAdmin =
@@ -865,15 +925,25 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
       (d) => d.name.trim().toLowerCase() === nextDept.trim().toLowerCase()
     );
     if (matched) {
-      setAccessRole(matched.defaultAccessRole);
+      const targetRole: UserAccessRole =
+        matched.defaultAccessRole === 'Admin' && !canAssignAdminRole
+          ? 'Dept Head'
+          : matched.defaultAccessRole;
+      setAccessRole(targetRole);
       setPermissions(
-        matched.defaultAccessRole === 'Admin'
+        targetRole === 'Admin'
           ? [...ALL_APP_PERMISSIONS]
-          : [...matched.defaultPermissions]
+          : Array.from(new Set<AppPermissionKey>([...matched.defaultPermissions, 'settings']))
       );
       setGranular(
-        normalizeGranularPermissions(matched.defaultGranular, matched.defaultAccessRole)
+        normalizeGranularPermissions(
+          targetRole === 'Dept Head'
+            ? { ...matched.defaultGranular, assignedJobsOnly: false }
+            : matched.defaultGranular,
+          targetRole
+        )
       );
+      setActivePresetId(null);
       if (matched.defaultShiftId) {
         setEmpShiftId(matched.defaultShiftId);
       }
@@ -881,16 +951,36 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   };
 
   const handleAccessRoleChange = (nextRole: UserAccessRole) => {
-    setAccessRole(nextRole);
-    if (nextRole === 'Admin') {
-      setPermissions([...ALL_APP_PERMISSIONS]);
-    } else if (permissions.length === ALL_APP_PERMISSIONS.length && !editingEmployee) {
-      setPermissions(['home', 'staff', 'form', 'portal']);
+    if (isDeptHeadTier) return;
+    if (nextRole === 'Admin' && !canAssignAdminRole) {
+      setFormError('ผู้จัดการอาคารไม่สามารถแต่งตั้งบัญชีระดับ Admin ได้');
+      return;
     }
-    setGranular((prev) => normalizeGranularPermissions(prev, nextRole));
+    setFormError('');
+    const synced = syncAccessRoleSelection({ nextRole, department });
+    setAccessRole(synced.accessRole);
+    setPermissions(synced.permissions);
+    setGranular(synced.granular);
+    setActivePresetId(synced.matchedPresetId);
+  };
+
+  const handleApplyPreset = (presetId: string) => {
+    if (isDeptHeadTier) return;
+    const applied = applyGranularRolePreset(presetId);
+    if (!applied) return;
+    if (applied.accessRole === 'Admin' && !canAssignAdminRole) {
+      setFormError('ผู้จัดการอาคารไม่สามารถเลือก Preset ระดับ Admin ได้');
+      return;
+    }
+    setFormError('');
+    setAccessRole(applied.accessRole);
+    setPermissions(applied.permissions);
+    setGranular(applied.granular);
+    setActivePresetId(applied.presetId);
   };
 
   const togglePermissionKey = (key: AppPermissionKey) => {
+    setActivePresetId(null);
     setPermissions((prev) =>
       prev.includes(key) ? prev.filter((p) => p !== key) : [...prev, key]
     );
@@ -899,76 +989,130 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    setFeedback(null);
     const pendingCustom = customRoleInput.trim();
     const finalRoles: EmployeeRole[] =
       pendingCustom.length >= 2 && !roles.includes(pendingCustom)
         ? [...roles, pendingCustom]
         : roles;
     const primaryRole: EmployeeRole = finalRoles[0] || 'ช่างเทคนิค';
+    const trimmedName = name.trim();
+    const trimmedDept = (isDeptHeadTier ? actorDepartment || department : department).trim();
 
-    const check = validateEmployeeInput({ name, role: primaryRole, roles: finalRoles, department, phone });
+    const check = validateEmployeeInput({
+      name: trimmedName,
+      role: primaryRole,
+      roles: finalRoles,
+      department: trimmedDept,
+      phone,
+    });
     if (!check.valid) {
       setFormError(check.error || 'กรุณากรอกข้อมูลพนักงานให้ครบถ้วน');
       return;
     }
 
-    const cleanedPin = empPasscode.replace(/\D/g, '').trim();
-    if (!editingEmployee) {
-      if (!isValidPinFormat(cleanedPin)) {
-        setFormError('กรุณากำหนดรหัส PIN เข้าสู่ระบบเป็นตัวเลข 4–6 หลัก (เช่น 4829 หรือ 482916)');
-        return;
-      }
-    } else if (cleanedPin && !isValidPinFormat(cleanedPin)) {
-      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (หรือเว้นว่างหากไม่เปลี่ยน)');
+    // Duplicate employee name pre-check so users get immediate clear reason
+    const duplicateNameEmp = employees.find(
+      (emp) =>
+        emp.id !== editingEmployee?.id &&
+        emp.name.trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (duplicateNameEmp) {
+      setFormError(
+        `มีรายชื่อพนักงาน "${duplicateNameEmp.name}" (${duplicateNameEmp.code}) อยู่ในระบบแล้ว กรุณาใช้ชื่ออื่นหรือแก้ไขรายการเดิม`
+      );
       return;
     }
 
-    const finalPermissions = accessRole === 'Admin' ? [...ALL_APP_PERMISSIONS] : permissions;
+    // Preserve leading zeros (e.g. "0619") strictly as digit string
+    const cleanedPin = normalizePinString(empPasscode);
+    const createWithoutPin = !editingEmployee && !canSetPinDirectly;
+    if (!editingEmployee && !createWithoutPin) {
+      if (!isValidPinFormat(cleanedPin)) {
+        setFormError('กรุณากำหนดรหัส PIN เข้าสู่ระบบเป็นตัวเลข 4–6 หลัก (เช่น 0619 หรือ 482916)');
+        return;
+      }
+      if (isLocalPinDuplicate(cleanedPin)) {
+        setFormError('รหัส PIN นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณากำหนดรหัส PIN อื่น');
+        return;
+      }
+    } else if (editingEmployee && canSetPinDirectly && cleanedPin) {
+      if (!isValidPinFormat(cleanedPin)) {
+        setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (หรือเว้นว่างหากไม่เปลี่ยน)');
+        return;
+      }
+      if (isLocalPinDuplicate(cleanedPin, editingEmployee.userId || editingEmployee.id)) {
+        setFormError('รหัส PIN นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณากำหนดรหัส PIN อื่น');
+        return;
+      }
+    }
+
+    const effectiveAccessRole: UserAccessRole = isDeptHeadTier
+      ? editingEmployee?.accessRole || 'Staff'
+      : accessRole === 'Admin' && !canAssignAdminRole
+        ? 'Dept Head'
+        : accessRole;
+    const finalPermissions =
+      effectiveAccessRole === 'Admin'
+        ? [...ALL_APP_PERMISSIONS]
+        : Array.from(new Set<AppPermissionKey>([...permissions, 'settings']));
 
     setSubmitting(true);
     try {
       if (editingEmployee) {
-        await onUpdateEmployee(editingEmployee.id, {
-          name: name.trim(),
+        const msg = await onUpdateEmployee(editingEmployee.id, {
+          name: trimmedName,
           role: primaryRole,
           roles: finalRoles,
-          department: department.trim(),
+          department: trimmedDept,
           branch: branch.trim() || undefined,
           phone: phone.trim(),
           specialty: specialty.trim() || 'งานซ่อมบำรุงทั่วไป',
           status: dutyStatus,
           shiftId: empShiftId || undefined,
-          pin: cleanedPin || undefined,
-          accessRole,
+          pin: canSetPinDirectly && cleanedPin ? cleanedPin : undefined,
+          accessRole: effectiveAccessRole,
           active: accountActive,
           permissions: finalPermissions,
-          granular: normalizeGranularPermissions(granular, accessRole),
+          granular: normalizeGranularPermissions(granular, effectiveAccessRole),
         });
-        setFeedback(`อัปเดตข้อมูลและสิทธิ์ของ "${name.trim()}" ลงแผ่นงาน Employees เรียบร้อยแล้ว`);
+        setFeedback(
+          (typeof msg === 'string' && msg) ||
+            `อัปเดตข้อมูลและสิทธิ์ของ "${trimmedName}" เรียบร้อยแล้ว`
+        );
       } else {
-        await onCreateEmployee({
-          name: name.trim(),
+        const msg = await onCreateEmployee({
+          name: trimmedName,
           role: primaryRole,
           roles: finalRoles,
-          department: department.trim(),
+          department: trimmedDept,
           branch: branch.trim() || undefined,
           phone: phone.trim(),
           specialty: specialty.trim() || 'งานซ่อมบำรุงทั่วไป',
           status: dutyStatus,
           shiftId: empShiftId || undefined,
-          pin: cleanedPin,
-          accessRole,
+          pin: createWithoutPin ? undefined : cleanedPin,
+          createWithoutPin,
+          accessRole: effectiveAccessRole,
           active: accountActive,
           permissions: finalPermissions,
-          granular: normalizeGranularPermissions(granular, accessRole),
+          granular: normalizeGranularPermissions(granular, effectiveAccessRole),
         });
-        setFeedback(`เพิ่มพนักงาน "${name.trim()}" พร้อมตั้งกะทำงาน PIN 4–6 หลัก และซิงก์แผนก/สิทธิ์เรียบร้อยแล้ว`);
+        setFeedback(
+          (typeof msg === 'string' && msg) ||
+            `เพิ่มพนักงาน "${trimmedName}" พร้อมตั้งกะทำงานและซิงก์แผนก/สิทธิ์เรียบร้อยแล้ว`
+        );
       }
       setFormOpen(false);
       setEditingEmployee(null);
+      setEmpPasscode('');
       setCustomRoleInput('');
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'บันทึกข้อมูลพนักงานไม่สำเร็จ');
+      setFormError(
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : 'บันทึกข้อมูลพนักงานไม่สำเร็จ กรุณาตรวจสอบข้อมูลหรือการเชื่อมต่อเซิร์ฟเวอร์'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -977,22 +1121,37 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   const handleSaveEmployeePasscode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!passTarget) return;
+    if (!canSetPinDirectly) {
+      setPassError('หัวหน้าแผนกไม่สามารถตั้งรหัส PIN โดยตรงได้ กรุณาส่งคำขอรีเซ็ต PIN ให้ผู้ดูแลระบบ');
+      return;
+    }
     setPassError('');
-    const cleaned = passDraft.replace(/\D/g, '').trim();
+    const cleaned = normalizePinString(passDraft);
     if (!isValidPinFormat(cleaned)) {
-      setPassError('รหัส PIN เข้าสู่ระบบต้องเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 4829 หรือ 482916)');
+      setPassError('รหัส PIN เข้าสู่ระบบต้องเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 0619 หรือ 482916)');
+      return;
+    }
+    if (isLocalPinDuplicate(cleaned, passTarget.userId || passTarget.id)) {
+      setPassError('รหัส PIN นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณากำหนดรหัส PIN อื่น');
       return;
     }
 
     setPassSaving(true);
     try {
-      await onSetEmployeePasscode(passTarget.id, cleaned);
-      setFeedback(`อัปเดตรหัส PIN (4–6 หลัก)ของ "${passTarget.name}" และซิงก์ Google Sheet เรียบร้อยแล้ว`);
+      const msg = await onSetEmployeePasscode(passTarget.id, cleaned);
+      setFeedback(
+        (typeof msg === 'string' && msg) ||
+          `อัปเดตรหัส PIN (4–6 หลัก) ของ "${passTarget.name}" เรียบร้อยแล้ว`
+      );
       setPassTarget(null);
       setPassDraft('');
       setShowPassDraft(false);
     } catch (err) {
-      setPassError(err instanceof Error ? err.message : 'บันทึกรหัส PIN พนักงานไม่สำเร็จ');
+      setPassError(
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : 'บันทึกรหัส PIN พนักงานไม่สำเร็จ'
+      );
     } finally {
       setPassSaving(false);
     }
@@ -1488,7 +1647,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   <Download className="h-4 w-4 text-[#1565C0]" />
                   ส่งออก CSV
                 </button>
-                {isAdmin && (
+                {canCreateOrEditEmployees && (
                   <button
                     type="button"
                     onClick={openCreateForm}
@@ -1564,8 +1723,8 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             </div>
           </section>
 
-          {/* Set/Update Individual Employee 4-Digit Login PIN Modal Panel (Admin only) */}
-          {isAdmin && passTarget && (
+          {/* Set/Update Individual Employee 4-6 Digit Login PIN Modal Panel (Owner/Manager only) */}
+          {canSetPinDirectly && passTarget && (
             <section className="rounded-2xl border border-[#1565C0]/30 bg-blue-50/40 p-5">
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <div>
@@ -1603,8 +1762,8 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       inputMode="numeric"
                       maxLength={6}
                       value={passDraft}
-                      onChange={(e) => setPassDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="กรอกตัวเลข 4–6 หลัก"
+                      onChange={(e) => setPassDraft(normalizePinString(e.target.value))}
+                      placeholder="กรอกตัวเลข 4–6 หลัก (เช่น 0619)"
                       className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
                     />
                     <button
@@ -1636,8 +1795,8 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             </section>
           )}
 
-          {/* Create / Edit Employee Form Panel (Admin only) */}
-          {isAdmin && formOpen && (
+          {/* Create / Edit Employee Form Panel */}
+          {canCreateOrEditEmployees && formOpen && (
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="text-base font-bold text-slate-900">
@@ -1850,50 +2009,78 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                     <div>
                       <label htmlFor="emp-passcode-field" className="block text-xs font-semibold text-slate-700">
-                        {editingEmployee
-                          ? 'เปลี่ยนรหัส PIN (4–6 หลัก) (เว้นว่างหากไม่เปลี่ยน)'
-                          : 'รหัส PIN (4–6 หลัก)สำหรับเข้าสู่ระบบ *'}
+                        {!canSetPinDirectly
+                          ? 'รหัส PIN เข้าสู่ระบบ (จำกัดสิทธิ์หัวหน้าแผนก)'
+                          : editingEmployee
+                            ? 'เปลี่ยนรหัส PIN (4–6 หลัก) (เว้นว่างหากไม่เปลี่ยน)'
+                            : 'รหัส PIN (4–6 หลัก)สำหรับเข้าสู่ระบบ *'}
                       </label>
-                      <div className="relative mt-1">
-                        <input
-                          id="emp-passcode-field"
-                          type={showPin ? 'text' : 'password'}
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={empPasscode}
-                          onChange={(e) => setEmpPasscode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          placeholder="ตัวเลข 4–6 หลัก เช่น 482916"
-                          autoComplete="new-password"
-                          className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPin((v) => !v)}
-                          aria-label={showPin ? 'ซ่อนรหัส PIN' : 'แสดงรหัส PIN'}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                        >
-                          {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
+                      {!canSetPinDirectly ? (
+                        <div className="mt-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                          หัวหน้าแผนกไม่สามารถตั้งรหัส PIN ให้พนักงานโดยตรงได้ — หลังบันทึกให้ส่งคำขอรีเซ็ต PIN ให้ผู้ดูแลระบบในหน้าตั้งค่า RBAC
+                        </div>
+                      ) : (
+                        <>
+                          <div className="relative mt-1">
+                            <input
+                              id="emp-passcode-field"
+                              type={showPin ? 'text' : 'password'}
+                              inputMode="numeric"
+                              maxLength={6}
+                              value={empPasscode}
+                              onChange={(e) => {
+                                setFormError('');
+                                setEmpPasscode(normalizePinString(e.target.value));
+                              }}
+                              placeholder="ตัวเลข 4–6 หลัก เช่น 0619 หรือ 482916"
+                              autoComplete="new-password"
+                              className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPin((v) => !v)}
+                              aria-label={showPin ? 'ซ่อนรหัส PIN' : 'แสดงรหัส PIN'}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                            >
+                              {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                          </div>
+                          <p className="mt-1 text-[10px] text-slate-500">
+                            รองรับเลข 0 นำหน้า (เช่น 0619) · เก็บเป็น Hash เท่านั้น ไม่แสดง PIN สด
+                          </p>
+                        </>
+                      )}
                     </div>
 
                     <div>
                       <span className="block text-xs font-semibold text-slate-700">ระดับสิทธิ์บัญชี (3 ระดับ)</span>
                       <div className="mt-1 grid grid-cols-3 gap-1">
-                        {(['Staff', 'Dept Head', 'Admin'] as const).map((r) => (
-                          <button
-                            key={r}
-                            type="button"
-                            onClick={() => handleAccessRoleChange(r)}
-                            className={`min-h-[42px] rounded-xl border px-1.5 text-[11px] font-bold transition cursor-pointer ${
-                              accessRole === r
-                                ? 'border-[#0B3D91] bg-[#0B3D91] text-white'
-                                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                            }`}
-                          >
-                            {r === 'Admin' ? 'Admin' : r === 'Dept Head' ? 'Dept Head' : 'Staff'}
-                          </button>
-                        ))}
+                        {(['Staff', 'Dept Head', 'Admin'] as const).map((r) => {
+                          const disabled =
+                            isDeptHeadTier || (r === 'Admin' && !canAssignAdminRole);
+                          return (
+                            <button
+                              key={r}
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => handleAccessRoleChange(r)}
+                              title={
+                                disabled
+                                  ? 'สิทธิ์ปัจจุบันไม่สามารถเลือกบทบาทนี้ได้ตามหลัก Least Privilege'
+                                  : undefined
+                              }
+                              className={`min-h-[42px] rounded-xl border px-1.5 text-[11px] font-bold transition ${
+                                disabled
+                                  ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 opacity-60'
+                                  : accessRole === r
+                                    ? 'cursor-pointer border-[#0B3D91] bg-[#0B3D91] text-white'
+                                    : 'cursor-pointer border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              {r === 'Admin' ? 'Admin' : r === 'Dept Head' ? 'Dept Head' : 'Staff'}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -1984,20 +2171,27 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                             สิทธิ์เชิงลึก &amp; โมดูลเสริม (Granular RBAC)
                           </span>
                           <div className="flex flex-wrap gap-1.5">
-                            {GRANULAR_ROLE_PRESETS.filter((p) => p.accessRole !== 'Admin').map((preset) => (
-                              <button
-                                key={preset.id}
-                                type="button"
-                                onClick={() => {
-                                  setAccessRole(preset.accessRole);
-                                  setPermissions([...preset.permissions]);
-                                  setGranular({ ...preset.granular });
-                                }}
-                                className="rounded-lg border border-blue-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0B3D91] hover:bg-blue-50 cursor-pointer"
-                              >
-                                {preset.label}
-                              </button>
-                            ))}
+                            {GRANULAR_ROLE_PRESETS.filter((p) => p.accessRole !== 'Admin').map((preset) => {
+                              const isSelectedPreset = activePresetId === preset.id;
+                              return (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  disabled={isDeptHeadTier}
+                                  data-testid={`role-preset-${preset.id}`}
+                                  onClick={() => handleApplyPreset(preset.id)}
+                                  className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition ${
+                                    isDeptHeadTier
+                                      ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                                      : isSelectedPreset
+                                        ? 'cursor-pointer border-[#0B3D91] bg-[#0B3D91] text-white'
+                                        : 'cursor-pointer border-blue-200 bg-white text-[#0B3D91] hover:bg-blue-50'
+                                  }`}
+                                >
+                                  {preset.label}
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2018,9 +2212,10 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                               <input
                                 type="checkbox"
                                 checked={Boolean(granular[gKey])}
-                                onChange={(e) =>
-                                  setGranular((prev) => ({ ...prev, [gKey]: e.target.checked }))
-                                }
+                                onChange={(e) => {
+                                  setActivePresetId(null);
+                                  setGranular((prev) => ({ ...prev, [gKey]: e.target.checked }));
+                                }}
                                 className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
                               />
                               <span>{gLabel}</span>
@@ -2036,8 +2231,14 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 </div>
 
                 {formError && (
-                  <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700">
-                    {formError}
+                  <p
+                    ref={formErrorRef}
+                    role="alert"
+                    data-testid="employee-form-error"
+                    className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700"
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                    <span>{formError}</span>
                   </p>
                 )}
 
@@ -2242,8 +2443,22 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Employee Controls (Admin CRUD vs Staff read-only) */}
-                    {isAdmin && (
+                    {/* Employee Controls (Least Privilege Scoped) */}
+                    {canCreateOrEditEmployees &&
+                      canActorManageUserProfile(actorSubject, {
+                        id: emp.userId || emp.id,
+                        name: emp.name,
+                        accessRole: emp.accessRole,
+                        department: emp.department,
+                      }) &&
+                      !(
+                        isManagerTier &&
+                        isProtectedHighRoleTarget({
+                          id: emp.userId || emp.id,
+                          name: emp.name,
+                          accessRole: emp.accessRole,
+                        })
+                      ) && (
                       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
                         <select
                           aria-label={`เปลี่ยนสถานะของ ${emp.name}`}
@@ -2308,20 +2523,22 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           </button>
                         )}
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPassTarget(emp);
-                            setPassDraft('');
-                            setShowPassDraft(false);
-                            setPassError('');
-                          }}
-                          aria-label={`เปลี่ยนรหัส PIN ${emp.name}`}
-                          className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B3D91] hover:bg-blue-50 whitespace-nowrap"
-                        >
-                          <KeyRound className="h-3.5 w-3.5" />
-                          {emp.hasPasscode ? 'เปลี่ยน PIN' : 'ตั้ง PIN'}
-                        </button>
+                        {canSetPinDirectly && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPassTarget(emp);
+                              setPassDraft('');
+                              setShowPassDraft(false);
+                              setPassError('');
+                            }}
+                            aria-label={`เปลี่ยนรหัส PIN ${emp.name}`}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B3D91] hover:bg-blue-50 whitespace-nowrap"
+                          >
+                            <KeyRound className="h-3.5 w-3.5" />
+                            {emp.hasPasscode ? 'เปลี่ยน PIN' : 'ตั้ง PIN'}
+                          </button>
+                        )}
 
                         <button
                           type="button"

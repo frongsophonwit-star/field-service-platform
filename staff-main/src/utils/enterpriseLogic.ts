@@ -198,7 +198,7 @@ export const GRANULAR_ROLE_PRESETS: Array<{
     label: 'ช่างภาคสนาม (เห็นเฉพาะงานตน)',
     description: 'เห็นเฉพาะงานที่รับผิดชอบ/งานรอรับ ไม่เห็นราคาและต้นทุน',
     accessRole: 'Staff',
-    permissions: ['home', 'staff', 'form', 'portal'],
+    permissions: ['home', 'staff', 'form', 'portal', 'settings'],
     granular: {
       assignedJobsOnly: true,
       canEditPrices: false,
@@ -213,9 +213,9 @@ export const GRANULAR_ROLE_PRESETS: Array<{
   {
     id: 'lead_tech',
     label: 'หัวหน้าช่าง / วิศวกร',
-    description: 'เห็นงานทั้งหมด จัดคิวงาน เบิกอะไหล่ ใช้ EngHelper/OBD2 และดูรายงานได้',
+    description: 'เห็นงานทั้งหมด จัดคิวงาน คุมทีม/ตารางกะ เบิกอะไหล่ ใช้ EngHelper/OBD2 และดูรายงานได้',
     accessRole: 'Dept Head',
-    permissions: ['home', 'staff', 'form', 'portal', 'strack', 'summary'],
+    permissions: ['home', 'staff', 'form', 'portal', 'strack', 'summary', 'employees', 'settings'],
     granular: {
       assignedJobsOnly: false,
       canEditPrices: false,
@@ -232,7 +232,7 @@ export const GRANULAR_ROLE_PRESETS: Array<{
     label: 'ฝ่ายบัญชีและการเงิน',
     description: 'เห็นใบเสนอราคา ใบวางบิล กำไร-ขาดทุน แก้ไขราคาและอนุมัติ PR ได้',
     accessRole: 'Staff',
-    permissions: ['home', 'quotations', 'summary', 'portal'],
+    permissions: ['home', 'quotations', 'summary', 'portal', 'settings'],
     granular: {
       assignedJobsOnly: false,
       canEditPrices: true,
@@ -249,7 +249,7 @@ export const GRANULAR_ROLE_PRESETS: Array<{
     label: 'ฝ่ายคลังอะไหล่และจัดซื้อ',
     description: 'จัดการคลังย่อย โอนสต็อก สร้าง/อนุมัติใบขอซื้อ PR/PO',
     accessRole: 'Staff',
-    permissions: ['home', 'strack', 'staff', 'portal', 'summary'],
+    permissions: ['home', 'strack', 'staff', 'portal', 'summary', 'settings'],
     granular: {
       assignedJobsOnly: false,
       canEditPrices: true,
@@ -556,6 +556,101 @@ export function inferDepartmentRolePreset(
         ? normalizeGranularPermissions(undefined, 'Staff')
         : { ...matched.granular, canDeleteRecords: false },
     defaultShiftId: matched.defaultShiftId || 'SHIFT-DAY',
+  };
+}
+
+/**
+ * Synchronizes menu permissions & Granular RBAC when the user clicks an Access Role level
+ * ('Staff' | 'Dept Head' | 'Admin') so Dept Head never retains conflicting Staff flags
+ * (such as assignedJobsOnly: true), while allowing subsequent manual toggles to be preserved.
+ */
+export function syncAccessRoleSelection(params: {
+  nextRole: UserAccessRole;
+  department?: string;
+}): {
+  accessRole: UserAccessRole;
+  permissions: AppPermissionKey[];
+  granular: GranularPermissions;
+  matchedPresetId: string | null;
+} {
+  const { nextRole, department = '' } = params;
+  if (nextRole === 'Admin') {
+    const adminPreset = GRANULAR_ROLE_PRESETS.find((p) => p.id === 'admin')!;
+    return {
+      accessRole: 'Admin',
+      permissions: [...adminPreset.permissions],
+      granular: { ...adminPreset.granular },
+      matchedPresetId: 'admin',
+    };
+  }
+
+  if (nextRole === 'Dept Head') {
+    const inferred = inferDepartmentRolePreset(department, 'Dept Head');
+    const leadPreset = GRANULAR_ROLE_PRESETS.find((p) => p.id === 'lead_tech')!;
+    const mergedPerms = Array.from(
+      new Set<AppPermissionKey>([...inferred.permissions, 'employees', 'summary', 'settings'])
+    );
+    return {
+      accessRole: 'Dept Head',
+      permissions: mergedPerms,
+      granular: {
+        ...leadPreset.granular,
+        ...inferred.granular,
+        assignedJobsOnly: false,
+        canApprovePR: true,
+        canViewAuditLogs: true,
+        canUseEngHelper: true,
+        canUseObd2: true,
+      },
+      matchedPresetId: inferred.presetId === 'engineering_head' ? 'lead_tech' : null,
+    };
+  }
+
+  // Staff level: sync from department track without leaving Admin/Dept-Head elevated flags
+  const inferred = inferDepartmentRolePreset(department, 'Staff');
+  const perms = Array.from(new Set<AppPermissionKey>([...inferred.permissions, 'settings']));
+  const normalizedGranular = normalizeGranularPermissions(
+    {
+      ...inferred.granular,
+      canDeleteRecords: false,
+    },
+    'Staff'
+  );
+  return {
+    accessRole: 'Staff',
+    permissions: perms,
+    granular: normalizedGranular,
+    matchedPresetId:
+      inferred.presetId === 'accounting_fin'
+        ? 'accounting'
+        : inferred.presetId === 'warehouse_pr'
+          ? 'warehouse'
+          : inferred.presetId === 'field_ops'
+            ? 'field_tech'
+            : null,
+  };
+}
+
+/**
+ * Applies a named Granular Role Preset ('field_tech', 'lead_tech', 'accounting', 'warehouse', 'admin')
+ * keeping accessRole, menu permissions, and Granular RBAC 100% synchronized.
+ */
+export function applyGranularRolePreset(presetId: string): {
+  presetId: string;
+  accessRole: UserAccessRole;
+  permissions: AppPermissionKey[];
+  granular: GranularPermissions;
+} | null {
+  const preset = GRANULAR_ROLE_PRESETS.find((p) => p.id === presetId);
+  if (!preset) return null;
+  return {
+    presetId: preset.id,
+    accessRole: preset.accessRole,
+    permissions: Array.from(new Set<AppPermissionKey>([...preset.permissions, 'settings'])),
+    granular: {
+      ...normalizeGranularPermissions(preset.granular, preset.accessRole),
+      ...preset.granular,
+    },
   };
 }
 

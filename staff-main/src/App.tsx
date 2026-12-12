@@ -197,8 +197,12 @@ import {
 import {
   changeLocalFallbackPin,
   isLocalFallbackAuthToken,
+  isLocalPinDuplicate,
+  isValidPinFormat,
   mapPinChangeHttpError,
   markLocalPinSynced,
+  normalizePinString,
+  registerLocalEmployeePin,
   validatePersonalPinChange,
   type PinSyncMode,
 } from './utils/pinSecurity';
@@ -3484,15 +3488,20 @@ export default function App() {
   };
 
   const handleCreateUser = async (payload: UserFormPayload & { pin: string }): Promise<string> => {
+    const cleanedPin = normalizePinString(payload.pin);
+    if (!isValidPinFormat(cleanedPin)) {
+      throw new Error('รหัส PIN ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 0619 หรือ 482916)');
+    }
     if (!isOnline || !authToken || authToken === 'offline-verified') {
       throw new Error('กรุณาเชื่อมต่ออินเทอร์เน็ตเพื่อเพิ่มผู้ใช้งาน');
     }
+    const safePayload = { ...payload, pin: cleanedPin };
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 18000);
     const res = await fetch('/api/users', {
       method: 'POST',
       headers: authHeaders(authToken),
-      body: JSON.stringify(payload),
+      body: JSON.stringify(safePayload),
       signal: controller.signal,
     }).finally(() => window.clearTimeout(timeoutId));
     const data = (await res.json().catch(() => ({}))) as {
@@ -3508,7 +3517,27 @@ export default function App() {
     };
     if (!res.ok || !data.user) {
       if (data.forceLogout) handleLogout(data.error);
-      throw new Error(data.error || 'เพิ่มผู้ใช้งานไม่สำเร็จ');
+      throw new Error(
+        data.error ||
+          (res.status === 409
+            ? 'ชื่อผู้ใช้งานหรือรหัส PIN ซ้ำกับพนักงานคนอื่นในระบบ'
+            : res.status === 403
+              ? 'บัญชีของคุณไม่มีสิทธิ์เพิ่มผู้ใช้งาน (403 Forbidden)'
+              : `เพิ่มผู้ใช้งานไม่สำเร็จ (HTTP ${Number(res.status) || 0})`)
+      );
+    }
+    try {
+      registerLocalEmployeePin({
+        userId: data.user.id,
+        userName: data.user.name,
+        pin: cleanedPin,
+        accessRole: data.user.accessRole,
+        department: payload.department,
+        permissions: data.user.permissions,
+        syncMode: 'SYNCED_BACKEND',
+      });
+    } catch {
+      // Ignore local hash sync collision if already stored
     }
     setAppUsers((prev) => [...prev, data.user!]);
     if (Array.isArray(data.employees)) {
@@ -3521,6 +3550,26 @@ export default function App() {
     }
     if (data.lineLog) setLineLogs((prev) => [data.lineLog!, ...prev]);
     if (data.syncedToSheet) setSheetUsersSynced(true);
+    const actorUser = currentUserRef.current || currentUser;
+    if (actorUser) {
+      const adapter = createCoreDataAdapter({ authToken: authToken || '' });
+      void adapter
+        .appendAuditEvent({
+          actor: {
+            id: actorUser.id,
+            name: actorUser.name,
+            role: actorUser.orgRole || actorUser.accessRole,
+          },
+          action: 'USER_CREATE',
+          targetType: 'USER',
+          targetId: data.user.id,
+          targetUserName: data.user.name,
+          summary: `เพิ่มผู้ใช้งาน "${data.user.name}" (${data.user.accessRole})`,
+          after: `accessRole=${data.user.accessRole}, active=${data.user.active}`,
+          severity: data.user.accessRole === 'Admin' ? 'WARNING' : 'INFO',
+        })
+        .catch(() => {});
+    }
     return data.message || `เพิ่มบัญชี "${data.user.name}" เรียบร้อยแล้ว`;
   };
 
@@ -3528,15 +3577,22 @@ export default function App() {
     id: string,
     payload: Partial<UserFormPayload>
   ): Promise<string> => {
+    const cleanedPin = payload.pin !== undefined ? normalizePinString(payload.pin) : '';
+    if (cleanedPin && !isValidPinFormat(cleanedPin)) {
+      throw new Error('รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 0619 หรือ 482916)');
+    }
     if (!isOnline || !authToken || authToken === 'offline-verified') {
       throw new Error('กรุณาเชื่อมต่ออินเทอร์เน็ตเพื่อแก้ไขข้อมูลผู้ใช้งาน');
     }
+    const safePayload =
+      payload.pin !== undefined ? { ...payload, pin: cleanedPin || undefined } : payload;
+    const prevUser = appUsers.find((u) => u.id === id);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 18000);
     const res = await fetch(`/api/users/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: authHeaders(authToken),
-      body: JSON.stringify(payload),
+      body: JSON.stringify(safePayload),
       signal: controller.signal,
     }).finally(() => window.clearTimeout(timeoutId));
     const data = (await res.json().catch(() => ({}))) as {
@@ -3551,7 +3607,28 @@ export default function App() {
     };
     if (!res.ok || !data.user) {
       if (data.forceLogout) handleLogout(data.error);
-      throw new Error(data.error || 'อัปเดตข้อมูลผู้ใช้งานไม่สำเร็จ');
+      throw new Error(
+        data.error ||
+          (res.status === 409
+            ? 'รหัส PIN นี้ซ้ำกับพนักงานคนอื่นในระบบ'
+            : res.status === 403
+              ? 'บัญชีของคุณไม่มีสิทธิ์แก้ไขข้อมูลผู้ใช้งาน (403 Forbidden)'
+              : `อัปเดตข้อมูลผู้ใช้งานไม่สำเร็จ (HTTP ${Number(res.status) || 0})`)
+      );
+    }
+    if (cleanedPin) {
+      try {
+        registerLocalEmployeePin({
+          userId: data.user.id,
+          userName: data.user.name,
+          pin: cleanedPin,
+          accessRole: data.user.accessRole,
+          permissions: data.user.permissions,
+          syncMode: 'SYNCED_BACKEND',
+        });
+      } catch {
+        // Ignore local hash sync collision
+      }
     }
     setAppUsers((prev) => prev.map((u) => (u.id === id ? data.user! : u)));
     if (Array.isArray(data.employees)) {
@@ -3563,6 +3640,27 @@ export default function App() {
     }
     if (data.lineLog) setLineLogs((prev) => [data.lineLog!, ...prev]);
     if (data.syncedToSheet) setSheetUsersSynced(true);
+    const actorUser = currentUserRef.current || currentUser;
+    if (actorUser) {
+      const adapter = createCoreDataAdapter({ authToken: authToken || '' });
+      void adapter
+        .appendAuditEvent({
+          actor: {
+            id: actorUser.id,
+            name: actorUser.name,
+            role: actorUser.orgRole || actorUser.accessRole,
+          },
+          action: 'USER_UPDATE',
+          targetType: 'USER',
+          targetId: data.user.id,
+          targetUserName: data.user.name,
+          summary: `อัปเดตบัญชี "${data.user.name}" (${prevUser?.accessRole || '-'} -> ${data.user.accessRole})${cleanedPin ? ' · อัปเดต PIN (Hash)' : ''}`,
+          before: prevUser ? `accessRole=${prevUser.accessRole}, active=${prevUser.active}` : undefined,
+          after: `accessRole=${data.user.accessRole}, active=${data.user.active}`,
+          severity: data.user.accessRole === 'Admin' ? 'WARNING' : 'INFO',
+        })
+        .catch(() => {});
+    }
     return data.message || `อัปเดตข้อมูล "${data.user.name}" เรียบร้อยแล้ว`;
   };
 
@@ -3776,112 +3874,562 @@ export default function App() {
     }
   };
 
-  const handleCreateEmployee = async (input: EmployeeUnifiedCreatePayload) => {
-    if (!authToken || authToken === 'offline-verified') {
-      throw new Error('กรุณาเชื่อมต่อออนไลน์เพื่อเพิ่มข้อมูลพนักงาน');
+  const handleCreateEmployee = async (input: EmployeeUnifiedCreatePayload): Promise<string> => {
+    const trimmedName = (input.name || '').trim();
+    const trimmedDept = (input.department || '').trim();
+    const cleanedPin = normalizePinString(input.pin);
+    if (!trimmedName || !trimmedDept) {
+      throw new Error('กรุณาระบุชื่อ-นามสกุล และแผนกของพนักงานให้ครบถ้วน');
     }
-    const res = await fetch('/api/employees', {
-      method: 'POST',
-      headers: authHeaders(authToken),
-      body: JSON.stringify(input),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      employee?: Employee;
-      employees?: Employee[];
-      users?: AppUser[];
-      departments?: DepartmentConfig[];
-      lineLog?: LineNotificationLog | null;
-      error?: string;
-      forceLogout?: boolean;
+    if (!input.createWithoutPin && !isValidPinFormat(cleanedPin)) {
+      throw new Error('กรุณากำหนดรหัส PIN เข้าสู่ระบบเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 0619 หรือ 482916)');
+    }
+    const dupEmp = employees.find(
+      (e) => e.name.trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (dupEmp) {
+      throw new Error(
+        `มีรายชื่อพนักงาน "${dupEmp.name}" (${dupEmp.code}) อยู่ในระบบแล้ว กรุณาใช้ชื่ออื่นหรือแก้ไขรายการเดิม`
+      );
+    }
+
+    const actorUser = currentUserRef.current || currentUser;
+    const adapter = createCoreDataAdapter({ authToken: authToken || '' });
+    const auditActor = {
+      id: actorUser?.id || 'ADMIN',
+      name: actorUser?.name || 'Admin',
+      role: actorUser?.orgRole || actorUser?.accessRole || 'Admin',
     };
-    if (!res.ok || !data.employee) {
+
+    const applyLocalCreateEmployee = async (): Promise<string> => {
+      if (!input.createWithoutPin && isLocalPinDuplicate(cleanedPin)) {
+        throw new Error('รหัส PIN นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณากำหนดรหัส PIN อื่น');
+      }
+      let maxNum = 0;
+      for (const emp of employees) {
+        const m = emp.id.match(/EMP-(\d+)/);
+        if (m) {
+          const parsed = parseInt(m[1], 10);
+          if (!Number.isNaN(parsed) && parsed > maxNum) maxNum = parsed;
+        }
+      }
+      const nextNum = maxNum + 1;
+      const nowIso = new Date().toISOString();
+      const userId = `USR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+      const newEmp: Employee = {
+        id: `EMP-${String(nextNum).padStart(3, '0')}`,
+        code: `${input.accessRole === 'Admin' ? 'ADM' : 'STF'}-${String(nextNum).padStart(2, '0')}`,
+        name: trimmedName,
+        role: input.role,
+        roles: input.roles,
+        department: trimmedDept,
+        branch: input.branch?.trim() || undefined,
+        phone: (input.phone || '').trim(),
+        specialty: (input.specialty || '').trim() || 'งานซ่อมบำรุงทั่วไป',
+        status: input.status || 'พร้อมปฏิบัติงาน',
+        hasPasscode: !input.createWithoutPin && Boolean(cleanedPin),
+        hasLoginPin: !input.createWithoutPin && Boolean(cleanedPin),
+        userId,
+        accessRole: input.accessRole,
+        accountActive: input.active !== false,
+        permissions: [...input.permissions],
+        granular: input.granular,
+        shiftId: input.shiftId || undefined,
+        createdAt: nowIso,
+      };
+      const newAppUser: AppUser = {
+        id: userId,
+        name: trimmedName,
+        accessRole: input.accessRole,
+        department: trimmedDept,
+        active: input.active !== false,
+        permissions: [...input.permissions],
+        granular: input.granular,
+        hasPin: !input.createWithoutPin && Boolean(cleanedPin),
+        pinSyncMode: 'LOCAL_DEVICE_ONLY',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      if (!input.createWithoutPin && cleanedPin) {
+        registerLocalEmployeePin({
+          userId,
+          userName: trimmedName,
+          pin: cleanedPin,
+          accessRole: input.accessRole,
+          department: trimmedDept,
+          permissions: input.permissions,
+          syncMode: 'LOCAL_DEVICE_ONLY',
+        });
+      }
+
+      const nextEmps = [...employees, newEmp];
+      setEmployees(nextEmps);
+      setAppUsers((prev) => [...prev, newAppUser]);
+      await cacheEmployeesOffline(nextEmps, activeEmployeeId);
+      await adapter.appendAuditEvent({
+        actor: auditActor,
+        action: 'EMPLOYEE_CREATE',
+        targetType: 'USER',
+        targetId: newEmp.id,
+        targetUserName: newEmp.name,
+        summary: `เพิ่มพนักงาน "${newEmp.name}" (${newEmp.department} · ${newEmp.accessRole}) [Local Device Only]`,
+        after: `accessRole=${newEmp.accessRole}, active=${newEmp.accountActive}, hasPin=${newEmp.hasPasscode}`,
+        severity: newEmp.accessRole === 'Admin' ? 'WARNING' : 'INFO',
+      });
+      return `เพิ่มพนักงาน "${newEmp.name}" เรียบร้อยแล้ว — Local Device Only (ยังไม่ได้เชื่อม Backend Auth)`;
+    };
+
+    const isLocalSession =
+      !authToken || isLocalFallbackAuthToken(authToken) || !isOnline || Boolean(input.createWithoutPin);
+    if (isLocalSession) {
+      return applyLocalCreateEmployee();
+    }
+
+    const isFallbackAdmin = actorUser?.id === 'USR-ADMIN' || actorUser?.id === 'EMP-ADMIN';
+    const safeBody = { ...input, name: trimmedName, department: trimmedDept, pin: cleanedPin };
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 18000);
+      const res = await fetch('/api/employees', {
+        method: 'POST',
+        headers: authHeaders(authToken),
+        body: JSON.stringify(safeBody),
+        signal: controller.signal,
+      }).finally(() => window.clearTimeout(timeoutId));
+
+      const contentType = res.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      const data = (isJson ? await res.json().catch(() => ({})) : {}) as {
+        employee?: Employee;
+        employees?: Employee[];
+        users?: AppUser[];
+        departments?: DepartmentConfig[];
+        lineLog?: LineNotificationLog | null;
+        error?: string;
+        forceLogout?: boolean;
+      };
+
+      if (res.ok && isJson && data.employee) {
+        const next = Array.isArray(data.employees) ? data.employees : [...employees, data.employee];
+        setEmployees(next);
+        if (Array.isArray(data.users)) {
+          setAppUsers(data.users);
+        }
+        if (Array.isArray(data.departments) && data.departments.length > 0) {
+          setDepartments(data.departments);
+        }
+        if (data.lineLog) {
+          setLineLogs((prev) => [data.lineLog!, ...prev]);
+        }
+        if (cleanedPin && data.employee.userId) {
+          try {
+            registerLocalEmployeePin({
+              userId: data.employee.userId,
+              userName: data.employee.name,
+              pin: cleanedPin,
+              accessRole: data.employee.accessRole,
+              department: data.employee.department,
+              permissions: data.employee.permissions,
+              syncMode: 'SYNCED_BACKEND',
+            });
+          } catch {
+            // Keep server as source of truth
+          }
+        }
+        await cacheEmployeesOffline(next, activeEmployeeId);
+        maybeAutoBackup(repairs, products, transactions, next, quotations);
+        await adapter.appendAuditEvent({
+          actor: auditActor,
+          action: 'EMPLOYEE_CREATE',
+          targetType: 'USER',
+          targetId: data.employee.id,
+          targetUserName: data.employee.name,
+          summary: `เพิ่มพนักงาน "${data.employee.name}" (${data.employee.department} · ${data.employee.accessRole || input.accessRole}) [Synced to Server/Worker]`,
+          after: `accessRole=${data.employee.accessRole || input.accessRole}, active=${data.employee.accountActive !== false}`,
+          severity: input.accessRole === 'Admin' ? 'WARNING' : 'INFO',
+        });
+        return `เพิ่มพนักงาน "${data.employee.name}" พร้อมตั้งกะทำงาน PIN 4–6 หลัก และซิงก์แผนก/สิทธิ์เรียบร้อยแล้ว (Synced to Server/Worker)`;
+      }
+
+      if (res.status === 400 || res.status === 409) {
+        throw new Error(
+          data.error ||
+            (res.status === 409
+              ? 'ชื่อพนักงานหรือรหัส PIN ซ้ำกับข้อมูลที่มีอยู่ในระบบ'
+              : 'ข้อมูลพนักงานหรือรูปแบบรหัส PIN (4–6 หลัก) ไม่ถูกต้อง')
+        );
+      }
+
+      if ((!isJson || res.status === 404 || res.status >= 500 || (isFallbackAdmin && (res.status === 401 || res.status === 403)))) {
+        return applyLocalCreateEmployee();
+      }
+
+      if (res.status === 403) {
+        throw new Error(data.error || 'บัญชีของคุณไม่มีสิทธิ์เพิ่มพนักงาน (403 Forbidden)');
+      }
       if (data.forceLogout) handleLogout(data.error);
-      throw new Error(data.error || 'เพิ่มพนักงานไม่สำเร็จ');
+      throw new Error(
+        data.error ||
+          (res.status === 401
+            ? 'เซสชันหมดอายุ (401) กรุณาเข้าสู่ระบบใหม่อีกครั้ง'
+            : `เพิ่มพนักงานไม่สำเร็จ (HTTP ${Number(res.status) || 0})`)
+      );
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        /มีรายชื่อพนักงาน|ซ้ำกับ|4–6 หลัก|ไม่ถูกต้อง|ไม่มีสิทธิ์|เซสชันหมดอายุ|เบอร์โทรศัพท์/.test(err.message)
+      ) {
+        throw err;
+      }
+      if (isFallbackAdmin) {
+        return applyLocalCreateEmployee();
+      }
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new Error('หมดเวลาการเชื่อมต่อเซิร์ฟเวอร์ (18 วินาที) กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+      }
+      throw new Error(
+        err instanceof Error && err.message
+          ? err.message
+          : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อเพิ่มพนักงานได้'
+      );
     }
-    const next = Array.isArray(data.employees) ? data.employees : [...employees, data.employee];
-    setEmployees(next);
-    if (Array.isArray(data.users)) {
-      setAppUsers(data.users);
-    }
-    if (Array.isArray(data.departments) && data.departments.length > 0) {
-      setDepartments(data.departments);
-    }
-    if (data.lineLog) {
-      setLineLogs((prev) => [data.lineLog!, ...prev]);
-    }
-    await cacheEmployeesOffline(next, activeEmployeeId);
-    maybeAutoBackup(repairs, products, transactions, next, quotations);
   };
 
-  const handleUpdateEmployee = async (id: string, patch: EmployeeUnifiedUpdatePayload) => {
-    if (!authToken || authToken === 'offline-verified') {
-      throw new Error('กรุณาเชื่อมต่อออนไลน์เพื่อแก้ไขข้อมูลพนักงาน');
+  const handleUpdateEmployee = async (
+    id: string,
+    patch: EmployeeUnifiedUpdatePayload
+  ): Promise<string> => {
+    const cleanedPin = patch.pin !== undefined ? normalizePinString(patch.pin) : '';
+    if (cleanedPin && !isValidPinFormat(cleanedPin)) {
+      throw new Error('รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 0619 หรือ 482916)');
     }
-    const res = await fetch(`/api/employees/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: authHeaders(authToken),
-      body: JSON.stringify(patch),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      employee?: Employee;
-      employees?: Employee[];
-      users?: AppUser[];
-      departments?: DepartmentConfig[];
-      lineLog?: LineNotificationLog | null;
-      error?: string;
-      forceLogout?: boolean;
+    const existingEmp = employees.find((e) => e.id === id);
+    if (patch.name) {
+      const dupEmp = employees.find(
+        (e) => e.id !== id && e.name.trim().toLowerCase() === patch.name!.trim().toLowerCase()
+      );
+      if (dupEmp) {
+        throw new Error(
+          `มีรายชื่อพนักงาน "${dupEmp.name}" (${dupEmp.code}) อยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น`
+        );
+      }
+    }
+
+    const actorUser = currentUserRef.current || currentUser;
+    const adapter = createCoreDataAdapter({ authToken: authToken || '' });
+    const auditActor = {
+      id: actorUser?.id || 'ADMIN',
+      name: actorUser?.name || 'Admin',
+      role: actorUser?.orgRole || actorUser?.accessRole || 'Admin',
     };
-    if (!res.ok || !data.employee) {
+
+    const applyLocalUpdateEmployee = async (): Promise<string> => {
+      if (!existingEmp) {
+        throw new Error('ไม่พบข้อมูลพนักงานที่ต้องการแก้ไข');
+      }
+      const targetUid = existingEmp.userId || existingEmp.id;
+      if (cleanedPin && isLocalPinDuplicate(cleanedPin, targetUid)) {
+        throw new Error('รหัส PIN นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณากำหนดรหัส PIN อื่น');
+      }
+      const updatedEmp: Employee = {
+        ...existingEmp,
+        ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+        ...(patch.role !== undefined ? { role: patch.role } : {}),
+        ...(patch.roles !== undefined ? { roles: patch.roles } : {}),
+        ...(patch.department !== undefined ? { department: patch.department.trim() } : {}),
+        ...(patch.branch !== undefined ? { branch: patch.branch } : {}),
+        ...(patch.phone !== undefined ? { phone: patch.phone.trim() } : {}),
+        ...(patch.specialty !== undefined ? { specialty: patch.specialty.trim() } : {}),
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+        ...(patch.shiftId !== undefined ? { shiftId: patch.shiftId } : {}),
+        ...(patch.accessRole !== undefined ? { accessRole: patch.accessRole } : {}),
+        ...(patch.active !== undefined ? { accountActive: patch.active } : {}),
+        ...(patch.permissions !== undefined ? { permissions: [...patch.permissions] } : {}),
+        ...(patch.granular !== undefined ? { granular: patch.granular } : {}),
+        ...(cleanedPin ? { hasPasscode: true, hasLoginPin: true } : {}),
+      };
+      if (cleanedPin) {
+        registerLocalEmployeePin({
+          userId: targetUid,
+          userName: updatedEmp.name,
+          pin: cleanedPin,
+          accessRole: updatedEmp.accessRole,
+          department: updatedEmp.department,
+          permissions: updatedEmp.permissions,
+          syncMode: 'LOCAL_DEVICE_ONLY',
+        });
+      }
+      const next = employees.map((e) => (e.id === id ? updatedEmp : e));
+      setEmployees(next);
+      await cacheEmployeesOffline(next, activeEmployeeId);
+      await adapter.appendAuditEvent({
+        actor: auditActor,
+        action: 'EMPLOYEE_UPDATE',
+        targetType: 'USER',
+        targetId: updatedEmp.id,
+        targetUserName: updatedEmp.name,
+        summary: `อัปเดตข้อมูลและสิทธิ์พนักงาน "${updatedEmp.name}" (${existingEmp.accessRole || 'Staff'} -> ${updatedEmp.accessRole || 'Staff'}) [Local Device Only]`,
+        before: `accessRole=${existingEmp.accessRole || 'Staff'}, active=${existingEmp.accountActive !== false}`,
+        after: `accessRole=${updatedEmp.accessRole || 'Staff'}, active=${updatedEmp.accountActive !== false}`,
+        severity: updatedEmp.accessRole === 'Admin' ? 'WARNING' : 'INFO',
+      });
+      return `อัปเดตข้อมูลและสิทธิ์ของ "${updatedEmp.name}" เรียบร้อยแล้ว — Local Device Only (ยังไม่ได้เชื่อม Backend Auth)`;
+    };
+
+    const isLocalSession = !authToken || isLocalFallbackAuthToken(authToken) || !isOnline;
+    if (isLocalSession) {
+      return applyLocalUpdateEmployee();
+    }
+
+    const isFallbackAdmin = actorUser?.id === 'USR-ADMIN' || actorUser?.id === 'EMP-ADMIN';
+    const safePatch = patch.pin !== undefined ? { ...patch, pin: cleanedPin || undefined } : patch;
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 18000);
+      const res = await fetch(`/api/employees/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: authHeaders(authToken),
+        body: JSON.stringify(safePatch),
+        signal: controller.signal,
+      }).finally(() => window.clearTimeout(timeoutId));
+
+      const contentType = res.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      const data = (isJson ? await res.json().catch(() => ({})) : {}) as {
+        employee?: Employee;
+        employees?: Employee[];
+        users?: AppUser[];
+        departments?: DepartmentConfig[];
+        lineLog?: LineNotificationLog | null;
+        error?: string;
+        forceLogout?: boolean;
+      };
+
+      if (res.ok && isJson && data.employee) {
+        const next = Array.isArray(data.employees)
+          ? data.employees
+          : employees.map((e) => (e.id === id ? data.employee! : e));
+        setEmployees(next);
+        if (Array.isArray(data.users)) {
+          setAppUsers(data.users);
+        }
+        if (Array.isArray(data.departments) && data.departments.length > 0) {
+          setDepartments(data.departments);
+        }
+        if (data.lineLog) {
+          setLineLogs((prev) => [data.lineLog!, ...prev]);
+        }
+        if (cleanedPin && (data.employee.userId || data.employee.id)) {
+          try {
+            registerLocalEmployeePin({
+              userId: data.employee.userId || data.employee.id,
+              userName: data.employee.name,
+              pin: cleanedPin,
+              accessRole: data.employee.accessRole,
+              department: data.employee.department,
+              permissions: data.employee.permissions,
+              syncMode: 'SYNCED_BACKEND',
+            });
+          } catch {
+            // Keep server as source of truth
+          }
+        }
+        await cacheEmployeesOffline(next, activeEmployeeId);
+        maybeAutoBackup(repairs, products, transactions, next, quotations);
+        await adapter.appendAuditEvent({
+          actor: auditActor,
+          action: 'EMPLOYEE_UPDATE',
+          targetType: 'USER',
+          targetId: data.employee.id,
+          targetUserName: data.employee.name,
+          summary: `อัปเดตข้อมูลและสิทธิ์พนักงาน "${data.employee.name}" (${existingEmp?.accessRole || 'Staff'} -> ${data.employee.accessRole || 'Staff'}) [Synced to Server/Worker]`,
+          before: existingEmp
+            ? `accessRole=${existingEmp.accessRole || 'Staff'}, active=${existingEmp.accountActive !== false}`
+            : undefined,
+          after: `accessRole=${data.employee.accessRole || 'Staff'}, active=${data.employee.accountActive !== false}`,
+          severity: data.employee.accessRole === 'Admin' ? 'WARNING' : 'INFO',
+        });
+        return `อัปเดตข้อมูลและสิทธิ์ของ "${data.employee.name}" เรียบร้อยแล้ว (Synced to Server/Worker)`;
+      }
+
+      if (res.status === 400 || res.status === 409) {
+        throw new Error(
+          data.error ||
+            (res.status === 409
+              ? 'ชื่อพนักงานหรือรหัส PIN ซ้ำกับข้อมูลที่มีอยู่ในระบบ'
+              : 'ข้อมูลที่แก้ไขหรือรูปแบบรหัส PIN ไม่ถูกต้อง')
+        );
+      }
+
+      if ((!isJson || res.status === 404 || res.status >= 500 || (isFallbackAdmin && (res.status === 401 || res.status === 403)))) {
+        return applyLocalUpdateEmployee();
+      }
+
+      if (res.status === 403) {
+        throw new Error(data.error || 'บัญชีของคุณไม่มีสิทธิ์แก้ไขข้อมูลพนักงาน (403 Forbidden)');
+      }
       if (data.forceLogout) handleLogout(data.error);
-      throw new Error(data.error || 'แก้ไขข้อมูลพนักงานไม่สำเร็จ');
+      throw new Error(
+        data.error ||
+          (res.status === 401
+            ? 'เซสชันหมดอายุ (401) กรุณาเข้าสู่ระบบใหม่อีกครั้ง'
+            : `แก้ไขข้อมูลพนักงานไม่สำเร็จ (HTTP ${Number(res.status) || 0})`)
+      );
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        /มีรายชื่อพนักงาน|ซ้ำกับ|4–6 หลัก|ไม่ถูกต้อง|ไม่มีสิทธิ์|เซสชันหมดอายุ|เบอร์โทรศัพท์/.test(err.message)
+      ) {
+        throw err;
+      }
+      if (isFallbackAdmin) {
+        return applyLocalUpdateEmployee();
+      }
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new Error('หมดเวลาการเชื่อมต่อเซิร์ฟเวอร์ (18 วินาที) กรุณาลองใหม่อีกครั้ง');
+      }
+      throw new Error(
+        err instanceof Error && err.message
+          ? err.message
+          : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อแก้ไขข้อมูลพนักงานได้'
+      );
     }
-    const next = Array.isArray(data.employees)
-      ? data.employees
-      : employees.map((e) => (e.id === id ? data.employee! : e));
-    setEmployees(next);
-    if (Array.isArray(data.users)) {
-      setAppUsers(data.users);
-    }
-    if (Array.isArray(data.departments) && data.departments.length > 0) {
-      setDepartments(data.departments);
-    }
-    if (data.lineLog) {
-      setLineLogs((prev) => [data.lineLog!, ...prev]);
-    }
-    await cacheEmployeesOffline(next, activeEmployeeId);
-    maybeAutoBackup(repairs, products, transactions, next, quotations);
   };
 
-  const handleSetEmployeePasscode = async (id: string, passcode: string) => {
-    if (!authToken || authToken === 'offline-verified') {
-      throw new Error('กรุณาเชื่อมต่อออนไลน์เพื่อตั้งรหัส PIN พนักงาน');
+  const handleSetEmployeePasscode = async (id: string, passcode: string): Promise<string> => {
+    const cleanedPin = normalizePinString(passcode);
+    if (!isValidPinFormat(cleanedPin)) {
+      throw new Error('รหัส PIN เข้าสู่ระบบต้องเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 0619 หรือ 482916)');
     }
-    const res = await fetch(`/api/employees/${encodeURIComponent(id)}/passcode`, {
-      method: 'POST',
-      headers: authHeaders(authToken),
-      body: JSON.stringify({ passcode }),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      employee?: Employee;
-      users?: AppUser[];
-      lineLog?: LineNotificationLog | null;
-      error?: string;
-      forceLogout?: boolean;
+    const existingEmp = employees.find((e) => e.id === id);
+    const actorUser = currentUserRef.current || currentUser;
+    const adapter = createCoreDataAdapter({ authToken: authToken || '' });
+    const auditActor = {
+      id: actorUser?.id || 'ADMIN',
+      name: actorUser?.name || 'Admin',
+      role: actorUser?.orgRole || actorUser?.accessRole || 'Admin',
     };
-    if (!res.ok || !data.employee) {
+
+    const applyLocalSetPasscode = async (): Promise<string> => {
+      if (!existingEmp) throw new Error('ไม่พบข้อมูลพนักงานที่ระบุ');
+      const targetUid = existingEmp.userId || existingEmp.id;
+      registerLocalEmployeePin({
+        userId: targetUid,
+        userName: existingEmp.name,
+        pin: cleanedPin,
+        accessRole: existingEmp.accessRole,
+        department: existingEmp.department,
+        permissions: existingEmp.permissions,
+        syncMode: 'LOCAL_DEVICE_ONLY',
+      });
+      const updatedEmp: Employee = { ...existingEmp, hasPasscode: true, hasLoginPin: true };
+      const next = employees.map((e) => (e.id === id ? updatedEmp : e));
+      setEmployees(next);
+      await cacheEmployeesOffline(next, activeEmployeeId);
+      await adapter.appendAuditEvent({
+        actor: auditActor,
+        action: 'EMPLOYEE_PIN_UPDATE',
+        targetType: 'USER',
+        targetId: updatedEmp.id,
+        targetUserName: updatedEmp.name,
+        summary: `อัปเดตรหัส PIN พนักงาน "${updatedEmp.name}" [Local Device Only · Hash Only]`,
+        after: 'pinStatus=SET, syncMode=LOCAL_DEVICE_ONLY',
+        severity: 'WARNING',
+      });
+      return `อัปเดตรหัส PIN (4–6 หลัก) ของ "${updatedEmp.name}" เรียบร้อยแล้ว — Local Device Only`;
+    };
+
+    const isLocalSession = !authToken || isLocalFallbackAuthToken(authToken) || !isOnline;
+    if (isLocalSession) {
+      return applyLocalSetPasscode();
+    }
+
+    const isFallbackAdmin = actorUser?.id === 'USR-ADMIN' || actorUser?.id === 'EMP-ADMIN';
+    try {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 18000);
+      const res = await fetch(`/api/employees/${encodeURIComponent(id)}/passcode`, {
+        method: 'POST',
+        headers: authHeaders(authToken),
+        body: JSON.stringify({ passcode: cleanedPin }),
+        signal: controller.signal,
+      }).finally(() => window.clearTimeout(timeoutId));
+
+      const contentType = res.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      const data = (isJson ? await res.json().catch(() => ({})) : {}) as {
+        employee?: Employee;
+        users?: AppUser[];
+        lineLog?: LineNotificationLog | null;
+        error?: string;
+        forceLogout?: boolean;
+      };
+
+      if (res.ok && isJson && data.employee) {
+        const next = employees.map((e) => (e.id === id ? data.employee! : e));
+        setEmployees(next);
+        if (Array.isArray(data.users)) {
+          setAppUsers(data.users);
+        }
+        if (data.lineLog) {
+          setLineLogs((prev) => [data.lineLog!, ...prev]);
+        }
+        try {
+          registerLocalEmployeePin({
+            userId: data.employee.userId || data.employee.id,
+            userName: data.employee.name,
+            pin: cleanedPin,
+            accessRole: data.employee.accessRole,
+            department: data.employee.department,
+            permissions: data.employee.permissions,
+            syncMode: 'SYNCED_BACKEND',
+          });
+        } catch {
+          // Server is source of truth
+        }
+        await cacheEmployeesOffline(next, activeEmployeeId);
+        maybeAutoBackup(repairs, products, transactions, next, quotations);
+        await adapter.appendAuditEvent({
+          actor: auditActor,
+          action: 'EMPLOYEE_PIN_UPDATE',
+          targetType: 'USER',
+          targetId: data.employee.id,
+          targetUserName: data.employee.name,
+          summary: `อัปเดตรหัส PIN พนักงาน "${data.employee.name}" [Synced to Server/Worker · Hash Only]`,
+          after: 'pinStatus=SET, syncMode=SYNCED_BACKEND',
+          severity: 'WARNING',
+        });
+        return `อัปเดตรหัส PIN (4–6 หลัก) ของ "${data.employee.name}" และซิงก์ Google Sheet เรียบร้อยแล้ว`;
+      }
+
+      if (res.status === 400 || res.status === 409) {
+        throw new Error(
+          data.error ||
+            (res.status === 409
+              ? 'รหัส PIN นี้ซ้ำกับพนักงานคนอื่นในระบบ กรุณากำหนดรหัส PIN อื่น'
+              : 'รหัส PIN เข้าสู่ระบบต้องเป็นตัวเลข 4–6 หลักเท่านั้น')
+        );
+      }
+      if ((!isJson || res.status === 404 || res.status >= 500 || (isFallbackAdmin && (res.status === 401 || res.status === 403)))) {
+        return applyLocalSetPasscode();
+      }
       if (data.forceLogout) handleLogout(data.error);
-      throw new Error(data.error || 'ตั้งรหัส PIN พนักงานไม่สำเร็จ');
+      throw new Error(data.error || `ตั้งรหัส PIN พนักงานไม่สำเร็จ (HTTP ${Number(res.status) || 0})`);
+    } catch (err) {
+      if (err instanceof Error && /ซ้ำกับ|4–6 หลัก|ไม่พบข้อมูล|ไม่มีสิทธิ์/.test(err.message)) {
+        throw err;
+      }
+      if (isFallbackAdmin) {
+        return applyLocalSetPasscode();
+      }
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new Error('หมดเวลาการเชื่อมต่อเซิร์ฟเวอร์ (18 วินาที) กรุณาลองใหม่อีกครั้ง');
+      }
+      throw new Error(err instanceof Error && err.message ? err.message : 'ตั้งรหัส PIN พนักงานไม่สำเร็จ');
     }
-    const next = employees.map((e) => (e.id === id ? data.employee! : e));
-    setEmployees(next);
-    if (Array.isArray(data.users)) {
-      setAppUsers(data.users);
-    }
-    if (data.lineLog) {
-      setLineLogs((prev) => [data.lineLog!, ...prev]);
-    }
-    await cacheEmployeesOffline(next, activeEmployeeId);
-    maybeAutoBackup(repairs, products, transactions, next, quotations);
   };
 
   const handleDeleteEmployee = async (id: string) => {

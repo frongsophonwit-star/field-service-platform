@@ -5,9 +5,12 @@ import {
   TEMP_PIN_TTL_MS,
   changeLocalFallbackPin,
   getUserPinStatusSummary,
+  isLocalPinDuplicate,
   isValidPinFormat,
   issueTemporaryResetPinLocal,
+  normalizePinString,
   redactPinFromAuditText,
+  registerLocalEmployeePin,
   validatePersonalPinChange,
   verifyLocalFallbackLogin,
   type PinStorageLike,
@@ -197,4 +200,52 @@ test('redactPinFromAuditText scrubs accidental PIN patterns before audit persist
     redactPinFromAuditText('Reset user PIN=482916 and passcode: 9999'),
     'Reset user PIN=[REDACTED] and PIN=[REDACTED]'
   );
+});
+
+test('leading-zero PINs like 0619 and 004210 stay exact 4-6 digit strings, hash safely, detect duplicates, and unlock cleanly', () => {
+  const storage = createMemoryStorage();
+  assert.equal(normalizePinString('0619'), '0619');
+  assert.equal(normalizePinString('004210'), '004210');
+  assert.equal(isValidPinFormat('0619'), true);
+  assert.equal(isValidPinFormat('004210'), true);
+
+  registerLocalEmployeePin({
+    userId: 'USR-EMP-ALPHA',
+    userName: 'ช่างเอก ศูนย์หกหนึ่งเก้า',
+    pin: '0619',
+    accessRole: 'Dept Head',
+    department: 'แผนกช่างอาคาร (MEP)',
+    permissions: ['home', 'staff', 'employees', 'settings'],
+    storage,
+  });
+
+  // Zero plaintext in storage
+  const raw = storage.getItem(LOCAL_PIN_STORE_KEY) || '';
+  assert.equal(raw.includes('0619'), false, 'Leading-zero PIN must never be stored in plaintext');
+
+  // Duplicate check catches exact leading-zero PIN, allows same user update
+  assert.equal(isLocalPinDuplicate('0619', undefined, storage), true);
+  assert.equal(isLocalPinDuplicate('0619', 'USR-EMP-ALPHA', storage), false);
+  assert.equal(isLocalPinDuplicate('6190', undefined, storage), false);
+
+  assert.throws(
+    () =>
+      registerLocalEmployeePin({
+        userId: 'USR-EMP-OTHER',
+        userName: 'ช่างอื่น',
+        pin: '0619',
+        storage,
+      }),
+    /ถูกใช้งานโดยพนักงานคนอื่นแล้ว/
+  );
+
+  // Login works with "0619" and rejects stripped "619"
+  assert.equal(verifyLocalFallbackLogin('619', { storage }).ok, false);
+  const login = verifyLocalFallbackLogin('0619', { storage });
+  assert.equal(login.ok, true);
+  if (login.ok) {
+    assert.equal(login.user.id, 'USR-EMP-ALPHA');
+    assert.equal(login.user.accessRole, 'Dept Head');
+    assert.equal(login.user.department, 'แผนกช่างอาคาร (MEP)');
+  }
 });
