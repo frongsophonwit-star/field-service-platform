@@ -32,9 +32,9 @@ test('Surplus store anti-fraud stock lock prevents double ordering and supports 
   // Customer submits order with slip -> product immediately locks to PENDING_VERIFY
   const placed = createSurplusOrderWithStockLock(products, [], {
     productId: target.id,
-    customerName: 'เธเธธเธ“เธชเธกเธาย เธ—เธ”เธชเธญเธ',
+    customerName: 'คุณสมชาย ทดสอบ',
     customerPhone: '081-999-8877',
-    shippingAddress: '123/4 ถ.เธระราม 9 เนเธเธงเธเธซเนเธงเธขเธเธงเธฒเธ เธเธฃเธธเธเน€เธ—เธฯ 10310',
+    shippingAddress: '123/4 ถ.พระราม 9 แขวงห้วยขวาง กรุงเทพฯ 10310',
     slipDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
     slipFileName: 'slip-order.png',
   });
@@ -49,9 +49,9 @@ test('Surplus store anti-fraud stock lock prevents double ordering and supports 
     placed.value!.orders,
     {
       productId: target.id,
-      customerName: 'เธเธธเธ“เธเธเธ—เธตเนเธชเธญเธ',
+      customerName: 'คุณคนที่สอง',
       customerPhone: '082-111-2222',
-      shippingAddress: '45/6 เธเธฃเธธเธเน€เธ—เธฯ 10200',
+      shippingAddress: '45/6 กรุงเทพฯ 10200',
       slipDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
     }
   );
@@ -70,9 +70,9 @@ test('Surplus store anti-fraud stock lock prevents double ordering and supports 
   // Genuine order -> Owner confirms payment -> marks PACKING and decrements quantity to SOLD (qty=0)
   const placed2 = createSurplusOrderWithStockLock(cancelled.products, cancelled.orders, {
     productId: target.id,
-    customerName: 'เธเธธเธ“เธฅเธนเธเธเนเธฒเธ•เธฑเธงเธเธฃเธดเธ',
+    customerName: 'คุณลูกค้าตัวจริง',
     customerPhone: '089-412-5580',
-    shippingAddress: '99/1 เธเธเธ—เธุรี 11000',
+    shippingAddress: '99/1 นนทบุรี 11000',
     slipDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
   });
   const confirmed = confirmSurplusOrderPayment(
@@ -95,7 +95,7 @@ test('Surplus store anti-fraud stock lock prevents double ordering and supports 
   assert.equal(shipped[0].trackingNo, 'TH9988776655Z');
 
   const label = formatOrderShippingLabel(shipped[0]);
-  assert.match(label, /เธเธธเธ“เธฅเธนเธเธเนเธฒเธ•เธฑเธงเธเธฃเธดเธ/);
+  assert.match(label, /คุณลูกค้าตัวจริง/);
   assert.match(label, /089-412-5580/);
 });
 
@@ -104,7 +104,7 @@ test('Product filters, Mail-in Repair jobs, sanitized phone tracking, and 3-shee
   assert.ok(tools.length >= 2 && tools.every((p) => p.category === 'TOOLS'));
 
   const addedProd = addSurplusProduct(INITIAL_SURPLUS_PRODUCTS, {
-    title: 'เน€เธเธฒเน€เธงเธญเธฃเนเธเธฑเธเธลาย 24V 5A เธกเธทเธญเธชเธญเธเธชเธ เธฒเธดี',
+    title: 'เพาเวอร์ซัพพลาย 24V 5A มือสองสภาพดี',
     category: 'ELECTRONICS',
     condition: 'USED_GOOD',
     priceThb: 450,
@@ -112,17 +112,17 @@ test('Product filters, Mail-in Repair jobs, sanitized phone tracking, and 3-shee
     quantity: 3,
     status: 'AVAILABLE',
     imageUrl: '/src/assets/images/elec_inverter_pcb_1796403725662.jpg',
-    description: 'เน€เธ—เธชเธ•เนเนเธซเธฅเธ”เน€เธ•เนเธกเธเธดเธเธฑเธ”เนเธฅเนว',
+    description: 'เทสต์โหลดเต็มพิกัดแล้ว',
     secretSerialMark: 'SECRET-MARK-99',
   });
   assert.equal(addedProd.ok, true);
 
   // Add Mail-in Repair Job & submit customer slip
   const addedRep = addRepairJob(INITIAL_REPAIR_JOBS, {
-    customerName: 'เธเธธเธ“เธ—เธ”เธชเธญเธ เธเนเธญเธกเธเธญเธฃเนด',
+    customerName: 'คุณทดสอบ ซ่อมบอร์ด',
     customerPhone: '085-555-4321',
-    deviceName: 'เธเธญเธฃเนเธ”เนเธญเธฃเน Mitsubishi Inverter',
-    faultDescription: 'เธเธฑเธ”เธฅเธกเธเธญเธขเธฅเนเธฃเนเธญเธเนเธกเนเธซเธกเธธเธ',
+    deviceName: 'บอร์ดแอร์ Mitsubishi Inverter',
+    faultDescription: 'พัดลมคอยล์ร้อนไม่หมุน',
     repairFeeThb: 900,
     returnShippingFeeThb: 60,
     status: 'REPAIRED_UNPAID',
@@ -139,7 +139,7 @@ test('Product filters, Mail-in Repair jobs, sanitized phone tracking, and 3-shee
   const updatedJob = updateRepairJob(withSlip.value!, newJob.id, {
     isPaid: true,
     trackingNo: 'EF123456789TH',
-    carrierName: 'เนเธเธฃเธฉเธ“เธตเธขเนเนทย EMS',
+    carrierName: 'ไปรษณีย์ไทย EMS',
   });
   assert.equal(updatedJob[0].status, 'SHIPPED_BACK');
   assert.equal(updatedJob[0].isPaid, true);
@@ -185,30 +185,30 @@ test('In-app Mail-in Repair Request validates 1-7 photos, creates REP-XXXX, supp
 
   // Rejects 0 photos
   const zeroPhotos = createCustomerRepairRequest([], {
-    customerName: 'เธเธธเธ“เธงเธดเธัย เธเนเธฒเธเนเธญเธฃเน',
+    customerName: 'คุณวิชัย ช่างแอร์',
     customerPhone: '081-222-3344',
-    deviceName: 'เธเธญเธฃเนเธ”เธเธญเธขเธฅเนเธฃเนเธญเธ Daikin Inverter',
-    faultDescription: 'เน€เธเธดเธ”เนเธกเนติด เธเธดเธงเธชเนเธาด เนเธเธเธฃเธฐเธเธฃเธดเธเนเธ”เธ',
+    deviceName: 'บอร์ดคอยล์ร้อน Daikin Inverter',
+    faultDescription: 'เปิดไม่ติด ฟิวส์ขҴ ไฟกระพริบแดง',
     faultPhotos: [],
   });
   assert.equal(zeroPhotos.ok, false);
 
   // Rejects 8 photos (exceeds MAX_REPAIR_FAULT_PHOTOS = 7)
   const eightPhotos = createCustomerRepairRequest([], {
-    customerName: 'เธเธธเธ“เธงเธดเธัย เธเนเธฒเธเนเธญเธฃเน',
+    customerName: 'คุณวิชัย ช่างแอร์',
     customerPhone: '081-222-3344',
-    deviceName: 'เธเธญเธฃเนเธ”เธเธญเธขเธฅเนเธฃเนเธญเธ Daikin Inverter',
-    faultDescription: 'เน€เธเธดเธ”เนเธกเนติด เธเธดเธงเธชเนเธาด เนเธเธเธฃเธฐเธเธฃเธดเธเนเธ”เธ',
+    deviceName: 'บอร์ดคอยล์ร้อน Daikin Inverter',
+    faultDescription: 'เปิดไม่ติด ฟิวส์ขҴ ไฟกระพริบแดง',
     faultPhotos: Array.from({ length: MAX_REPAIR_FAULT_PHOTOS + 1 }, () => sampleImg),
   });
   assert.equal(eightPhotos.ok, false);
 
   // Accepts 6 photos (recommended 5-7) -> creates REP-XXXX with WAITING_PARCEL
   const created = createCustomerRepairRequest([], {
-    customerName: 'เธเธธเธ“เธงเธดเธัย เธเนเธฒเธเนเธญเธฃเน',
+    customerName: 'คุณวิชัย ช่างแอร์',
     customerPhone: '081-222-3344',
-    deviceName: 'เธเธญเธฃเนเธ”เธเธญเธขเธฅเนเธฃเนเธญเธ Daikin Inverter',
-    faultDescription: 'เน€เธเธดเธ”เนเธกเนติด เธเธดเธงเธชเนเธาด เนเธเธเธฃเธฐเธเธฃเธดเธเนเธ”เธ',
+    deviceName: 'บอร์ดคอยล์ร้อน Daikin Inverter',
+    faultDescription: 'เปิดไม่ติด ฟิวส์ขҴ ไฟกระพริบแดง',
     faultPhotos: Array.from({ length: 6 }, () => sampleImg),
   });
   assert.equal(created.ok, true);
@@ -222,12 +222,12 @@ test('In-app Mail-in Repair Request validates 1-7 photos, creates REP-XXXX, supp
   const quoted = updateRepairJob(created.value!, created.created!.id, {
     repairFeeThb: 950,
     returnShippingFeeThb: 60,
-    quoteNote: 'เธเธฒเธ”เธงเนเธฒเนเธญเธเธตเธชเธงเธดเธ•เธเธดเนเธเนเธฅเธฐเธเธดเธงเธชเนเธาด เธเนเธญเธกเธระมาณ 2 เธงเธฑเธ',
+    quoteNote: 'คาดว่าไอซีสวิตชิ่งและฟิวส์ขҴ ซ่อมประมาณ 2 วัน',
     status: 'WAITING_PARCEL',
   });
   assert.equal(quoted[0].status, 'WAITING_PARCEL');
   assert.equal(quoted[0].repairFeeThb, 950);
-  assert.equal(quoted[0].quoteNote, 'เธเธฒเธ”เธงเนเธฒเนเธญเธเธตเธชเธงเธดเธ•เธเธดเนเธเนเธฅเธฐเธเธดเธงเธชเนเธาด เธเนเธญเธกเธระมาณ 2 เธงเธฑเธ');
+  assert.equal(quoted[0].quoteNote, 'คาดว่าไอซีสวิตชิ่งและฟิวส์ขҴ ซ่อมประมาณ 2 วัน');
   assert.equal(countPendingRepairNotifications(quoted), 0);
 
   // Customer inbound tracking rejects mismatched phone
@@ -260,10 +260,10 @@ test('In-app Mail-in Repair Request validates 1-7 photos, creates REP-XXXX, supp
 
   // Second request: customer cancels after quote
   const created2 = createCustomerRepairRequest([], {
-    customerName: 'เธเธธเธ“เธภา เธ—เธ”เธชเธญเธ',
+    customerName: 'คุณนภา ทดสอบ',
     customerPhone: '086-777-8899',
-    deviceName: 'เธเธญเธฃเนเธ”เน€เธเธฃเธทเนเธญเธเธเธฑเธเธเนา LG',
-    faultDescription: 'เธเธถเนเธเนเธเนด PE เนเธกเนเธเธฑเนเธหมาด',
+    deviceName: 'บอร์ดเครื่องซักผ้า LG',
+    faultDescription: 'ขึ้นโค้ด PE ไม่ปั่นหมาด',
     faultPhotos: [sampleImg],
   });
   assert.equal(created2.ok, true);
@@ -284,9 +284,9 @@ test('In-app Mail-in Repair Request validates 1-7 photos, creates REP-XXXX, supp
   // SiteConfig.repairShopAddress validation & fallback
   const customCfg = validateSiteConfig({
     ...DEFAULT_SITE_CONFIG,
-    repairShopAddress: '  เนเธ•เนเธฐเธเนเธฒเธเธชเธกเธจเธฑเธเธ”เธดเน 99/1 เธเธเธ—เธุรี เนทร 02-000-TECH (ฝ่ายปฏิบัติการกลาง)  ',
+    repairShopAddress: '  โต๊ะช่างสมศักดิ์ 99/1 นนทบุรี โทร 02-000-TECH (ฝ่ายปฏิบัติการกลาง)  ',
   });
-  assert.equal(customCfg.repairShopAddress, 'เนเธ•เนเธฐเธเนเธฒเธเธชเธกเธจเธฑเธเธ”เธดเน 99/1 เธเธเธ—เธุรี เนทร 02-000-TECH (ฝ่ายปฏิบัติการกลาง)');
+  assert.equal(customCfg.repairShopAddress, 'โต๊ะช่างสมศักดิ์ 99/1 นนทบุรี โทร 02-000-TECH (ฝ่ายปฏิบัติการกลาง)');
   const fallbackCfg = validateSiteConfig({
     ...DEFAULT_SITE_CONFIG,
     repairShopAddress: '   ',

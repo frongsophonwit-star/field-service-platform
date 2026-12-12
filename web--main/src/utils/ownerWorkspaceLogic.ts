@@ -104,10 +104,10 @@ export interface BillingRecord {
 export type MaFollowUpState = 'NONE' | 'CONTACTED' | 'RENEWED';
 
 export type FuturePlanCategory =
-  | 'เธฃเธฐเธเธเนเธซเธกเน'
-  | 'เธเธฃเธดเธารเสริม MA'
-  | 'เนเธเธเธารตลาด'
-  | 'เธเธฃเธฑเธเธเธฃเธธเธเน€เธเธฃเธทเนเธญเธมือ';
+  | 'ระบบใหม่'
+  | 'บริการเสริม MA'
+  | 'แผนการตลาด'
+  | 'ปรับปรุงเครื่องมือ';
 
 export type FuturePlanStage = 'PLANNED' | 'BUILDING' | 'READY';
 
@@ -121,11 +121,11 @@ export interface FuturePlanItem {
 }
 
 export type ExpenseCategory =
-  | 'เธเนเธฒเนเธ”เน€เธกเธ/เนเธฎเธชเธ•เธดเนเธ'
-  | 'เธเนา LINE OA / API'
-  | 'เธเนเธฒเน€เธ”เธดเธเธ—เธฒเธ/เธซเธเนเธฒเธเธฒเธ'
-  | 'เธญเธธเธเธเธฃเธ“เน/เธเธญเธเธ•เนเนเธงเธฃเน'
-  | 'เธญเธทเนเธเน';
+  | 'ค่าโดเมน/โฮสติ้ง'
+  | 'ค่า LINE OA / API'
+  | 'ค่าเดินทาง/หน้างาน'
+  | 'อุปกรณ์/ซอฟต์แวร์'
+  | 'อื่นๆ';
 
 export interface ExpenseItem {
   id: string;
@@ -197,65 +197,65 @@ export const INITIAL_OWNER_EXTRAS: OwnerWorkspaceExtras = {
       docNumber: `QT-${getTodayIsoDate().replaceAll('-', '')}-001`,
       createdDate: getTodayIsoDate(),
       validDays: 15,
-      clientName: 'เธเธดเธ•เธดเธเธธเธเธเธฅเธญเธฒเธเธฒเธฃเธุด เน€เธ”เธญเธฐเน€เธฃเธชเธเธดเน€เธ”เธเธเน',
-      clientContact: 'เธเธนเนเธเธฑเธ”เธเธฒเธฃเธเธดเธ•เธดเธเธธเธเธเธฅเธญเธฒเธเธฒเธฃเธุด',
-      projectTitle: 'เธฃเธฐเธเธเนเธเนเธเธเนเธญเธกเธญเธฒเธาร, เธเธฅเธฑเธเธญเธฐเนเธซเธฅเน, เนเธเน€เธชเธเธญเธฃเธฒเธา เนเธฅเธฐเนเธเนเธเน€เธ•เธทเธญเธ LINE OA',
+      clientName: 'นิติบุคคลอาคารชش เดอะเรสซิเดนซ์',
+      clientContact: 'ผู้จัดการนิติบุคคลอาคารชش',
+      projectTitle: 'ระบบแจ้งซ่อมอาคาร, คลังอะไหล่, ใบเสนอราคา และแจ้งเตือน LINE OA',
       scopeSummary:
-        'เธฃเธฐเธเธ Web App เนเธเนเธเธฒเธเธเธเธกเธทเธญเธ–เธทเธญเนเธฅเธฐเธเธญเธกเธเธดเธงเน€เธ•เธญเธฃเน, เธเธฑเธเธ—เธถเธเธเธฒเธเธเนอม/PM, เธ•เธฑเธ”เธชเธ•เนเธญเธเธญเธฐเนเธซเธฅเน, เธญเธญเธเนเธเน€เธชเธเธญเธฃเธฒเธา เนเธฅเธฐเนเธเนเธเน€เธ•เธทเธญเธเธเนเธฒเธ LINE OA',
+        'ระบบ Web App ใช้งานบนมือถือและคอมพิวเตอร์, บันทึกงานซ่อม/PM, ตัดสต็อกอะไหล่, ออกใบเสนอราคา และแจ้งเตือนผ่าน LINE OA',
       oneTimePriceThb: 18500,
       monthlyFeeThb: 3500,
       monthlySetupFeeThb: 2500,
       optionFocus: 'BOTH',
       status: 'SENT',
-      notes: 'เนเธเธเธเธฒเธขเธเธฒเธ”เธฃเธงเธกเธ•เธดเธ”เธ•เธฑเนเธเธเธเธเธฑเธเธเธตเธฅเธนเธเธเนา + เธเธฃเธฐเธเธฑเธเนเธเนเธเธฑเนเธ 30 เธงเธฑเธ / เนเธเธเธฃเธฒเธขเน€เธ”เธทเธญเธเธฃเธงเธกเธ”เธนเนเธฅเธเธฃเธฑเธเนเธเนเนเธฅเธฐเธชเธณเธฃเธญเธเธเนเธญเธกเธนเธฅเธ•เธฅเธญเธ”เธญเธฒเธขเธธเธชเธฑเธเธา',
+      notes: 'แบบขายขาดรวมติดตั้งบนบัญชีลูกค้า + ประกันแก้บั๊ก 30 วัน / แบบรายเดือนรวมดูแลปรับแก้และสำรองข้อมูลตลอดอายุสัญญา',
     },
   ],
   billingHistory: [
     {
       id: 'bill-prev-1',
       appId: 'saas-maintenance-cloud',
-      appName: 'เธฃเธฐเธเธเธเธฒเธเธเนเธฒเธเนเธฅเธฐเธเธฅเธฑเธเธญเธฐเนเธซเธฅเน (Monthly SaaS)',
-      companyName: 'เธเธดเธ•เธดเธเธธเธเธเธฅเธญเธฒเธเธฒเธฃเธุด (เธ•เธฑเธงเธญเธขเนเธฒเธเธฃเธฒเธขเน€เธ”เธทเธญเธ)',
+      appName: 'ระบบงานช่างและคลังอะไหล่ (Monthly SaaS)',
+      companyName: 'นิติบุคคลอาคารชش (ตัวอย่างรายเดือน)',
       billingMonth: getPreviousYearMonth(),
       amountThb: 3500,
       status: 'PAID',
       paidAt: `${getPreviousYearMonth()}-05`,
       dueDay: 5,
       invoiceRef: `INV-${getPreviousYearMonth().replaceAll('-', '')}-001`,
-      note: 'เนเธญเธเธเธณเธฃเธฐเธ•เธฃเธเธฃเธญเธเธเธดเธฅเน€เธฃเธตเธขเธเธฃเนอย',
+      note: 'โอนชำระตรงรอบบิลเรียบร้อย',
     },
   ],
   maStatusByAppId: {},
   futurePlans: [
     {
       id: 'plan-ma-annual',
-      title: 'เนเธเนเธเน€เธเธเธชเธฑเธเธเธฒเธ”เธนเนเธฅเธฃเธฐเธเธเธฃเธฒเธขเธี (Annual MA) เธชเธณเธซเธฃเธฑเธเธฅเธนเธเธเนเธฒเธเธทเนเธญเธาด',
-      category: 'เธเธฃเธดเธารเสริม MA',
+      title: 'แพ็กเกจสัญญาดูแลระบบรายปี (Annual MA) สำหรับลูกค้าซื้อขҴ',
+      category: 'บริการเสริม MA',
       stage: 'READY',
-      targetNote: 'เน€เธชเธเธญเธฃเธฒเธา 4,500–6,000 เธาท/เธี เธซเธฅเธฑเธเธเธฃเธเธเธฃเธฐเธเธฑเธเนเธเนเธเธฑเนเธ 30 เธงเธฑเธ เธเธฃเธญเธเธเธฅเธธเธกเนเธเนเธเธฑเนเธเนเธฅเธฐเธเธฃเธฑเธเธฃเธฒเธขเธเธฒเธ',
+      targetNote: 'เสนอราคา 4,500–6,000 บҷ/ปี หลังครบประกันแก้บั๊ก 30 วัน ครอบคลุมแก้บั๊กและปรับรายงาน',
       createdAt: getTodayIsoDate(),
     },
     {
       id: 'plan-fire-alert',
-      title: 'เนเธกเธ”เธนเธฅเนเธเนเธเน€เธ•เธทเธญเธเธฃเธญเธเธ•เธฃเธงเธเน€เธเนเธเธ–เธฑเธเธ”เธฑเธเน€เธเธฅเธดเธ & Fire Pump เธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธเนเธฒเธ LINE',
-      category: 'เธฃเธฐเธเธเนเธซเธกเน',
+      title: 'โมดูลแจ้งเตือนรอบตรวจเช็กถังดับเพลิง & Fire Pump อัตโนมัติผ่าน LINE',
+      category: 'ระบบใหม่',
       stage: 'BUILDING',
-      targetNote: 'เน€เธเธดเนเธกเธกเธนเธฅเธเนเธฒเธเธฒเธขเน€เธชเธฃเธดเธกเนเธซเนเธเธญเธเนเธ”เนเธฅเธฐเธญเธฒเธเธฒเธฃเธชเธณเธเธฑเธเธเธฒเธเธ—เธตเนเธ•เนเธญเธเธ•เธฃเธงเธเธเธงเธฒเธกเธเธฅเธญเธ”เธ เธฑเธขเธเธฃเธฐเธเธณเน€เธ”เธทเธญเธ',
+      targetNote: 'เพิ่มมูลค่าขายเสริมให้คอนโดและอาคารสำนักงานที่ต้องตรวจความปลอดภัยประจำเดือน',
       createdAt: getTodayIsoDate(),
     },
     {
       id: 'plan-meter-ocr',
-      title: 'เธฃเธฐเธเธเธเธ”เธกเธดเน€เธ•เธญเธฃเนเธเนำ-เนเธเธเธฃเนเธญเธกเธญเธญเธเนเธเนเธเนเธเธขเธญเธ”เธซเนเธญเธเธเธฑเธเธญเธฑเธ•เนเธมัติ',
-      category: 'เธฃเธฐเธเธเนเธซเธกเน',
+      title: 'ระบบจดมิเตอร์น้ำ-ไฟพร้อมออกใบแจ้งยอดห้องพักอัตโนมัติ',
+      category: 'ระบบใหม่',
       stage: 'PLANNED',
-      targetNote: 'เธ•เนเธญเธขเธญเธ”เธเธฒเธเธเธฒเธเธเธฃเธฐเธเธณเธซเธเนเธฒเธเธฒเธ เน€เธเธทเนเธญเธเธฒเธขเธเธนเนเธเธฑเธเธฃเธฐเธเธเนเธเนเธเธเนเธญเธกเธญเธฒเธาร',
+      targetNote: 'ต่อยอดจากงานประจำหน้างาน เพื่อขายคู่กับระบบแจ้งซ่อมอาคาร',
       createdAt: getTodayIsoDate(),
     },
   ],
   paymentProfile: {
     promptPayId: '0803848064',
-    accountName: 'เธาย เนเธชเธ เธ“เธงเธดเธเธเน เธชเธธเธเธชเธงเธฑเธชเธ”เธดเน',
-    bankDetails: 'เธเธฃเนเธญเธกเน€เธเธขเน 02-000-TECH (ฝ่ายปฏิบัติการกลาง) (เธชเนเธเธเธเนเธฒเธขเธ•เธฒเธกเธขเธญเธ”เธเธดเธฅเธญเธฑเธ•เนเธมัติ)',
+    accountName: 'นาย โสภณวิชญ์ สุขสวัสดิ์',
+    bankDetails: 'พร้อมเพย์ 02-000-TECH (ฝ่ายปฏิบัติการกลาง) (สแกนจ่ายตามยอดบิลอัตโนมัติ)',
     defaultDepositPercent: 50,
     motoBookingDepositThb: 1000,
   },
@@ -263,8 +263,8 @@ export const INITIAL_OWNER_EXTRAS: OwnerWorkspaceExtras = {
     {
       id: 'exp-sample-line',
       date: getTodayIsoDate(),
-      category: 'เธเนเธฒเนเธ”เน€เธกเธ/เนเธฎเธชเธ•เธดเนเธ',
-      description: 'เธเนเธฒเธเธณเธฃเธธเธเธฃเธฑเธเธฉเธฒเน€เธเธฃเธทเนเธญเธเธกเธทเธญเธ—เธ”เธชเธญเธเนเธฅเธฐเนเธ”เน€เธกเธเธฃเธฐเธเธเธ•เธฑเธงเธญเธขเนเธฒเธ',
+      category: 'ค่าโดเมน/โฮสติ้ง',
+      description: 'ค่าบำรุงรักษาเครื่องมือทดสอบและโดเมนระบบตัวอย่าง',
       amountThb: 450,
     },
   ],
@@ -282,10 +282,10 @@ export function validateQuotationDraft(
   const validDays = Number(draft.validDays || 15);
 
   if (clientName.length < 2) {
-    return { ok: false, error: 'เธเธฃเธธเธ“เธฒเธฃเธฐเธเธธเธเธทเนเธญเธฅเธนเธเธเนเธฒเธซเธฃเธทเธญเธริษัท (เธญเธขเนเธฒเธเธเนอย 2 เธ•เธฑเธงเธญเธฑเธษร)' };
+    return { ok: false, error: 'กรุณาระบุชื่อลูกค้าหรือบริษัท (อย่างน้อย 2 ตัวอักษร)' };
   }
   if (projectTitle.length < 3) {
-    return { ok: false, error: 'เธเธฃเธธเธ“เธฒเธฃเธฐเธเธธเธเธทเนเธญเธฃเธฐเธเธเธซเธฃเธทเธญเธฃเธฒเธขเธเธฒเธฃเธ—เธตเนเน€เธชเธเธญเธฃเธฒเธา' };
+    return { ok: false, error: 'กรุณาระบุชื่อระบบหรือรายการที่เสนอราคา' };
   }
   if (
     !Number.isFinite(oneTimePriceThb) ||
@@ -295,10 +295,10 @@ export function validateQuotationDraft(
     !Number.isFinite(monthlySetupFeeThb) ||
     monthlySetupFeeThb < 0
   ) {
-    return { ok: false, error: 'เธเธฃเธธเธ“เธฒเธฃเธฐเธเธธเธฃเธฒเธเธฒเน€เธเนเธเธ•เธฑเธงเน€เธฅเธเธ—เธตเนเธ–เธนเธเธ•เนเธญเธ' };
+    return { ok: false, error: 'กรุณาระบุราคาเป็นตัวเลขที่ถูกต้อง' };
   }
   if (!Number.isInteger(validDays) || validDays < 1 || validDays > 180) {
-    return { ok: false, error: 'เธญเธฒเธขเธธเนเธเน€เธชเธเธญเธฃเธฒเธเธฒเธ•เนเธญเธเธญเธขเธนเนเธฃเธฐเธซเธงเนเธฒเธ 1 เธ–เธถเธ 180 เธงเธฑเธ' };
+    return { ok: false, error: 'อายุใบเสนอราคาต้องอยู่ระหว่าง 1 ถึง 180 วัน' };
   }
 
   return {
@@ -309,7 +309,7 @@ export function validateQuotationDraft(
       projectTitle,
       scopeSummary:
         scopeSummary ||
-        'เธญเธญเธเนเธเธเนเธฅเธฐเธ•เธดเธ”เธ•เธฑเนเธเธฃเธฐเธเธเธเธฃเนเธญเธกเธเธนเนเธกเธทเธญเธเธฒเธฃเนเธเนเธเธฒเธเธเธเธเธฑเธเธี Google Workspace เธเธญเธเธฅเธนเธเธเนา',
+        'ออกแบบและติดตั้งระบบพร้อมคู่มือการใช้งานบนบัญชี Google Workspace ของลูกค้า',
       oneTimePriceThb: Math.round(oneTimePriceThb),
       monthlyFeeThb: Math.round(monthlyFeeThb),
       monthlySetupFeeThb: Math.round(monthlySetupFeeThb),
@@ -367,10 +367,10 @@ export function upsertLeadQuotation(
   const clientName = input.clientName.trim();
   const clientContact = input.clientContact.trim();
   if (clientName.length < 2) {
-    return { ok: false, error: 'เธเธฃเธธเธ“เธฒเธฃเธฐเธเธธเธเธทเนเธญเธเธนเนเธ•เธดเธ”เธ•เนเธญเธซเธฃเธทเธญเธเธทเนเธญเธริษัท/เธเธดเธ•เธดเธเธธเธเธล' };
+    return { ok: false, error: 'กรุณาระบุชื่อผู้ติดต่อหรือชื่อบริษัท/นิติบุคคล' };
   }
   if (clientContact.length < 3) {
-    return { ok: false, error: 'เธเธฃเธธเธ“เธฒเธฃเธฐเธเธธเน€เธเธญเธฃเนเนเธ—เธฃเธจเธฑเธเธ—เน หรือ LINE ID เน€เธเธทเนเธญเธฃเธฑเธเธเธฒเธฃเธ•เธดเธ”เธ•เนเธญเธเธฅเธฑเธ' };
+    return { ok: false, error: 'กรุณาระบุเบอร์โทรศัพท์ หรือ LINE ID เพื่อรับการติดต่อกลับ' };
   }
 
   const cleanIdempotencyKey = input.idempotencyKey?.trim() || undefined;
@@ -388,18 +388,18 @@ export function upsertLeadQuotation(
 
   const addonsSummary =
     input.selectedAddons.length > 0
-      ? `\nเธเธฃเธดเธเธฒเธฃเน€เธชเธฃเธดเธกเธ—เธตเนเน€เธฅเธทเธญเธ: ${input.selectedAddons.join(' + ')}`
+      ? `\nบริการเสริมที่เลือก: ${input.selectedAddons.join(' + ')}`
       : '';
   const scopeText = `${input.scopeItems.join(', ')}${addonsSummary}`.trim();
   const notesCombined = [
-    `[เนเธเน€เธชเธเธญเธฃเธฒเธเธฒเน€เธเธทเนเธญเธเธ•เนเธ ${docNumber}] เธเนเธงเธเธฃเธฒเธเธฒเธเธฃเธฐเน€เธกเธดเธ: ${input.priceRangeDisplay}`,
-    input.businessVertical ? `เธชเธฒเธขเธเธธเธฃเธเธดเธ: ${input.businessVertical}` : '',
-    input.teamSizeBand ? `เธ—เธตเธกเธเธฒเธ: ${input.teamSizeBand} เธเธ` : '',
-    input.recommendedTierId ? `เนเธเนเธเน€เธเธเนเธเธฐเธำ: ${input.recommendedTierId}` : '',
-    input.attributionSummary ? `เธ—เธตเนเธกเธฒเนเธเธกเน€เธเธ: ${input.attributionSummary}` : '',
-    input.pdpaConsentAt ? `เธขเธทเธเธขเธฑเธ PDPA: ${input.pdpaConsentAt}` : '',
-    input.customerNote.trim() ? `เธซเธกเธฒเธขเน€เธซเธ•เธธเธฅเธนเธเธเนา: ${input.customerNote.trim()}` : '',
-    input.confirmedByCustomer ? 'เธฅเธนเธเธเนเธฒเธเธ”เธชเนเธเธเธณเธเธญเนเธซเนเธเนเธฒเธเธขเธทเธเธขเธฑเธเธฃเธฒเธเธฒเธเธฃเธดเธเนเธฅเนว' : '',
+    `[ใบเสนอราคาเบื้องต้น ${docNumber}] ช่วงราคาประเมิน: ${input.priceRangeDisplay}`,
+    input.businessVertical ? `สายธุรกิจ: ${input.businessVertical}` : '',
+    input.teamSizeBand ? `ทีมงาน: ${input.teamSizeBand} คน` : '',
+    input.recommendedTierId ? `แพ็กเกจแนะนำ: ${input.recommendedTierId}` : '',
+    input.attributionSummary ? `ที่มาแคมเปญ: ${input.attributionSummary}` : '',
+    input.pdpaConsentAt ? `ยืนยัน PDPA: ${input.pdpaConsentAt}` : '',
+    input.customerNote.trim() ? `หมายเหตุลูกค้า: ${input.customerNote.trim()}` : '',
+    input.confirmedByCustomer ? 'ลูกค้ากดส่งคำขอให้ช่างยืนยันราคาจริงแล้ว' : '',
   ]
     .filter(Boolean)
     .join(' | ');
@@ -494,7 +494,7 @@ export function upsertBillingRecord(
     paidAt: status === 'PAID' ? todayIso : undefined,
     dueDay: app.dueDay,
     invoiceRef: `INV-${billingMonth.replaceAll('-', '')}-${seq}`,
-    note: note || (status === 'PAID' ? 'เธขเธทเธเธขเธฑเธเธฃเธฑเธเธเธณเธฃเธฐเน€เธเธดเธเธฃเธฒเธขเน€เธ”เธทเธญเธเนเธฅเนว' : 'เธญเธญเธเนเธเนเธเนเธเธซเธเธตเนเธเธฃเธฐเธเธณเธฃเธญเธเน€เธ”เธทเธญเธ'),
+    note: note || (status === 'PAID' ? 'ยืนยันรับชำระเงินรายเดือนแล้ว' : 'ออกใบแจ้งหนี้ประจำรอบเดือน'),
   };
 
   return [nextRecord, ...history];
@@ -542,9 +542,9 @@ export function buildMaRenewalLineMessage(
 ): string {
   const statusPhrase =
     warranty.state === 'EXPIRED'
-      ? `เธเธฃเธเธฃเธฐเธขเธฐเธฃเธฑเธเธเธฃเธฐเธเธฑเธเนเธเนเธเธฑเนเธ ${warranty.totalDays} เธงเธฑเธเนเธฅเนว (เธชเธดเนเธสุด ${warranty.warrantyEndDate})`
-      : `เนเธเธฅเนเธเธฃเธเธเธณเธซเธเธ”เธฃเธฑเธเธเธฃเธฐเธเธฑเธเนเธเนเธเธฑเนเธ ${warranty.totalDays} เธงเธฑเธเนเธเธญเธตเธ ${warranty.daysRemaining} เธงเธฑเธ (เธชเธดเนเธสุด ${warranty.warrantyEndDate})`;
-  return `เธชเธงเธฑเธชเธ”เธตเธเธฃเธฑเธ เธ—เธฒเธเธเธธเธ“เนเธชเธ เธ“เธงเธดเธเธเนเธเธญเธญเธเธธเธเธฒเธ•เนเธเนเธเธญเธฑเธเน€เธ”เธ•เธชเธณเธซเธฃเธฑเธเธฃเธฐเธเธ "${app.appName}" (${app.companyName}) เธเธ“เธฐเธเธตเน${statusPhrase} เธซเธฒเธเธ—เธฒเธเธญเธฒเธเธฒเธฃเนเธเนเธเธฒเธเธฃเธฒเธเธฃเธทเนเธเธซเธฃเธทเธญเธ•เนเธญเธเธเธฒเธฃเธ•เนเธญเธชเธฑเธเธเธฒเธ”เธนเนเธฅเธฃเธฐเธเธเธฃเธฒเธขเธี (MA) / เน€เธเธดเนเธกเธเธตเน€เธเธญเธฃเนเสริม เธชเธฒเธกเธฒเธฃเธ–เนเธเนเธเนเธ”เนเน€เธฅเธขเธเธฐเธเธฃเธฑเธ เธขเธดเธเธ”เธตเธ”เธนเนเธฅเธ•เนเธญเน€เธเธทเนเธญเธเธเธฃเธฑเธ`;
+      ? `ครบระยะรับประกันแก้บั๊ก ${warranty.totalDays} วันแล้ว (สิ้นสุด ${warranty.warrantyEndDate})`
+      : `ใกล้ครบกำหนดรับประกันแก้บั๊ก ${warranty.totalDays} วันในอีก ${warranty.daysRemaining} วัน (สิ้นสุด ${warranty.warrantyEndDate})`;
+  return `สวัสดีครับ ทางคุณโสภณวิชญ์ขออนุญาตแจ้งอัปเดตสำหรับระบบ "${app.appName}" (${app.companyName}) ขณะนี้${statusPhrase} หากทางอาคารใช้งานราบรื่นหรือต้องการต่อสัญญาดูแลระบบรายปี (MA) / เพิ่มฟีเจอร์เสริม สามารถแจ้งได้เลยนะครับ ยินดีดูแลต่อเนื่องครับ`;
 }
 
 export function addFuturePlan(
@@ -554,7 +554,7 @@ export function addFuturePlan(
 ): SaasValidationResult<FuturePlanItem[]> {
   const title = draft.title.trim();
   if (title.length < 3) {
-    return { ok: false, error: 'เธเธฃเธธเธ“เธฒเธฃเธฐเธเธธเธเธทเนเธญเนเธเธเธเธฒเธเธซเธฃเธทเธญเนเธกเธ”เธนเธฅเนเธซเธกเน (เธญเธขเนเธฒเธเธเนอย 3 เธ•เธฑเธงเธญเธฑเธษร)' };
+    return { ok: false, error: 'กรุณาระบุชื่อแผนงานหรือโมดูลใหม่ (อย่างน้อย 3 ตัวอักษร)' };
   }
   const next: FuturePlanItem = {
     id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -595,7 +595,7 @@ export function updatePaymentProfile(
   }
   const deposit = Number(draft.defaultDepositPercent);
   if (!Number.isInteger(deposit) || deposit < 0 || deposit > 100) {
-    return { ok: false, error: 'เน€เธเธญเธฃเนเน€เธเนเธเธ•เนเธกเธฑเธ”เธเธณเธ•เนเธญเธเธญเธขเธนเนเธฃเธฐเธซเธงเนเธฒเธ 0 เธ–เธถเธ 100%' };
+    return { ok: false, error: 'เปอร์เซ็นต์มัดจำต้องอยู่ระหว่าง 0 ถึง 100%' };
   }
   const motoBookingDepositThb = Math.round(Number(draft.motoBookingDepositThb ?? 1000));
   if (
@@ -603,13 +603,13 @@ export function updatePaymentProfile(
     motoBookingDepositThb < 0 ||
     motoBookingDepositThb > 100000
   ) {
-    return { ok: false, error: 'เธขเธญเธ”เธกเธฑเธ”เธเธณเธเธญเธรถมือ 2 เธ•เนเธญเธเธญเธขเธนเนเธฃเธฐเธซเธงเนเธฒเธ 0 เธ–เธถเธ 100,000 เธาท' };
+    return { ok: false, error: 'ยอดมัดจำจองรถมือ 2 ต้องอยู่ระหว่าง 0 ถึง 100,000 บҷ' };
   }
   return {
     ok: true,
     value: {
       promptPayId: checked.normalized || '',
-      accountName: draft.accountName.trim() || 'เธาย เนเธชเธ เธ“เธงเธดเธเธเน เธชเธธเธเธชเธงเธฑเธชเธ”เธดเน',
+      accountName: draft.accountName.trim() || 'นาย โสภณวิชญ์ สุขสวัสดิ์',
       bankDetails: draft.bankDetails.trim(),
       defaultDepositPercent: deposit,
       motoBookingDepositThb,
@@ -629,10 +629,10 @@ export function addExpense(
   const description = draft.description.trim();
   const amountThb = Number(draft.amountThb);
   if (description.length < 2) {
-    return { ok: false, error: 'เธเธฃเธธเธ“เธฒเธฃเธฐเธเธธเธฃเธฒเธขเธฅเธฐเน€เธญเธตเธขเธ”เธฃเธฒเธขเธเนาย' };
+    return { ok: false, error: 'กรุณาระบุรายละเอียดรายจ่าย' };
   }
   if (!Number.isFinite(amountThb) || amountThb <= 0) {
-    return { ok: false, error: 'เธเธฃเธธเธ“เธฒเธฃเธฐเธเธธเธเธณเธเธงเธเน€เธเธดเธเธฃเธฒเธขเธเนเธฒเธขเธกเธฒเธเธเธงเนา 0 เธาท' };
+    return { ok: false, error: 'กรุณาระบุจำนวนเงินรายจ่ายมากกว่า 0 บҷ' };
   }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(draft.date)
     ? draft.date
@@ -702,15 +702,15 @@ export function buildFinanceLedgerCsv(
   billingHistory: BillingRecord[],
   expenses: ExpenseItem[]
 ): string {
-  const headers = ['เธงเธฑเธเธ—เธตเน', 'เธระเภท', 'เธซเธกเธงเธ”เธซเธกเธนเน', 'เธฃเธฒเธขเธาร', 'เธฃเธฒเธขเธฃเธฑเธ (เธาท)', 'เธฃเธฒเธขเธเนาย (เธาท)'];
+  const headers = ['วันที่', 'ประเภท', 'หมวดหมู่', 'รายการ', 'รายรับ (บҷ)', 'รายจ่าย (บҷ)'];
   const rows: string[][] = [];
 
   for (const app of apps) {
     if (app.dealType === 'ONE_TIME') {
       rows.push([
         app.handoverDate,
-        'เธฃเธฒเธขเธฃเธฑเธ',
-        'เธเธฒเธขเธเธฒเธ”เนเธเนด (One-Time)',
+        'รายรับ',
+        'ขายขาดโค้ด (One-Time)',
         `${app.companyName} — ${app.appName}`,
         String(app.salePriceThb),
         '0',
@@ -722,9 +722,9 @@ export function buildFinanceLedgerCsv(
     if (bill.status === 'PAID') {
       rows.push([
         bill.paidAt || `${bill.billingMonth}-01`,
-        'เธฃเธฒเธขเธฃเธฑเธ',
-        'เธ”เธนเนเธฅเธฃเธฒเธขเน€เธ”เธทเธญเธ (Monthly SaaS)',
-        `${bill.invoiceRef} ยท ${bill.companyName} (${bill.billingMonth})`,
+        'รายรับ',
+        'ดูแลรายเดือน (Monthly SaaS)',
+        `${bill.invoiceRef} · ${bill.companyName} (${bill.billingMonth})`,
         String(bill.amountThb),
         '0',
       ]);
@@ -734,7 +734,7 @@ export function buildFinanceLedgerCsv(
   for (const exp of expenses) {
     rows.push([
       exp.date,
-      'เธฃเธฒเธขเธเนาย',
+      'รายจ่าย',
       exp.category,
       exp.description,
       '0',
@@ -747,9 +747,9 @@ export function buildFinanceLedgerCsv(
   const summary = computeFinanceSummary(apps, billingHistory, expenses);
   rows.push([
     '',
-    'เธชเธฃเธธเธรวม',
-    'เธเธณเนเธฃเธชเธธเธ—เธิ (Net Profit)',
-    `เธฃเธฒเธขเธฃเธฑเธรวม ${summary.totalIncomeThb} - เธฃเธฒเธขเธเนายรวม ${summary.totalExpensesThb} = ${summary.netProfitThb}`,
+    'สรุปรวม',
+    'กำไรสุทธิ (Net Profit)',
+    `รายรับรวม ${summary.totalIncomeThb} - รายจ่ายรวม ${summary.totalExpensesThb} = ${summary.netProfitThb}`,
     String(summary.totalIncomeThb),
     String(summary.totalExpensesThb),
   ]);

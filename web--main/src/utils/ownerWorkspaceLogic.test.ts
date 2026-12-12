@@ -39,17 +39,17 @@ test('Quotation CRUD validates inputs, generates doc numbers, and updates status
   const ok = addQuotation(
     [],
     {
-      clientName: 'เธริษัท เนเธเธฃเธเธ”เน เธเธญเธเนด เธเธณเธัด',
-      clientContact: 'เธเธธเธ“เธเธดล',
-      projectTitle: 'เธฃเธฐเธเธเนเธเนเธเธเนเธญเธกเธญเธฒเธาร + LINE OA',
-      scopeSummary: 'เธฃเธฐเธเธเธเธฒเธเธเนเธฒเธเนเธฅเธฐเธเธฅเธฑเธเธญเธฐเนเธซเธฅเนเธเธฃเธเธงเธเธร',
+      clientName: 'บริษัท แกรนด์ คอนโด จำกѴ',
+      clientContact: 'คุณนพดล',
+      projectTitle: 'ระบบแจ้งซ่อมอาคาร + LINE OA',
+      scopeSummary: 'ระบบงานช่างและคลังอะไหล่ครบวงจร',
       oneTimePriceThb: 20000,
       monthlyFeeThb: 3500,
       monthlySetupFeeThb: 2000,
       validDays: 15,
       optionFocus: 'BOTH',
       status: 'SENT',
-      notes: 'เธเธฃเธฐเธเธฑเธ 30 เธงเธฑเธ',
+      notes: 'ประกัน 30 วัน',
     },
     '2026-12-03'
   );
@@ -72,7 +72,7 @@ test('Monthly Billing History upserts per app/month, sums collected THB, and rem
     sampleApp,
     '2026-12',
     'INVOICED',
-    'เธชเนเธเนเธเนเธเนเธเธซเธเธตเนเนเธฅเนว',
+    'ส่งใบแจ้งหนี้แล้ว',
     '2026-12-01'
   );
   assert.equal(invoiced.length, 1);
@@ -83,7 +83,7 @@ test('Monthly Billing History upserts per app/month, sums collected THB, and rem
     sampleApp,
     '2026-12',
     'PAID',
-    'เธฃเธฑเธเนเธญเธเน€เธฃเธตเธขเธเธฃเนอย',
+    'รับโอนเรียบร้อย',
     '2026-12-05'
   );
   assert.equal(paid.length, 1);
@@ -131,9 +131,9 @@ test('Future Plans roadmap supports adding, cycling stages, removing, and backup
   const added = addFuturePlan(
     [],
     {
-      title: 'เธฃเธฐเธเธเธ•เธฃเธงเธเน€เธเนเธ Chiller เธฃเธฒเธขเธงเธฑเธ',
-      category: 'เธฃเธฐเธเธเนเธซเธกเน',
-      targetNote: 'เน€เธ•เธฃเธตเธขเธกเธเธฒเธขเนเธซเนเนเธฃเธเนเธฃเธกเนเธฅเธฐเธญเธฒเธเธฒเธฃเธชเธณเธเธฑเธเธเธฒเธ',
+      title: 'ระบบตรวจเช็ก Chiller รายวัน',
+      category: 'ระบบใหม่',
+      targetNote: 'เตรียมขายให้โรงแรมและอาคารสำนักงาน',
     },
     '2026-12-03'
   );
@@ -199,8 +199,8 @@ test('Finance ledger aggregates One-Time + Recurring income minus expenses and n
 
   const added = addExpense([], {
     date: '2026-12-03',
-    category: 'เธเนา LINE OA / API',
-    description: '=SUM(A1:A5) เธเนเธฒเนเธเนเธเน€เธเธเธเนเธญเธวาม',
+    category: 'ค่า LINE OA / API',
+    description: '=SUM(A1:A5) ค่าแพ็กเกจข้อความ',
     amountThb: 1200,
   });
   assert.equal(added.ok, true);
@@ -239,15 +239,15 @@ test('Preliminary Lead Quotation generates QT-EST-YYYYMMDD-XXX, marks stage LEAD
     [],
     {
       docNumber: docNo,
-      clientName: 'เธเธดเธ•เธดเธเธธเธเธเธฅเธญเธฒเธเธฒเธฃเธุด เดอะ เธชเธาย',
+      clientName: 'นิติบุคคลอาคารชش เดอะ สกาย',
       clientContact: '089-111-2222',
-      packageName: 'Pro Setup (เธ•เธดเธ”เธ•เธฑเนเธเธเธฃเธเธฃเธฐเธเธ)',
+      packageName: 'Pro Setup (ติดตั้งครบระบบ)',
       priceRangeDisplay: '฿7,500–฿12,000',
       estimatedBasePriceThb: 7500,
       estimatedMonthlyThb: 0,
-      scopeItems: ['เธ•เธดเธ”เธ•เธฑเนเธเธฃเธฐเธเธเนเธเนเธเธเนอม + เนเธเธ PM + LINE OA'],
-      selectedAddons: ['เธเธฃเธดเธเธฒเธฃเน€เธเนเธฒเธชเธณเธฃเธงเธเธซเธเนเธฒเธเธฒเธเนเธฅเธฐเธ•เธดเธ”เธเนาย QR Code เธเธทเนเธเธ—เธตเน เธทม./เธริมณฑล (+฿2,500/เธงเธฑเธ)'],
-      customerNote: 'เธ•เนเธญเธเธเธฒเธฃเน€เธเนเธฒเธชเธณเธฃเธงเธเธงเธฑเธเน€เธชเธฒเธฃเน',
+      scopeItems: ['ติดตั้งระบบแจ้งซ่อม + แผน PM + LINE OA'],
+      selectedAddons: ['บริการเข้าสำรวจหน้างานและติดป้าย QR Code พื้นที่ กทม./ปริมณฑล (+฿2,500/วัน)'],
+      customerNote: 'ต้องการเข้าสำรวจวันเสาร์',
       confirmedByCustomer: true,
     },
     '2026-12-07'
