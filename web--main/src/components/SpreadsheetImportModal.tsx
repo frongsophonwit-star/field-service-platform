@@ -60,16 +60,15 @@ export function SpreadsheetImportModal({
   const [confirming, setConfirming] = useState(false);
 
   const items =
-    target === 'gear'
-      ? analysis?.gearItems || []
+    target === 'gear' ? (analysis?.gearItems?.length ? analysis.gearItems : analysis?.affiliateItems || [])
       : target === 'motorcycle'
         ? analysis?.motorcycleItems || []
         : target === 'vehicleAffiliate'
           ? analysis?.vehicleAffiliateItems || []
           : [];
-  const wrongTarget = Boolean(
+  const wrongTarget = !(target === 'gear' && (analysis?.affiliateItems?.length || 0) > 0) && Boolean(Boolean(
     analysis?.target && analysis.target !== target
-  );
+  ));
 
   const applyAnalysis = (
     nextAnalysis: SpreadsheetImportAnalysis,
@@ -301,7 +300,7 @@ export function SpreadsheetImportModal({
                           {itemLabel(item)}
                         </td>
                         <td className="px-3 py-2 text-right text-slate-700">
-                          ฿{itemPrice(item).toLocaleString('th-TH')}
+                          {(item as any).priceRange ? String((item as any).priceRange) : `฿${Number(itemPrice(item) || (Number(0)) || 0).toLocaleString('th-TH')}`}
                         </td>
                       </tr>
                     ))}

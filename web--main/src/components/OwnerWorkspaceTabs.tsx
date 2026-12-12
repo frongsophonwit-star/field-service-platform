@@ -92,7 +92,7 @@ import {
 import type { MotorcycleItem } from '../utils/motorcycleLogic';
 
 function formatThb(amount: number): string {
-  return `฿${amount.toLocaleString('th-TH')}`;
+  return `฿${Number(amount || (Number(0)) || 0).toLocaleString('th-TH')}`;
 }
 
 async function copyTextToClipboard(text: string): Promise<void> {
@@ -3409,7 +3409,7 @@ export function FinanceAndPromptPayTab({
                   data-testid="quick-qr-amount-label"
                   className="font-mono text-base text-blue-800 font-bold tabular-nums"
                 >
-                  ฿{quickQrAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                  ฿{(Number(quickQrAmount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                 </p>
                 <p className="font-mono text-slate-600 truncate">
                   {payDraft.promptPayId
@@ -3967,9 +3967,9 @@ export function AppsRegistryManagerTab({
                 <p className="text-xs text-slate-600 leading-relaxed">{app.Description}</p>
                 <p className="font-mono text-[11px] text-slate-500 truncate">{app.Live_URL}</p>
                 <p className="font-mono text-[11px] text-navy-900 tabular-nums pt-1">
-                  {app.Pricing_Model} · รายเดือน ฿{app.Monthly_Price.toLocaleString('th-TH')} · รายปี ฿
-                  {app.Yearly_Price.toLocaleString('th-TH')} · ซื้อขҴ ฿
-                  {app.Buyout_Price.toLocaleString('th-TH')}
+                  {app.Pricing_Model} · รายเดือน ฿{(Number(app.Monthly_Price) || 0).toLocaleString('th-TH')} · รายปี ฿
+                  {(Number(app.Yearly_Price) || 0).toLocaleString('th-TH')} · ซื้อขҴ ฿
+                  {(Number(app.Buyout_Price) || 0).toLocaleString('th-TH')}
                 </p>
               </div>
 

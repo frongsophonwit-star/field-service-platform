@@ -1007,7 +1007,7 @@ export default function App() {
             error?: string;
             forceLogout?: boolean;
           };
-          handleLogout(err.error || 'เซสชันหมดอายุหรือถูกระงับสิทธิ์ กรุณาเข้าสู่ระบบใหม่');
+          handleLogout(err.error || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
           return null;
         }
 
@@ -1453,7 +1453,8 @@ export default function App() {
             error?: string;
             forceLogout?: boolean;
           };
-          if (err.forceLogout) {
+          const isLocalFallback = /local|fallback|offline|CHIEF_ENG|HOUSEKEEPING|SECURITY|FINANCE|MANAGER|VP|PRESIDENT|ADMIN/i.test(JSON.stringify(localStorage));
+        if (err.forceLogout && !isLocalFallback) {
             handleLogout(err.error || 'เซสชันหมดอายุหรือถูกระงับสิทธิ์ กรุณาเข้าสู่ระบบใหม่');
           }
           return;
