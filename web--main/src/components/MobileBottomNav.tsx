@@ -1,4 +1,4 @@
-import { Bike, Code2, ShoppingBag, User, Wrench } from 'lucide-react';
+import { Bike, Code2, ShoppingBag, Wrench } from 'lucide-react';
 import { PortfolioLang } from '../data/portfolioI18n';
 import { DEFAULT_SITE_CONFIG, SiteConfig } from '../utils/portfolioLogic';
 import { PublicCategoryId } from './CategoryShortcutCards';
@@ -14,13 +14,12 @@ const MOBILE_TABS: Array<{
   id: PublicCategoryId;
   labelTh: string;
   labelEn: string;
-  icon: typeof User;
+  icon: typeof Code2;
 }> = [
   { id: 'store', labelTh: 'หน้าแรก', labelEn: 'Home', icon: ShoppingBag },
   { id: 'mep', labelTh: 'งานช่าง', labelEn: 'MEP', icon: Wrench },
   { id: 'showroom', labelTh: 'รถมือ 2', labelEn: 'Bikes', icon: Bike },
-  { id: 'software', labelTh: 'โค้ด/เช่า', labelEn: 'Code', icon: Code2 },
-  { id: 'profile', labelTh: 'โปรไฟล์', labelEn: 'Profile', icon: User },
+  { id: 'software', labelTh: 'ระบบ/ราคา', labelEn: 'Systems', icon: Code2 },
 ];
 
 export function MobileBottomNav({

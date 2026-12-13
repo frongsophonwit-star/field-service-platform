@@ -32,6 +32,7 @@ import {
   validateLeadFormSubmission,
 } from '../utils/campaignFunnelLogic';
 import { QrCodeSvg } from './QrCodeSvg';
+import { emitAppToast } from '../contexts/ToastContext';
 
 export interface PreliminaryPackageContext {
   id: string;
@@ -253,7 +254,9 @@ export function PreliminaryQuotationModal({
       nowMs,
     });
     if (!validation.ok) {
-      setFormError(validation.error || 'กรุณาตรวจสอบข้อมูลให้ครบถ้วน');
+      const msg = validation.error || 'กรุณาตรวจสอบข้อมูลให้ครบถ้วน';
+      setFormError(msg);
+      emitAppToast(msg, 'error');
       if (validation.remainingCooldownSec) {
         setCooldownRemainingSec(validation.remainingCooldownSec);
       }
@@ -292,7 +295,9 @@ export function PreliminaryQuotationModal({
     });
 
     if (!res.ok || !res.created) {
-      setFormError(res.error || 'ไม่สามารถสร้างใบเสนอราคาเบื้องต้นได้');
+      const msg = res.error || 'ไม่สามารถสร้างใบเสนอราคาเบื้องต้นได้';
+      setFormError(msg);
+      emitAppToast(msg, 'error');
       return;
     }
 
@@ -302,6 +307,7 @@ export function PreliminaryQuotationModal({
     setCooldownRemainingSec(Math.ceil(LEAD_SUBMIT_COOLDOWN_MS / 1000));
     setGeneratedDoc(res.created);
     setStep(2);
+    emitAppToast(`สร้างใบเสนอราคา A4 (${res.created.docNumber}) เรียบร้อยแล้ว`, 'success');
   };
 
   const handleConfirmSendToTech = () => {

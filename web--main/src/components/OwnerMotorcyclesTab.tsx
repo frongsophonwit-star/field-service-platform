@@ -43,7 +43,8 @@ import {
   RecordPaymentSlipInput,
 } from '../utils/motorcycleLogic';
 import { isSafeImageDataUrl } from '../utils/portfolioLogic';
-import { compressImageFile } from '../utils/imageCompressor';
+import { MultiImageUploader } from './MultiImageUploader';
+import { emitAppToast } from '../contexts/ToastContext';
 import { RecordPaymentSlipModal } from './MotorcycleDocumentModals';
 import { SpreadsheetImportModal } from './SpreadsheetImportModal';
 import type {
@@ -357,20 +358,22 @@ export function OwnerMotorcyclesTab({
     setMotoFormOpen(true);
   };
 
-  const handleMotoPhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setErrorMsg(null);
-    setNotice('กำลังบีบอัดรูปรถอัตโนมัติ...');
-    const res = await compressImageFile(file);
-    if (!res.ok || !res.dataUrl || !isSafeImageDataUrl(res.dataUrl)) {
-      setNotice(null);
-      setErrorMsg(res.error || 'รองรับเฉพาะไฟล์รูปภาพ PNG / JPG / WebP');
-      return;
-    }
-    setMotoDraft((prev) => ({ ...prev, mainImageUrl: res.dataUrl as string }));
-    setNotice(res.summaryText || 'บีบอัดรูปรถเรียบร้อยแล้ว');
+  const getMotoDraftImages = (): string[] => {
+    const extra = (motoDraft.galleryUrlsText || '')
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const all = [motoDraft.mainImageUrl.trim(), ...extra].filter(Boolean);
+    return Array.from(new Set(all)).slice(0, 10);
+  };
+
+  const handleMotoImagesChange = (nextImages: string[]) => {
+    const clean = nextImages.slice(0, 10);
+    setMotoDraft((prev) => ({
+      ...prev,
+      mainImageUrl: clean[0] || '',
+      galleryUrlsText: clean.slice(1).join('\n'),
+    }));
     setErrorMsg(null);
   };
 
@@ -380,17 +383,19 @@ export function OwnerMotorcyclesTab({
       ? onUpdateMotorcycle(editingMotoId, motoDraft)
       : onAddMotorcycle(motoDraft);
     if (!res.ok) {
-      setErrorMsg(res.error || 'กรุณาตรวจสอบข้อมูลรถมอเตอร์ไซค์');
+      const msg = res.error || 'กรุณาตรวจสอบข้อมูลรถมอเตอร์ไซค์';
+      setErrorMsg(msg);
+      emitAppToast(msg, 'error');
       return;
     }
     setMotoFormOpen(false);
     setEditingMotoId(null);
     setErrorMsg(null);
-    setNotice(
-      editingMotoId
-        ? 'อัปเดตข้อมูลรถมอเตอร์ไซค์ในโชว์รูมแล้ว'
-        : 'เพิ่มรถมอเตอร์ไซค์เข้าสต็อกโชว์รูมแล้ว'
-    );
+    const okMsg = editingMotoId
+      ? 'อัปเดตข้อมูลรถมอเตอร์ไซค์ในโชว์รูมแล้ว'
+      : 'เพิ่มรถมอเตอร์ไซค์เข้าสต็อกโชว์รูมแล้ว';
+    setNotice(okMsg);
+    emitAppToast(okMsg, 'success');
   };
 
   const handleSelectBikeForContract = (bikeId: string) => {
@@ -1396,10 +1401,18 @@ export function OwnerMotorcyclesTab({
                   />
                 </div>
 
-                <div className="sm:col-span-2 lg:col-span-3 flex flex-col sm:flex-row sm:items-end gap-3">
-                  <div className="flex-1">
-                    <label htmlFor="moto-img-url" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      รูปหลัก (ลิงก์ https:// หรืออัปโหลดไฟล์)
+                <div className="sm:col-span-2 lg:col-span-3 space-y-3">
+                  <MultiImageUploader
+                    images={getMotoDraftImages()}
+                    onChange={handleMotoImagesChange}
+                    maxImages={10}
+                    label="รูปภาพรถ (รองรับสูงสุด 10 รูป · ตั้งรูปปกและลบรายรูปได้)"
+                    helperText="เลือกหลายมุมพร้อมกันได้ ระบบบีบอัดอัตโนมัติ (960px WebP/JPEG) พร้อมเกราะป้องกัน Storage เต็ม"
+                    inputTestId="owner-moto-multi-image-input"
+                  />
+                  <div>
+                    <label htmlFor="moto-img-url" className="block text-xs font-semibold text-slate-700 mb-1">
+                      หรือวางลิงก์รูปปกหลัก (https://)
                     </label>
                     <input
                       id="moto-img-url"
@@ -1411,16 +1424,6 @@ export function OwnerMotorcyclesTab({
                       className="w-full px-3.5 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
                     />
                   </div>
-                  <label className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer whitespace-nowrap">
-                    <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>อัปโหลดรูป</span>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={handleMotoPhotoUpload}
-                      className="sr-only"
-                    />
-                  </label>
                 </div>
 
                 <div className="sm:col-span-2 lg:col-span-3">

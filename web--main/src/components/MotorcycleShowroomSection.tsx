@@ -23,6 +23,7 @@ import {
 import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { MotorcycleDetailModal } from './MotorcycleDetailModal';
 import { EditableImage } from './EditableImage';
+import { MultiImageGallery } from './MultiImageGallery';
 import { EditableText } from './EditableText';
 import type {
   VehicleAffiliateCategory,
@@ -410,26 +411,45 @@ export function MotorcycleShowroomSection({
                 >
                   <div>
                     {/* Uniform 4:3 Studio Image Slot */}
-                    <div className="aspect-[4/3] w-full bg-slate-100 overflow-hidden border-b border-slate-100">
-                      <EditableImage
-                        id={`showroom.bike.img.${bike.id}`}
-                        defaultSrc={bike.mainImageUrl}
-                        alt={`${bike.model} ปี ${bike.year} สี${bike.color}`}
-                        className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
-                        containerClassName="relative w-full h-full"
-                        fallback={
-                          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-600">
-                            <Bike className="w-8 h-8 text-navy-900 mb-2" aria-hidden="true" />
-                            <p className="font-display text-sm font-semibold text-navy-900">
-                              {bike.model}
-                            </p>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              ปี {bike.year} · {bike.color}
-                            </p>
-                          </div>
-                        }
-                      />
-                    </div>
+                    {bike.galleryUrls && bike.galleryUrls.length > 1 ? (
+                      <div className="border-b border-slate-100">
+                        <MultiImageGallery
+                          images={bike.galleryUrls}
+                          alt={`${bike.model} ปี ${bike.year} สี${bike.color}`}
+                          aspectClass="aspect-[4/3]"
+                          showThumbnails={false}
+                          fallback={
+                            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-600">
+                              <Bike className="w-8 h-8 text-navy-900 mb-2" aria-hidden="true" />
+                              <p className="font-display text-sm font-semibold text-navy-900">
+                                {bike.model}
+                              </p>
+                            </div>
+                          }
+                        />
+                      </div>
+                    ) : (
+                      <div className="aspect-[4/3] w-full bg-slate-100 overflow-hidden border-b border-slate-100">
+                        <EditableImage
+                          id={`showroom.bike.img.${bike.id}`}
+                          defaultSrc={bike.mainImageUrl}
+                          alt={`${bike.model} ปี ${bike.year} สี${bike.color}`}
+                          className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
+                          containerClassName="relative w-full h-full"
+                          fallback={
+                            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-600">
+                              <Bike className="w-8 h-8 text-navy-900 mb-2" aria-hidden="true" />
+                              <p className="font-display text-sm font-semibold text-navy-900">
+                                {bike.model}
+                              </p>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                ปี {bike.year} · {bike.color}
+                              </p>
+                            </div>
+                          }
+                        />
+                      </div>
+                    )}
 
                     {/* Clean Unboxed Metadata + Model Title */}
                     <div className="p-5 pb-4 space-y-2.5">

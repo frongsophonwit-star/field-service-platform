@@ -15,6 +15,7 @@ import {
   type InlineOverridesState,
 } from '../utils/inlineEditStore';
 import type { SafeStorageSetResult } from '../utils/safeStorage';
+import { emitAppToast } from './ToastContext';
 
 interface InlineEditContextValue {
   isOwnerMode: boolean;
@@ -75,6 +76,12 @@ export function InlineEditProvider({
       if (result.ok) {
         overridesRef.current = next;
         setOverrides(next);
+        emitAppToast('บันทึกข้อความโหมดเจ้าของเรียบร้อยแล้ว', 'success', 2500);
+      } else {
+        emitAppToast(
+          result.error || 'ไม่สามารถบันทึกข้อความได้ (พื้นที่จัดเก็บอาจเต็ม)',
+          'error'
+        );
       }
       return result;
     },
@@ -127,6 +134,12 @@ export function InlineEditProvider({
       if (result.ok) {
         overridesRef.current = next;
         setOverrides(next);
+        emitAppToast('บันทึกข้อความโหมดเจ้าของเรียบร้อยแล้ว', 'success', 2500);
+      } else {
+        emitAppToast(
+          result.error || 'ไม่สามารถบันทึกข้อความได้ (พื้นที่จัดเก็บอาจเต็ม)',
+          'error'
+        );
       }
       return result;
     },

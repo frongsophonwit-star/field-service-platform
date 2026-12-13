@@ -36,7 +36,9 @@ import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPa
 import { AffiliateShowcaseItem } from '../utils/siteContent';
 import { EditableImage } from './EditableImage';
 import { EditableText } from './EditableText';
+import { MultiImageGallery } from './MultiImageGallery';
 import { QrCodeSvg } from './QrCodeSvg';
+import { emitAppToast } from '../contexts/ToastContext';
 
 interface SurplusStoreSectionProps {
   products: SurplusProduct[];
@@ -204,16 +206,21 @@ export function SurplusStoreSection({
     e.target.value = '';
     if (!file) return;
     try {
-      const res = await compressImageFileToDataUrl(file, 1280, 0.78);
+      const res = await compressImageFileToDataUrl(file, 960, 0.72);
       if (!res.ok || !res.dataUrl) {
-        setCheckoutError(res.error || 'ไม่สามารถอ่านรูปสลิปได้');
+        const msg = res.error || 'ไม่สามารถอ่านรูปสลิปได้';
+        setCheckoutError(msg);
+        emitAppToast(msg, 'error');
         return;
       }
       setSlipDataUrl(res.dataUrl);
       setSlipFileName(file.name);
       setCheckoutError(null);
+      emitAppToast('แนบรูปสลิปโอนเงินเรียบร้อยแล้ว', 'success');
     } catch {
-      setCheckoutError('ไม่สามารถบีบอัดรูปสลิปได้ กรุณาลองเลือกรูปใหม่อีกครั้ง');
+      const msg = 'ไม่สามารถบีบอัดรูปสลิปได้ กรุณาลองเลือกรูปใหม่อีกครั้ง';
+      setCheckoutError(msg);
+      emitAppToast(msg, 'error');
     }
   };
 
@@ -221,11 +228,15 @@ export function SurplusStoreSection({
     e.preventDefault();
     if (!selectedProduct) return;
     if (!agreedWarranty) {
-      setCheckoutError('กรุณาติ๊กยอมรับเงื่อนไขการรับประกันใจ 7 วันก่อนยืนยันคำสั่งซื้อ');
+      const msg = 'กรุณาติ๊กยอมรับเงื่อนไขการรับประกันใจ 7 วันก่อนยืนยันคำสั่งซื้อ';
+      setCheckoutError(msg);
+      emitAppToast(msg, 'error');
       return;
     }
     if (!slipDataUrl) {
-      setCheckoutError('กรุณาอัปโหลดรูปสลิปโอนเงินเพื่อล็อกสินค้าและส่งให้ช่างตรวจสอบยอด');
+      const msg = 'กรุณาอัปโหลดรูปสลิปโอนเงินเพื่อล็อกสินค้าและส่งให้ช่างตรวจสอบยอด';
+      setCheckoutError(msg);
+      emitAppToast(msg, 'error');
       return;
     }
     setSubmitting(true);
@@ -241,12 +252,20 @@ export function SurplusStoreSection({
         notes,
       });
       if (!res.ok || !res.createdOrder) {
-        setCheckoutError(res.error || 'ไม่สามารถส่งคำสั่งซื้อได้');
+        const msg = res.error || 'ไม่สามารถส่งคำสั่งซื้อได้';
+        setCheckoutError(msg);
+        emitAppToast(msg, 'error');
         return;
       }
       setCompletedOrder(res.createdOrder);
+      emitAppToast(
+        `ส่งคำสั่งซื้อ ${res.createdOrder.orderNo} เรียบร้อยแล้ว`,
+        'success'
+      );
     } catch (err) {
-      setCheckoutError(err instanceof Error ? err.message : 'ไม่สามารถส่งคำสั่งซื้อได้');
+      const msg = err instanceof Error ? err.message : 'ไม่สามารถส่งคำสั่งซื้อได้';
+      setCheckoutError(msg);
+      emitAppToast(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -510,6 +529,26 @@ export function SurplusStoreSection({
             {visibleProducts.map((item) => {
               const isAvailable = item.status === 'AVAILABLE' && item.quantity > 0;
               const isPending = item.status === 'PENDING_VERIFY';
+              const productImages =
+                Array.isArray(item.images) && item.images.length > 0
+                  ? item.images
+                  : item.imageUrl
+                    ? [item.imageUrl]
+                    : [];
+              const statusBadge = (
+                <span
+                  data-testid={`surplus-status-${item.id}`}
+                  className={`inline-block px-2.5 py-1 text-[11px] font-semibold rounded-md border ${
+                    isAvailable
+                      ? 'bg-white/95 text-emerald-800 border-emerald-200'
+                      : isPending
+                        ? 'bg-amber-50/95 text-amber-900 border-amber-300'
+                        : 'bg-slate-900/90 text-white border-slate-700'
+                  }`}
+                >
+                  {SURPLUS_STATUS_LABELS[item.status]}
+                </span>
+              );
               return (
                 <article
                   key={item.id}
@@ -517,34 +556,38 @@ export function SurplusStoreSection({
                   className="bg-slate-100 border border-slate-300 rounded-xl overflow-hidden flex flex-col justify-between transition-all hover:border-slate-500 hover:shadow-sm"
                 >
                   <div>
-                    <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
-                      <EditableImage
-                        id={`store.product.img.${item.id}`}
-                        defaultSrc={item.imageUrl || ''}
+                    {productImages.length > 1 ? (
+                      <MultiImageGallery
+                        images={productImages}
                         alt={item.title}
-                        className={`w-full h-full object-cover ${
-                          item.status === 'SOLD' ? 'grayscale opacity-75' : ''
-                        }`}
-                        containerClassName="relative w-full h-full"
+                        aspectClass="aspect-[4/3]"
+                        showThumbnails
+                        overlayTopLeft={statusBadge}
                         fallback={
                           <div className="w-full h-full flex items-center justify-center text-slate-400">
                             <ShoppingBag className="w-10 h-10" aria-hidden="true" />
                           </div>
                         }
                       />
-                      <span
-                        data-testid={`surplus-status-${item.id}`}
-                        className={`absolute top-3 left-3 px-2.5 py-1 text-[11px] font-semibold rounded-md border ${
-                          isAvailable
-                            ? 'bg-white/95 text-emerald-800 border-emerald-200'
-                            : isPending
-                              ? 'bg-amber-50/95 text-amber-900 border-amber-300'
-                              : 'bg-slate-900/90 text-white border-slate-700'
-                        }`}
-                      >
-                        {SURPLUS_STATUS_LABELS[item.status]}
-                      </span>
-                    </div>
+                    ) : (
+                      <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                        <EditableImage
+                          id={`store.product.img.${item.id}`}
+                          defaultSrc={item.imageUrl || ''}
+                          alt={item.title}
+                          className={`w-full h-full object-cover ${
+                            item.status === 'SOLD' ? 'grayscale opacity-75' : ''
+                          }`}
+                          containerClassName="relative w-full h-full"
+                          fallback={
+                            <div className="w-full h-full flex items-center justify-center text-slate-400">
+                              <ShoppingBag className="w-10 h-10" aria-hidden="true" />
+                            </div>
+                          }
+                        />
+                        <div className="absolute top-3 left-3">{statusBadge}</div>
+                      </div>
+                    )}
 
                     <div className="p-3 sm:p-5 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium">

@@ -6,11 +6,12 @@ import {
   Copy,
   ImagePlus,
   SearchCheck,
-  Trash2,
+  Star,
   Wrench,
   X,
 } from 'lucide-react';
 import { PortfolioLang } from '../data/portfolioI18n';
+import { emitAppToast } from '../contexts/ToastContext';
 import {
   compressImageFileToDataUrl,
   CustomerRepairRequestDraft,
@@ -100,7 +101,7 @@ export function MailInRepairModal({
 
     try {
       for (const file of toProcess) {
-        const res = await compressImageFileToDataUrl(file, 1280, 0.78);
+        const res = await compressImageFileToDataUrl(file, 960, 0.72);
         if (res.ok && res.dataUrl) {
           added.push(res.dataUrl);
         } else if (!firstErr && res.error) {
@@ -113,16 +114,18 @@ export function MailInRepairModal({
 
     if (added.length > 0) {
       setFaultPhotos((prev) => [...prev, ...added].slice(0, MAX_REPAIR_FAULT_PHOTOS));
+      emitAppToast(`แนบรูปอาการเสีย ${added.length} รูปเรียบร้อยแล้ว`, 'success');
     }
 
     if (firstErr) {
       setErrorMsg(firstErr);
+      emitAppToast(firstErr, 'error');
     } else if (wasClamped) {
-      setPhotoNote(
-        isEn
-          ? `Added ${added.length} photos (limit ${MAX_REPAIR_FAULT_PHOTOS} photos total).`
-          : `เพิ่มรูปได้อีก ${added.length} รูป (จำกัดสูงสุดรวม ${MAX_REPAIR_FAULT_PHOTOS} รูป)`
-      );
+      const clampMsg = isEn
+        ? `Added ${added.length} photos (limit ${MAX_REPAIR_FAULT_PHOTOS} photos total).`
+        : `เพิ่มรูปได้อีก ${added.length} รูป (จำกัดสูงสุดรวม ${MAX_REPAIR_FAULT_PHOTOS} รูป)`;
+      setPhotoNote(clampMsg);
+      emitAppToast(clampMsg, 'info');
     }
   };
 
@@ -131,40 +134,53 @@ export function MailInRepairModal({
     setPhotoNote(null);
   };
 
+  const handleSetCoverPhoto = (index: number) => {
+    if (index <= 0 || index >= faultPhotos.length) return;
+    setFaultPhotos((prev) => {
+      const target = prev[index];
+      return [target, ...prev.filter((_, i) => i !== index)];
+    });
+    emitAppToast('ตั้งเป็นรูปปกหลักเรียบร้อยแล้ว', 'success');
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
     if (customerName.trim().length < 2) {
-      setErrorMsg(isEn ? 'Please enter your full name.' : 'กรุณาระบุชื่อ-นามสกุล');
+      const msg = isEn ? 'Please enter your full name.' : 'กรุณาระบุชื่อ-นามสกุล';
+      setErrorMsg(msg);
+      emitAppToast(msg, 'error');
       return;
     }
     if (normalizePhoneDigitsHub(customerPhone).length < 9) {
-      setErrorMsg(
-        isEn
-          ? 'Please enter a valid 9–10 digit phone number for tracking.'
-          : 'กรุณาระบุเบอร์โทรศัพท์ 9–10 หลัก เพื่อใช้เช็กสถานะงานซ่อม'
-      );
+      const msg = isEn
+        ? 'Please enter a valid 9–10 digit phone number for tracking.'
+        : 'กรุณาระบุเบอร์โทรศัพท์ 9–10 หลัก เพื่อใช้เช็กสถานะงานซ่อม';
+      setErrorMsg(msg);
+      emitAppToast(msg, 'error');
       return;
     }
     if (deviceName.trim().length < 2) {
-      setErrorMsg(
-        isEn
-          ? 'Please enter the appliance model or PCB board type.'
-          : 'กรุณาระบุรุ่นเครื่องใช้ไฟฟ้าหรือชนิดบอร์ดอิเล็กทรอนิกส์'
-      );
+      const msg = isEn
+        ? 'Please enter the appliance model or PCB board type.'
+        : 'กรุณาระบุรุ่นเครื่องใช้ไฟฟ้าหรือชนิดบอร์ดอิเล็กทรอนิกส์';
+      setErrorMsg(msg);
+      emitAppToast(msg, 'error');
       return;
     }
     if (faultDescription.trim().length < 4) {
-      setErrorMsg(isEn ? 'Please describe the fault symptom.' : 'กรุณาอธิบายรายละเอียดอาการเสีย');
+      const msg = isEn ? 'Please describe the fault symptom.' : 'กรุณาอธิบายรายละเอียดอาการเสีย';
+      setErrorMsg(msg);
+      emitAppToast(msg, 'error');
       return;
     }
     if (faultPhotos.length < MIN_REPAIR_FAULT_PHOTOS) {
-      setErrorMsg(
-        isEn
-          ? `Please attach at least ${MIN_REPAIR_FAULT_PHOTOS} photo (5–7 photos recommended).`
-          : `กรุณาแนบรูปภาพจุดเสียหรือบอร์ดอย่างน้อย ${MIN_REPAIR_FAULT_PHOTOS} รูป (แนะนำ 5–7 รูป)`
-      );
+      const msg = isEn
+        ? `Please attach at least ${MIN_REPAIR_FAULT_PHOTOS} photo (up to ${MAX_REPAIR_FAULT_PHOTOS} photos).`
+        : `กรุณาแนบรูปภาพจุดเสียหรือบอร์ดอย่างน้อย ${MIN_REPAIR_FAULT_PHOTOS} รูป (สูงสุด ${MAX_REPAIR_FAULT_PHOTOS} รูป)`;
+      setErrorMsg(msg);
+      emitAppToast(msg, 'error');
       return;
     }
 
@@ -178,10 +194,22 @@ export function MailInRepairModal({
         faultPhotos,
       });
       if (!res.ok || !res.createdJob) {
-        setErrorMsg(res.error || 'ไม่สามารถส่งใบแจ้งซ่อมได้ กรุณาลองใหม่อีกครั้ง');
+        const err = res.error || 'ไม่สามารถส่งใบแจ้งซ่อมได้ กรุณาลองใหม่อีกครั้ง';
+        setErrorMsg(err);
+        emitAppToast(err, 'error');
         return;
       }
       setCreatedJob(res.createdJob);
+      emitAppToast(
+        typeof navigator !== 'undefined' && !navigator.onLine
+          ? `บันทึกใบแจ้งซ่อม ${res.createdJob.jobNo} ในเครื่องแล้ว (ออฟไลน์)`
+          : `ส่งใบแจ้งซ่อม ${res.createdJob.jobNo} เรียบร้อยแล้ว`,
+        'success'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดระหว่างส่งใบแจ้งซ่อม';
+      setErrorMsg(msg);
+      emitAppToast(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -458,8 +486,8 @@ export function MailInRepairModal({
                     <Camera className="w-3.5 h-3.5 text-blue-800" aria-hidden="true" />
                     <span>
                       {isEn
-                        ? 'Fault / PCB Photos (1–7 photos) *'
-                        : 'รูปภาพจุดเสีย / บอร์ดอิเล็กทรอนิกส์ (1–7 รูป) *'}
+                        ? `Fault / PCB Photos (1–${MAX_REPAIR_FAULT_PHOTOS} photos) *`
+                        : `รูปภาพจุดเสีย / บอร์ดอิเล็กทรอนิกส์ (สูงสุด ${MAX_REPAIR_FAULT_PHOTOS} รูป) *`}
                     </span>
                   </label>
                   <span
@@ -478,8 +506,8 @@ export function MailInRepairModal({
 
                 <p className="text-[11px] text-slate-500 leading-relaxed">
                   {isEn
-                    ? 'Recommended 5–7 clear angles (front PCB, back solder side, burnt area, nameplate sticker) for the most accurate quote. Images are compressed automatically.'
-                    : 'แนะนำแนบ 5–7 มุม (ด้านหน้าบอร์ด, ด้านหลังลายวงจร, จุดไหม้/ซีบวม, ป้ายรุ่นเครื่อง) เพื่อให้ช่างประเมินราคาได้แม่นยำที่สุด ระบบจะย่อขนาดรูปให้อัตโนมัติ'}
+                    ? `Attach up to ${MAX_REPAIR_FAULT_PHOTOS} clear angles (front PCB, back solder side, burnt area, nameplate sticker). Images are auto-compressed.`
+                    : `แนบได้สูงสุด ${MAX_REPAIR_FAULT_PHOTOS} มุม (ด้านหน้าบอร์ด, ด้านหลังลายวงจร, จุดไหม้/ซีบวม, ป้ายรุ่นเครื่อง) ระบบจะบีบอัดรูปให้อัตโนมัติ`}
                 </p>
 
                 {remainingSlots > 0 && (
@@ -497,7 +525,7 @@ export function MailInRepairModal({
                     <input
                       type="file"
                       multiple
-                      accept="image/png,image/jpeg,image/webp"
+                      accept="image/*"
                       disabled={compressing}
                       data-testid="repair-req-photo-input"
                       onChange={handlePhotoFilesChange}
@@ -515,29 +543,44 @@ export function MailInRepairModal({
                 {faultPhotos.length > 0 && (
                   <div
                     data-testid="repair-req-photo-grid"
-                    className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 pt-1"
+                    className="grid grid-cols-3 sm:grid-cols-5 gap-2 pt-1"
                   >
                     {faultPhotos.map((src, idx) => (
                       <div
                         key={`fault-photo-${idx}`}
-                        className="relative group aspect-square rounded-lg overflow-hidden border border-slate-200 bg-slate-100"
+                        className={`relative group aspect-square rounded-lg overflow-hidden border bg-slate-100 ${
+                          idx === 0
+                            ? 'border-amber-500 ring-2 ring-amber-200'
+                            : 'border-slate-200'
+                        }`}
                       >
                         <img
                           src={src}
                           alt={`รูปอาการเสียที่ ${idx + 1}`}
                           className="w-full h-full object-cover"
                         />
-                        <span className="absolute left-1.5 bottom-1.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-900/75 text-white rounded">
-                          #{idx + 1}
-                        </span>
+                        {idx === 0 ? (
+                          <span className="absolute left-1 top-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold bg-amber-500 text-slate-950 rounded">
+                            <Star className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+                            ปก
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleSetCoverPhoto(idx)}
+                            className="absolute inset-x-1 bottom-1 py-0.5 px-1 text-[10px] font-semibold bg-slate-900/80 hover:bg-amber-500 hover:text-slate-950 text-white rounded transition-colors cursor-pointer truncate"
+                          >
+                            ตั้งเป็นรูปปก
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleRemovePhoto(idx)}
                           aria-label={`ลบรูปที่ ${idx + 1}`}
                           data-testid={`repair-req-remove-photo-${idx}`}
-                          className="absolute top-1.5 right-1.5 p-1 rounded-md bg-slate-900/80 text-white hover:bg-red-600 transition-colors"
+                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 text-white hover:bg-red-600 inline-flex items-center justify-center transition-colors cursor-pointer"
                         >
-                          <Trash2 className="w-3 h-3" aria-hidden="true" />
+                          <X className="w-3 h-3" aria-hidden="true" />
                         </button>
                       </div>
                     ))}

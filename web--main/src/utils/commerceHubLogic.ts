@@ -12,7 +12,11 @@ import {
   sanitizeConsignmentList,
   sanitizeConsignmentRates,
 } from './consignmentLogic';
-import { compressImageFile } from './imageCompressor';
+import {
+  compressImageFile,
+  compressImageWithStorageGuard,
+  MAX_ITEM_IMAGES,
+} from './imageCompressor';
 import {
   generateNextOrderNo,
   generateNextRepairNo,
@@ -44,7 +48,7 @@ export type RepairJobStatus =
 export type RepairQuoteDecision = 'PENDING' | 'ACCEPTED' | 'CANCELLED';
 
 export const MIN_REPAIR_FAULT_PHOTOS = 1;
-export const MAX_REPAIR_FAULT_PHOTOS = 7;
+export const MAX_REPAIR_FAULT_PHOTOS = 10;
 
 export const REPAIR_PROGRESS_STEPS: RepairJobStatus[] = [
   'WAITING_PARCEL',
@@ -64,6 +68,8 @@ export interface SurplusProduct {
   quantity: number;
   status: SurplusProductStatus;
   imageUrl: string;
+  /** Up to 10 product photos (images[0] is the cover photo matching imageUrl) */
+  images?: string[];
   description: string;
   /** Owner-only hidden identification mark / serial number (never exposed to public/customers) */
   secretSerialMark?: string;
@@ -80,6 +86,7 @@ export interface SurplusProductDraft {
   quantity: number;
   status: SurplusProductStatus;
   imageUrl: string;
+  images?: string[];
   description: string;
   secretSerialMark?: string;
 }
@@ -478,16 +485,25 @@ export function parseStoredCommerceHubState(raw: string | null): StoredCommerceH
       Array.isArray(merged.products)
         ? merged.products
             .filter((p) => p && typeof p.id === 'string' && typeof p.title === 'string')
-            .map((p) => ({
-              ...p,
-              imageUrl: isSafeMediaUrl(p.imageUrl)
+            .map((p) => {
+              const safeMain = isSafeMediaUrl(p.imageUrl)
                 ? p.imageUrl
-                : fallback.products[0].imageUrl,
-              conditionLabel:
-                p.conditionLabel ||
-                SURPLUS_CONDITION_LABELS[p.condition] ||
-                SURPLUS_CONDITION_LABELS.BENCH_TESTED,
-            }))
+                : fallback.products[0].imageUrl;
+              const safeImages = Array.isArray(p.images)
+                ? p.images
+                    .filter((u): u is string => typeof u === 'string' && isSafeMediaUrl(u))
+                    .slice(0, MAX_ITEM_IMAGES)
+                : undefined;
+              return {
+                ...p,
+                imageUrl: safeImages && safeImages.length > 0 ? safeImages[0] : safeMain,
+                images: safeImages && safeImages.length > 0 ? safeImages : undefined,
+                conditionLabel:
+                  p.conditionLabel ||
+                  SURPLUS_CONDITION_LABELS[p.condition] ||
+                  SURPLUS_CONDITION_LABELS.BENCH_TESTED,
+              };
+            })
         : fallback.products;
 
     const orders =     Array.isArray(merged.orders)
@@ -574,7 +590,20 @@ export function validateSurplusProductDraft(
   const priceThb = Math.round(Number(draft.priceThb));
   const shippingFeeThb = Math.round(Number(draft.shippingFeeThb));
   const quantity = Math.round(Number(draft.quantity));
-  const imageUrl = draft.imageUrl.trim();
+  const sanitizedImages = Array.isArray(draft.images)
+    ? draft.images
+        .map((u) => (typeof u === 'string' ? u.trim() : ''))
+        .filter((u) => u.length > 0 && isSafeMediaUrl(u))
+        .slice(0, MAX_ITEM_IMAGES)
+    : [];
+  const imageUrl =
+    sanitizedImages.length > 0 ? sanitizedImages[0] : draft.imageUrl.trim();
+  const finalImages =
+    sanitizedImages.length > 0
+      ? sanitizedImages
+      : imageUrl && isSafeMediaUrl(imageUrl)
+        ? [imageUrl]
+        : [];
 
   if (title.length < 2) {
     return { ok: false, error: 'กรุณาระบุชื่อสินค้า' };
@@ -605,6 +634,7 @@ export function validateSurplusProductDraft(
       quantity,
       status: quantity === 0 ? 'SOLD' : draft.status,
       imageUrl,
+      images: finalImages.length > 0 ? finalImages : undefined,
       description:
         draft.description.trim() ||
         'ตรวจเช็กและทดสอบการใช้งานจริงบนโต๊ะช่างก่อนส่งทุกชิ้น รับประกันใจ 7 วัน',
@@ -1276,8 +1306,8 @@ export function lookupCustomerTrackingByPhone(
  */
 export async function compressImageFileToDataUrl(
   file: File,
-  maxDimension = 1280,
-  quality = 0.78
+  maxDimension = 960,
+  quality = 0.72
 ): Promise<{
   ok: boolean;
   dataUrl?: string;
@@ -1285,13 +1315,18 @@ export async function compressImageFileToDataUrl(
   compressedBytes?: number;
   savedPercent?: number;
   summaryText?: string;
+  usedStrictFallback?: boolean;
   error?: string;
 }> {
-  const res = await compressImageFile(file, {
-    maxWidth: maxDimension,
-    quality,
-    maxTargetBytes: 450 * 1024,
-  });
+  const res =
+    maxDimension === 960 && quality === 0.72
+      ? await compressImageWithStorageGuard(file)
+      : await compressImageFile(file, {
+          maxWidth: maxDimension,
+          maxHeight: maxDimension,
+          quality,
+          maxTargetBytes: 280 * 1024,
+        });
   if (!res.ok || !res.dataUrl || !isSafeMediaUrl(res.dataUrl)) {
     return { ok: false, error: res.error || 'ไฟล์รูปภาพไม่ถูกต้อง' };
   }
@@ -1302,6 +1337,9 @@ export async function compressImageFileToDataUrl(
     compressedBytes: res.compressedBytes,
     savedPercent: res.savedPercent,
     summaryText: res.summaryText,
+    usedStrictFallback: Boolean(
+      'usedStrictFallback' in res && res.usedStrictFallback
+    ),
   };
 }
 

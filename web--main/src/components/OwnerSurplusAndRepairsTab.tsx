@@ -59,6 +59,8 @@ import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPay';
 import { QrCodeSvg } from './QrCodeSvg';
 import { SpreadsheetImportModal } from './SpreadsheetImportModal';
+import { MultiImageUploader } from './MultiImageUploader';
+import { emitAppToast } from '../contexts/ToastContext';
 
 async function copyTextSafe(text: string): Promise<void> {
   try {
@@ -95,6 +97,7 @@ const EMPTY_PRODUCT_DRAFT: SurplusProductDraft = {
   quantity: 1,
   status: 'AVAILABLE',
   imageUrl: '/src/assets/images/gear_clamp_meter_1796403723658.jpg',
+  images: ['/src/assets/images/gear_clamp_meter_1796403723658.jpg'],
   description: '',
   secretSerialMark: '',
 };
@@ -225,6 +228,12 @@ export function OwnerSurplusTab({
 
   const openEditForm = (p: SurplusProduct) => {
     setEditingId(p.id);
+    const initialImages =
+      Array.isArray(p.images) && p.images.length > 0
+        ? p.images
+        : p.imageUrl
+          ? [p.imageUrl]
+          : [];
     setDraft({
       title: p.title,
       category: p.category,
@@ -233,7 +242,8 @@ export function OwnerSurplusTab({
       shippingFeeThb: p.shippingFeeThb,
       quantity: p.quantity,
       status: p.status,
-      imageUrl: p.imageUrl,
+      imageUrl: initialImages[0] || p.imageUrl,
+      images: initialImages,
       description: p.description,
       secretSerialMark: p.secretSerialMark || '',
     });
@@ -242,16 +252,12 @@ export function OwnerSurplusTab({
     setSubTab('products');
   };
 
-  const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const res = await compressImageFileToDataUrl(file, 1000, 0.8);
-    if (!res.ok || !res.dataUrl) {
-      setFormError(res.error || 'ไม่สามารถอ่านรูปภาพได้');
-      return;
-    }
-    setDraft((prev) => ({ ...prev, imageUrl: res.dataUrl! }));
+  const handleProductImagesChange = (nextImages: string[]) => {
+    setDraft((prev) => ({
+      ...prev,
+      images: nextImages,
+      imageUrl: nextImages[0] || '',
+    }));
     setFormError(null);
   };
 
@@ -259,13 +265,19 @@ export function OwnerSurplusTab({
     e.preventDefault();
     const res = editingId ? onUpdateProduct(editingId, draft) : onAddProduct(draft);
     if (!res.ok) {
-      setFormError(res.error || 'กรุณาตรวจสอบข้อมูลสินค้า');
+      const msg = res.error || 'กรุณาตรวจสอบข้อมูลสินค้า';
+      setFormError(msg);
+      emitAppToast(msg, 'error');
       return;
     }
     setFormOpen(false);
     setEditingId(null);
     setFormError(null);
-    setNotice(editingId ? 'อัปเดตสินค้าในคลังแล้ว' : 'เพิ่มสินค้าใหม่ขึ้นหน้าร้านเรียบร้อยแล้ว');
+    const okMsg = editingId
+      ? 'อัปเดตสินค้าในคลังแล้ว'
+      : 'เพิ่มสินค้าใหม่ขึ้นหน้าร้านเรียบร้อยแล้ว';
+    setNotice(okMsg);
+    emitAppToast(okMsg, 'success');
   };
 
   const handleCopyLabel = async (order: SurplusOrder) => {
@@ -998,30 +1010,21 @@ export function OwnerSurplusTab({
                   />
                 </div>
 
-                <div className="sm:col-span-2 space-y-2">
-                  <label className="block font-semibold text-slate-700">
-                    รูปสินค้า (ถ่ายรูป/อัปโหลด — บีบอัดขนาดอัตโนมัติ)
-                  </label>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {draft.imageUrl && (
-                      <img
-                        src={draft.imageUrl}
-                        alt="ตัวอย่างสินค้า"
-                        className="w-16 h-12 object-cover rounded-lg border border-slate-200"
-                      />
-                    )}
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold text-navy-900 bg-slate-100 border border-slate-300 rounded-lg hover:bg-slate-200 cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>ถ่ายรูป / อัปโหลดรูปสินค้า</span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        capture="environment"
-                        onChange={handlePhotoUpload}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
+                <div className="sm:col-span-2">
+                  <MultiImageUploader
+                    images={
+                      Array.isArray(draft.images) && draft.images.length > 0
+                        ? draft.images
+                        : draft.imageUrl
+                          ? [draft.imageUrl]
+                          : []
+                    }
+                    onChange={handleProductImagesChange}
+                    maxImages={10}
+                    label="รูปสินค้า (รองรับสูงสุด 10 รูป · ตั้งรูปปกและลบรายรูปได้)"
+                    helperText="เลือกหลายรูปพร้อมกันหรือเพิ่มทีละรูป ระบบบีบอัดอัตโนมัติ (960px WebP/JPEG) พร้อมเกราะป้องกันพื้นที่เต็ม"
+                    inputTestId="owner-product-multi-image-input"
+                  />
                 </div>
               </div>
 

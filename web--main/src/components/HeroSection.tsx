@@ -25,13 +25,15 @@ export function HeroSection({
   const t = HERO_I18N[lang];
 
   const handleRepairClick = () => {
-    if (onOpenRepairRequest) {
-      onOpenRepairRequest();
+    onOpenRepairRequest?.();
+  };
+
+  const handleTrackingClick = () => {
+    if (onOpenCustomerTracking) {
+      onOpenCustomerTracking();
       return;
     }
-    document
-      .getElementById('electronics-repair')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    onScrollToRoadmap();
   };
 
   return (
@@ -191,7 +193,7 @@ export function HeroSection({
               <button
                 type="button"
                 data-testid="hero-roadmap-cta"
-                onClick={onOpenCustomerTracking ?? onScrollToRoadmap}
+                onClick={handleTrackingClick}
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-navy-900 bg-slate-100 border border-slate-300 rounded-xl hover:bg-slate-200 transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
               >
                 <SearchCheck className="w-4 h-4 text-blue-800 shrink-0" aria-hidden="true" />

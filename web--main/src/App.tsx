@@ -125,7 +125,6 @@ import { EarlyAccessStatusBanner } from './components/EarlyAccessStatusBanner';
 import { HeroSection } from './components/HeroSection';
 import { LandingOverviewSection } from './components/LandingOverviewSection';
 import { SkillsMatrixSection } from './components/SkillsMatrixSection';
-import { ServicesAndAppsSection } from './components/ServicesAndAppsSection';
 import { CertificationsSection } from './components/CertificationsSection';
 import { ExperienceAndContactSection } from './components/ExperienceAndContactSection';
 import { OwnerSaasControlSection } from './components/OwnerSaasControlSection';
@@ -179,13 +178,15 @@ import {
 } from './utils/motorcycleLogic';
 import { type PublicCategoryId } from './components/CategoryShortcutCards';
 import { InlineEditProvider } from './contexts/InlineEditContext';
+import { ToastProvider, emitAppToast } from './contexts/ToastContext';
 import { FloatingOwnerBar } from './components/FloatingOwnerBar';
 import { EditableText } from './components/EditableText';
 import { ElectronicsRepairSection } from './components/ElectronicsRepairSection';
+import { MailInRepairModal } from './components/MailInRepairModal';
 import { SurplusStoreSection } from './components/SurplusStoreSection';
 import { MotorcycleShowroomSection } from './components/MotorcycleShowroomSection';
 import { CustomerTrackingPortal } from './components/CustomerTrackingPortal';
-import { LiveSystemsDomainsSection } from './components/LiveSystemsDomainsSection';
+import { UnifiedPricingAppsHub } from './components/UnifiedPricingAppsHub';
 import { SystemDemoPlaygroundModal } from './components/SystemDemoPlaygroundModal';
 import { DemoSystemSlug, parseDemoSlugFromSearch } from './utils/demoDomainsLogic';
 import {
@@ -276,7 +277,6 @@ import {
   syncConsignmentSoldByPublishedId,
 } from './utils/consignmentLogic';
 import { ConsignmentSubmitModal } from './components/ConsignmentSubmitModal';
-import { SolutionPricingComparisonSection } from './components/SolutionPricingComparisonSection';
 import {
   buildSolutionTierQuotationContext,
   SOLUTION_TIER_PACKAGES,
@@ -328,14 +328,56 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState<PublicCategoryId>(() => {
     const params = new URLSearchParams(window.location.search);
     if (parseSubscriptionUpgradeIntent(window.location.search)) return 'software';
-    const cat = params.get('tab') || params.get('view');
+    const cat = (params.get('tab') || params.get('view') || '').toLowerCase();
+    const hash = (window.location.hash || '').replace(/^#/, '').toLowerCase();
     if (cat === 'store' || cat === 'surplus' || cat === 'parts') return 'store';
     if (cat === 'mep' || cat === 'repair') return 'mep';
     if (cat === 'showroom' || cat === 'moto' || cat === 'bikes' || cat === 'motorcycles') return 'showroom';
-    if (cat === 'services' || cat === 'software' || cat === 'code') return 'software';
-    if (cat === 'profile' || cat === 'overview' || cat === 'domains' || cat === 'resume') return 'profile';
+    if (
+      cat === 'services' ||
+      cat === 'software' ||
+      cat === 'code' ||
+      cat === 'pricing' ||
+      cat === 'profile' ||
+      cat === 'overview' ||
+      cat === 'domains' ||
+      cat === 'resume' ||
+      hash === 'profile' ||
+      hash === 'domains' ||
+      hash === 'contact' ||
+      hash === 'code' ||
+      hash === 'software' ||
+      hash === 'pricing'
+    ) {
+      return 'software';
+    }
     return 'store';
   });
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const hash = (window.location.hash || '').replace(/^#/, '').toLowerCase();
+      if (
+        hash === 'profile' ||
+        hash === 'domains' ||
+        hash === 'contact' ||
+        hash === 'code' ||
+        hash === 'software' ||
+        hash === 'pricing'
+      ) {
+        setActiveCategory('software');
+        if (hash === 'contact') {
+          window.setTimeout(() => {
+            document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+          }, 80);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const [subscriptions, setSubscriptions] = useState<CodeSubscriptionItem[]>(() =>
     parseStoredSubscriptions(safeStorageGetString(SUBSCRIPTIONS_STORAGE_KEY, '') || null)
   );
@@ -705,13 +747,15 @@ export default function App() {
     siteConfig.staffAppUrl,
     import.meta.env.VITE_STAFF_APP_URL
   );
+  const normalizedCategory: PublicCategoryId =
+    activeCategory === 'profile' ? 'software' : activeCategory;
   const resolvedCategory: PublicCategoryId =
-    (activeCategory === 'mep' && !effectiveSiteConfig.showMep) ||
-    (activeCategory === 'software' && !effectiveSiteConfig.showSoftware) ||
-    (activeCategory === 'store' && !effectiveSiteConfig.showStore) ||
-    (activeCategory === 'showroom' && !effectiveSiteConfig.showShowroom)
-      ? 'profile'
-      : activeCategory;
+    (normalizedCategory === 'mep' && !effectiveSiteConfig.showMep) ||
+    (normalizedCategory === 'software' && !effectiveSiteConfig.showSoftware) ||
+    (normalizedCategory === 'store' && !effectiveSiteConfig.showStore) ||
+    (normalizedCategory === 'showroom' && !effectiveSiteConfig.showShowroom)
+      ? 'software'
+      : normalizedCategory;
   const backupReminder = computeBackupReminderStatus(
     ownerHub.lastBackupAt,
     ownerHub.unsavedChangesSinceBackup
@@ -739,25 +783,20 @@ export default function App() {
       : null;
 
   const handleSelectCategory = (category: PublicCategoryId) => {
-    setActiveCategory(category);
+    setActiveCategory(category === 'profile' ? 'software' : category);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleGoContact = () => {
-    setActiveCategory('profile');
+    setActiveCategory('software');
     window.setTimeout(() => {
       const el = document.getElementById('contact');
       if (el) el.scrollIntoView({ behavior: 'smooth' });
-    }, 60);
+    }, 80);
   };
 
   const handleOpenElectronicsRepair = () => {
-    setActiveCategory('mep');
     setRepairRequestOpen(true);
-    window.setTimeout(() => {
-      const el = document.getElementById('electronics-repair');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
-    }, 80);
   };
 
   const handleUnlockOwner = (inputPin: string): boolean => {
@@ -765,7 +804,10 @@ export default function App() {
     if (valid) {
       setIsOwnerMode(true);
       setOwnerSurface('workspace');
+      emitAppToast('เข้าสู่โหมดเจ้าของระบบเรียบร้อยแล้ว', 'success', 3000);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      emitAppToast('รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', 'error');
     }
     return valid;
   };
@@ -2976,6 +3018,7 @@ export default function App() {
   const showPortfolioEditSurface = isOwnerMode && ownerSurface === 'portfolio';
 
   return (
+    <ToastProvider>
     <InlineEditProvider isOwnerMode={isOwnerMode}>
     <div className="min-h-screen min-w-0 overflow-x-clip flex flex-col bg-slate-200 text-slate-900">
       <OfflineIndicator />
@@ -3219,7 +3262,7 @@ export default function App() {
                       ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
                   onOpenRepairRequest={() => setRepairRequestOpen(true)}
-                  onOpenCustomerTracking={() => handleOpenCustomerTracking()}
+                  onOpenCustomerTracking={() => handleOpenCustomerTracking('')}
                 />
 
                 {/* Zone 3: 2 Core Pillars + 3-Phase Roadmap */}
@@ -3232,16 +3275,8 @@ export default function App() {
                       .getElementById('surplus-store')
                       ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
-                  onJumpToRepair={() => {
-                    document
-                      .getElementById('electronics-repair')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  onJumpToPricing={() => {
-                    document
-                      .getElementById('solution-pricing')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
+                  onJumpToRepair={() => setRepairRequestOpen(true)}
+                  onJumpToPricing={() => handleSelectCategory('software')}
                   onJumpToRoadmap={() => {
                     document
                       .getElementById('platform-roadmap')
@@ -3262,17 +3297,6 @@ export default function App() {
                     onPlaceOrder={handlePlaceSurplusOrder}
                     onOpenCustomerTracking={handleOpenCustomerTracking}
                     onOpenConsignment={() => setConsignmentModalType('SURPLUS_ITEM')}
-                  />
-
-                  <ElectronicsRepairSection
-                    profile={profile}
-                    lang={lang}
-                    repairShopAddress={siteConfig.repairShopAddress}
-                    requestModalOpen={repairRequestOpen}
-                    onRequestModalOpenChange={setRepairRequestOpen}
-                    onOpenCustomerTracking={handleOpenCustomerTracking}
-                    onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
-                    content={siteContent}
                   />
                 </div>
 
@@ -3326,14 +3350,19 @@ export default function App() {
                   </div>
                 )}
 
-                <SolutionPricingComparisonSection
+                <UnifiedPricingAppsHub
                   profile={profile}
+                  paymentProfile={ownerExtras.paymentProfile}
                   lang={lang}
+                  staffAppUrl={staffAppUrl}
+                  isOwnerMode={showPortfolioEditSurface || isOwnerMode}
                   sectionId="solution-pricing"
                   highlightedTierId={highlightedTierId}
                   onOpenDemoDomain={handleOpenDemoDomain}
-                  onRequestQuotation={(ctx) => setActiveLandingPrelimPkg(ctx)}
-                  onOpenBudgetEstimator={handleOpenBudgetEstimator}
+                  onSubmitSubscription={handleSubmitCodeSubscription}
+                  onSaveLeadQuotation={handleSaveLeadQuotation}
+                  onOpenCustomerTracking={handleOpenCustomerTracking}
+                  onOpenResume={() => setResumeOpen(true)}
                 />
 
               </>
@@ -3352,7 +3381,7 @@ export default function App() {
                   profile={profile}
                   lang={lang}
                   repairShopAddress={siteConfig.repairShopAddress}
-                  requestModalOpen={repairRequestOpen}
+                  requestModalOpen={false}
                   onRequestModalOpenChange={setRepairRequestOpen}
                   onOpenCustomerTracking={handleOpenCustomerTracking}
                   onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
@@ -3397,36 +3426,21 @@ export default function App() {
               />
             )}
 
-            {/* CATEGORY 04: ร้านขายโค้ด เช่าระบบ & แพ็กเกจวางระบบ (Zone 1 ซื้อขาด + Zone 2 เช่ารายเดือน/รายปี) */}
+            {/* CATEGORY 04: ระบบ & ราคา (Unified Pricing & Apps Hub + ประวัติ 5 ปี + ติดต่อ) */}
             {resolvedCategory === 'software' && (
-              <ServicesAndAppsSection
-                services={state.serviceCatalog}
-                appsRegistry={appsRegistry}
-                staffAppUrl={staffAppUrl}
-                lang={lang}
-                isOwnerMode={showPortfolioEditSurface}
-                profile={profile}
-                paymentProfile={ownerExtras.paymentProfile}
-                onOpenFacilityDemo={() => setAppDemoOpen(true)}
-                onOpenDemoDomain={handleOpenDemoDomain}
-                onAddService={handleAddServiceOffer}
-                onUpdateService={handleUpdateServiceOffer}
-                onDeleteService={handleDeleteServiceOffer}
-                onSubmitSubscription={handleSubmitCodeSubscription}
-                onSaveLeadQuotation={handleSaveLeadQuotation}
-                onOpenCustomerTracking={handleOpenCustomerTracking}
-              />
-            )}
-
-            {/* CATEGORY 05: โปรไฟล์ ผลงาน & โชว์โดเมนระบบทั้งหมด (รวมประวัติ 5 ปี + Resume + ติดต่อ) */}
-            {resolvedCategory === 'profile' && (
               <>
-                <LiveSystemsDomainsSection
+                <UnifiedPricingAppsHub
+                  profile={profile}
+                  paymentProfile={ownerExtras.paymentProfile}
                   lang={lang}
-                  onOpenFacilityDemo={() => setAppDemoOpen(true)}
+                  staffAppUrl={staffAppUrl}
+                  isOwnerMode={showPortfolioEditSurface || isOwnerMode}
+                  sectionId="unified-pricing-hub"
+                  highlightedTierId={highlightedTierId}
                   onOpenDemoDomain={handleOpenDemoDomain}
-                  onOpenCustomerTracking={() => handleOpenCustomerTracking('')}
-                  onSelectCategory={handleSelectCategory}
+                  onSubmitSubscription={handleSubmitCodeSubscription}
+                  onSaveLeadQuotation={handleSaveLeadQuotation}
+                  onOpenCustomerTracking={handleOpenCustomerTracking}
                   onOpenResume={() => setResumeOpen(true)}
                 />
 
@@ -3441,8 +3455,8 @@ export default function App() {
               </>
             )}
 
-            {/* Compact Subtle Footer for Sub-Category Tabs (Profile has full Contact + Footer) */}
-            {resolvedCategory !== 'profile' && (
+            {/* Compact Subtle Footer for Sub-Category Tabs (Tab 04 has full Contact + Footer) */}
+            {resolvedCategory !== 'software' && (
               <footer className="bg-slate-950 text-slate-300 border-t border-slate-700 pt-6 pb-24 lg:pb-6 no-print">
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                   <p onClick={handleFooterSecretTap}>
@@ -3842,6 +3856,19 @@ export default function App() {
         </div>
       )}
 
+      {repairRequestOpen && (
+        <MailInRepairModal
+          lang={lang}
+          repairShopAddress={siteConfig.repairShopAddress}
+          onClose={() => setRepairRequestOpen(false)}
+          onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
+          onOpenCustomerTracking={(phone) => {
+            setRepairRequestOpen(false);
+            handleOpenCustomerTracking(phone || '');
+          }}
+        />
+      )}
+
       {lightbox && (
         <ImageLightbox
           src={lightbox.src}
@@ -3851,5 +3878,6 @@ export default function App() {
       )}
     </div>
     </InlineEditProvider>
+    </ToastProvider>
   );
 }

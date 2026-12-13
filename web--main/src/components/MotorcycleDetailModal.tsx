@@ -28,6 +28,7 @@ import {
 import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { isSafeImageDataUrl } from '../utils/portfolioLogic';
 import { compressImageFile } from '../utils/imageCompressor';
+import { MultiImageGallery } from './MultiImageGallery';
 import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPay';
 import { QrCodeSvg } from './QrCodeSvg';
 
@@ -74,9 +75,6 @@ export function MotorcycleDetailModal({
     bike.galleryUrls && bike.galleryUrls.length > 0
       ? bike.galleryUrls
       : [bike.mainImageUrl];
-
-  const [activeImageIdx, setActiveImageIdx] = useState(0);
-  const [imageError, setImageError] = useState(false);
 
   // Real-time Installment Calculator State
   const [downPayment, setDownPayment] = useState<number>(bike.minDownPaymentThb);
@@ -266,8 +264,6 @@ export function MotorcycleDetailModal({
     }
   };
 
-  const currentPhoto = gallery[activeImageIdx] || bike.mainImageUrl;
-
   const unavailableStatusLabel =
     bike.status === 'PENDING_BOOKING'
       ? 'รอตรวจสอบจอง (มีผู้ยื่นจองแล้ว)'
@@ -346,50 +342,19 @@ export function MotorcycleDetailModal({
           {/* Left Column (7 cols): Multi-angle Gallery + Engine Sound + Inspection Checklist */}
           <div className="lg:col-span-7 p-6 space-y-6">
             {/* Gallery Viewer */}
-            <div className="space-y-3">
-              <div className="aspect-[4/3] w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
-                {!imageError ? (
-                  <img
-                    src={currentPhoto}
-                    alt={`${bike.model} มุมที่ ${activeImageIdx + 1}`}
-                    referrerPolicy="no-referrer"
-                    onError={() => setImageError(true)}
-                    className="w-full h-full object-cover object-center"
-                  />
-                ) : (
+            <div className="rounded-xl overflow-hidden border border-slate-200 bg-white">
+              <MultiImageGallery
+                images={gallery}
+                alt={bike.model}
+                aspectClass="aspect-[4/3]"
+                showThumbnails
+                fallback={
                   <div className="w-full h-full flex flex-col items-center justify-center p-6 text-slate-600">
                     <Bike className="w-10 h-10 text-navy-900 mb-2" aria-hidden="true" />
                     <p className="font-display font-semibold text-navy-900">{bike.model}</p>
                   </div>
-                )}
-              </div>
-
-              {gallery.length > 1 && (
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  {gallery.map((imgUrl, idx) => (
-                    <button
-                      key={`${imgUrl}-${idx}`}
-                      type="button"
-                      onClick={() => {
-                        setActiveImageIdx(idx);
-                        setImageError(false);
-                      }}
-                      className={`w-20 aspect-[4/3] rounded-lg overflow-hidden border-2 shrink-0 transition-colors ${
-                        activeImageIdx === idx
-                          ? 'border-navy-900'
-                          : 'border-slate-200 hover:border-slate-400'
-                      }`}
-                    >
-                      <img
-                        src={imgUrl}
-                        alt={`ภาพมุมที่ ${idx + 1}`}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
+                }
+              />
             </div>
 
             {/* Engine Sound Clip Section */}

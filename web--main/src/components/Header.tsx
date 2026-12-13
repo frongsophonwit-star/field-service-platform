@@ -47,16 +47,9 @@ const CATEGORY_TABS: Array<{
   {
     id: 'software',
     num: '04',
-    labelTh: '04. ร้านขายโค้ด เช่าระบบ & แพ็กเกจ',
-    shortTh: '04. โค้ด & เช่าระบบ',
-    labelEn: '04. Code & SaaS',
-  },
-  {
-    id: 'profile',
-    num: '05',
-    labelTh: '05. โปรไฟล์ ผลงาน & โชว์โดเมนระบบ',
-    shortTh: '05. โปรไฟล์ & โดเมน',
-    labelEn: '05. Profile',
+    labelTh: '04. ระบบ & ราคา',
+    shortTh: '04. ระบบ & ราคา',
+    labelEn: '04. Systems & Pricing',
   },
 ];
 
@@ -85,13 +78,13 @@ export function Header({
         {/* Zone 1: Single-line brand wordmark */}
         <button
           type="button"
-          onClick={() => onSelectCategory(siteConfig.showStore ? 'store' : 'profile')}
+          onClick={() => onSelectCategory(siteConfig.showStore ? 'store' : 'software')}
           className="font-display text-base sm:text-lg font-bold tracking-tight text-navy-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 rounded-sm cursor-pointer"
         >
           <EditableText id="header.brandName" defaultValue={t.brandName} />
         </button>
 
-        {/* Zone 2: 5 Ordered Clean Single-Line Category Navigation Tabs */}
+        {/* Zone 2: 4 Ordered Clean Single-Line Category Navigation Tabs */}
         <nav
           aria-label={t.navAria}
           data-testid="main-category-nav"

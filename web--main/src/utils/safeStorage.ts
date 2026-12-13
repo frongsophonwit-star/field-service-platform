@@ -133,9 +133,25 @@ export function safeStorageSet(
   }
   try {
     store.setItem(key, serialized);
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('storage-usage-changed'));
+      } catch {
+        // Ignore event dispatch issues
+      }
+    }
     return { ok: true, quotaExceeded: false };
   } catch (err) {
     const quota = isQuotaExceededError(err);
+    if (quota && typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(
+          new CustomEvent('storage-quota-exceeded', { detail: { key } })
+        );
+      } catch {
+        // Ignore event dispatch issues
+      }
+    }
     return {
       ok: false,
       quotaExceeded: quota,
@@ -156,9 +172,77 @@ export function safeStorageRemove(
   if (!store || typeof store.removeItem !== 'function') return false;
   try {
     store.removeItem(key);
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('storage-usage-changed'));
+      } catch {
+        // Ignore
+      }
+    }
     return true;
   } catch {
     return false;
+  }
+}
+
+export interface LocalStorageUsageStats {
+  usedBytes: number;
+  usedMb: number;
+  limitMb: number;
+  percentUsed: number;
+  isNearFull: boolean;
+  isCritical: boolean;
+}
+
+const DEFAULT_STORAGE_LIMIT_MB = 5.0;
+
+/**
+ * Estimates current localStorage footprint in UTF-16 bytes (~2 bytes/char in browsers).
+ */
+export function getLocalStorageUsage(
+  limitMb = DEFAULT_STORAGE_LIMIT_MB
+): LocalStorageUsageStats {
+  const safeLimitMb = Math.max(1, Number(limitMb) || DEFAULT_STORAGE_LIMIT_MB);
+  if (typeof window === 'undefined') {
+    return {
+      usedBytes: 0,
+      usedMb: 0,
+      limitMb: safeLimitMb,
+      percentUsed: 0,
+      isNearFull: false,
+      isCritical: false,
+    };
+  }
+  try {
+    const ls = window.localStorage;
+    let totalChars = 0;
+    for (let i = 0; i < ls.length; i += 1) {
+      const k = ls.key(i);
+      if (k !== null) {
+        const v = ls.getItem(k) || '';
+        totalChars += k.length + v.length;
+      }
+    }
+    const usedBytes = totalChars * 2;
+    const usedMb = usedBytes / (1024 * 1024);
+    const percentUsed = Math.min(100, Math.round((usedMb / safeLimitMb) * 100));
+    return {
+      usedBytes,
+      usedMb,
+      limitMb: safeLimitMb,
+      percentUsed,
+      isNearFull: percentUsed >= 75,
+      isCritical: percentUsed >= 90,
+    };
+  } catch {
+    return {
+      usedBytes: 0,
+      usedMb: 0,
+      limitMb: safeLimitMb,
+      percentUsed: 0,
+      isNearFull: false,
+      isCritical: false,
+    };
   }
 }
 
