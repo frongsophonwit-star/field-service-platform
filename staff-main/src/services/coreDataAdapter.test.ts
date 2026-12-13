@@ -535,3 +535,106 @@ test('SheetsCoreAdapter upsertStockProduct validates duplicates, surfaces real A
     /SKU นี้ถูกสงวนสิทธิ์โดยคลังกลาง/
   );
 });
+
+test('SheetsCoreAdapter saveShiftRosterBatch falls back cleanly to Local Device Only on HTTP 200 text/html response', async () => {
+  const storage = createMemoryStorage();
+  const staticHostHtmlFetch = (async () =>
+    new Response('<!doctype html><html><body>SPA Shell</body></html>', {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    })) as typeof fetch;
+
+  const adapter = new SheetsCoreAdapter({
+    authToken: 'real-server-token-static-host',
+    envMode: 'DEV',
+    fetchImpl: staticHostHtmlFetch,
+    storage,
+    nowFn: () => Date.parse('2026-12-13T05:00:00.000Z'),
+  });
+
+  const cacheKey = 'galaxy_shift_rosters_2026-12-16_2027-01-15';
+  const result = await adapter.saveShiftRosterBatch(
+    [
+      {
+        employeeId: 'EMP-01',
+        employeeName: 'ช่างสมชาย',
+        department: 'ฝ่ายอาคาร',
+        workDate: '2026-12-16',
+        shiftCode: 'M',
+        valid: true,
+      },
+      {
+        employeeId: 'EMP-02',
+        employeeName: 'ช่างวิชัย',
+        department: 'ฝ่ายอาคาร',
+        workDate: '2026-12-16',
+        shiftCode: 'B1',
+        valid: true,
+      },
+    ],
+    { id: 'ADM-01', name: 'หัวหน้าช่าง', role: 'Admin' },
+    { storageCacheKey: cacheKey }
+  );
+
+  assert.equal(result.mode, 'LOCAL_DEVICE_ONLY');
+  assert.equal(result.syncLabel, 'Local Device Only');
+  assert.equal(result.upsertedCount, 2);
+  assert.equal(result.gasSynced, false);
+
+  const cached = JSON.parse(storage.getItem(cacheKey) || '{}') as Record<string, string>;
+  assert.equal(cached['EMP-01__2026-12-16'], 'M');
+  assert.equal(cached['EMP-02__2026-12-16'], 'B1');
+
+  const audits = await adapter.listAuditLogs({ forceRefresh: true });
+  assert.ok(
+    audits.logs.some((a) => a.action === 'SHIFT_ROSTER_IMPORT_LOCAL'),
+    'must record SHIFT_ROSTER_IMPORT_LOCAL audit event'
+  );
+});
+
+test('SheetsCoreAdapter createToolRequisition records MANUAL_FALLBACK and requisitionId in 12_safety_measurements_log & Audit Log', async () => {
+  const storage = createMemoryStorage();
+  const adapter = new SheetsCoreAdapter({
+    authToken: 'local-jwt-usr-TECH',
+    envMode: 'DEV',
+    storage,
+    nowFn: () => Date.parse('2026-12-13T06:00:00.000Z'),
+  });
+
+  const created = await adapter.createToolRequisition(
+    {
+      requisitionId: 'TRQ-20261213-009',
+      toolCode: 'TL-MM-09',
+      toolName: 'มัลติมิเตอร์ดิจิทัล',
+      toolCategory: 'เครื่องมือวัดและทดสอบ',
+      requesterName: 'ช่างเอกชัย',
+      borrowerDepartment: 'ฝ่ายอาคาร',
+      jobOrBuilding: 'REP-2048 อาคาร B',
+      quantity: 2,
+      unit: 'เครื่อง',
+      borrowDate: '2026-12-13',
+      borrowedAt: '2026-12-13T06:00:00.000Z',
+      dueReturnDate: '2026-12-13',
+      dueReturnTime: '17:00',
+      evidencePhotoUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+      scanConfidence: 42,
+      identificationMode: 'MANUAL_FALLBACK',
+      idempotencyKey: 'TOOLREQ-FALLBACK-009',
+    },
+    { id: 'TECH-09', name: 'ช่างเอกชัย', role: 'TECH' }
+  );
+
+  assert.equal(created.deduplicated, false);
+  assert.equal(created.record.requisitionId, 'TRQ-20261213-009');
+  assert.equal(created.record.identificationMode, 'MANUAL_FALLBACK');
+  assert.equal(created.record.scanConfidence, 42);
+  assert.equal(created.record.borrowerDepartment, 'ฝ่ายอาคาร');
+
+  const audits = await adapter.listAuditLogs({ forceRefresh: true });
+  const fallbackAudit = audits.logs.find(
+    (a) => a.action === 'TOOL_REQUISITION_MANUAL_FALLBACK'
+  );
+  assert.ok(fallbackAudit, 'must append TOOL_REQUISITION_MANUAL_FALLBACK audit event');
+  assert.match(fallbackAudit.summary, /MANUAL_FALLBACK/);
+  assert.match(fallbackAudit.summary, /TRQ-20261213-009/);
+});

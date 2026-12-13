@@ -3262,6 +3262,7 @@ export function TechnicianOSView({
         onClose={() => setToolRequisitionOpen(false)}
         authToken={authToken}
         activeUserName={currentUserName || rolePolicy.label}
+        activeUserDepartment={departmentFilter || ''}
         activeUserRole={role}
         defaultJobOrBuilding={workOrderCode || reportWorkOrderCode || departmentFilter || ''}
         repairs={repairs}

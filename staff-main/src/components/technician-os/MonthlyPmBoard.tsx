@@ -1,9 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
+  LayoutGrid,
+  Maximize2,
+  Minimize2,
   Plus,
   RotateCcw,
+  Table2,
   TableProperties,
   X,
 } from 'lucide-react';
@@ -166,6 +172,25 @@ export const MonthlyPmBoard: React.FC<MonthlyPmBoardProps> = ({
 
   const todayDayOfMonth = Math.min(31, Math.max(1, new Date().getDate()));
 
+  // Mobile-first view mode + fullscreen modal
+  const [viewMode, setViewMode] = useState<'card' | 'table'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'card' : 'table'
+  );
+  const [cardGroupBy, setCardGroupBy] = useState<'day' | 'item'>('day');
+  const [selectedCardDay, setSelectedCardDay] = useState<number>(todayDayOfMonth);
+  const [selectedCardItemId, setSelectedCardItemId] = useState<string>(() => items[0]?.id || '');
+  const [fullscreenOpen, setFullscreenOpen] = useState(false);
+
+  useEffect(() => {
+    if (items.length === 0) {
+      setSelectedCardItemId('');
+      return;
+    }
+    setSelectedCardItemId((prev) =>
+      prev && items.some((i) => i.id === prev) ? prev : items[0].id
+    );
+  }, [items]);
+
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
       {/* Header + Department Selector */}
@@ -180,6 +205,42 @@ export const MonthlyPmBoard: React.FC<MonthlyPmBoardProps> = ({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* View Mode Toggle + Fullscreen */}
+          <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setViewMode('card')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                viewMode === 'card'
+                  ? 'bg-[#0B3D91] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              โหมดมือถือ (การ์ด)
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                viewMode === 'table'
+                  ? 'bg-[#0B3D91] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Table2 className="h-3.5 w-3.5" />
+              โหมดตารางเต็ม
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFullscreenOpen(true)}
+            disabled={items.length === 0}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-xs font-bold text-indigo-800 hover:bg-indigo-100 disabled:opacity-40"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+            ขยายเต็มจอ
+          </button>
           <button
             type="button"
             onClick={() => onRestoreDepartmentSeeds(departmentFilter)}
@@ -341,7 +402,7 @@ export const MonthlyPmBoard: React.FC<MonthlyPmBoardProps> = ({
         </div>
       </div>
 
-      {/* PM 1-31 Matrix Table */}
+      {/* PM 1-31 Matrix Table / Mobile Card View */}
       {items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center space-y-2">
           <p className="text-sm font-bold text-slate-700">ยังไม่มีรายการ PM ใน {departmentFilter}</p>
@@ -349,99 +410,394 @@ export const MonthlyPmBoard: React.FC<MonthlyPmBoardProps> = ({
             กด &ldquo;โหลดแผนตั้งต้น&rdquo; หรือ &ldquo;เพิ่มรายการ PM ใหม่&rdquo; ด้านบนเพื่อเริ่มใช้งาน
           </p>
         </div>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
-          <table className="w-max min-w-full border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-600">
-                <th className="sticky left-0 z-10 border border-slate-200 bg-slate-50 px-3 py-2 text-left min-w-[200px]">
-                  รายการ / อุปกรณ์ (แตะเปิด Checklist)
-                </th>
-                <th className="border border-slate-200 px-3 py-2 text-left">สถานที่</th>
-                <th className="border border-slate-200 px-3 py-2 text-left">รหัส</th>
-                <th className="border border-slate-200 px-3 py-2 text-left">ชั้น</th>
-                <th className="border border-slate-200 px-2 py-2 text-center">ความถี่</th>
-                {Array.from({ length: 31 }, (_, index) => (
-                  <th
-                    key={index}
-                    className={`min-w-[42px] border border-slate-200 px-1.5 py-2 text-center ${
-                      index + 1 === todayDayOfMonth ? 'bg-blue-100 text-[#0B3D91] font-extrabold' : ''
-                    }`}
-                  >
-                    {index + 1}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50/60">
-                  <td className="sticky left-0 z-10 border border-slate-200 bg-white px-3 py-2">
-                    <button
-                      type="button"
-                      onClick={() => openChecklistModal(item, todayDayOfMonth)}
-                      className="text-left group w-full cursor-pointer"
-                    >
-                      <div className="font-bold text-slate-900 group-hover:text-[#0B3D91] flex items-center gap-1.5">
-                        <ClipboardCheck className="h-3.5 w-3.5 shrink-0 text-[#0B3D91]" />
-                        <span>
-                          {item.item}. {item.equipment}
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-slate-500 mt-0.5">
-                        แตะเพื่อเปิด Checklist (วันที่ {todayDayOfMonth})
-                      </div>
-                    </button>
-                  </td>
-                  <td className="border border-slate-200 px-3 py-2 text-slate-700">{item.location}</td>
-                  <td className="border border-slate-200 px-3 py-2 font-mono text-slate-600">
-                    {item.code}
-                  </td>
-                  <td className="border border-slate-200 px-3 py-2 text-slate-700">{item.floor}</td>
-                  <td className="border border-slate-200 px-2 py-2 text-center">
-                    <select
-                      value={item.frequency}
-                      onChange={(event) =>
-                        onUpdatePmFrequency(item.id, event.target.value as PmFreqCode)
-                      }
-                      disabled={!canEditPmFrequency}
-                      className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold disabled:opacity-60"
-                    >
-                      {PM_FREQUENCIES.map((frequency) => (
-                        <option key={frequency} value={frequency}>
-                          {frequency}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  {Array.from({ length: 31 }, (_, index) => {
-                    const day = index + 1;
-                    const status = item.days[day] || '';
-                    const checkedCount = item.checkedByDay?.[day]?.length || 0;
+      ) : viewMode === 'card' ? (
+        <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex rounded-xl bg-white p-1 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setCardGroupBy('day')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  cardGroupBy === 'day' ? 'bg-[#0B3D91] text-white' : 'text-slate-600'
+                }`}
+              >
+                ดูตามวัน
+              </button>
+              <button
+                type="button"
+                onClick={() => setCardGroupBy('item')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  cardGroupBy === 'item' ? 'bg-[#0B3D91] text-white' : 'text-slate-600'
+                }`}
+              >
+                ดูตามรายการ PM
+              </button>
+            </div>
+            <span className="text-[11px] text-slate-500">
+              เปิด Checklist เต็มจอโดยไม่ต้องปัดซ้าย-ขวา
+            </span>
+          </div>
+
+          {cardGroupBy === 'day' ? (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCardDay((d) => Math.max(1, d - 1))}
+                  disabled={selectedCardDay <= 1}
+                  className="p-2 rounded-xl border border-slate-200 bg-white text-slate-700 disabled:opacity-40"
+                  aria-label="วันก่อนหน้า"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <select
+                  value={selectedCardDay}
+                  onChange={(e) => setSelectedCardDay(Number(e.target.value))}
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#0B3D91]"
+                >
+                  {Array.from({ length: 31 }, (_, idx) => {
+                    const day = idx + 1;
                     return (
-                      <td key={day} className="border border-slate-200 p-1 text-center">
-                        <button
-                          type="button"
-                          onClick={() => openChecklistModal(item, day)}
-                          disabled={!canCheckPm}
-                          title={`วันที่ ${day}: แตะเพื่อเปิด Checklist หรือเปลี่ยนสถานะ`}
-                          className={`min-h-[38px] min-w-[38px] rounded-lg font-bold transition cursor-pointer ${
+                      <option key={day} value={day}>
+                        วันที่ {day} ของเดือน {day === todayDayOfMonth ? '(วันนี้)' : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCardDay((d) => Math.min(31, d + 1))}
+                  disabled={selectedCardDay >= 31}
+                  className="p-2 rounded-xl border border-slate-200 bg-white text-slate-700 disabled:opacity-40"
+                  aria-label="วันถัดไป"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                {selectedCardDay !== todayDayOfMonth && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCardDay(todayDayOfMonth)}
+                    className="rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-bold text-[#0B3D91]"
+                  >
+                    วันนี้
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {items.map((item) => {
+                  const status = item.days[selectedCardDay] || '';
+                  const checkedCount = item.checkedByDay?.[selectedCardDay]?.length || 0;
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 line-clamp-2">
+                            {item.item}. {item.equipment}
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            {item.code} · {item.location} · {item.floor}
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 inline-flex items-center justify-center min-w-[34px] h-7 px-2 rounded-lg text-xs font-bold ${
                             checkedCount > 0
                               ? 'bg-emerald-600 text-white'
                               : status
                                 ? 'bg-[#0B3D91] text-white'
-                                : 'bg-slate-100 text-slate-400 hover:bg-blue-50 hover:text-[#0B3D91]'
-                          } disabled:opacity-50`}
+                                : 'bg-slate-100 text-slate-500'
+                          }`}
                         >
                           {checkedCount > 0 ? '✓' : status || '-'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                        <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                          <span>ความถี่:</span>
+                          <select
+                            value={item.frequency}
+                            onChange={(event) =>
+                              onUpdatePmFrequency(item.id, event.target.value as PmFreqCode)
+                            }
+                            disabled={!canEditPmFrequency}
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold disabled:opacity-60"
+                          >
+                            {PM_FREQUENCIES.map((frequency) => (
+                              <option key={frequency} value={frequency}>
+                                {frequency}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openChecklistModal(item, selectedCardDay)}
+                          disabled={!canCheckPm}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-50"
+                        >
+                          <ClipboardCheck className="h-3.5 w-3.5" />
+                          เปิด Checklist
                         </button>
-                      </td>
-                    );
-                  })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <select
+                value={selectedCardItemId}
+                onChange={(e) => setSelectedCardItemId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#0B3D91]"
+              >
+                {items.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.item}. {item.equipment} ({item.code})
+                  </option>
+                ))}
+              </select>
+
+              {(() => {
+                const activeCardItem = items.find((i) => i.id === selectedCardItemId) || items[0];
+                if (!activeCardItem) return null;
+                return (
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-slate-900">
+                          {activeCardItem.item}. {activeCardItem.equipment}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {activeCardItem.code} · {activeCardItem.location} · {activeCardItem.floor} · รอบ {activeCardItem.frequency}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5">
+                      {Array.from({ length: 31 }, (_, idx) => {
+                        const day = idx + 1;
+                        const status = activeCardItem.days[day] || '';
+                        const checkedCount = activeCardItem.checkedByDay?.[day]?.length || 0;
+                        const isToday = day === todayDayOfMonth;
+                        return (
+                          <button
+                            key={day}
+                            type="button"
+                            onClick={() => openChecklistModal(activeCardItem, day)}
+                            disabled={!canCheckPm}
+                            className={`flex flex-col items-center justify-center min-h-[46px] rounded-xl border text-xs font-bold transition ${
+                              checkedCount > 0
+                                ? 'bg-emerald-600 text-white border-emerald-700'
+                                : status
+                                  ? 'bg-[#0B3D91] text-white border-[#0B3D91]'
+                                  : isToday
+                                    ? 'bg-blue-50 text-[#0B3D91] border-blue-300'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-blue-50'
+                            } disabled:opacity-50`}
+                          >
+                            <span className="text-[10px] opacity-80">{day}</span>
+                            <span>{checkedCount > 0 ? '✓' : status || '-'}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-slate-200">
+          <div className="sm:hidden flex items-center justify-center gap-2 bg-blue-50/80 border-b border-blue-100 px-3 py-1.5 text-[11px] font-semibold text-[#0B3D91]">
+            <span>← ปัดซ้าย-ขวาเพื่อดูวันอื่น →</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-max min-w-full border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 text-slate-600">
+                  <th className="sticky left-0 z-10 border border-slate-200 bg-slate-50 px-2 sm:px-3 py-2 text-left w-[115px] max-w-[125px] sm:w-auto sm:max-w-none sm:min-w-[200px] text-xs">
+                    รายการ / อุปกรณ์
+                  </th>
+                  <th className="hidden sm:table-cell border border-slate-200 px-3 py-2 text-left">สถานที่</th>
+                  <th className="hidden sm:table-cell border border-slate-200 px-3 py-2 text-left">รหัส</th>
+                  <th className="hidden sm:table-cell border border-slate-200 px-3 py-2 text-left">ชั้น</th>
+                  <th className="hidden sm:table-cell border border-slate-200 px-2 py-2 text-center">ความถี่</th>
+                  {Array.from({ length: 31 }, (_, index) => (
+                    <th
+                      key={index}
+                      className={`min-w-[42px] border border-slate-200 px-1.5 py-2 text-center ${
+                        index + 1 === todayDayOfMonth ? 'bg-blue-100 text-[#0B3D91] font-extrabold' : ''
+                      }`}
+                    >
+                      {index + 1}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/60">
+                    <td className="sticky left-0 z-10 border border-slate-200 bg-white px-2 sm:px-3 py-2 w-[115px] max-w-[125px] sm:w-auto sm:max-w-none">
+                      <button
+                        type="button"
+                        onClick={() => openChecklistModal(item, todayDayOfMonth)}
+                        className="text-left group w-full cursor-pointer"
+                      >
+                        <div className="text-xs font-bold text-slate-900 group-hover:text-[#0B3D91] flex items-start gap-1">
+                          <ClipboardCheck className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#0B3D91]" />
+                          <span className="line-clamp-2">
+                            {item.item}. {item.equipment}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                          {item.code} · รอบ {item.frequency}
+                        </div>
+                      </button>
+                    </td>
+                    <td className="hidden sm:table-cell border border-slate-200 px-3 py-2 text-slate-700">{item.location}</td>
+                    <td className="hidden sm:table-cell border border-slate-200 px-3 py-2 font-mono text-slate-600">
+                      {item.code}
+                    </td>
+                    <td className="hidden sm:table-cell border border-slate-200 px-3 py-2 text-slate-700">{item.floor}</td>
+                    <td className="hidden sm:table-cell border border-slate-200 px-2 py-2 text-center">
+                      <select
+                        value={item.frequency}
+                        onChange={(event) =>
+                          onUpdatePmFrequency(item.id, event.target.value as PmFreqCode)
+                        }
+                        disabled={!canEditPmFrequency}
+                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold disabled:opacity-60"
+                      >
+                        {PM_FREQUENCIES.map((frequency) => (
+                          <option key={frequency} value={frequency}>
+                            {frequency}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    {Array.from({ length: 31 }, (_, index) => {
+                      const day = index + 1;
+                      const status = item.days[day] || '';
+                      const checkedCount = item.checkedByDay?.[day]?.length || 0;
+                      return (
+                        <td key={day} className="border border-slate-200 p-1 text-center">
+                          <button
+                            type="button"
+                            onClick={() => openChecklistModal(item, day)}
+                            disabled={!canCheckPm}
+                            title={`วันที่ ${day}: แตะเพื่อเปิด Checklist หรือเปลี่ยนสถานะ`}
+                            className={`min-h-[38px] min-w-[38px] rounded-lg font-bold transition cursor-pointer ${
+                              checkedCount > 0
+                                ? 'bg-emerald-600 text-white'
+                                : status
+                                  ? 'bg-[#0B3D91] text-white'
+                                  : 'bg-slate-100 text-slate-400 hover:bg-blue-50 hover:text-[#0B3D91]'
+                            } disabled:opacity-50`}
+                          >
+                            {checkedCount > 0 ? '✓' : status || '-'}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Matrix Modal */}
+      {fullscreenOpen && items.length > 0 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="แผน PM รายเดือนแบบเต็มจอ"
+          className="fixed inset-0 z-40 bg-white flex flex-col"
+        >
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-[#0B3D91] text-white shrink-0">
+            <div className="min-w-0">
+              <div className="text-sm font-bold truncate">แผน PM รายเดือน · {departmentFilter}</div>
+              <div className="text-[11px] text-blue-100">← ปัดซ้าย-ขวาเพื่อดูวันอื่น · แตะช่องวันที่เพื่อเปิด Checklist →</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFullscreenOpen(false)}
+              className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/25 shrink-0"
+            >
+              <Minimize2 className="h-3.5 w-3.5" />
+              ปิดเต็มจอ
+            </button>
+          </div>
+          <div className="flex-1 overflow-auto">
+            <table className="w-max min-w-full border-collapse text-xs">
+              <thead className="sticky top-0 z-20">
+                <tr className="bg-slate-50 text-slate-600">
+                  <th className="sticky left-0 z-30 border border-slate-200 bg-slate-50 px-2 sm:px-3 py-2 text-left w-[115px] max-w-[125px] sm:w-auto sm:max-w-none sm:min-w-[200px] text-xs">
+                    รายการ / อุปกรณ์
+                  </th>
+                  <th className="hidden sm:table-cell border border-slate-200 px-3 py-2 text-left">รหัส</th>
+                  <th className="hidden sm:table-cell border border-slate-200 px-2 py-2 text-center">ความถี่</th>
+                  {Array.from({ length: 31 }, (_, index) => (
+                    <th
+                      key={index}
+                      className={`min-w-[42px] border border-slate-200 px-1.5 py-2 text-center ${
+                        index + 1 === todayDayOfMonth ? 'bg-blue-100 text-[#0B3D91] font-extrabold' : ''
+                      }`}
+                    >
+                      {index + 1}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/60">
+                    <td className="sticky left-0 z-10 border border-slate-200 bg-white px-2 sm:px-3 py-2 w-[115px] max-w-[125px] sm:w-auto sm:max-w-none">
+                      <div className="text-xs font-bold text-slate-900 line-clamp-2">
+                        {item.item}. {item.equipment}
+                      </div>
+                      <div className="text-[10px] text-slate-500 truncate">{item.code}</div>
+                    </td>
+                    <td className="hidden sm:table-cell border border-slate-200 px-3 py-2 font-mono text-slate-600">
+                      {item.code}
+                    </td>
+                    <td className="hidden sm:table-cell border border-slate-200 px-2 py-2 text-center font-bold">
+                      {item.frequency}
+                    </td>
+                    {Array.from({ length: 31 }, (_, index) => {
+                      const day = index + 1;
+                      const status = item.days[day] || '';
+                      const checkedCount = item.checkedByDay?.[day]?.length || 0;
+                      return (
+                        <td key={day} className="border border-slate-200 p-1 text-center">
+                          <button
+                            type="button"
+                            onClick={() => openChecklistModal(item, day)}
+                            disabled={!canCheckPm}
+                            className={`min-h-[38px] min-w-[38px] rounded-lg font-bold transition cursor-pointer ${
+                              checkedCount > 0
+                                ? 'bg-emerald-600 text-white'
+                                : status
+                                  ? 'bg-[#0B3D91] text-white'
+                                  : 'bg-slate-100 text-slate-400 hover:bg-blue-50 hover:text-[#0B3D91]'
+                            } disabled:opacity-50`}
+                          >
+                            {checkedCount > 0 ? '✓' : status || '-'}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

@@ -4016,16 +4016,29 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
 
       return {
         id: rec.id,
+        requisitionId: payload.requisitionId ? String(payload.requisitionId) : undefined,
         toolCode: String(payload.toolCode),
         toolName: String(payload.toolName),
+        toolCategory: payload.toolCategory ? String(payload.toolCategory) : undefined,
         requesterName: String(payload.requesterName || rec.created_by || 'Technician'),
+        borrowerDepartment: payload.borrowerDepartment ? String(payload.borrowerDepartment) : undefined,
         jobOrBuilding: String(payload.jobOrBuilding || rec.job_id || '-'),
         quantity: Math.max(1, Math.floor(Number(payload.quantity) || 1)),
         unit: String(payload.unit || 'ชุด'),
         borrowDate: String(payload.borrowDate || rec.created_at.slice(0, 10)),
+        borrowedAt: payload.borrowedAt ? String(payload.borrowedAt) : rec.created_at,
         dueReturnDate: dueDate || rec.created_at.slice(0, 10),
+        dueReturnTime: payload.dueReturnTime ? String(payload.dueReturnTime) : undefined,
         note: payload.note ? String(payload.note) : undefined,
         evidencePhotoUrl: safeEvidence,
+        scanConfidence:
+          typeof payload.scanConfidence === 'number' && Number.isFinite(payload.scanConfidence)
+            ? payload.scanConfidence
+            : undefined,
+        identificationMode:
+          payload.identificationMode === 'AI_AUTO_LOCK' || payload.identificationMode === 'MANUAL_FALLBACK'
+            ? payload.identificationMode
+            : undefined,
         status: computedStatus,
         idempotencyKey: rec.idempotency_key,
         createdAt: rec.created_at,
@@ -4129,15 +4142,36 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     input: ToolRequisitionInput,
     actor: AuditActor
   ): Promise<{ record: ToolRequisitionRecord; deduplicated: boolean }> {
+    const requisitionId = input.requisitionId
+      ? sanitizeOutboundString(input.requisitionId, 48)
+      : undefined;
     const toolCode = sanitizeOutboundString(input.toolCode || '', 64);
     const toolName = sanitizeOutboundString(input.toolName || '', 160);
+    const toolCategory = input.toolCategory
+      ? sanitizeOutboundString(input.toolCategory, 80)
+      : undefined;
     const requesterName = sanitizeOutboundString(input.requesterName || '', 120);
+    const borrowerDepartment = input.borrowerDepartment
+      ? sanitizeOutboundString(input.borrowerDepartment, 120)
+      : undefined;
     const jobOrBuilding = sanitizeOutboundString(input.jobOrBuilding || '', 140);
     const unit = sanitizeOutboundString(input.unit || 'ชุด', 32) || 'ชุด';
     const quantity = Math.floor(Number(input.quantity));
     const borrowDate = sanitizeUtf8Strict(input.borrowDate || '').trim();
+    const borrowedAt = input.borrowedAt ? sanitizeUtf8Strict(input.borrowedAt).trim() : undefined;
     const dueReturnDate = sanitizeUtf8Strict(input.dueReturnDate || '').trim();
+    const dueReturnTime = input.dueReturnTime
+      ? sanitizeUtf8Strict(input.dueReturnTime).trim().slice(0, 8)
+      : undefined;
     const note = input.note ? sanitizeOutboundString(input.note, 300) : undefined;
+    const scanConfidence =
+      typeof input.scanConfidence === 'number' && Number.isFinite(input.scanConfidence)
+        ? Math.max(0, Math.min(100, Math.round(input.scanConfidence)))
+        : undefined;
+    const identificationMode =
+      input.identificationMode === 'AI_AUTO_LOCK' || input.identificationMode === 'MANUAL_FALLBACK'
+        ? input.identificationMode
+        : undefined;
 
     if (!toolCode) {
       throw new Error('กรุณาระบุรหัสเครื่องมือ');
@@ -4197,17 +4231,24 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     }
 
     const payloadObj: Record<string, unknown> = {
+      ...(requisitionId ? { requisitionId } : {}),
       toolCode,
       toolName,
+      ...(toolCategory ? { toolCategory } : {}),
       requesterName,
+      ...(borrowerDepartment ? { borrowerDepartment } : {}),
       jobOrBuilding,
       quantity,
       unit,
       borrowDate,
+      borrowedAt: borrowedAt || nowIso,
       dueReturnDate,
+      ...(dueReturnTime ? { dueReturnTime } : {}),
       status: 'ISSUED',
       ...(note ? { note } : {}),
       ...(safeEvidenceUrl ? { evidencePhotoUrl: safeEvidenceUrl } : {}),
+      ...(scanConfidence !== undefined ? { scanConfidence } : {}),
+      ...(identificationMode ? { identificationMode } : {}),
     };
 
     const logRecord = await this.appendSafetyMeasurementLog(
@@ -4224,28 +4265,45 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
 
     this.cache.invalidatePrefix('tool_reqs:');
 
+    const modeAuditTag =
+      identificationMode === 'MANUAL_FALLBACK'
+        ? ' [MANUAL_FALLBACK]'
+        : identificationMode === 'AI_AUTO_LOCK'
+          ? ` [AI_AUTO_LOCK ${scanConfidence ?? 0}%]`
+          : '';
+
     await this.appendAuditEvent({
       actor,
-      action: 'TOOL_REQUISITION_CREATED',
+      action:
+        identificationMode === 'MANUAL_FALLBACK'
+          ? 'TOOL_REQUISITION_MANUAL_FALLBACK'
+          : 'TOOL_REQUISITION_CREATED',
       targetType: 'TOOL_REQUISITION',
-      targetId: `${toolCode}:${logRecord.id}`,
-      summary: `เบิกเครื่องมือ ${toolCode} (${toolName}) จำนวน ${(Number(quantity) || 0).toLocaleString('th-TH')} ${unit} โดย ${requesterName} · งาน/อาคาร ${jobOrBuilding} (${borrowDate} → คืน ${dueReturnDate})${safeEvidenceUrl ? ' · แนบรูปหลักฐานแล้ว' : ''}`,
-      after: `ISSUED (${idempotencyKey})`,
-      severity: 'INFO',
+      targetId: `${requisitionId || toolCode}:${logRecord.id}`,
+      summary: `เบิกเครื่องมือ ${requisitionId ? `${requisitionId} · ` : ''}${toolCode} (${toolName}) จำนวน ${(Number(quantity) || 0).toLocaleString('th-TH')} ${unit} โดย ${requesterName}${borrowerDepartment ? ` (${borrowerDepartment})` : ''} · งาน/อาคาร ${jobOrBuilding} (${borrowDate} → คืน ${dueReturnDate}${dueReturnTime ? ` ${dueReturnTime}` : ''})${safeEvidenceUrl ? ' · แนบรูปหลักฐานแล้ว' : ''}${modeAuditTag}`,
+      after: `ISSUED${modeAuditTag} (${idempotencyKey})`,
+      severity: identificationMode === 'MANUAL_FALLBACK' ? 'WARNING' : 'INFO',
     });
 
     const parsed = this.parseToolRequisitionFromLog(logRecord) || {
       id: logRecord.id,
+      requisitionId,
       toolCode,
       toolName,
+      toolCategory,
       requesterName,
+      borrowerDepartment,
       jobOrBuilding,
       quantity,
       unit,
       borrowDate,
+      borrowedAt: borrowedAt || nowIso,
       dueReturnDate,
+      dueReturnTime,
       note,
       evidencePhotoUrl: safeEvidenceUrl,
+      scanConfidence,
+      identificationMode,
       status: 'ISSUED' as ToolRequisitionStatus,
       idempotencyKey,
       createdAt: logRecord.created_at,
@@ -4507,7 +4565,7 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
       if (options?.storageCacheKey) {
         const currentMap = readJsonStorage<Record<string, string>>(this.storage, options.storageCacheKey, {});
         for (const item of payloadItems) {
-          const mapKey = `${item.employeeId}|${item.workDate}`;
+          const mapKey = `${item.employeeId}__${item.workDate}`;
           if (item.shiftCode) currentMap[mapKey] = item.shiftCode;
           else delete currentMap[mapKey];
         }

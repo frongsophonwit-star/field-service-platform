@@ -3,18 +3,25 @@ import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CloudUpload,
   Download,
   FileSpreadsheet,
   Filter,
+  LayoutGrid,
   Link2,
   Loader2,
   Lock,
+  Maximize2,
+  Minimize2,
   Printer,
   RefreshCw,
   Save,
   Sparkles,
+  Table2,
   Upload,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type {
@@ -26,7 +33,12 @@ import type {
   WorkShift,
 } from '../types';
 import { createCoreDataAdapter } from '../services/coreDataAdapter';
-import { safeFetchJson } from '../utils/safeHttp';
+import { isLocalFallbackAuthToken } from '../utils/pinSecurity';
+import {
+  safeFetchJson,
+  SYNC_STATUS_BADGE_LABELS,
+  type SyncDeliveryMode,
+} from '../utils/safeHttp';
 import { safeStorageGet, safeStorageSet } from '../utils/safeStorage';
 import {
   buildUnifiedImportPreview,
@@ -210,6 +222,18 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [syncMode, setSyncMode] = useState<SyncDeliveryMode>(() =>
+    !authToken || isLocalFallbackAuthToken(authToken) ? 'LOCAL_DEVICE_ONLY' : 'SERVER_SYNCED'
+  );
+
+  // Mobile-first view toggle + fullscreen modal
+  const [viewMode, setViewMode] = useState<'card' | 'table'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'card' : 'table'
+  );
+  const [cardGroupBy, setCardGroupBy] = useState<'date' | 'employee'>('date');
+  const [selectedCardDate, setSelectedCardDate] = useState<string>('');
+  const [selectedCardEmpId, setSelectedCardEmpId] = useState<string>('');
+  const [fullscreenOpen, setFullscreenOpen] = useState(false);
 
   // Import modal states
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -256,10 +280,53 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
 
   const cacheKey = `galaxy_shift_rosters_${startDate}_${endDate}`;
 
+  useEffect(() => {
+    if (dates.length === 0) return;
+    setSelectedCardDate((prev) => {
+      if (prev && dates.includes(prev)) return prev;
+      const todayIso = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
+      return dates.includes(todayIso) ? todayIso : dates[0];
+    });
+  }, [dates, today]);
+
+  useEffect(() => {
+    if (visibleEmployees.length === 0) {
+      setSelectedCardEmpId('');
+      return;
+    }
+    setSelectedCardEmpId((prev) =>
+      prev && visibleEmployees.some((e) => e.id === prev) ? prev : visibleEmployees[0].id
+    );
+  }, [visibleEmployees]);
+
+  const readNormalizedCachedMap = useCallback((): Record<string, string> => {
+    const cached = safeStorageGet<Record<string, string> | null>(cacheKey, null);
+    if (!cached || typeof cached !== 'object') return {};
+    const normalized: Record<string, string> = {};
+    for (const [k, v] of Object.entries(cached)) {
+      const normalizedKey = k.includes('|') && !k.includes('__') ? k.replace('|', '__') : k;
+      normalized[normalizedKey] = String(v || '');
+    }
+    return normalized;
+  }, [cacheKey]);
+
   const loadRosters = useCallback(async () => {
     if (!startDate || !endDate) return;
     setLoading(true);
     setErrorMsg(null);
+    const localOnly =
+      !authToken ||
+      isLocalFallbackAuthToken(authToken) ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false);
+
+    if (localOnly) {
+      setRosterMap(readNormalizedCachedMap());
+      setDirtyKeys(new Set());
+      setSyncMode('LOCAL_DEVICE_ONLY');
+      setLoading(false);
+      return;
+    }
+
     try {
       const params = new URLSearchParams({
         startDate,
@@ -275,24 +342,34 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
         `/api/shift-rosters?${params.toString()}`,
         { headers }
       );
-      if (!res.ok || !res.data) throw new Error(res.error || 'ไม่สามารถโหลดตารางกะจากเซิร์ฟเวอร์ได้');
+      if (!res.ok || !res.data) {
+        if (res.isNonJson || res.shouldFallbackLocal || res.isNetworkError || res.timedOut) {
+          setRosterMap(readNormalizedCachedMap());
+          setSyncMode('LOCAL_DEVICE_ONLY');
+          setErrorMsg(null);
+          return;
+        }
+        throw new Error(res.error || 'ไม่สามารถโหลดตารางกะจากเซิร์ฟเวอร์ได้');
+      }
       const map: Record<string, string> = {};
       for (const item of res.data.items || []) {
         map[`${item.employeeId}__${item.workDate}`] = item.shiftCode;
       }
       setRosterMap(map);
       setDirtyKeys(new Set());
+      setSyncMode('SERVER_SYNCED');
       safeStorageSet(cacheKey, map);
     } catch (err) {
-      const cached = safeStorageGet<Record<string, string> | null>(cacheKey, null);
-      if (cached) {
-        setRosterMap(cached);
+      setRosterMap(readNormalizedCachedMap());
+      setSyncMode('LOCAL_DEVICE_ONLY');
+      const msg = err instanceof Error ? err.message : 'โหลดตารางกะไม่สำเร็จ';
+      if (!/ไม่ใช่ JSON|text\/html/i.test(msg)) {
+        setErrorMsg(msg);
       }
-      setErrorMsg(err instanceof Error ? err.message : 'โหลดตารางกะไม่สำเร็จ');
     } finally {
       setLoading(false);
     }
-  }, [authToken, cacheKey, endDate, selectedBranch, selectedDept, startDate]);
+  }, [authToken, cacheKey, endDate, readNormalizedCachedMap, selectedBranch, selectedDept, startDate]);
 
   useEffect(() => {
     void loadRosters();
@@ -428,6 +505,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
         { storageCacheKey: cacheKey }
       );
       setDirtyKeys(new Set());
+      setSyncMode(result.mode);
       if (result.mode === 'LOCAL_DEVICE_ONLY') {
         setRosterMap((prev) => {
           const next = { ...prev };
@@ -438,8 +516,10 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
           return next;
         });
       }
-      const dedupText = result.deduplicatedCount ? ` (ข้ามซ้ำ ${result.deduplicatedCount})` : '';
-      const msg = `บันทึกตารางกะรายเดือนสำเร็จ ${result.upsertedCount} ช่อง${dedupText} [${result.syncLabel}]${
+      const dedupText = result.deduplicatedCount
+        ? ` (ข้ามซ้ำ ${(Number(result.deduplicatedCount) || 0).toLocaleString('th-TH')})`
+        : '';
+      const msg = `บันทึกตารางกะรายเดือนสำเร็จ ${(Number(result.upsertedCount) || 0).toLocaleString('th-TH')} ช่อง${dedupText} [${result.syncLabel}]${
         result.gasSynced ? ' และซิงก์ขึ้น Google Sheets แล้ว' : ''
       }`;
       setStatusMsg(msg);
@@ -568,9 +648,20 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3 no-print">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-[#0B3D91] flex items-center gap-2">
+            <h3 className="text-base font-bold text-[#0B3D91] flex flex-wrap items-center gap-2">
               <Calendar className="w-5 h-5 text-[#1565C0]" />
               ตารางกะพนักงานรายเดือน (Shift Rosters)
+              {syncMode === 'LOCAL_DEVICE_ONLY' ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                  <WifiOff className="w-3 h-3" />
+                  {SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                  <CheckCircle2 className="w-3 h-3" />
+                  {SYNC_STATUS_BADGE_LABELS.SERVER_SYNCED}
+                </span>
+              )}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
               รอบวันที่: <span className="font-semibold text-slate-700">{cycleLabel}</span>
@@ -583,6 +674,41 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Mobile / Full Table View Mode Toggle + Fullscreen */}
+            <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setViewMode('card')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                  viewMode === 'card'
+                    ? 'bg-[#0B3D91] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                โหมดมือถือ (การ์ด)
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                  viewMode === 'table'
+                    ? 'bg-[#0B3D91] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Table2 className="w-3.5 h-3.5" />
+                โหมดตารางเต็ม
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFullscreenOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 transition-colors"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              ขยายเต็มจอ
+            </button>
             {canEditCurrentView && (
               <>
                 <button
@@ -788,13 +914,223 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
         </div>
       </div>
 
+      {/* Mobile Card View */}
+      {viewMode === 'card' && (
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-3.5 space-y-3 no-print">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div className="inline-flex rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setCardGroupBy('date')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  cardGroupBy === 'date' ? 'bg-white text-[#0B3D91] shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                ดูตามวัน
+              </button>
+              <button
+                type="button"
+                onClick={() => setCardGroupBy('employee')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  cardGroupBy === 'employee' ? 'bg-white text-[#0B3D91] shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                ดูตามรายชื่อพนักงาน
+              </button>
+            </div>
+            <span className="text-[11px] text-slate-500">
+              แตะเปลี่ยนกะได้เต็มจอโดยไม่ต้องปัดซ้าย-ขวา
+            </span>
+          </div>
+
+          {visibleEmployees.length === 0 ? (
+            <div className="text-center py-8 text-xs text-slate-400">
+              ไม่พบพนักงานตามเงื่อนไขที่เลือก
+            </div>
+          ) : cardGroupBy === 'date' ? (
+            <div className="space-y-3">
+              {/* Date Picker Strip */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const idx = dates.indexOf(selectedCardDate);
+                    if (idx > 0) setSelectedCardDate(dates[idx - 1]);
+                  }}
+                  disabled={dates.indexOf(selectedCardDate) <= 0}
+                  className="p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 disabled:opacity-40"
+                  aria-label="วันก่อนหน้า"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <select
+                  value={selectedCardDate}
+                  onChange={(e) => setSelectedCardDate(e.target.value)}
+                  className="flex-1 rounded-xl border border-slate-200 bg-[#F4F7FB] px-3 py-2 text-xs font-bold text-[#0B3D91] focus:bg-white focus:border-[#1565C0] outline-none"
+                >
+                  {dates.map((iso) => {
+                    const dt = new Date(`${iso}T00:00:00`);
+                    return (
+                      <option key={iso} value={iso}>
+                        วัน{THAI_SHORT_DAYS[dt.getDay()]}ที่ {dt.getDate()} {THAI_MONTHS[dt.getMonth()]} ({iso})
+                      </option>
+                    );
+                  })}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const idx = dates.indexOf(selectedCardDate);
+                    if (idx >= 0 && idx < dates.length - 1) setSelectedCardDate(dates[idx + 1]);
+                  }}
+                  disabled={dates.indexOf(selectedCardDate) >= dates.length - 1}
+                  className="p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 disabled:opacity-40"
+                  aria-label="วันถัดไป"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {visibleEmployees.map((emp) => {
+                  const editable = canEditDept(emp.department);
+                  const key = `${emp.id}__${selectedCardDate}`;
+                  const code = (rosterMap[key] || '').trim().toUpperCase();
+                  const style = getShiftStyle(code);
+                  const isDirty = dirtyKeys.has(key);
+                  return (
+                    <div
+                      key={emp.id}
+                      className={`rounded-xl border p-3 flex flex-col gap-2 ${
+                        isDirty ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 line-clamp-2">{emp.name}</div>
+                          <div className="text-[11px] text-slate-500 truncate">
+                            {emp.code} · {emp.department}
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 inline-flex items-center justify-center min-w-[40px] px-2 py-1 rounded-lg border text-xs font-bold ${style.bg} ${style.text} ${style.border}`}
+                        >
+                          {code || '-'}
+                        </span>
+                      </div>
+                      {editable && (
+                        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100">
+                          {allShiftSpecs.map((spec) => (
+                            <button
+                              key={spec.code}
+                              type="button"
+                              onClick={() => setCellShift(emp, selectedCardDate, spec.code)}
+                              className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-all ${spec.bg} ${spec.text} ${
+                                code === spec.code ? 'ring-2 ring-[#0B3D91] border-[#0B3D91]' : spec.border
+                              }`}
+                            >
+                              {spec.code}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => setCellShift(emp, selectedCardDate, '')}
+                            className="px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-white text-slate-500"
+                          >
+                            ล้าง
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {/* Employee Selector */}
+              <select
+                value={selectedCardEmpId}
+                onChange={(e) => setSelectedCardEmpId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-[#F4F7FB] px-3 py-2 text-xs font-bold text-[#0B3D91] focus:bg-white focus:border-[#1565C0] outline-none"
+              >
+                {visibleEmployees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.name} ({emp.code} · {emp.department})
+                  </option>
+                ))}
+              </select>
+
+              {(() => {
+                const activeEmp = visibleEmployees.find((e) => e.id === selectedCardEmpId) || visibleEmployees[0];
+                if (!activeEmp) return null;
+                const editable = canEditDept(activeEmp.department);
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                    {dates.map((iso) => {
+                      const dt = new Date(`${iso}T00:00:00`);
+                      const dow = dt.getDay();
+                      const isWeekend = dow === 0 || dow === 6;
+                      const key = `${activeEmp.id}__${iso}`;
+                      const code = (rosterMap[key] || '').trim().toUpperCase();
+                      const style = getShiftStyle(code);
+                      const isDirty = dirtyKeys.has(key);
+                      return (
+                        <div
+                          key={iso}
+                          className={`rounded-xl border p-2.5 flex flex-col gap-1.5 ${
+                            isDirty
+                              ? 'border-amber-300 bg-amber-50/40'
+                              : isWeekend
+                                ? 'border-blue-100 bg-blue-50/30'
+                                : 'border-slate-200 bg-white'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-bold text-slate-700">
+                              {THAI_SHORT_DAYS[dow]} {dt.getDate()}/{dt.getMonth() + 1}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${style.bg} ${style.text} ${style.border}`}
+                            >
+                              {code || '-'}
+                            </span>
+                          </div>
+                          {editable ? (
+                            <select
+                              value={code}
+                              onChange={(e) => setCellShift(activeEmp, iso, e.target.value)}
+                              className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-800"
+                            >
+                              <option value="">- ว่าง -</option>
+                              {allShiftSpecs.map((spec) => (
+                                <option key={spec.code} value={spec.code}>
+                                  {spec.label}
+                                </option>
+                              ))}
+                            </select>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Roster Grid Table */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div className={`bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden ${viewMode === 'card' ? 'hidden print:block' : ''}`}>
+        <div className="sm:hidden flex items-center justify-center gap-2 bg-blue-50/80 border-b border-blue-100 px-3 py-1.5 text-[11px] font-semibold text-[#0B3D91] no-print">
+          <span>← ปัดซ้าย-ขวาเพื่อดูวันอื่น →</span>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-xs print-roster-table">
             <thead>
               <tr className="bg-[#0B3D91] text-white">
-                <th className="sticky left-0 z-20 bg-[#0B3D91] text-left px-3 py-2.5 min-w-[180px] border-r border-blue-800">
+                <th className="sticky left-0 z-20 bg-[#0B3D91] text-left px-2 sm:px-3 py-2.5 w-[115px] max-w-[125px] sm:w-auto sm:max-w-none sm:min-w-[180px] text-xs border-r border-blue-800">
                   พนักงาน / แผนก
                 </th>
                 {dates.map((iso) => {
@@ -834,9 +1170,9 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                   }
                   return (
                     <tr key={emp.id} className="border-b border-slate-100 hover:bg-blue-50/30">
-                      <td className="sticky left-0 z-10 bg-white px-3 py-2 border-r border-slate-200">
-                        <div className="font-bold text-slate-800 truncate max-w-[170px]">{emp.name}</div>
-                        <div className="text-[10px] text-slate-500 truncate max-w-[170px]">
+                      <td className="sticky left-0 z-10 bg-white px-2 sm:px-3 py-2 w-[115px] max-w-[125px] sm:w-auto sm:max-w-none border-r border-slate-200">
+                        <div className="text-xs font-bold text-slate-800 line-clamp-2 sm:truncate sm:max-w-[170px]">{emp.name}</div>
+                        <div className="text-[10px] text-slate-500 truncate max-w-[110px] sm:max-w-[170px]">
                           {emp.code} · {emp.department}
                           {emp.branch ? ` (${emp.branch})` : ''}
                         </div>
@@ -889,6 +1225,121 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
           </table>
         </div>
       </div>
+
+      {/* Fullscreen Matrix Modal */}
+      {fullscreenOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="ตารางกะพนักงานรายเดือนแบบเต็มจอ"
+          className="fixed inset-0 z-50 bg-white flex flex-col no-print"
+        >
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-[#0B3D91] text-white shrink-0">
+            <div className="min-w-0">
+              <div className="text-sm font-bold truncate">ตารางกะพนักงานรายเดือน · {cycleLabel}</div>
+              <div className="text-[11px] text-blue-100">← ปัดซ้าย-ขวาเพื่อดูวันอื่น →</div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {canEditCurrentView && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleSaveToCloud()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-white hover:bg-emerald-600 disabled:opacity-60"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  บันทึก {dirtyKeys.size > 0 ? `(${dirtyKeys.size})` : ''}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setFullscreenOpen(false)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-white/15 text-white hover:bg-white/25"
+              >
+                <Minimize2 className="w-3.5 h-3.5" />
+                ปิดเต็มจอ
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 overflow-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead className="sticky top-0 z-30">
+                <tr className="bg-[#0B3D91] text-white">
+                  <th className="sticky left-0 z-30 bg-[#0B3D91] text-left px-2 sm:px-3 py-2.5 w-[115px] max-w-[125px] sm:w-auto sm:max-w-none sm:min-w-[180px] text-xs border-r border-blue-800">
+                    พนักงาน / แผนก
+                  </th>
+                  {dates.map((iso) => {
+                    const dt = new Date(`${iso}T00:00:00`);
+                    const dow = dt.getDay();
+                    const isWeekend = dow === 0 || dow === 6;
+                    return (
+                      <th
+                        key={iso}
+                        className={`px-1 py-2 text-center min-w-[38px] border-r border-blue-800/60 ${
+                          isWeekend ? 'bg-[#1565C0]' : ''
+                        }`}
+                      >
+                        <div className="text-[10px] font-medium opacity-85">{THAI_SHORT_DAYS[dow]}</div>
+                        <div className="font-bold text-xs">{dt.getDate()}</div>
+                      </th>
+                    );
+                  })}
+                  <th className="px-2 py-2 text-center min-w-[54px] bg-[#092F73]">วันทำงาน</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleEmployees.map((emp) => {
+                  const editable = canEditDept(emp.department);
+                  let workDayCount = 0;
+                  for (const d of dates) {
+                    const c = (rosterMap[`${emp.id}__${d}`] || '').trim().toUpperCase();
+                    if (c && c !== 'O' && c !== 'SL' && c !== 'AL') workDayCount += 1;
+                  }
+                  return (
+                    <tr key={emp.id} className="border-b border-slate-100 hover:bg-blue-50/30">
+                      <td className="sticky left-0 z-10 bg-white px-2 sm:px-3 py-2 w-[115px] max-w-[125px] sm:w-auto sm:max-w-none border-r border-slate-200">
+                        <div className="text-xs font-bold text-slate-800 line-clamp-2">{emp.name}</div>
+                        <div className="text-[10px] text-slate-500 truncate">{emp.code}</div>
+                      </td>
+                      {dates.map((iso) => {
+                        const key = `${emp.id}__${iso}`;
+                        const code = (rosterMap[key] || '').trim().toUpperCase();
+                        const style = getShiftStyle(code);
+                        const isDirty = dirtyKeys.has(key);
+                        return (
+                          <td key={iso} className="p-0.5 text-center border-r border-slate-100">
+                            {editable ? (
+                              <input
+                                type="text"
+                                value={code}
+                                maxLength={8}
+                                onClick={() => cycleCellShift(emp, iso)}
+                                onChange={(e) => setCellShift(emp, iso, e.target.value)}
+                                className={`w-9 h-8 text-center rounded-md border text-[11px] font-bold uppercase cursor-pointer ${style.bg} ${style.text} ${style.border} ${
+                                  isDirty ? 'ring-1 ring-amber-400' : ''
+                                }`}
+                              />
+                            ) : (
+                              <span
+                                className={`inline-flex items-center justify-center w-9 h-8 rounded-md border text-[11px] font-bold ${style.bg} ${style.text} ${style.border}`}
+                              >
+                                {code || '-'}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="px-2 py-2 text-center font-bold text-[#0B3D91] bg-[#F4F7FB]">
+                        {workDayCount}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Import Excel / CSV / Google Sheets Modal */}
       {showImportModal && (

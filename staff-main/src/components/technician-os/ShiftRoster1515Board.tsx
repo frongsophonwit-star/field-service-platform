@@ -1,12 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  LayoutGrid,
   Lock,
+  Maximize2,
+  Minimize2,
   Moon,
   Plus,
   RotateCcw,
   ShieldCheck,
+  Table2,
   Trash2,
   UserPlus,
   Users,
@@ -258,6 +264,39 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
   // Per-cell time editor modal state
   const [timeEditor, setTimeEditor] = useState<ActiveTimeEditorTarget | null>(null);
   const [timeEditorError, setTimeEditorError] = useState('');
+
+  // Mobile-first view mode + fullscreen modal
+  const [viewMode, setViewMode] = useState<'card' | 'table'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'card' : 'table'
+  );
+  const [cardGroupBy, setCardGroupBy] = useState<'date' | 'member'>('date');
+  const [selectedCardDate, setSelectedCardDate] = useState<string>(() => {
+    const todayIso = formatIsoDate(new Date());
+    return roster.dates.includes(todayIso) ? todayIso : roster.dates[0] || '';
+  });
+  const [selectedCardMemberId, setSelectedCardMemberId] = useState<string>(
+    () => roster.members[0]?.id || ''
+  );
+  const [fullscreenOpen, setFullscreenOpen] = useState(false);
+
+  useEffect(() => {
+    if (roster.dates.length === 0) return;
+    setSelectedCardDate((prev) => {
+      if (prev && roster.dates.includes(prev)) return prev;
+      const todayIso = formatIsoDate(new Date());
+      return roster.dates.includes(todayIso) ? todayIso : roster.dates[0];
+    });
+  }, [roster.dates]);
+
+  useEffect(() => {
+    if (roster.members.length === 0) {
+      setSelectedCardMemberId('');
+      return;
+    }
+    setSelectedCardMemberId((prev) =>
+      prev && roster.members.some((m) => m.id === prev) ? prev : roster.members[0].id
+    );
+  }, [roster.members]);
 
   useEffect(() => {
     safeStorageSet(ROSTER_STORAGE_KEY, roster);
@@ -631,32 +670,70 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
           </p>
         </div>
 
-        {canManageRoster && (
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* View Mode Toggle + Fullscreen */}
+          <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200">
             <button
               type="button"
-              onClick={() => {
-                setShowNewCycleForm((v) => !v);
-                setShowAddMember(false);
-              }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              onClick={() => setViewMode('card')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                viewMode === 'card'
+                  ? 'bg-[#0B3D91] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
             >
-              <CalendarPlus className="h-3.5 w-3.5 text-[#0B3D91]" />
-              สร้างตารางกะ 15–15 ใหม่
+              <LayoutGrid className="h-3.5 w-3.5" />
+              โหมดมือถือ (การ์ด)
             </button>
             <button
               type="button"
-              onClick={() => {
-                setShowAddMember((v) => !v);
-                setShowNewCycleForm(false);
-              }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3 text-xs font-bold text-white hover:bg-[#1565C0]"
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                viewMode === 'table'
+                  ? 'bg-[#0B3D91] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
             >
-              <UserPlus className="h-3.5 w-3.5" />
-              เพิ่มช่างลงตาราง
+              <Table2 className="h-3.5 w-3.5" />
+              โหมดตารางเต็ม
             </button>
           </div>
-        )}
+          <button
+            type="button"
+            onClick={() => setFullscreenOpen(true)}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-xs font-bold text-indigo-800 hover:bg-indigo-100"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+            ขยายเต็มจอ
+          </button>
+
+          {canManageRoster && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewCycleForm((v) => !v);
+                  setShowAddMember(false);
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <CalendarPlus className="h-3.5 w-3.5 text-[#0B3D91]" />
+                สร้างตารางกะ 15–15 ใหม่
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddMember((v) => !v);
+                  setShowNewCycleForm(false);
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3 text-xs font-bold text-white hover:bg-[#1565C0]"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                เพิ่มช่างลงตาราง
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Shift Code & Default Time Legend */}
@@ -879,35 +956,281 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
         </form>
       )}
 
-      {/* 15-15 Shift Matrix Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200">
-        <table className="w-max min-w-full border-collapse text-xs">
-          <thead>
-            <tr className="bg-slate-50 text-slate-600">
-              <th className="sticky left-0 z-10 border-b border-r border-slate-200 bg-slate-50 px-3 py-2 text-left min-w-[165px]">
-                รายชื่อช่าง ({(Number(roster.members.length) || 0).toLocaleString('th-TH')} คน)
-              </th>
-              {roster.dates.map((d) => (
-                <th
-                  key={d}
-                  className="border-b border-r border-slate-200 px-1.5 py-2 text-center font-mono text-[11px] min-w-[78px]"
+      {/* Mobile Card View */}
+      {viewMode === 'card' && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex rounded-xl bg-white p-1 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setCardGroupBy('date')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  cardGroupBy === 'date' ? 'bg-[#0B3D91] text-white' : 'text-slate-600'
+                }`}
+              >
+                ดูตามวัน
+              </button>
+              <button
+                type="button"
+                onClick={() => setCardGroupBy('member')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  cardGroupBy === 'member' ? 'bg-[#0B3D91] text-white' : 'text-slate-600'
+                }`}
+              >
+                ดูตามรายชื่อช่าง
+              </button>
+            </div>
+            <span className="text-[11px] text-slate-500">
+              เปลี่ยนกะหรือแก้เวลาได้เต็มจอโดยไม่ต้องปัดซ้าย-ขวา
+            </span>
+          </div>
+
+          {cardGroupBy === 'date' ? (
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const idx = roster.dates.indexOf(selectedCardDate);
+                    if (idx > 0) setSelectedCardDate(roster.dates[idx - 1]);
+                  }}
+                  disabled={roster.dates.indexOf(selectedCardDate) <= 0}
+                  className="p-2 rounded-xl border border-slate-200 bg-white text-slate-700 disabled:opacity-40"
+                  aria-label="วันก่อนหน้า"
                 >
-                  <div>{d.slice(8, 10)}</div>
-                  <div className="text-[9px] text-slate-400">{d.slice(5, 7)}</div>
-                </th>
-              ))}
-              {canManageRoster && (
-                <th className="border-b border-slate-200 px-2 py-2 text-center">ลบ</th>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {roster.members.map((member) => (
-              <tr key={member.id} className="hover:bg-slate-50/70">
-                <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-3 py-2">
-                  <div className="font-bold text-slate-900">{member.name}</div>
-                  <div className="text-[10px] text-slate-500">{member.roleLabel}</div>
-                </td>
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <select
+                  value={selectedCardDate}
+                  onChange={(e) => setSelectedCardDate(e.target.value)}
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#0B3D91]"
+                >
+                  {roster.dates.map((d) => (
+                    <option key={d} value={d}>
+                      วันที่ {d}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const idx = roster.dates.indexOf(selectedCardDate);
+                    if (idx >= 0 && idx < roster.dates.length - 1) {
+                      setSelectedCardDate(roster.dates[idx + 1]);
+                    }
+                  }}
+                  disabled={roster.dates.indexOf(selectedCardDate) >= roster.dates.length - 1}
+                  className="p-2 rounded-xl border border-slate-200 bg-white text-slate-700 disabled:opacity-40"
+                  aria-label="วันถัดไป"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {roster.members.map((member) => {
+                  const code = member.shifts[selectedCardDate] || 'M';
+                  const resolved = resolveRosterShiftTimeRange(
+                    code,
+                    member.shiftTimes?.[selectedCardDate],
+                    { startTime: member.startTime, endTime: member.endTime }
+                  );
+                  return (
+                    <div
+                      key={member.id}
+                      className="rounded-xl border border-slate-200 bg-white p-3 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 line-clamp-2">
+                            {member.name}
+                          </div>
+                          <div className="text-[11px] text-slate-500">{member.roleLabel}</div>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-lg border px-2 py-0.5 text-xs font-extrabold ${SHIFT_BADGE_STYLES[code]}`}
+                        >
+                          {code}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                        {canManageRoster ? (
+                          <select
+                            aria-label={`กะของ ${member.name} วันที่ ${selectedCardDate}`}
+                            value={code}
+                            onChange={(e) =>
+                              handleChangeMemberShift(
+                                member,
+                                selectedCardDate,
+                                e.target.value as RosterShiftCode
+                              )
+                            }
+                            className={`min-h-[36px] flex-1 rounded-lg border px-2 text-xs font-extrabold ${SHIFT_BADGE_STYLES[code]}`}
+                          >
+                            {ROSTER_SHIFT_CODES.map((c) => (
+                              <option key={c} value={c}>
+                                กะ {c}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="text-xs font-semibold text-slate-600">กะ {code}</span>
+                        )}
+
+                        {canManageRoster ? (
+                          <button
+                            type="button"
+                            onClick={() => openCellTimeEditor(member, selectedCardDate)}
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-mono font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#0B3D91]"
+                          >
+                            <Clock className="h-3.5 w-3.5" />
+                            <span>
+                              {resolved.startTime && resolved.endTime
+                                ? `${resolved.startTime}-${resolved.endTime}`
+                                : 'ตั้งเวลา'}
+                            </span>
+                            {resolved.isOvernight && <Moon className="h-3 w-3 text-indigo-700" />}
+                          </button>
+                        ) : (
+                          <span className="text-[11px] font-mono text-slate-500">
+                            {resolved.startTime && resolved.endTime
+                              ? `${resolved.startTime}-${resolved.endTime}`
+                              : '-'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <select
+                value={selectedCardMemberId}
+                onChange={(e) => setSelectedCardMemberId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#0B3D91]"
+              >
+                {roster.members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.roleLabel})
+                  </option>
+                ))}
+              </select>
+
+              {(() => {
+                const activeMember =
+                  roster.members.find((m) => m.id === selectedCardMemberId) || roster.members[0];
+                if (!activeMember) return null;
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                    {roster.dates.map((d) => {
+                      const code = activeMember.shifts[d] || 'M';
+                      const resolved = resolveRosterShiftTimeRange(
+                        code,
+                        activeMember.shiftTimes?.[d],
+                        { startTime: activeMember.startTime, endTime: activeMember.endTime }
+                      );
+                      return (
+                        <div
+                          key={d}
+                          className="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-[11px] font-bold text-slate-700">
+                              {d.slice(8, 10)}/{d.slice(5, 7)}
+                            </span>
+                            <span
+                              className={`rounded border px-1.5 py-0.5 text-[10px] font-extrabold ${SHIFT_BADGE_STYLES[code]}`}
+                            >
+                              {code}
+                            </span>
+                          </div>
+                          {canManageRoster && (
+                            <select
+                              value={code}
+                              onChange={(e) =>
+                                handleChangeMemberShift(
+                                  activeMember,
+                                  d,
+                                  e.target.value as RosterShiftCode
+                                )
+                              }
+                              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold"
+                            >
+                              {ROSTER_SHIFT_CODES.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          {canManageRoster ? (
+                            <button
+                              type="button"
+                              onClick={() => openCellTimeEditor(activeMember, d)}
+                              className="w-full inline-flex items-center justify-center gap-1 rounded bg-slate-50 px-1.5 py-1 font-mono text-[10px] text-slate-600 hover:bg-blue-50 hover:text-[#0B3D91]"
+                            >
+                              <span>
+                                {resolved.startTime && resolved.endTime
+                                  ? `${resolved.startTime}-${resolved.endTime}`
+                                  : '-'}
+                              </span>
+                              {resolved.isOvernight && <Moon className="h-2.5 w-2.5 text-indigo-700" />}
+                            </button>
+                          ) : (
+                            <div className="text-center font-mono text-[10px] text-slate-500">
+                              {resolved.startTime && resolved.endTime
+                                ? `${resolved.startTime}-${resolved.endTime}`
+                                : '-'}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 15-15 Shift Matrix Table */}
+      {viewMode === 'table' && (
+        <div className="overflow-hidden rounded-xl border border-slate-200">
+          <div className="sm:hidden flex items-center justify-center gap-2 bg-blue-50/80 border-b border-blue-100 px-3 py-1.5 text-[11px] font-semibold text-[#0B3D91]">
+            <span>← ปัดซ้าย-ขวาเพื่อดูวันอื่น →</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-max min-w-full border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 text-slate-600">
+                  <th className="sticky left-0 z-10 border-b border-r border-slate-200 bg-slate-50 px-2 sm:px-3 py-2 text-left w-[115px] max-w-[125px] sm:w-auto sm:max-w-none sm:min-w-[165px] text-xs">
+                    รายชื่อช่าง ({(Number(roster.members.length) || 0).toLocaleString('th-TH')} คน)
+                  </th>
+                  {roster.dates.map((d) => (
+                    <th
+                      key={d}
+                      className="border-b border-r border-slate-200 px-1 py-2 text-center font-mono text-[11px] min-w-[66px] sm:min-w-[78px]"
+                    >
+                      <div>{d.slice(8, 10)}</div>
+                      <div className="text-[9px] text-slate-400">{d.slice(5, 7)}</div>
+                    </th>
+                  ))}
+                  {canManageRoster && (
+                    <th className="border-b border-slate-200 px-2 py-2 text-center">ลบ</th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {roster.members.map((member) => (
+                  <tr key={member.id} className="hover:bg-slate-50/70">
+                    <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-2 sm:px-3 py-2 w-[115px] max-w-[125px] sm:w-auto sm:max-w-none">
+                      <div className="text-xs font-bold text-slate-900 line-clamp-2">{member.name}</div>
+                      <div className="text-[10px] text-slate-500 truncate">{member.roleLabel}</div>
+                    </td>
                 {roster.dates.map((d) => {
                   const code = member.shifts[d] || 'M';
                   const resolved = resolveRosterShiftTimeRange(code, member.shiftTimes?.[d], {
@@ -1000,7 +1323,107 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
             ))}
           </tbody>
         </table>
-      </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Matrix Modal */}
+      {fullscreenOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="ตารางจัดกะทีมงาน 15–15 แบบเต็มจอ"
+          className="fixed inset-0 z-50 bg-white flex flex-col"
+        >
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-[#0B3D91] text-white shrink-0">
+            <div className="min-w-0">
+              <div className="text-sm font-bold truncate">{roster.title}</div>
+              <div className="text-[11px] text-blue-100">← ปัดซ้าย-ขวาเพื่อดูวันอื่น →</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFullscreenOpen(false)}
+              className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/25 shrink-0"
+            >
+              <Minimize2 className="h-3.5 w-3.5" />
+              ปิดเต็มจอ
+            </button>
+          </div>
+          <div className="flex-1 overflow-auto">
+            <table className="w-max min-w-full border-collapse text-xs">
+              <thead className="sticky top-0 z-20">
+                <tr className="bg-slate-50 text-slate-600">
+                  <th className="sticky left-0 z-30 border-b border-r border-slate-200 bg-slate-50 px-2 sm:px-3 py-2 text-left w-[115px] max-w-[125px] sm:w-auto sm:max-w-none sm:min-w-[165px] text-xs">
+                    รายชื่อช่าง ({(Number(roster.members.length) || 0).toLocaleString('th-TH')} คน)
+                  </th>
+                  {roster.dates.map((d) => (
+                    <th
+                      key={d}
+                      className="border-b border-r border-slate-200 px-1 py-2 text-center font-mono text-[11px] min-w-[66px]"
+                    >
+                      <div>{d.slice(8, 10)}</div>
+                      <div className="text-[9px] text-slate-400">{d.slice(5, 7)}</div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {roster.members.map((member) => (
+                  <tr key={member.id} className="hover:bg-slate-50/70">
+                    <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-2 sm:px-3 py-2 w-[115px] max-w-[125px] sm:w-auto sm:max-w-none">
+                      <div className="text-xs font-bold text-slate-900 line-clamp-2">{member.name}</div>
+                      <div className="text-[10px] text-slate-500 truncate">{member.roleLabel}</div>
+                    </td>
+                    {roster.dates.map((d) => {
+                      const code = member.shifts[d] || 'M';
+                      const resolved = resolveRosterShiftTimeRange(code, member.shiftTimes?.[d], {
+                        startTime: member.startTime,
+                        endTime: member.endTime,
+                      });
+                      const compactTime =
+                        resolved.startTime && resolved.endTime
+                          ? `${resolved.startTime}-${resolved.endTime}`
+                          : '-';
+                      return (
+                        <td key={d} className="border-r border-slate-100 p-1 text-center align-top">
+                          <div className="flex flex-col items-center gap-0.5">
+                            {canManageRoster ? (
+                              <select
+                                value={code}
+                                onChange={(e) =>
+                                  handleChangeMemberShift(
+                                    member,
+                                    d,
+                                    e.target.value as RosterShiftCode
+                                  )
+                                }
+                                className={`min-h-[28px] w-full rounded-lg border px-1 py-0.5 text-center text-[11px] font-extrabold ${SHIFT_BADGE_STYLES[code]}`}
+                              >
+                                {ROSTER_SHIFT_CODES.map((c) => (
+                                  <option key={c} value={c}>
+                                    {c}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span
+                                className={`inline-flex min-h-[26px] min-w-[34px] items-center justify-center rounded-lg border px-1.5 text-[11px] font-extrabold ${SHIFT_BADGE_STYLES[code]}`}
+                              >
+                                {code}
+                              </span>
+                            )}
+                            <span className="font-mono text-[9px] text-slate-500">{compactTime}</span>
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Cell Shift Time Range Editor Modal */}
       {canManageRoster && timeEditor && (

@@ -1584,18 +1584,27 @@ export type DemoScenarioId = 'mep_building' | 'field_diagnostic' | 'fleet_obd2';
 
 export type ToolRequisitionStatus = 'ISSUED' | 'RETURNED' | 'OVERDUE';
 
+export type ToolIdentificationMode = 'AI_AUTO_LOCK' | 'MANUAL_FALLBACK';
+
 export interface ToolRequisitionRecord {
   id: string;
+  requisitionId?: string; // TRQ-YYYYMMDD-XXX
   toolCode: string;
   toolName: string;
+  toolCategory?: string;
   requesterName: string;
+  borrowerDepartment?: string;
   jobOrBuilding: string;
   quantity: number;
   unit: string;
   borrowDate: string; // YYYY-MM-DD
+  borrowedAt?: string; // ISO timestamp
   dueReturnDate: string; // YYYY-MM-DD
+  dueReturnTime?: string; // HH:mm
   note?: string;
   evidencePhotoUrl?: string;
+  scanConfidence?: number; // 0-100
+  identificationMode?: ToolIdentificationMode;
   status: ToolRequisitionStatus;
   idempotencyKey: string;
   createdAt: string;
@@ -1607,16 +1616,23 @@ export interface ToolRequisitionRecord {
 }
 
 export interface ToolRequisitionInput {
+  requisitionId?: string;
   toolCode: string;
   toolName: string;
+  toolCategory?: string;
   requesterName: string;
+  borrowerDepartment?: string;
   jobOrBuilding: string;
   quantity: number;
   unit?: string;
   borrowDate: string;
+  borrowedAt?: string;
   dueReturnDate: string;
+  dueReturnTime?: string;
   note?: string;
   evidencePhotoUrl?: string;
+  scanConfidence?: number;
+  identificationMode?: ToolIdentificationMode;
   idempotencyKey?: string;
 }
 
