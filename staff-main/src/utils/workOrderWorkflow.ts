@@ -8,7 +8,7 @@ import {
   type WorkOrderStage,
   type WorkOrderSubStatus,
 } from '@field-service/contracts/technician-os-phase52';
-import type { RepairStatus, RepairTicket } from '../types';
+import type { MobileNotificationItem, RepairStatus, RepairTicket } from '../types';
 import { normalizeOperationalRole } from './orgRoleHelper';
 
 export interface WorkOrderStageMeta {
@@ -400,4 +400,130 @@ export interface SafetyMeasurementSheetRow {
   created_by: string;
   updated_at: string;
   updated_by: string;
+}
+
+/**
+ * Builds a MobileNotificationItem for a newly submitted repair ticket (both WO-N and WO-H / LOTO),
+ * embedding the full `relatedTicket` snapshot plus all LOTO metadata so tapping the banner
+ * immediately opens the Zoom Detail Modal with full details for every department.
+ */
+export function buildRepairSubmitNotification(
+  ticket: RepairTicket,
+  nowIso: string = new Date().toISOString()
+): MobileNotificationItem {
+  const woCode = resolveWorkOrderDisplayCode(ticket) || ticket.id;
+  const isLoto =
+    ticket.riskLevel === 'HIGH' ||
+    woCode.toUpperCase().startsWith('WO-H-') ||
+    ticket.lotoRecord?.startCheck.decision === 'REQUIRED' ||
+    Boolean(ticket.lotoWpRef || ticket.lotoPadlockCode);
+
+  const lotoWpRef =
+    (ticket.lotoWpRef || '').trim() ||
+    (ticket.lotoRecord?.startCheck.permitNumber || '').trim() ||
+    undefined;
+  const lotoPadlockCode = (ticket.lotoPadlockCode || '').trim() || undefined;
+  const lotoLockStatus: MinimalLotoLockStatus =
+    ticket.lotoLockStatus ||
+    (isLoto
+      ? ticket.lotoRecord?.status === 'DEISOLATED_CLOSED'
+        ? 'UNLOCKED'
+        : 'LOCKED'
+      : 'NONE');
+
+  const location = [ticket.branch, ticket.department, ticket.locationDetail]
+    .map((part) => (part || '').trim())
+    .filter(Boolean)
+    .join(' · ');
+
+  const imageUrls = Array.from(
+    new Set([...(ticket.imageUrls || []), ...(ticket.beforePhotoUrls || [])])
+  ).filter((u) => typeof u === 'string' && u.trim().length > 0);
+
+  const enrichedTicket: RepairTicket = {
+    ...ticket,
+    workOrderCode: woCode,
+    riskLevel: isLoto ? 'HIGH' : 'NORMAL',
+    lotoWpRef,
+    lotoPadlockCode,
+    lotoLockStatus,
+    imageUrls: imageUrls.length > 0 ? imageUrls : ticket.imageUrls || [],
+  };
+
+  return {
+    id: `alert-${ticket.id}-${Date.now()}`,
+    timestamp: nowIso,
+    eventType: 'new_repair',
+    ticketId: ticket.id,
+    workOrderCode: woCode,
+    isLoto,
+    riskLevel: isLoto ? 'HIGH' : 'NORMAL',
+    lotoWpRef,
+    lotoPadlockCode,
+    lotoLockStatus,
+    location: location || ticket.department || '',
+    issueDescription: ticket.description || ticket.issueGroup || '',
+    title: isLoto
+      ? `แจ้งซ่อม LOTO ${woCode} · ${ticket.department}`
+      : `แจ้งซ่อมใหม่ ${woCode} · ${ticket.department}`,
+    message: `${ticket.issueGroup}: ${ticket.description}`,
+    imageUrl: imageUrls[0],
+    imageUrls,
+    relatedTicket: enrichedTicket,
+    targetView: 'staff',
+    priority: isLoto || ticket.priority === 'ด่วนมาก' ? 'urgent' : 'normal',
+    readBy: [],
+  };
+}
+
+/**
+ * Resolves the full RepairTicket for a notification, using `notification.relatedTicket`
+ * immediately and falling back to searching `tickets` state by `id` or `workOrderCode`
+ * (for historical notifications or updated ticket status).
+ */
+export function resolveNotificationRelatedTicket(
+  notification: MobileNotificationItem | null | undefined,
+  tickets: readonly RepairTicket[]
+): RepairTicket | null {
+  if (!notification) return null;
+
+  const targetId = (notification.ticketId || notification.relatedTicket?.id || '').trim();
+  const targetWo = (
+    notification.workOrderCode ||
+    notification.relatedTicket?.workOrderCode ||
+    ''
+  )
+    .trim()
+    .toUpperCase();
+
+  const fromState =
+    tickets.find((t) => {
+      if (targetId && t.id === targetId) return true;
+      const tWo = (t.workOrderCode || '').trim().toUpperCase();
+      if (targetWo && tWo && tWo === targetWo) return true;
+      if (targetId && tWo && tWo === targetId.toUpperCase()) return true;
+      if (targetWo && t.id.trim().toUpperCase() === targetWo) return true;
+      return false;
+    }) || null;
+
+  if (fromState && notification.relatedTicket) {
+    return {
+      ...notification.relatedTicket,
+      ...fromState,
+      workOrderCode: fromState.workOrderCode || notification.relatedTicket.workOrderCode || notification.workOrderCode,
+      riskLevel: fromState.riskLevel || notification.relatedTicket.riskLevel || notification.riskLevel,
+      lotoWpRef: fromState.lotoWpRef || notification.relatedTicket.lotoWpRef || notification.lotoWpRef,
+      lotoPadlockCode:
+        fromState.lotoPadlockCode || notification.relatedTicket.lotoPadlockCode || notification.lotoPadlockCode,
+      lotoLockStatus:
+        fromState.lotoLockStatus || notification.relatedTicket.lotoLockStatus || notification.lotoLockStatus,
+      lotoRecord: fromState.lotoRecord || notification.relatedTicket.lotoRecord,
+      imageUrls:
+        fromState.imageUrls && fromState.imageUrls.length > 0
+          ? fromState.imageUrls
+          : notification.relatedTicket.imageUrls || notification.imageUrls || [],
+    };
+  }
+
+  return fromState || notification.relatedTicket || null;
 }

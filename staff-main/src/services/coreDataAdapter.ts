@@ -69,7 +69,12 @@ import {
   type PinStatusKind,
   type PinSyncMode,
 } from '../utils/pinSecurity';
-import { normalizeOperationalRole, resolveDepartmentByRole } from '../utils/orgRoleHelper';
+import {
+  canClaimRepairJob,
+  normalizeOperationalRole,
+  resolveDepartmentByRole,
+  type ClaimRepairJobUser,
+} from '../utils/orgRoleHelper';
 
 // ============================================================================
 // Core Types & Constants (Database-Agnostic Control Center Contract)
@@ -398,6 +403,22 @@ export interface SubmitRepairTicketResult {
   forceLogoutReason?: string;
 }
 
+export interface ClaimRepairTicketInput {
+  ticketId: string;
+  ticket?: RepairTicket | null;
+  actorUser: ClaimRepairJobUser;
+  matchedEmployeeId?: string;
+}
+
+export interface ClaimRepairTicketResult {
+  ticket: RepairTicket;
+  mode: SyncDeliveryMode;
+  syncLabel: string;
+  lineLog?: LineNotificationLog;
+  forceLogout?: boolean;
+  forceLogoutReason?: string;
+}
+
 export interface SaveShiftRosterBatchResult {
   upsertedCount: number;
   deduplicatedCount: number;
@@ -646,6 +667,10 @@ export interface CoreDataAdapter {
     input: SubmitRepairTicketInput,
     actor: AuditActor
   ): Promise<SubmitRepairTicketResult>;
+  claimRepairTicket(
+    input: ClaimRepairTicketInput,
+    actor: AuditActor
+  ): Promise<ClaimRepairTicketResult>;
   saveShiftRosterBatch(
     items: ImportedShiftRosterItem[],
     actor: AuditActor,
@@ -4586,6 +4611,171 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     };
   }
 
+  public async claimRepairTicket(
+    input: ClaimRepairTicketInput,
+    actor: AuditActor
+  ): Promise<ClaimRepairTicketResult> {
+    if (!canClaimRepairJob(input.actorUser)) {
+      throw new Error(
+        'ไม่มีสิทธิ์รับงาน (อนุญาตเฉพาะสตาฟแผนกช่าง หัวหน้าช่าง และรองหัวหน้าช่างเท่านั้น)'
+      );
+    }
+
+    const safeTicketId = sanitizeUtf8Strict(input.ticketId).trim();
+    if (!safeTicketId) {
+      throw new Error('ไม่พบรหัสใบงานที่ต้องการรับงาน');
+    }
+
+    const nowIso = new Date(this.nowFn()).toISOString();
+    const nowThai = this.formatThaiNow();
+    const actorName = sanitizeOutboundString(
+      actor.name || input.actorUser.name || 'เจ้าหน้าที่ช่าง',
+      120
+    );
+    const matchedEmpId = input.matchedEmployeeId || input.actorUser.id || actor.id;
+
+    const buildLocalClaimedTicket = (reasonNote: string): RepairTicket => {
+      const base: RepairTicket = input.ticket
+        ? { ...input.ticket }
+        : {
+            id: safeTicketId,
+            workOrderCode: /^(WO-[NH]-)/i.test(safeTicketId) ? safeTicketId : undefined,
+            timestamp: nowThai,
+            description: '',
+            imageUrls: [],
+            name: actorName,
+            department: input.actorUser.department || 'แผนกช่างอาคาร (MEP)',
+            issueGroup: 'งานซ่อมทั่วไป',
+            status: 'รอดำเนินการ',
+            technician: '',
+            note: '',
+            completedAt: '',
+            history: [],
+            updatedAt: nowIso,
+          };
+
+      return {
+        ...base,
+        status: 'กำลังดำเนินการ',
+        technician: actorName,
+        claimedByUserId: input.actorUser.id || actor.id,
+        claimedByEmployeeId: matchedEmpId,
+        claimedAt: nowThai,
+        syncState: 'pending',
+        updatedAt: nowIso,
+        history: [
+          ...(base.history || []),
+          {
+            id: `H-CLM-${this.nowFn()}`,
+            timestamp: nowThai,
+            status: 'กำลังดำเนินการ',
+            technician: actorName,
+            note: reasonNote,
+            actor: actorName,
+          },
+        ],
+      };
+    };
+
+    const isOfflineTicketId = /^OFF-/i.test(safeTicketId);
+    const isOffline =
+      (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+      !this.authToken ||
+      isLocalFallbackAuthToken(this.authToken) ||
+      isOfflineTicketId;
+
+    if (isOffline) {
+      const localTicket = buildLocalClaimedTicket(
+        isOfflineTicketId
+          ? 'กดรับงานออฟไลน์ (Local State Fallback — รอซิงก์ขึ้นคลาวด์)'
+          : 'กดรับงานในโหมดออฟไลน์ (รอซิงก์ขึ้นคลาวด์)'
+      );
+      await this.appendAuditEvent({
+        actor,
+        action: 'REPAIR_CLAIM_LOCAL_FALLBACK',
+        targetType: 'WORK_ORDER',
+        targetId: localTicket.id,
+        summary: `รับงาน ${localTicket.workOrderCode || localTicket.id} โดย ${actorName} [Local Device Only]`,
+        severity: 'INFO',
+      });
+      return {
+        ticket: localTicket,
+        mode: 'LOCAL_DEVICE_ONLY',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+      };
+    }
+
+    const res = await safeFetchJson<{
+      ticket?: RepairTicket;
+      lineLog?: LineNotificationLog;
+      error?: string;
+      forceLogout?: boolean;
+    }>(this.endpoint(`/api/repairs/${encodeURIComponent(safeTicketId)}/claim`), {
+      method: 'POST',
+      headers: this.buildHeaders(true),
+      body: JSON.stringify({}),
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      fetchImpl: this.fetchImpl,
+    });
+
+    if (res.ok && res.data?.ticket) {
+      await this.appendAuditEvent({
+        actor,
+        action: 'REPAIR_CLAIM_SERVER',
+        targetType: 'WORK_ORDER',
+        targetId: res.data.ticket.id,
+        summary: `รับงาน ${res.data.ticket.workOrderCode || res.data.ticket.id} โดย ${actorName} [Synced to Server/Worker]`,
+        severity: 'INFO',
+      });
+      return {
+        ticket: res.data.ticket,
+        mode: 'SERVER_SYNCED',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.SERVER_SYNCED,
+        lineLog: res.data.lineLog,
+      };
+    }
+
+    if (res.data?.forceLogout) {
+      return {
+        ticket: buildLocalClaimedTicket('เซสชันหมดอายุ — เก็บการรับงานชั่วคราวบนอุปกรณ์'),
+        mode: 'LOCAL_DEVICE_ONLY',
+        syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+        forceLogout: true,
+        forceLogoutReason: res.data.error || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
+      };
+    }
+
+    // Explicit 403/409 JSON business conflict (e.g. already claimed by another technician on live server)
+    if (
+      !res.shouldFallbackLocal &&
+      !res.isNonJson &&
+      (res.status === 403 || res.status === 409) &&
+      res.data?.error
+    ) {
+      throw new Error(res.data.error);
+    }
+
+    // Static Host (404/405/HTML), offline ticket not on remote, timeout, or 5xx -> Local State Fallback
+    const fallbackTicket = buildLocalClaimedTicket(
+      res.timedOut
+        ? 'หมดเวลาเชื่อมต่อเซิร์ฟเวอร์ — บันทึกการรับงานบนอุปกรณ์ (Local State Fallback)'
+        : 'บันทึกการรับงานบนอุปกรณ์ (Local State Fallback — รอซิงก์ขึ้นคลาวด์)'
+    );
+    await this.appendAuditEvent({
+      actor,
+      action: 'REPAIR_CLAIM_LOCAL_FALLBACK',
+      targetType: 'WORK_ORDER',
+      targetId: fallbackTicket.id,
+      summary: `รับงาน ${fallbackTicket.workOrderCode || fallbackTicket.id} โดย ${actorName} [Local State Fallback]`,
+      severity: 'INFO',
+    });
+    return {
+      ticket: fallbackTicket,
+      mode: 'LOCAL_DEVICE_ONLY',
+      syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+    };
+  }
+
   public async saveShiftRosterBatch(
     items: ImportedShiftRosterItem[],
     actor: AuditActor,
@@ -5540,6 +5730,22 @@ export class PostgresCoreAdapter implements CoreDataAdapter {
     return this.pgRequest('/repairs', {
       method: 'POST',
       body: JSON.stringify(sanitizeOutboundRecord({ ...input, actor }, 2000)),
+    });
+  }
+
+  public async claimRepairTicket(
+    input: ClaimRepairTicketInput,
+    actor: AuditActor
+  ): Promise<ClaimRepairTicketResult> {
+    if (!canClaimRepairJob(input.actorUser)) {
+      throw new Error(
+        'ไม่มีสิทธิ์รับงาน (อนุญาตเฉพาะสตาฟแผนกช่าง หัวหน้าช่าง และรองหัวหน้าช่างเท่านั้น)'
+      );
+    }
+    const safeId = sanitizeUtf8Strict(input.ticketId).trim();
+    return this.pgRequest(`/repairs/${encodeURIComponent(safeId)}/claim`, {
+      method: 'POST',
+      body: JSON.stringify(sanitizeOutboundRecord({ actor }, 2000)),
     });
   }
 

@@ -191,9 +191,14 @@ import {
   type RemotePolicy,
 } from './utils/remotePolicy';
 import {
+  canClaimRepairJob,
   normalizeOperationalRole,
   resolveDefaultDepartmentForRole,
 } from './utils/orgRoleHelper';
+import {
+  buildRepairSubmitNotification,
+  resolveNotificationRelatedTicket,
+} from './utils/workOrderWorkflow';
 import {
   changeLocalFallbackPin,
   isLocalFallbackAuthToken,
@@ -2253,14 +2258,7 @@ export default function App() {
         }
       }
       setNotificationDrawerOpen(false);
-      const matchedTicket = item.ticketId
-        ? repairs.find(
-            (r) =>
-              r.id === item.ticketId ||
-              (r.workOrderCode && r.workOrderCode === item.ticketId) ||
-              (item.workOrderCode && r.workOrderCode === item.workOrderCode)
-          ) || null
-        : null;
+      const matchedTicket = resolveNotificationRelatedTicket(item, repairs);
       const target: AppView = item.targetView || (matchedTicket ? 'staff' : 'home');
       if (currentUser && canAccessView(currentUser, target)) {
         if (target === 'portal' && matchedTicket) {
@@ -2308,26 +2306,7 @@ export default function App() {
     setRepairs(nextRepairs);
     await cacheRepairsOffline(nextRepairs);
 
-    const woCode = result.ticket.workOrderCode || result.ticket.id;
-    const isHighRisk =
-      result.ticket.riskLevel === 'HIGH' ||
-      woCode.toUpperCase().startsWith('WO-H-') ||
-      result.ticket.lotoRecord?.startCheck.decision === 'REQUIRED';
-    const compactAlertItem: MobileNotificationItem = {
-      id: `alert-${result.ticket.id}-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      eventType: 'new_repair',
-      ticketId: result.ticket.id,
-      workOrderCode: woCode,
-      riskLevel: isHighRisk ? 'HIGH' : 'NORMAL',
-      lotoLockStatus: result.ticket.lotoLockStatus || (isHighRisk ? 'LOCKED' : 'NONE'),
-      title: `แจ้งซ่อมใหม่ ${woCode} · ${result.ticket.department}`,
-      message: `${result.ticket.issueGroup}: ${result.ticket.description}`,
-      imageUrl: result.ticket.imageUrls?.[0],
-      targetView: 'staff',
-      priority: isHighRisk || result.ticket.priority === 'ด่วนมาก' ? 'urgent' : 'normal',
-      readBy: [],
-    };
+    const compactAlertItem = buildRepairSubmitNotification(result.ticket);
     setActiveBannerNotification(compactAlertItem);
     setMobileNotifications((prev) => [compactAlertItem, ...prev].slice(0, 120));
 
@@ -4967,88 +4946,86 @@ export default function App() {
   };
 
   const handleClaimJob = async (id: string): Promise<void> => {
-    const queueClaimOffline = async () => {
-      const nowStr = formatThaiDateTime();
-      const actorName = currentUser?.name || 'เจ้าหน้าที่ช่าง';
-      const matchedEmpId =
-        employees.find(
-          (emp) =>
-            emp.id === currentUser?.id ||
-            emp.name.trim().toLowerCase() === actorName.trim().toLowerCase()
-        )?.id || currentUser?.id;
-      const nextRepairs = repairs.map((r) => {
-        if (r.id !== id) return r;
-        return {
-          ...r,
-          status: 'กำลังดำเนินการ' as const,
-          technician: actorName,
-          claimedByUserId: currentUser?.id,
-          claimedByEmployeeId: matchedEmpId,
-          claimedAt: nowStr,
-          syncState: 'pending' as const,
-          updatedAt: new Date().toISOString(),
-          history: [
-            ...(r.history || []),
-            {
-              id: `H-CLM-${Date.now()}`,
-              timestamp: nowStr,
-              status: 'กำลังดำเนินการ' as const,
-              technician: actorName,
-              note: `กดรับงานในโหมดออฟไลน์ (รอซิงก์ขึ้นคลาวด์)`,
-              actor: actorName,
-            },
-          ],
-        };
-      });
-      setRepairs(nextRepairs);
-      await cacheRepairsOffline(nextRepairs);
-      await enqueueOfflineSync({
-        id: `claim-${id}-${Date.now()}`,
-        kind: 'claim_repair',
-        label: `รับงาน ${id} (${actorName})`,
-        payload: { ticketId: id },
-        createdAt: new Date().toISOString(),
-      });
-      showToast(`บันทึกการรับงาน ${id} ในคิวออฟไลน์แล้ว (จะซิงก์ขึ้นชีตทันทีเมื่อต่อเน็ตได้)`);
+    const actorUser = currentUserRef.current || currentUser;
+    const matchedEmp =
+      currentEmployeeRecord ||
+      employees.find(
+        (emp) =>
+          emp.id === actorUser?.id ||
+          (actorUser?.name &&
+            emp.name.trim().toLowerCase() === actorUser.name.trim().toLowerCase())
+      );
+    const matchedEmpRoles = matchedEmp
+      ? Array.isArray(matchedEmp.roles) && matchedEmp.roles.length > 0
+        ? matchedEmp.roles
+        : [matchedEmp.role]
+      : [];
+    const claimActorProfile = {
+      id: actorUser?.id || matchedEmp?.id || '',
+      name: actorUser?.name || matchedEmp?.name || '',
+      orgRole: actorUser?.orgRole || remotePolicy?.role || matchedEmp?.role,
+      role: matchedEmp?.role || actorUser?.orgRole,
+      roles: matchedEmpRoles,
+      accessRole: actorUser?.accessRole,
+      department: matchedEmp?.department || actorUser?.department,
     };
 
-    if (!isOnline || !authToken || authToken === 'offline-verified') {
-      await queueClaimOffline();
-      return;
+    if (!canClaimRepairJob(claimActorProfile)) {
+      const msg = 'ไม่มีสิทธิ์รับงาน (อนุญาตเฉพาะสตาฟแผนกช่าง หัวหน้าช่าง และรองหัวหน้าช่างเท่านั้น)';
+      showToast(msg, 'error');
+      throw new Error(msg);
     }
 
-    try {
-      const res = await fetch(`/api/repairs/${encodeURIComponent(id)}/claim`, {
-        method: 'POST',
-        headers: authHeaders(authToken),
-        body: JSON.stringify({}),
+    const targetTicket =
+      repairs.find((r) => r.id === id || (r.workOrderCode && r.workOrderCode === id)) || null;
+    const adapter = createCoreDataAdapter({ authToken: authToken || '' });
+    const result = await adapter.claimRepairTicket(
+      {
+        ticketId: targetTicket?.id || id,
+        ticket: targetTicket,
+        actorUser: claimActorProfile,
+        matchedEmployeeId: matchedEmp?.id || actorUser?.id,
+      },
+      {
+        id: actorUser?.id || matchedEmp?.id || 'TECH',
+        name: actorUser?.name || matchedEmp?.name || 'เจ้าหน้าที่ช่าง',
+        role: claimActorProfile.orgRole || claimActorProfile.role || 'TECH',
+      }
+    );
+
+    if (result.forceLogout) {
+      handleLogout(result.forceLogoutReason);
+      throw new Error(result.forceLogoutReason || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+    }
+
+    const claimedTicket = result.ticket;
+    const nextRepairs = repairs.some((r) => r.id === claimedTicket.id)
+      ? repairs.map((r) => (r.id === claimedTicket.id ? claimedTicket : r))
+      : [claimedTicket, ...repairs];
+    setRepairs(nextRepairs);
+    if (selectedHistoryTicket?.id === claimedTicket.id) {
+      setSelectedHistoryTicket(claimedTicket);
+    }
+    await cacheRepairsOffline(nextRepairs);
+
+    if (result.mode === 'LOCAL_DEVICE_ONLY') {
+      await enqueueOfflineSync({
+        id: `claim-${claimedTicket.id}-${Date.now()}`,
+        kind: 'claim_repair',
+        label: `รับงาน ${claimedTicket.workOrderCode || claimedTicket.id} (${claimedTicket.technician})`,
+        payload: { ticketId: claimedTicket.id },
+        createdAt: new Date().toISOString(),
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        ticket?: RepairTicket;
-        lineLog?: LineNotificationLog | null;
-        error?: string;
-        forceLogout?: boolean;
-      };
-      if (!res.ok || !data.ticket) {
-        if (data.forceLogout) handleLogout(data.error);
-        throw new Error(data.error || 'ไม่สามารถรับงานนี้ได้');
+      showToast(
+        `รับงาน ${claimedTicket.workOrderCode || claimedTicket.id} เรียบร้อยแล้ว [${result.syncLabel}]`
+      );
+    } else {
+      if (result.lineLog) {
+        setLineLogs((prev) => [result.lineLog!, ...prev]);
       }
-      const nextRepairs = repairs.map((r) => (r.id === id ? data.ticket! : r));
-      setRepairs(nextRepairs);
-      if (selectedHistoryTicket?.id === id) {
-        setSelectedHistoryTicket(data.ticket);
-      }
-      if (data.lineLog) {
-        setLineLogs((prev) => [data.lineLog!, ...prev]);
-      }
-      await cacheRepairsOffline(nextRepairs);
-      showToast(`รับงาน ${id} และผูกสิทธิ์กับรหัสของคุณเรียบร้อยแล้ว พร้อมแจ้งเตือน LINE`);
-    } catch (err) {
-      if (err instanceof TypeError || !navigator.onLine) {
-        await queueClaimOffline();
-        return;
-      }
-      throw err;
+      showToast(
+        `รับงาน ${claimedTicket.workOrderCode || claimedTicket.id} และผูกสิทธิ์กับรหัสของคุณเรียบร้อยแล้ว`
+      );
     }
   };
 
@@ -7584,14 +7561,39 @@ export default function App() {
                           currentUserId={currentUser?.id}
                           currentEmployeeId={matchedEmp?.id}
                           currentUserRole={currentUser?.accessRole}
-                          currentUserDepartment={matchedEmp?.department || ''}
+                          currentUserOrgRole={
+                            currentUser?.orgRole || remotePolicy?.role || matchedEmp?.role || ''
+                          }
+                          currentUserDepartment={matchedEmp?.department || currentUser?.department || ''}
+                          canClaimJobs={canClaimRepairJob({
+                            id: currentUser?.id,
+                            name: currentUser?.name,
+                            orgRole: currentUser?.orgRole || remotePolicy?.role || matchedEmp?.role,
+                            role: matchedEmp?.role || currentUser?.orgRole,
+                            roles: matchedEmpRoles,
+                            accessRole: currentUser?.accessRole,
+                            department: matchedEmp?.department || currentUser?.department,
+                          })}
                           canOverrideJobLock={canOverrideJobLock}
                           currentUserName={loggedInDisplayName}
                           companyName={branding.companyName}
                           departmentOptions={mergedDepartmentOptions}
                           industryProfile={industryProfile}
                           onBatchImportPm={handleBatchImportPm}
-                          onClaimJob={handleClaimJob}
+                          onClaimJob={
+                            canClaimRepairJob({
+                              id: currentUser?.id,
+                              name: currentUser?.name,
+                              orgRole:
+                                currentUser?.orgRole || remotePolicy?.role || matchedEmp?.role,
+                              role: matchedEmp?.role || currentUser?.orgRole,
+                              roles: matchedEmpRoles,
+                              accessRole: currentUser?.accessRole,
+                              department: matchedEmp?.department || currentUser?.department,
+                            })
+                              ? handleClaimJob
+                              : undefined
+                          }
                           onRequestBackup={handleRequestBackup}
                           onJoinBackup={handleJoinBackup}
                           onCloseBackup={handleCloseBackup}
@@ -8311,17 +8313,25 @@ export default function App() {
       {/* Compact Floating Job Alert Card + Zoom Detail Modal (All Departments) */}
       <MobileNotificationBanner
         activeItem={activeBannerNotification}
-        relatedTicket={
-          activeBannerNotification?.ticketId || activeBannerNotification?.workOrderCode
-            ? repairs.find(
-                (r) =>
-                  r.id === activeBannerNotification.ticketId ||
-                  (r.workOrderCode &&
-                    (r.workOrderCode === activeBannerNotification.workOrderCode ||
-                      r.workOrderCode === activeBannerNotification.ticketId))
-              ) || null
-            : null
-        }
+        relatedTicket={resolveNotificationRelatedTicket(activeBannerNotification, repairs)}
+        canClaimJob={(() => {
+          const matchedEmp = currentEmployeeRecord;
+          const matchedEmpRoles = matchedEmp
+            ? Array.isArray(matchedEmp.roles) && matchedEmp.roles.length > 0
+              ? matchedEmp.roles
+              : [matchedEmp.role]
+            : [];
+          return canClaimRepairJob({
+            id: currentUser?.id,
+            name: currentUser?.name,
+            orgRole: currentUser?.orgRole || remotePolicy?.role || matchedEmp?.role,
+            role: matchedEmp?.role || currentUser?.orgRole,
+            roles: matchedEmpRoles,
+            accessRole: currentUser?.accessRole,
+            department: matchedEmp?.department || currentUser?.department,
+          });
+        })()}
+        onClaimJob={handleClaimJob}
         onDismiss={() => setActiveBannerNotification(null)}
         onOpen={handleSelectMobileNotification}
       />

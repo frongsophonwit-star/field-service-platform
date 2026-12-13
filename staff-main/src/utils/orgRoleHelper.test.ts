@@ -6,6 +6,7 @@ import {
   canActorChangeTargetRole,
   canActorManageUserProfile,
   canApprovePinResetRequests,
+  canClaimRepairJob,
   canManageShiftRoster,
   getActorPinActionMode,
   getAssignableControlRoles,
@@ -99,4 +100,86 @@ test('Least Privilege governance matrix strictly separates OWNER_ADMIN, BUILDING
   assert.deepEqual(getAssignableControlRoles('OWNER_ADMIN'), ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF']);
   assert.equal(getActorPinActionMode(president, mepTech), 'ISSUE_TEMP_PIN');
   assert.equal(canApprovePinResetRequests('OWNER_ADMIN'), true);
+});
+
+test('canClaimRepairJob strictly allows ONLY Engineering Staff, Chief Engineer, and Deputy Chief Engineer', () => {
+  // 1) สตาฟแผนกช่าง (TECH / STAFF in ENG or MEP)
+  assert.equal(
+    canClaimRepairJob({ role: 'TECH', department: 'แผนกช่างอาคาร (MEP)' }),
+    true
+  );
+  assert.equal(
+    canClaimRepairJob({ role: 'STAFF', department: 'ENG' }),
+    true
+  );
+  assert.equal(
+    canClaimRepairJob({ orgRole: 'STAFF', department: 'MEP' }),
+    true
+  );
+  assert.equal(
+    canClaimRepairJob({ accessRole: 'Staff', department: 'แผนกช่างอาคาร (MEP)' }),
+    true
+  );
+
+  // 2) หัวหน้าช่าง (CHIEF_ENG)
+  assert.equal(
+    canClaimRepairJob({ orgRole: 'CHIEF_ENG', department: 'แผนกช่างอาคาร (MEP)' }),
+    true
+  );
+  assert.equal(
+    canClaimRepairJob({ role: 'หัวหน้าช่างอาคาร', accessRole: 'Dept Head' }),
+    true
+  );
+
+  // 3) รองหัวหน้าช่าง (DEPUTY_CHIEF_ENG / ASSISTANT_CHIEF_ENG / SUB_CHIEF_ENG / LEAD_TECH)
+  assert.equal(canClaimRepairJob({ role: 'DEPUTY_CHIEF_ENG' }), true);
+  assert.equal(canClaimRepairJob({ role: 'ASSISTANT_CHIEF_ENG' }), true);
+  assert.equal(canClaimRepairJob({ role: 'SUB_CHIEF_ENG' }), true);
+  assert.equal(canClaimRepairJob({ role: 'LEAD_TECH' }), true);
+  assert.equal(
+    canClaimRepairJob({ role: 'รองหัวหน้าช่าง', department: 'แผนกช่างอาคาร (MEP)' }),
+    true
+  );
+  assert.equal(
+    canClaimRepairJob({ role: 'รองหัวหน้า', department: 'ENG' }),
+    true
+  );
+
+  // ปฏิเสธแผนกอื่นและตำแหน่งผู้บริหารทั้งหมด (แม่บ้าน / รปภ. / การเงิน / ผู้จัดการ / VP / ประธาน / Admin)
+  assert.equal(
+    canClaimRepairJob({ orgRole: 'HOUSEKEEPING', department: 'แผนกแม่บ้าน (Housekeeping)' }),
+    false
+  );
+  assert.equal(
+    canClaimRepairJob({ role: 'STAFF', department: 'แผนกแม่บ้าน (Housekeeping)' }),
+    false
+  );
+  assert.equal(
+    canClaimRepairJob({ role: 'หัวหน้าแม่บ้าน', accessRole: 'Dept Head', department: 'แผนกแม่บ้าน (Housekeeping)' }),
+    false
+  );
+  assert.equal(
+    canClaimRepairJob({ orgRole: 'SECURITY', department: 'แผนก รปภ. (Security)' }),
+    false
+  );
+  assert.equal(
+    canClaimRepairJob({ role: 'STAFF', department: 'แผนก รปภ. (Security)' }),
+    false
+  );
+  assert.equal(
+    canClaimRepairJob({ orgRole: 'FINANCE', department: 'แผนกบัญชีการเงิน (Finance)' }),
+    false
+  );
+  assert.equal(
+    canClaimRepairJob({ role: 'STAFF', department: 'แผนกบัญชีการเงิน (Finance)' }),
+    false
+  );
+  assert.equal(
+    canClaimRepairJob({ orgRole: 'MANAGER', accessRole: 'Admin', department: 'ผู้จัดการอาคาร (Manager)' }),
+    false
+  );
+  assert.equal(canClaimRepairJob({ orgRole: 'VP' }), false);
+  assert.equal(canClaimRepairJob({ orgRole: 'PRESIDENT', accessRole: 'Admin' }), false);
+  assert.equal(canClaimRepairJob({ accessRole: 'Admin', controlRole: 'SUPER_ADMIN' }), false);
+  assert.equal(canClaimRepairJob(null), false);
 });

@@ -118,6 +118,7 @@ import {
   type WorkOrderRiskLevel,
 } from '../utils/workOrderWorkflow';
 import { SmartLotoGateModal, type SmartLotoModalMode } from './SmartLotoGateModal';
+import { canClaimRepairJob } from '../utils/orgRoleHelper';
 import { exportClosedWorkOrderPdf } from '../utils/workOrderPdfReport';
 import {
   pushGalaxyHistory,
@@ -176,7 +177,9 @@ interface StaffJobsViewProps {
   currentUserId?: string;
   currentEmployeeId?: string;
   currentUserRole?: UserAccessRole;
+  currentUserOrgRole?: string;
   currentUserDepartment?: string;
+  canClaimJobs?: boolean;
   canOverrideJobLock?: boolean;
   currentUserName?: string;
   companyName?: string;
@@ -395,7 +398,9 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   currentUserId = '',
   currentEmployeeId = '',
   currentUserRole = 'Staff',
+  currentUserOrgRole = '',
   currentUserDepartment = '',
+  canClaimJobs,
   canOverrideJobLock = false,
   currentUserName = '',
   companyName,
@@ -853,8 +858,26 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     }
   };
 
+  const effectiveCanClaimJobs = useMemo(() => {
+    if (typeof canClaimJobs === 'boolean') return canClaimJobs;
+    return canClaimRepairJob({
+      id: currentUserId,
+      name: currentUserName,
+      orgRole: currentUserOrgRole || undefined,
+      accessRole: currentUserRole,
+      department: currentUserDepartment,
+    });
+  }, [canClaimJobs, currentUserId, currentUserName, currentUserOrgRole, currentUserRole, currentUserDepartment]);
+
   const handleSelfClaim = async (job: RepairTicket) => {
-    if (!onClaimJob) return;
+    if (!effectiveCanClaimJobs || !onClaimJob) {
+      setFeedback({
+        id: job.id,
+        text: 'ไม่มีสิทธิ์รับงาน (อนุญาตเฉพาะสตาฟแผนกช่าง หัวหน้าช่าง และรองหัวหน้าช่างเท่านั้น)',
+        isError: true,
+      });
+      return;
+    }
     setClaimingId(job.id);
     setFeedback(null);
     try {
@@ -866,7 +889,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
       });
       setFeedback({
         id: job.id,
-        text: `คุณรับงาน ${job.id} เรียบร้อยแล้ว (ล็อกสิทธิ์เจ้าของงาน + แจ้งเตือนในแอปแล้ว)`,
+        text: `คุณรับงาน ${job.workOrderCode || job.id} เรียบร้อยแล้ว (ล็อกสิทธิ์เจ้าของงาน + แจ้งเตือนในแอปแล้ว)`,
       });
     } catch (err) {
       setFeedback({
@@ -1815,6 +1838,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
       job.backupRequest?.status === 'OPEN' && job.status !== 'ดำเนินการเสร็จสิ้น';
     const canJoinOpenBackup = Boolean(onJoinBackup) && hasOpenBackup && !isOwner && !isBackup;
     const canSelfClaim =
+      effectiveCanClaimJobs &&
       Boolean(onClaimJob) &&
       job.status !== 'ดำเนินการเสร็จสิ้น' &&
       (!isClaimed || (hasOverride && !isOwner));
@@ -4042,7 +4066,8 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               {visibleJobs.map((job) => {
                 const cardAccess = getJobAccess(job);
                 const isDone = job.status === 'ดำเนินการเสร็จสิ้น';
-                const isUnassignedOpen = Boolean(onClaimJob) && !cardAccess.isClaimed && !isDone;
+                const isUnassignedOpen =
+                  effectiveCanClaimJobs && Boolean(onClaimJob) && !cardAccess.isClaimed && !isDone;
                 const canQuickClose = !isDone && cardAccess.isClaimed && cardAccess.canEditJob;
                 const ownerCode = job.claimedByEmployeeId || job.claimedByUserId;
                 const shortTime = job.timestamp

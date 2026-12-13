@@ -9,15 +9,18 @@ import {
 } from '@field-service/contracts/technician-os-phase52';
 import {
   buildMinimalLotoRecord,
+  buildRepairSubmitNotification,
   canConfigureMandatoryLotoPolicy,
   generateWorkOrderCode,
   getJobMandatoryLotoMatch,
   mapLegacyStatusToStage,
   mapStageToLegacyStatus,
+  resolveNotificationRelatedTicket,
   validateWorkOrderStageTransition,
   WORK_ORDER_STAGES,
   WORK_ORDER_SUB_STATUSES,
 } from './workOrderWorkflow';
+import type { RepairTicket } from '../types';
 import {
   PostgresCoreAdapter,
   SheetsCoreAdapter,
@@ -327,4 +330,130 @@ test('buildMinimalLotoRecord supports zero-friction NORMAL jobs and LOCKED/UNLOC
   });
   assert.equal(unlockedRec.status, 'DEISOLATED_CLOSED');
   assert.equal(unlockedRec.deisolationCheck?.confirmedBy, 'ช่างสมชาย');
+});
+
+test('buildRepairSubmitNotification attaches full relatedTicket and LOTO metadata with state fallback', () => {
+  const lotoRecord = buildMinimalLotoRecord({
+    jobId: 'WO-H-2612-0001',
+    riskLevel: 'HIGH',
+    wpRef: 'WP-2026-999',
+    padlockCode: 'LOTO-PAD-07',
+    lockStatus: 'LOCKED',
+    assessorName: 'แม่บ้านสมหญิง',
+    nowIso: '2026-12-13T11:00:00.000Z',
+  });
+
+  const lotoTicket: RepairTicket = {
+    id: 'OFF-1234',
+    workOrderCode: 'WO-H-2612-0001',
+    riskLevel: 'HIGH',
+    lotoWpRef: 'WP-2026-999',
+    lotoPadlockCode: 'LOTO-PAD-07',
+    lotoLockStatus: 'LOCKED',
+    lotoRecord,
+    timestamp: '13/12/2569 11:00',
+    description: 'ตู้ MDB-01 มีกลิ่นไหม้และเบรกเกอร์ทริป',
+    imageUrls: ['https://example.com/mdb-photo-1.jpg'],
+    name: 'แม่บ้านสมหญิง',
+    department: 'ห้องไฟฟ้าชั้น B1',
+    branch: 'อาคาร A',
+    issueGroup: 'ระบบไฟฟ้า',
+    status: 'รอดำเนินการ',
+    technician: '',
+    note: '',
+    completedAt: '',
+    history: [],
+    updatedAt: '2026-12-13T11:00:00.000Z',
+  };
+
+  const noti = buildRepairSubmitNotification(lotoTicket, '2026-12-13T11:00:05.000Z');
+  assert.equal(noti.isLoto, true);
+  assert.equal(noti.workOrderCode, 'WO-H-2612-0001');
+  assert.equal(noti.lotoWpRef, 'WP-2026-999');
+  assert.equal(noti.lotoPadlockCode, 'LOTO-PAD-07');
+  assert.equal(noti.lotoLockStatus, 'LOCKED');
+  assert.equal(noti.priority, 'urgent');
+  assert.equal(noti.relatedTicket?.workOrderCode, 'WO-H-2612-0001');
+  assert.equal(noti.relatedTicket?.lotoPadlockCode, 'LOTO-PAD-07');
+  assert.deepEqual(noti.imageUrls, ['https://example.com/mdb-photo-1.jpg']);
+
+  // Direct resolution when ticket is not yet in state
+  const directResolved = resolveNotificationRelatedTicket(noti, []);
+  assert.equal(directResolved?.id, 'OFF-1234');
+  assert.equal(directResolved?.lotoWpRef, 'WP-2026-999');
+
+  // Historical notification without embedded relatedTicket falls back to tickets state by workOrderCode
+  const historicalNoti = {
+    ...noti,
+    ticketId: undefined,
+    relatedTicket: undefined,
+  };
+  const fallbackResolved = resolveNotificationRelatedTicket(historicalNoti, [lotoTicket]);
+  assert.equal(fallbackResolved?.id, 'OFF-1234');
+  assert.equal(fallbackResolved?.lotoLockStatus, 'LOCKED');
+});
+
+test('SheetsCoreAdapter.claimRepairTicket enforces engineering RBAC and supports Static Host Local State Fallback', async () => {
+  const storage = new MockStorage();
+  const staticHostHtmlFetch = (async () =>
+    new Response('<!doctype html><html><body>404 Not Found</body></html>', {
+      status: 404,
+      headers: { 'content-type': 'text/html' },
+    })) as unknown as typeof fetch;
+
+  const adapter = new SheetsCoreAdapter({
+    authToken: 'live-token-xyz',
+    envMode: 'DEV',
+    storage,
+    fetchImpl: staticHostHtmlFetch,
+  });
+
+  const sampleTicket: RepairTicket = {
+    id: 'WO-H-2612-0002',
+    workOrderCode: 'WO-H-2612-0002',
+    riskLevel: 'HIGH',
+    lotoWpRef: 'WP-002',
+    lotoPadlockCode: 'PAD-02',
+    lotoLockStatus: 'LOCKED',
+    timestamp: '13/12/2569 12:00',
+    description: 'ปั๊มน้ำหลักเสีย',
+    imageUrls: [],
+    name: 'รปภ.สมศักดิ์',
+    department: 'ห้องปั๊มน้ำชั้น B1',
+    issueGroup: 'ระบบประปา',
+    status: 'รอดำเนินการ',
+    technician: '',
+    note: '',
+    completedAt: '',
+    history: [],
+    updatedAt: '2026-12-13T12:00:00.000Z',
+  };
+
+  // Non-engineering roles must be rejected
+  await assert.rejects(
+    () =>
+      adapter.claimRepairTicket(
+        {
+          ticketId: sampleTicket.id,
+          ticket: sampleTicket,
+          actorUser: { id: 'HK-01', name: 'แม่บ้านสมหญิง', orgRole: 'HOUSEKEEPING', department: 'แผนกแม่บ้าน (Housekeeping)' },
+        },
+        { id: 'HK-01', name: 'แม่บ้านสมหญิง', role: 'HOUSEKEEPING' }
+      ),
+    /ไม่มีสิทธิ์รับงาน/
+  );
+
+  // Authorized Deputy Chief Engineer succeeds via Local State Fallback on Static Host (404 HTML)
+  const claimed = await adapter.claimRepairTicket(
+    {
+      ticketId: sampleTicket.id,
+      ticket: sampleTicket,
+      actorUser: { id: 'DEP-01', name: 'รองหัวหน้าช่างเอก', role: 'DEPUTY_CHIEF_ENG', department: 'แผนกช่างอาคาร (MEP)' },
+    },
+    { id: 'DEP-01', name: 'รองหัวหน้าช่างเอก', role: 'DEPUTY_CHIEF_ENG' }
+  );
+  assert.equal(claimed.mode, 'LOCAL_DEVICE_ONLY');
+  assert.equal(claimed.ticket.status, 'กำลังดำเนินการ');
+  assert.equal(claimed.ticket.technician, 'รองหัวหน้าช่างเอก');
+  assert.equal(claimed.ticket.claimedByUserId, 'DEP-01');
 });

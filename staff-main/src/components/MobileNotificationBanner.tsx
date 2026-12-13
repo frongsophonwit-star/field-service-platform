@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Image as ImageIcon,
   Lock,
+  MapPin,
   Maximize2,
   Minimize2,
   ShieldAlert,
@@ -15,6 +16,7 @@ import {
   Smartphone,
   Trash2,
   Unlock,
+  UserCheck,
   Vibrate,
   Volume2,
   VolumeX,
@@ -37,6 +39,8 @@ import {
 interface MobileNotificationBannerProps {
   activeItem: MobileNotificationItem | null;
   relatedTicket?: RepairTicket | null;
+  canClaimJob?: boolean;
+  onClaimJob?: (id: string) => Promise<void>;
   onDismiss: () => void;
   onOpen: (item: MobileNotificationItem) => void;
 }
@@ -101,14 +105,33 @@ function formatNotiTime(iso: string): string {
 export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> = ({
   activeItem,
   relatedTicket,
+  canClaimJob = false,
+  onClaimJob,
   onDismiss,
   onOpen,
 }) => {
   const [paused, setPaused] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [expandedPhoto, setExpandedPhoto] = useState<{
+    previewUrl: string;
+    openUrl: string;
+    caption: string;
+  } | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const [claimFeedback, setClaimFeedback] = useState<{ text: string; isError?: boolean } | null>(
+    null
+  );
 
+  // Reset modal/photo state ONLY when a different notification arrives
   useEffect(() => {
     setZoomOpen(false);
+    setExpandedPhoto(null);
+    setClaiming(false);
+    setClaimFeedback(null);
+  }, [activeItem?.id]);
+
+  // Auto-dismiss banner only while collapsed and not paused
+  useEffect(() => {
     if (!activeItem || paused || zoomOpen) return;
     const timer = window.setTimeout(() => {
       onDismiss();
@@ -117,64 +140,123 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
   }, [activeItem, paused, zoomOpen, onDismiss]);
 
   useEffect(() => {
-    if (!zoomOpen) return;
+    if (!zoomOpen && !expandedPhoto) return;
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setZoomOpen(false);
+      if (event.key === 'Escape') {
+        if (expandedPhoto) {
+          setExpandedPhoto(null);
+        } else {
+          setZoomOpen(false);
+        }
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [zoomOpen]);
+  }, [zoomOpen, expandedPhoto]);
 
   if (!activeItem) return null;
 
+  const effectiveTicket = relatedTicket || activeItem.relatedTicket || null;
   const meta = EVENT_BADGE_MAP[activeItem.eventType] || {
     label: 'แจ้งเตือนระบบ',
     cls: 'bg-blue-100 text-[#0B3D91]',
   };
   const displayWoCode =
     activeItem.workOrderCode ||
-    relatedTicket?.workOrderCode ||
+    effectiveTicket?.workOrderCode ||
     activeItem.ticketId ||
-    relatedTicket?.id ||
+    effectiveTicket?.id ||
     '';
   const isHighRiskLoto =
+    Boolean(activeItem.isLoto) ||
     activeItem.riskLevel === 'HIGH' ||
-    relatedTicket?.riskLevel === 'HIGH' ||
-    relatedTicket?.lotoRecord?.startCheck.decision === 'REQUIRED' ||
+    effectiveTicket?.riskLevel === 'HIGH' ||
+    effectiveTicket?.lotoRecord?.startCheck.decision === 'REQUIRED' ||
+    Boolean(activeItem.lotoWpRef || activeItem.lotoPadlockCode) ||
+    Boolean(effectiveTicket?.lotoWpRef || effectiveTicket?.lotoPadlockCode) ||
     displayWoCode.toUpperCase().startsWith('WO-H-');
+  const displayWpRef =
+    effectiveTicket?.lotoWpRef ||
+    activeItem.lotoWpRef ||
+    effectiveTicket?.lotoRecord?.startCheck.permitNumber ||
+    '';
+  const displayPadlockCode =
+    effectiveTicket?.lotoPadlockCode || activeItem.lotoPadlockCode || '';
   const lotoLockStatus =
+    effectiveTicket?.lotoLockStatus ||
     activeItem.lotoLockStatus ||
-    relatedTicket?.lotoLockStatus ||
     (isHighRiskLoto
-      ? relatedTicket?.lotoRecord?.status === 'DEISOLATED_CLOSED'
+      ? effectiveTicket?.lotoRecord?.status === 'DEISOLATED_CLOSED'
         ? 'UNLOCKED'
         : 'LOCKED'
       : 'NONE');
+  const displayLocation =
+    [effectiveTicket?.branch, effectiveTicket?.department, effectiveTicket?.locationDetail]
+      .filter(Boolean)
+      .join(' · ') ||
+    activeItem.location ||
+    effectiveTicket?.department ||
+    '';
+  const displayDescription =
+    effectiveTicket?.description || activeItem.issueDescription || activeItem.message || '';
   const isUrgent = activeItem.priority === 'urgent' || isHighRiskLoto;
 
   const allPhotos = Array.from(
     new Set([
       ...(activeItem.imageUrl ? [activeItem.imageUrl] : []),
-      ...(relatedTicket?.imageUrls || []),
-      ...(relatedTicket?.beforePhotoUrls || []),
+      ...(activeItem.imageUrls || []),
+      ...(effectiveTicket?.imageUrls || []),
+      ...(effectiveTicket?.beforePhotoUrls || []),
     ])
   )
     .map((u) => extractDriveImagePreviewUrl(u))
     .filter((m) => m.isSafeUrl);
 
+  const isTicketAlreadyClaimed = Boolean(
+    effectiveTicket?.claimedByUserId ||
+      effectiveTicket?.claimedByEmployeeId ||
+      effectiveTicket?.technician?.trim()
+  );
+  const canShowClaimInModal = Boolean(
+    canClaimJob &&
+      onClaimJob &&
+      effectiveTicket &&
+      !isTicketAlreadyClaimed &&
+      effectiveTicket.status !== 'ดำเนินการเสร็จสิ้น'
+  );
+
+  const handleQuickClaimFromModal = async () => {
+    if (!canShowClaimInModal || !onClaimJob || !effectiveTicket) return;
+    setClaiming(true);
+    setClaimFeedback(null);
+    try {
+      await onClaimJob(effectiveTicket.id);
+      setClaimFeedback({
+        text: `รับงาน ${displayWoCode || effectiveTicket.id} เรียบร้อยแล้ว`,
+      });
+    } catch (err) {
+      setClaimFeedback({
+        text: err instanceof Error ? err.message : 'ไม่สามารถรับงานได้',
+        isError: true,
+      });
+    } finally {
+      setClaiming(false);
+    }
+  };
+
   return (
     <>
-      {/* Compact Floating Alert Card (non-blocking top pill/card for all departments) */}
+      {/* Compact Floating Alert Card (full-card tap target for mobile, all departments) */}
       {!zoomOpen && (
         <div
-          className="fixed top-3 left-1/2 -translate-x-1/2 z-[120] w-[calc(100vw-1.5rem)] max-w-sm pointer-events-auto"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] w-[calc(100vw-1.5rem)] max-w-sm pointer-events-auto"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           role="alert"
           aria-live="polite"
         >
           <div
-            className={`rounded-2xl bg-white/95 backdrop-blur-md shadow-xl border overflow-hidden transition-all ${
+            className={`relative rounded-2xl bg-white/95 backdrop-blur-md shadow-xl border overflow-hidden transition-all pointer-events-auto ${
               isHighRiskLoto
                 ? 'border-rose-400 ring-2 ring-rose-200/80'
                 : isUrgent
@@ -182,21 +264,21 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
                   : 'border-[#1565C0]/30 ring-2 ring-[#1565C0]/15'
             }`}
           >
-            <div
-              className={`h-1 w-full ${
-                isHighRiskLoto ? 'bg-rose-600' : isUrgent ? 'bg-amber-500' : 'bg-[#0B3D91]'
-              }`}
-            />
+            <button
+              type="button"
+              onClick={() => setZoomOpen(true)}
+              aria-label="แตะเพื่อขยายดูรายละเอียดแจ้งเตือนใบงาน"
+              className="block w-full text-left cursor-pointer pointer-events-auto group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B3D91]"
+            >
+              <div
+                className={`h-1.5 w-full ${
+                  isHighRiskLoto ? 'bg-rose-600' : isUrgent ? 'bg-amber-500' : 'bg-[#0B3D91]'
+                }`}
+              />
 
-            <div className="flex items-center gap-2.5 px-3 py-2.5">
-              <button
-                type="button"
-                onClick={() => setZoomOpen(true)}
-                aria-label="แตะเพื่อขยายดูรายละเอียดแจ้งเตือนใบงาน"
-                className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer group"
-              >
+              <div className="flex items-center gap-2.5 pl-3 pr-11 py-2.5">
                 <div
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                     isHighRiskLoto
                       ? 'bg-rose-100 text-rose-600'
                       : isUrgent
@@ -205,11 +287,11 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
                   }`}
                 >
                   {isHighRiskLoto ? (
-                    <ShieldAlert className="h-4 w-4" />
+                    <ShieldAlert className="h-4.5 w-4.5" />
                   ) : isUrgent ? (
-                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTriangle className="h-4.5 w-4.5" />
                   ) : (
-                    <Bell className="h-4 w-4" />
+                    <Bell className="h-4.5 w-4.5" />
                   )}
                 </div>
 
@@ -242,8 +324,8 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
                     </span>
                   </div>
                   <p className="mt-0.5 truncate text-xs font-bold text-slate-900 group-hover:text-[#0B3D91]">
-                    {relatedTicket
-                      ? `${relatedTicket.department} · ${relatedTicket.description}`
+                    {effectiveTicket
+                      ? `${effectiveTicket.department} · ${effectiveTicket.description}`
                       : activeItem.title || activeItem.message}
                   </p>
                 </div>
@@ -252,17 +334,20 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
                   <Maximize2 className="h-3 w-3" />
                   ซูม
                 </span>
-              </button>
+              </div>
+            </button>
 
-              <button
-                type="button"
-                onClick={onDismiss}
-                aria-label="ปิดแถบแจ้งเตือน"
-                className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDismiss();
+              }}
+              aria-label="ปิดแถบแจ้งเตือน"
+              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer pointer-events-auto"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
       )}
@@ -270,7 +355,7 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
       {/* Zoom Detail Modal */}
       {zoomOpen && (
         <div
-          className="fixed inset-0 z-[130] flex items-end justify-center bg-slate-900/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/65 p-0 backdrop-blur-xs sm:items-center sm:p-4 pointer-events-auto"
           role="dialog"
           aria-modal="true"
           aria-label="รายละเอียดใบงานแจ้งเตือน"
@@ -304,7 +389,11 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
                   )}
                   {isHighRiskLoto && (
                     <span className="inline-flex items-center gap-1 rounded bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                      <Lock className="h-3 w-3" />
+                      {lotoLockStatus === 'UNLOCKED' ? (
+                        <Unlock className="h-3 w-3" />
+                      ) : (
+                        <Lock className="h-3 w-3" />
+                      )}
                       LOTO · {lotoLockStatus === 'UNLOCKED' ? 'UNLOCKED' : 'LOCKED'}
                     </span>
                   )}
@@ -345,33 +434,49 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-3.5 px-5 py-4">
               {/* Ticket Summary Details */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5 text-xs">
-                {relatedTicket ? (
+                {effectiveTicket ? (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-slate-900">
-                        {relatedTicket.issueGroup}
+                        {effectiveTicket.issueGroup}
                       </span>
                       <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                        {relatedTicket.status}
+                        {effectiveTicket.status}
                       </span>
                     </div>
-                    <p className="text-slate-700 leading-relaxed">
-                      {relatedTicket.description}
+                    <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
+                      {displayDescription}
                     </p>
-                    <p className="text-[11px] text-slate-500">
-                      สถานที่/แผนก: <strong className="text-slate-700">{relatedTicket.department}</strong>
-                      {' · '}ผู้แจ้ง: <strong className="text-slate-700">{relatedTicket.name}</strong>
-                      {relatedTicket.technician ? ` · ช่าง: ${relatedTicket.technician}` : ''}
+                    <p className="flex flex-wrap items-center gap-1 text-[11px] text-slate-500">
+                      <MapPin className="h-3 w-3 shrink-0 text-[#1565C0]" />
+                      <span>
+                        สถานที่/แผนก: <strong className="text-slate-700">{displayLocation}</strong>
+                      </span>
+                      {' · '}
+                      <span>
+                        ผู้แจ้ง: <strong className="text-slate-700">{effectiveTicket.name}</strong>
+                      </span>
+                      {effectiveTicket.technician ? ` · ช่าง: ${effectiveTicket.technician}` : ''}
                     </p>
                   </>
                 ) : (
-                  <p className="text-slate-700 leading-relaxed">{activeItem.message}</p>
+                  <>
+                    <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
+                      {displayDescription}
+                    </p>
+                    {displayLocation && (
+                      <p className="flex items-center gap-1 text-[11px] text-slate-500">
+                        <MapPin className="h-3 w-3 shrink-0 text-[#1565C0]" />
+                        สถานที่: <strong className="text-slate-700">{displayLocation}</strong>
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
 
               {/* LOTO Status Block */}
               <div
-                className={`rounded-xl border p-3 text-xs ${
+                className={`rounded-xl border p-3.5 text-xs ${
                   isHighRiskLoto
                     ? lotoLockStatus === 'UNLOCKED'
                       ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
@@ -396,36 +501,59 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
                   </span>
                 </div>
                 {isHighRiskLoto && (
-                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
-                    {(relatedTicket?.lotoWpRef || relatedTicket?.lotoRecord?.startCheck.permitNumber) && (
-                      <span>
-                        Work Permit:{' '}
-                        <strong className="font-mono">
-                          {relatedTicket.lotoWpRef || relatedTicket.lotoRecord?.startCheck.permitNumber}
-                        </strong>
-                      </span>
-                    )}
-                    {relatedTicket?.lotoPadlockCode && (
-                      <span>
-                        แม่กุญแจ:{' '}
-                        <strong className="font-mono">{relatedTicket.lotoPadlockCode}</strong>
-                      </span>
-                    )}
-                    {relatedTicket?.lotoRecord?.startCheck.assessorName && (
-                      <span>
-                        ผู้ประเมิน: <strong>{relatedTicket.lotoRecord.startCheck.assessorName}</strong>
-                      </span>
+                  <div className="mt-2 grid grid-cols-1 gap-1.5 text-[11px] sm:grid-cols-2">
+                    <div className="rounded-lg bg-white/75 px-2.5 py-1.5 border border-current/10">
+                      <span className="text-slate-500">รหัสใบงาน: </span>
+                      <strong className="font-mono">{displayWoCode || '-'}</strong>
+                    </div>
+                    <div className="rounded-lg bg-white/75 px-2.5 py-1.5 border border-current/10">
+                      <span className="text-slate-500">สถานะล็อก: </span>
+                      <strong className="font-mono">
+                        {lotoLockStatus === 'UNLOCKED' ? 'UNLOCKED' : 'LOCKED'}
+                      </strong>
+                    </div>
+                    <div className="rounded-lg bg-white/75 px-2.5 py-1.5 border border-current/10">
+                      <span className="text-slate-500">Work Permit: </span>
+                      <strong className="font-mono">{displayWpRef || '-'}</strong>
+                    </div>
+                    <div className="rounded-lg bg-white/75 px-2.5 py-1.5 border border-current/10">
+                      <span className="text-slate-500">รหัสแม่กุญแจ: </span>
+                      <strong className="font-mono">{displayPadlockCode || '-'}</strong>
+                    </div>
+                    {effectiveTicket?.lotoRecord?.startCheck.assessorName && (
+                      <div className="rounded-lg bg-white/75 px-2.5 py-1.5 border border-current/10 sm:col-span-2">
+                        <span className="text-slate-500">ผู้ประเมิน LOTO: </span>
+                        <strong>{effectiveTicket.lotoRecord.startCheck.assessorName}</strong>
+                      </div>
                     )}
                   </div>
                 )}
               </div>
 
-              {/* Field Photos */}
+              {/* Claim feedback */}
+              {claimFeedback && (
+                <div
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                    claimFeedback.isError
+                      ? 'border-rose-200 bg-rose-50 text-rose-700'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  }`}
+                >
+                  {claimFeedback.text}
+                </div>
+              )}
+
+              {/* Field Photos (tappable to zoom fullscreen) */}
               {allPhotos.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                    <ImageIcon className="h-3.5 w-3.5 text-[#1565C0]" />
-                    <span>รูปหน้างาน ({allPhotos.length} รูป)</span>
+                  <div className="flex items-center justify-between gap-1.5 text-xs font-bold text-slate-700">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ImageIcon className="h-3.5 w-3.5 text-[#1565C0]" />
+                      <span>รูปหน้างาน ({allPhotos.length} รูป)</span>
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-400">
+                      แตะที่รูปเพื่อขยายเต็มจอ
+                    </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {allPhotos.slice(0, 4).map((imgMeta, idx) => (
@@ -433,20 +561,34 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
                         key={idx}
                         className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
                       >
-                        <img
-                          src={imgMeta.previewUrl}
-                          alt={`รูปหน้างาน ${displayWoCode} #${idx + 1}`}
-                          referrerPolicy="no-referrer"
-                          className="h-32 w-full object-cover"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).src = '/pwa-512x512.png';
-                          }}
-                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedPhoto({
+                              previewUrl: imgMeta.previewUrl,
+                              openUrl: imgMeta.openUrl,
+                              caption: `${displayWoCode || 'ใบงาน'} · รูปที่ ${idx + 1}`,
+                            })
+                          }
+                          aria-label={`ขยายดูรูปหน้างาน ${idx + 1}`}
+                          className="block w-full cursor-pointer group"
+                        >
+                          <img
+                            src={imgMeta.previewUrl}
+                            alt={`รูปหน้างาน ${displayWoCode} #${idx + 1}`}
+                            referrerPolicy="no-referrer"
+                            className="h-32 w-full object-cover transition group-hover:scale-105"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).src = '/pwa-512x512.png';
+                            }}
+                          />
+                        </button>
                         {imgMeta.openUrl && (
                           <a
                             href={imgMeta.openUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
                             aria-label={`เปิดรูปหน้างาน ${idx + 1}`}
                             className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-lg bg-slate-900/75 text-white hover:bg-[#0B3D91]"
                           >
@@ -460,15 +602,26 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
               )}
             </div>
 
-            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
               <button
                 type="button"
                 onClick={() => setZoomOpen(false)}
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
-                <Minimize2 className="h-3.5 w-3.5" />
-                ย่อ
+                <X className="h-3.5 w-3.5" />
+                ปิด
               </button>
+              {canShowClaimInModal && (
+                <button
+                  type="button"
+                  disabled={claiming}
+                  onClick={() => void handleQuickClaimFromModal()}
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer transition"
+                >
+                  <UserCheck className="h-4 w-4" />
+                  <span>{claiming ? 'กำลังรับงาน...' : 'รับงาน'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -482,6 +635,53 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Photo Zoom Lightbox */}
+      {expandedPhoto && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs pointer-events-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="ขยายดูรูปหน้างาน"
+          onClick={() => setExpandedPhoto(null)}
+        >
+          <div
+            className="relative max-h-[90vh] max-w-3xl overflow-hidden rounded-2xl bg-slate-900 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5 text-xs text-white">
+              <span className="truncate font-bold">{expandedPhoto.caption}</span>
+              <div className="flex items-center gap-1.5">
+                {expandedPhoto.openUrl && (
+                  <a
+                    href={expandedPhoto.openUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0B3D91]"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    เปิดต้นฉบับ
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setExpandedPhoto(null)}
+                  aria-label="ปิดหน้าต่างขยายรูป"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-800 text-white hover:bg-rose-600 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <img
+              src={expandedPhoto.previewUrl}
+              alt={expandedPhoto.caption}
+              referrerPolicy="no-referrer"
+              className="max-h-[78vh] w-full object-contain bg-black"
+            />
           </div>
         </div>
       )}

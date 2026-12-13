@@ -56,6 +56,7 @@ export interface RepairFormSubmitPayload {
   templateId?: string;
   customFields?: Record<string, string>;
   workOrderCode?: string;
+  isLoto?: boolean;
   riskLevel?: WorkOrderRiskLevel;
   lotoWpRef?: string;
   lotoPadlockCode?: string;
@@ -307,6 +308,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
         templateId: selectedTemplate.templateId,
         customFields: customFieldValues,
         workOrderCode: effectiveWoCode,
+        isLoto: riskLevel === 'HIGH',
         riskLevel,
         lotoWpRef: riskLevel === 'HIGH' ? wpRef.trim() || undefined : undefined,
         lotoPadlockCode: riskLevel === 'HIGH' ? padlockCode.trim() || undefined : undefined,
@@ -336,9 +338,11 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
         submitRes?.syncLabel || (isLocalOnly ? 'Local Device Only' : 'Synced to Server/Worker')
       );
       setSuccessMsg(
-        isLocalOnly
-          ? 'บันทึกใบแจ้งซ่อมลงอุปกรณ์เรียบร้อยแล้ว ระบบจะซิงก์ขึ้นคลาวด์ทันทีเมื่อเชื่อมต่อได้'
-          : 'ส่งใบแจ้งซ่อมเรียบร้อยแล้ว แจ้งเตือนทีมช่างในแอปและบันทึกข้อมูลอัตโนมัติเรียบร้อย'
+        riskLevel === 'HIGH'
+          ? `ส่งใบแจ้งซ่อม LOTO (${effectiveWoCode}) เรียบร้อยแล้ว — แตะกรอบแจ้งเตือนด้านบนเพื่อซูมดูรายละเอียด LOTO และรูปหน้างานได้ทันที`
+          : isLocalOnly
+            ? `บันทึกใบแจ้งซ่อม (${effectiveWoCode}) ลงอุปกรณ์เรียบร้อยแล้ว ระบบจะซิงก์ขึ้นคลาวด์ทันทีเมื่อเชื่อมต่อได้`
+            : `ส่งใบแจ้งซ่อม (${effectiveWoCode}) เรียบร้อยแล้ว แจ้งเตือนทีมช่างในแอปและบันทึกข้อมูลอัตโนมัติเรียบร้อย`
       );
     } catch (err) {
       setUploadProgress(null);

@@ -1049,3 +1049,206 @@ export function canApprovePinResetRequests(actorTier: GovernanceTier): boolean {
   return actorTier === 'OWNER_ADMIN';
 }
 
+// ============================================================================
+// Repair Job Claim RBAC (Strictly 3 Engineering Groups Only)
+// ============================================================================
+
+export interface ClaimRepairJobUser {
+  id?: string | null;
+  name?: string | null;
+  role?: string | null;
+  orgRole?: OrgRoleCode | string | null;
+  roles?: string[] | null;
+  accessRole?: UserAccessRole | string | null;
+  controlRole?: GovernanceControlRole | string | null;
+  department?: string | null;
+}
+
+const DEPUTY_CHIEF_ENG_EXACT = new Set([
+  'DEPUTY_CHIEF_ENG',
+  'ASSISTANT_CHIEF_ENG',
+  'SUB_CHIEF_ENG',
+  'LEAD_TECH',
+  'DEPUTY_ENG',
+  'ASST_CHIEF_ENG',
+]);
+
+const NON_ENGINEERING_EXACT = new Set([
+  'HOUSEKEEPING',
+  'HK',
+  'SECURITY',
+  'SEC',
+  'FINANCE',
+  'FIN',
+  'MANAGER',
+  'MGT',
+  'VP',
+  'PRESIDENT',
+  'ADMIN',
+  'SUPER_ADMIN',
+]);
+
+const TECH_ROLE_EXACT = new Set([
+  'TECH',
+  'TECHNICIAN',
+  'ช่าง',
+  'ช่างเทคนิค',
+  'ช่างอาคาร',
+  'ช่างปฏิบัติการ',
+  'ช่างเทคนิค (TECH)',
+]);
+
+const CHIEF_ENG_EXACT = new Set([
+  'CHIEF_ENG',
+  'CHIEF_ENGINEER',
+  'หัวหน้าช่าง',
+  'หัวหน้าช่างอาคาร',
+  'หัวหน้าแผนกช่าง',
+  'หัวหน้าฝ่ายช่าง',
+  'หัวหน้างานช่าง',
+  'หัวหน้าช่างวิศวกรรม',
+  'หัวหน้าช่าง / วิศวกร',
+]);
+
+const GENERIC_STAFF_EXACT = new Set([
+  'STAFF',
+  'พนักงาน',
+  'พนักงานปฏิบัติการ',
+  'สตาฟ',
+  'สตาฟช่าง',
+]);
+
+function isEngineeringDepartment(department?: string | null): boolean {
+  const raw = (department || '').trim();
+  if (!raw) return false;
+  if (resolveStandardDepartmentId(raw) === 'MEP') return true;
+  return /\b(ENG|MEP|MAINTENANCE|ENGINEERING)\b|แผนกช่าง|ฝ่ายช่าง|ช่างอาคาร|ซ่อมบำรุง|วิศวกรรมอาคาร/i.test(raw);
+}
+
+function isExplicitNonEngineeringRoleText(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  const upper = trimmed.toUpperCase();
+  if (NON_ENGINEERING_EXACT.has(upper)) return true;
+  return /แม่บ้าน|HOUSEKEEP|รปภ|รักษาความปลอดภัย|SECURITY|บัญชี|การเงิน|FINANCE|ผู้จัดการ|BUILDING[\s_-]?MANAGER|รองประธาน|\bVP\b|ประธาน|ผู้ดูแลระบบ|SUPER[\s_-]?ADMIN/i.test(
+    trimmed
+  );
+}
+
+function isChiefEngRoleText(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  const upper = trimmed.toUpperCase();
+  if (CHIEF_ENG_EXACT.has(trimmed) || CHIEF_ENG_EXACT.has(upper)) return true;
+  return /หัวหน้าช่าง|หัวหน้าแผนกช่าง|หัวหน้าฝ่ายช่าง|หัวหน้างานช่าง|CHIEF[\s_-]?ENG/i.test(trimmed);
+}
+
+function isDeputyChiefEngRoleText(raw: string, inEngDept: boolean): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  const upper = trimmed.toUpperCase();
+  if (DEPUTY_CHIEF_ENG_EXACT.has(upper)) return true;
+  if (
+    /รองหัวหน้าช่าง|ผู้ช่วยหัวหน้าช่าง|รองหัวหน้าแผนกช่าง|รองหัวหน้าฝ่ายช่าง|หัวหน้าชุดช่าง|DEPUTY[\s_-]?CHIEF[\s_-]?ENG|ASSISTANT[\s_-]?CHIEF[\s_-]?ENG|SUB[\s_-]?CHIEF[\s_-]?ENG|LEAD[\s_-]?TECH/i.test(
+      trimmed
+    )
+  ) {
+    return true;
+  }
+  if (inEngDept && /รองหัวหน้า|ผู้ช่วยหัวหน้า|DEPUTY|ASSISTANT|SUB[\s_-]?CHIEF|LEAD/i.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
+function isTechRoleText(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  const upper = trimmed.toUpperCase();
+  if (TECH_ROLE_EXACT.has(trimmed) || TECH_ROLE_EXACT.has(upper)) return true;
+  return /ช่าง|TECHNICIAN|\bTECH\b/i.test(trimmed);
+}
+
+/**
+ * Strictly restricts repair job claiming to ONLY 3 engineering groups:
+ * 1) Engineering staff: role TECH or STAFF belonging to ENG / MEP department
+ * 2) Chief Engineer: CHIEF_ENG
+ * 3) Deputy Chief Engineer: DEPUTY_CHIEF_ENG, ASSISTANT_CHIEF_ENG, SUB_CHIEF_ENG, LEAD_TECH,
+ *    or deputy/assistant head titles in ENG / MEP department.
+ *
+ * All other departments/roles (HOUSEKEEPING, SECURITY, FINANCE, MANAGER, VP, PRESIDENT, etc.)
+ * strictly return false.
+ */
+export function canClaimRepairJob(user?: ClaimRepairJobUser | null): boolean {
+  if (!user || typeof user !== 'object') return false;
+
+  const deptId = resolveStandardDepartmentId(user.department);
+  const inEngDept = isEngineeringDepartment(user.department);
+  const inNonEngDept = deptId !== null && deptId !== 'MEP';
+
+  const explicitRoleStrings = [
+    user.orgRole,
+    user.role,
+    ...(Array.isArray(user.roles) ? user.roles : []),
+  ]
+    .map((v) => (typeof v === 'string' ? v.trim() : ''))
+    .filter(Boolean);
+
+  // If any explicit role is a blocked non-engineering role (HK, SEC, FIN, MANAGER, VP, PRESIDENT, ADMIN), deny immediately
+  if (explicitRoleStrings.some((r) => isExplicitNonEngineeringRoleText(r))) {
+    return false;
+  }
+
+  // Group 3: Deputy Chief Engineer (check before generic Chief/Tech)
+  if (explicitRoleStrings.some((r) => isDeputyChiefEngRoleText(r, inEngDept))) {
+    return !inNonEngDept;
+  }
+
+  // Group 2: Chief Engineer (CHIEF_ENG)
+  if (explicitRoleStrings.some((r) => isChiefEngRoleText(r))) {
+    return !inNonEngDept;
+  }
+
+  // Group 1a: Technician (TECH) — must not belong to a non-engineering department
+  if (explicitRoleStrings.some((r) => isTechRoleText(r))) {
+    return !inNonEngDept;
+  }
+
+  // Group 1b: Generic STAFF explicitly belonging to Engineering (ENG / MEP)
+  const hasGenericStaffRole =
+    explicitRoleStrings.some((r) => GENERIC_STAFF_EXACT.has(r) || GENERIC_STAFF_EXACT.has(r.toUpperCase())) ||
+    (explicitRoleStrings.length === 0 &&
+      (user.accessRole === 'Staff' ||
+        String(user.controlRole || '').toUpperCase() === 'STAFF'));
+
+  if (hasGenericStaffRole) {
+    return inEngDept;
+  }
+
+  // Dept Head with no explicit orgRole string: allow ONLY when belonging to ENG / MEP
+  if (explicitRoleStrings.length === 0 && user.accessRole === 'Dept Head') {
+    return inEngDept;
+  }
+
+  // Admin / Owner / Manager without engineering role are denied
+  if (
+    user.accessRole === 'Admin' ||
+    String(user.controlRole || '').toUpperCase() === 'SUPER_ADMIN'
+  ) {
+    return false;
+  }
+
+  // Fallback on user.name only when no explicit role strings exist and department is not non-engineering
+  const nameTrim = (user.name || '').trim();
+  if (explicitRoleStrings.length === 0 && nameTrim && !isExplicitNonEngineeringRoleText(nameTrim)) {
+    if (isDeputyChiefEngRoleText(nameTrim, inEngDept) || isChiefEngRoleText(nameTrim)) {
+      return !inNonEngDept;
+    }
+    if (isTechRoleText(nameTrim)) {
+      return !inNonEngDept;
+    }
+  }
+
+  return false;
+}
+

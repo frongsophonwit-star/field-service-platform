@@ -1359,11 +1359,18 @@ export interface MobileNotificationItem {
   eventType: string;
   ticketId?: string;
   workOrderCode?: string;
+  isLoto?: boolean;
   riskLevel?: 'NORMAL' | 'HIGH';
+  lotoWpRef?: string;
+  lotoPadlockCode?: string;
   lotoLockStatus?: 'LOCKED' | 'UNLOCKED' | 'NONE';
+  location?: string;
+  issueDescription?: string;
   title: string;
   message: string;
   imageUrl?: string;
+  imageUrls?: string[];
+  relatedTicket?: RepairTicket;
   targetView?: AppView;
   priority?: 'normal' | 'urgent';
   readBy?: string[];
