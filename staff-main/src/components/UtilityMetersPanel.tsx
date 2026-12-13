@@ -288,7 +288,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
             name: meterName.trim(),
             type: meterType,
             location: meterLocation.trim(),
-            unit: meterType === 'WATER' ? 'ลบ.ม.' : 'kWh',
+            unit: meterType === 'WATER' ? 'm³' : 'kWh',
             unitRate: Math.max(0, Number(meterRate) || 0),
             lastReading: Math.max(0, Number(meterInitial) || 0),
             warningThreshold: meterThreshold.trim() ? Math.max(0, Number(meterThreshold) || 0) : undefined,
@@ -615,184 +615,236 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
       </div>
 
       {/* Add / Edit Meter Form */}
-      {showMeterForm && (
-        <form
-          onSubmit={handleMeterSubmit}
-          className="rounded-2xl border border-blue-200 bg-white p-4 sm:p-5 shadow-xs space-y-3"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#0B3D91]">
-              {editingMeter ? `แก้ไขข้อมูลมิเตอร์ ${editingMeter.code}` : 'เพิ่มจุดจดมิเตอร์น้ำ-ไฟใหม่'}
-            </h3>
-            <button
-              type="button"
-              onClick={() => {
-                setShowMeterForm(false);
-                setEditingMeter(null);
-              }}
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {!editingMeter && (
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">ประเภทมิเตอร์ *</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMeterType('ELECTRIC');
-                      setMeterRate('4.5');
-                      setMeterThreshold('500');
-                    }}
-                    className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold transition cursor-pointer ${
-                      meterType === 'ELECTRIC'
-                        ? 'border-amber-500 bg-amber-50 text-amber-900'
-                        : 'border-slate-200 bg-slate-50 text-slate-600'
+      {showMeterForm && (() => {
+        const isWaterForm = meterType === 'WATER';
+        const inputFocusCls = isWaterForm
+          ? 'focus:border-sky-500 focus:ring-2 focus:ring-sky-200/70'
+          : 'focus:border-amber-500 focus:ring-2 focus:ring-amber-200/70';
+        return (
+          <form
+            onSubmit={handleMeterSubmit}
+            className={`rounded-2xl border-2 p-4 sm:p-5 shadow-sm space-y-4 transition-colors ${
+              isWaterForm
+                ? 'border-sky-400 bg-sky-50/40'
+                : 'border-amber-400 bg-amber-50/40'
+            }`}
+          >
+            {/* Large 2-Color Segmented Switcher at the very top */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ${
+                      isWaterForm
+                        ? 'bg-sky-600 text-white'
+                        : 'bg-amber-500 text-white'
                     }`}
                   >
-                    <Zap className="h-3.5 w-3.5" /> ไฟฟ้า (kWh)
-                  </button>
+                    {isWaterForm ? '💧 มิเตอร์น้ำ (m³)' : '⚡ มิเตอร์ไฟ (kWh)'}
+                  </span>
+                  <h3
+                    className={`text-sm font-extrabold ${
+                      isWaterForm ? 'text-sky-900' : 'text-amber-950'
+                    }`}
+                  >
+                    {editingMeter
+                      ? `แก้ไขข้อมูลมิเตอร์ ${editingMeter.code}`
+                      : isWaterForm
+                        ? 'เพิ่มจุดจดมิเตอร์น้ำประปา'
+                        : 'เพิ่มจุดจดมิเตอร์ไฟฟ้า'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMeterForm(false);
+                    setEditingMeter(null);
+                  }}
+                  aria-label="ปิดฟอร์มเพิ่มจุดมิเตอร์"
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-white/80 hover:text-slate-800 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {!editingMeter && (
+                <div
+                  role="radiogroup"
+                  aria-label="เลือกประเภทมิเตอร์"
+                  className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xs"
+                >
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={isWaterForm}
                     onClick={() => {
                       setMeterType('WATER');
                       setMeterRate('18');
                       setMeterThreshold('50');
                     }}
-                    className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold transition cursor-pointer ${
-                      meterType === 'WATER'
-                        ? 'border-sky-500 bg-sky-50 text-sky-900'
-                        : 'border-slate-200 bg-slate-50 text-slate-600'
+                    className={`flex min-h-[54px] items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition cursor-pointer ${
+                      isWaterForm
+                        ? 'bg-sky-600 text-white shadow-md ring-2 ring-sky-300'
+                        : 'bg-sky-50/70 text-sky-800 hover:bg-sky-100/80'
                     }`}
                   >
-                    <Droplets className="h-3.5 w-3.5" /> น้ำประปา (ลบ.ม.)
+                    <Droplets className="h-5 w-5 shrink-0" />
+                    <span>💧 มิเตอร์น้ำ (m³)</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!isWaterForm}
+                    onClick={() => {
+                      setMeterType('ELECTRIC');
+                      setMeterRate('4.5');
+                      setMeterThreshold('500');
+                    }}
+                    className={`flex min-h-[54px] items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition cursor-pointer ${
+                      !isWaterForm
+                        ? 'bg-amber-500 text-white shadow-md ring-2 ring-amber-300'
+                        : 'bg-amber-50/70 text-amber-900 hover:bg-amber-100/80'
+                    }`}
+                  >
+                    <Zap className="h-5 w-5 shrink-0" />
+                    <span>⚡ มิเตอร์ไฟ (kWh)</span>
                   </button>
                 </div>
-              </div>
-            )}
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">ชื่อมิเตอร์ / จุดติดตั้ง *</label>
-              <input
-                type="text"
-                required
-                value={meterName}
-                onChange={(e) => setMeterName(e.target.value)}
-                placeholder={meterType === 'ELECTRIC' ? 'เช่น มิเตอร์ไฟฟ้า ตู้ MDB อาคาร A' : 'เช่น มิเตอร์ประปาหลัก หอพัก'}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
-              />
+              )}
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">สถานที่ / อาคาร *</label>
-              <input
-                type="text"
-                required
-                list="meter-loc-list"
-                value={meterLocation}
-                onChange={(e) => setMeterLocation(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
-              />
-              <datalist id="meter-loc-list">
-                {effectiveDepartments.map((d) => (
-                  <option key={d} value={d} />
-                ))}
-              </datalist>
-            </div>
-
-            {!editingMeter && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">รหัสมิเตอร์ (เว้นว่างให้สร้างอัตโนมัติ)</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">ชื่อมิเตอร์ / จุดติดตั้ง *</label>
                 <input
                   type="text"
-                  value={meterCode}
-                  onChange={(e) => setMeterCode(e.target.value)}
-                  placeholder={meterType === 'ELECTRIC' ? 'เช่น ELC-MDB-01' : 'เช่น WTR-MAIN-01'}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm uppercase focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                  required
+                  value={meterName}
+                  onChange={(e) => setMeterName(e.target.value)}
+                  placeholder={isWaterForm ? 'เช่น มิเตอร์ประปาหลัก หอพัก' : 'เช่น มิเตอร์ไฟฟ้า ตู้ MDB อาคาร A'}
+                  className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none ${inputFocusCls}`}
                 />
               </div>
-            )}
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">อัตราค่าบริการ (บาท/หน่วย)</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                required
-                value={meterRate}
-                onChange={(e) => setMeterRate(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-[#1565C0] focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            {!editingMeter && (
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">เลขมิเตอร์ตั้งต้นปัจจุบัน</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">สถานที่ / อาคาร *</label>
+                <input
+                  type="text"
+                  required
+                  list="meter-loc-list"
+                  value={meterLocation}
+                  onChange={(e) => setMeterLocation(e.target.value)}
+                  className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none ${inputFocusCls}`}
+                />
+                <datalist id="meter-loc-list">
+                  {effectiveDepartments.map((d) => (
+                    <option key={d} value={d} />
+                  ))}
+                </datalist>
+              </div>
+
+              {!editingMeter && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">รหัสมิเตอร์ (เว้นว่างให้สร้างอัตโนมัติ)</label>
+                  <input
+                    type="text"
+                    value={meterCode}
+                    onChange={(e) => setMeterCode(e.target.value)}
+                    placeholder={isWaterForm ? 'เช่น WTR-MAIN-01' : 'เช่น ELC-MDB-01'}
+                    className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm uppercase focus:outline-none ${inputFocusCls}`}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  อัตราค่าบริการ (บาท/{isWaterForm ? 'm³' : 'kWh'})
+                </label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
                   required
-                  value={meterInitial}
-                  onChange={(e) => setMeterInitial(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                  value={meterRate}
+                  onChange={(e) => setMeterRate(e.target.value)}
+                  className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums focus:outline-none ${inputFocusCls}`}
                 />
               </div>
-            )}
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                เกณฑ์เตือนใช้เกินต่อรอบ ({meterType === 'WATER' ? 'ลบ.ม.' : 'kWh'})
-              </label>
-              <input
-                type="number"
-                step="1"
-                min="0"
-                value={meterThreshold}
-                onChange={(e) => setMeterThreshold(e.target.value)}
-                placeholder="เช่น 500 (เว้นว่างเพื่อใช้ค่าเฉลี่ย)"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-[#1565C0] focus:bg-white focus:outline-none"
-              />
+              {!editingMeter && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">เลขมิเตอร์ตั้งต้นปัจจุบัน</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    required
+                    value={meterInitial}
+                    onChange={(e) => setMeterInitial(e.target.value)}
+                    className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums focus:outline-none ${inputFocusCls}`}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  เกณฑ์เตือนใช้เกินต่อรอบ ({isWaterForm ? 'm³' : 'kWh'})
+                </label>
+                <input
+                  type="number"
+                  step="1"
+                  min="0"
+                  value={meterThreshold}
+                  onChange={(e) => setMeterThreshold(e.target.value)}
+                  placeholder="เช่น 500 (เว้นว่างเพื่อใช้ค่าเฉลี่ย)"
+                  className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums focus:outline-none ${inputFocusCls}`}
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-slate-700">หมายเหตุจุดติดตั้ง</label>
+                <input
+                  type="text"
+                  value={meterNote}
+                  onChange={(e) => setMeterNote(e.target.value)}
+                  placeholder="เช่น จดทุกวันเวลา 08:30 น. / ตู้ไฟฝั่งขวาชั้น 1"
+                  className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none ${inputFocusCls}`}
+                />
+              </div>
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">หมายเหตุจุดติดตั้ง</label>
-              <input
-                type="text"
-                value={meterNote}
-                onChange={(e) => setMeterNote(e.target.value)}
-                placeholder="เช่น จดทุกวันเวลา 08:30 น. / ตู้ไฟฝั่งขวาชั้น 1"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
-              />
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMeterForm(false);
+                  setEditingMeter(null);
+                }}
+                className="rounded-xl bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                disabled={savingMeter}
+                className={`rounded-xl px-4 py-2 text-xs font-extrabold text-white shadow-xs disabled:opacity-60 cursor-pointer transition ${
+                  isWaterForm
+                    ? 'bg-sky-600 hover:bg-sky-700'
+                    : 'bg-amber-600 hover:bg-amber-700'
+                }`}
+              >
+                {savingMeter
+                  ? 'กำลังบันทึก...'
+                  : editingMeter
+                    ? 'บันทึกการแก้ไข'
+                    : isWaterForm
+                      ? '💧 บันทึกมิเตอร์น้ำ (m³)'
+                      : '⚡ บันทึกมิเตอร์ไฟ (kWh)'}
+              </button>
             </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                setShowMeterForm(false);
-                setEditingMeter(null);
-              }}
-              className="rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              disabled={savingMeter}
-              className="rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 cursor-pointer"
-            >
-              {savingMeter ? 'กำลังบันทึก...' : editingMeter ? 'บันทึกการแก้ไข' : 'บันทึกจุดมิเตอร์'}
-            </button>
-          </div>
-        </form>
-      )}
+          </form>
+        );
+      })()}
 
       {/* Subview & Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -826,19 +878,19 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              ['ALL', 'ทั้งหมด'],
-              ['ELECTRIC', '⚡ ไฟฟ้า'],
-              ['WATER', '💧 ประปา'],
-              ['ALERT', '🚨 ผิดปกติ'],
+              ['ALL', 'ทั้งหมด', 'border-slate-900 bg-slate-900 text-white'],
+              ['WATER', '💧 น้ำ', 'border-sky-600 bg-sky-600 text-white'],
+              ['ELECTRIC', '⚡ ไฟ', 'border-amber-500 bg-amber-500 text-white'],
+              ['ALERT', '🚨 ผิดปกติ', 'border-rose-600 bg-rose-600 text-white'],
             ] as const
-          ).map(([key, label]) => (
+          ).map(([key, label, activeCls]) => (
             <button
               key={key}
               type="button"
               onClick={() => setTypeFilter(key)}
               className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
                 typeFilter === key
-                  ? 'border-slate-900 bg-slate-900 text-white'
+                  ? activeCls
                   : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
               }`}
             >
@@ -1049,10 +1101,19 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                         )}
                       </td>
                       <td className="px-3 py-2.5">
-                        <div className="font-bold text-slate-900">
-                          {r.meterType === 'ELECTRIC' ? '⚡' : '💧'} {r.meterName}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
+                              r.meterType === 'WATER'
+                                ? 'border-sky-300 bg-sky-100 text-sky-800'
+                                : 'border-amber-300 bg-amber-100 text-amber-900'
+                            }`}
+                          >
+                            {r.meterType === 'WATER' ? '💧 น้ำ' : '⚡ ไฟ'}
+                          </span>
+                          <span className="font-bold text-slate-900">{r.meterName}</span>
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="mt-0.5 text-[11px] text-slate-500">
                           {r.meterCode} · {r.location}
                         </div>
                         {r.note && <div className="mt-0.5 text-[10px] text-slate-500">{r.note}</div>}
@@ -1113,20 +1174,36 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
       )}
 
       {/* Fast Field Meter Reading Modal */}
-      {recordingMeter && (
+      {recordingMeter && (() => {
+        const isWaterRec = recordingMeter.type === 'WATER';
+        return (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
-          <div className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-2xl">
+          <div
+            className={`w-full max-w-md rounded-t-3xl border-t-4 bg-white p-5 shadow-2xl sm:rounded-2xl sm:border-2 ${
+              isWaterRec ? 'border-sky-500' : 'border-amber-500'
+            }`}
+          >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0B3D91]">
-                  {recordingMeter.type === 'ELECTRIC' ? (
-                    <Zap className="h-3.5 w-3.5 text-amber-600" />
-                  ) : (
-                    <Droplets className="h-3.5 w-3.5 text-sky-600" />
-                  )}
-                  {recordingMeter.code} · {recordingMeter.location}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold text-white ${
+                      isWaterRec ? 'bg-sky-600' : 'bg-amber-500'
+                    }`}
+                  >
+                    {isWaterRec ? '💧 มิเตอร์น้ำ (m³)' : '⚡ มิเตอร์ไฟ (kWh)'}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-600">
+                    {recordingMeter.code} · {recordingMeter.location}
+                  </span>
                 </div>
-                <h3 className="mt-0.5 text-base font-bold text-slate-900">{recordingMeter.name}</h3>
+                <h3
+                  className={`mt-1 text-base font-bold ${
+                    isWaterRec ? 'text-sky-950' : 'text-amber-950'
+                  }`}
+                >
+                  {recordingMeter.name}
+                </h3>
               </div>
               <button
                 type="button"
@@ -1334,7 +1411,11 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                 <button
                   type="submit"
                   disabled={savingReading || ocrLoading || Boolean(livePreview?.isLower && !allowRollover)}
-                  className="flex-[2] rounded-xl bg-[#0B3D91] py-2.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-50 cursor-pointer"
+                  className={`flex-[2] rounded-xl py-2.5 text-xs font-extrabold text-white disabled:opacity-50 cursor-pointer transition ${
+                    isWaterRec
+                      ? 'bg-sky-600 hover:bg-sky-700'
+                      : 'bg-amber-600 hover:bg-amber-700'
+                  }`}
                 >
                   {savingReading
                     ? 'กำลังบันทึก...'
@@ -1343,14 +1424,17 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                       : readingValue.trim() === ''
                         ? 'ยืนยัน & บันทึก (PENDING_OCR)'
                         : isOnline
-                          ? 'ยืนยัน & บันทึก'
+                          ? isWaterRec
+                            ? '💧 ยืนยัน & บันทึกมิเตอร์น้ำ'
+                            : '⚡ ยืนยัน & บันทึกมิเตอร์ไฟ'
                           : 'ยืนยัน & บันทึก (คิวออฟไลน์)'}
                 </button>
               </div>
             </form>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {editingReading && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs">

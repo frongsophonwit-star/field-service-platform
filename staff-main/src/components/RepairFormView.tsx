@@ -1,12 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   ImagePlus,
+  Lock,
   Plus,
   Send,
+  ShieldAlert,
+  ShieldCheck,
   Trash2,
+  Unlock,
 } from 'lucide-react';
 import type {
   AssetRecord,
@@ -14,12 +18,19 @@ import type {
   IndustryType,
   Quotation,
   RepairPriority,
+  SmartLotoRecord,
 } from '../types';
 import {
   REPAIR_DEPARTMENTS,
   REPAIR_ISSUE_GROUPS,
   validateRepairInput,
 } from '../utils/repairLogic';
+import {
+  buildMinimalLotoRecord,
+  generateWorkOrderCode,
+  type MinimalLotoLockStatus,
+  type WorkOrderRiskLevel,
+} from '../utils/workOrderWorkflow';
 import { ImagePreviewModal } from './ImagePreviewModal';
 import { UploadProgressBanner, type UploadProgressState } from './UploadProgressBanner';
 import { compressImageFilesBatch, formatFileSizeLabel } from '../utils/imageCompressor';
@@ -44,6 +55,12 @@ export interface RepairFormSubmitPayload {
   industryType?: IndustryType;
   templateId?: string;
   customFields?: Record<string, string>;
+  workOrderCode?: string;
+  riskLevel?: WorkOrderRiskLevel;
+  lotoWpRef?: string;
+  lotoPadlockCode?: string;
+  lotoLockStatus?: MinimalLotoLockStatus;
+  lotoRecord?: SmartLotoRecord;
 }
 
 interface RepairFormViewProps {
@@ -52,6 +69,7 @@ interface RepairFormViewProps {
   defaultCompany?: string;
   defaultBranch?: string;
   branchOptions?: string[];
+  existingWorkOrderCodes?: string[];
   assets?: AssetRecord[];
   quotations?: Quotation[];
   departmentOptions?: string[];
@@ -68,6 +86,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
   defaultCompany = '',
   defaultBranch = '',
   branchOptions = [],
+  existingWorkOrderCodes = [],
   assets = [],
   quotations = [],
   departmentOptions,
@@ -102,6 +121,32 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
   const [note, setNote] = useState('');
   const [quotationRef, setQuotationRef] = useState('');
   const [priority, setPriority] = useState<RepairPriority>('ปกติ');
+
+  // Minimal Embedded LOTO state (default: งานทั่วไป ไม่ต้อง LOTO)
+  const [riskLevel, setRiskLevel] = useState<WorkOrderRiskLevel>('NORMAL');
+  const [wpRef, setWpRef] = useState('');
+  const [padlockCode, setPadlockCode] = useState('');
+  const [lotoLockStatus, setLotoLockStatus] = useState<'LOCKED' | 'UNLOCKED'>('LOCKED');
+
+  const previewWorkOrderCode = useMemo(
+    () => generateWorkOrderCode(riskLevel, existingWorkOrderCodes),
+    [riskLevel, existingWorkOrderCodes]
+  );
+  const autoAssessorName = (name || defaultReporterName || 'เจ้าหน้าที่').trim();
+  const autoAssessedTimeLabel = useMemo(() => {
+    try {
+      return new Intl.DateTimeFormat('th-TH', {
+        day: '2-digit',
+        month: 'short',
+        year: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(new Date());
+    } catch {
+      return new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    }
+  }, [riskLevel]);
 
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -197,9 +242,38 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
       return;
     }
 
+    if (riskLevel === 'HIGH' && !wpRef.trim() && !padlockCode.trim()) {
+      setError('งานเสี่ยงสูง (บังคับ LOTO) กรุณาระบุเลขใบอนุญาต Work Permit (wp_ref) หรือรหัสแม่กุญแจ (padlock_code)');
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const effectiveWoCode = generateWorkOrderCode(riskLevel, existingWorkOrderCodes);
+    const effectiveLockStatus: MinimalLotoLockStatus =
+      riskLevel === 'HIGH' ? lotoLockStatus : 'NONE';
+    const lotoRecord = buildMinimalLotoRecord({
+      jobId: effectiveWoCode,
+      riskLevel,
+      wpRef: riskLevel === 'HIGH' ? wpRef.trim() : undefined,
+      padlockCode: riskLevel === 'HIGH' ? padlockCode.trim() : undefined,
+      lockStatus: effectiveLockStatus,
+      assessorName: finalName,
+      nowIso,
+    });
+
     const noteParts: string[] = [];
     if (quotationRef.trim()) {
       noteParts.push(`[ใบเสนอราคา: ${quotationRef.trim()}]`);
+    }
+    if (riskLevel === 'HIGH') {
+      const lotoSummary = [
+        wpRef.trim() ? `WP:${wpRef.trim()}` : '',
+        padlockCode.trim() ? `LOCK:${padlockCode.trim()}` : '',
+        `STATUS:${lotoLockStatus}`,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      noteParts.push(`[LOTO ${lotoSummary}]`);
     }
     if (note.trim()) {
       noteParts.push(note.trim());
@@ -232,6 +306,12 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
         industryType,
         templateId: selectedTemplate.templateId,
         customFields: customFieldValues,
+        workOrderCode: effectiveWoCode,
+        riskLevel,
+        lotoWpRef: riskLevel === 'HIGH' ? wpRef.trim() || undefined : undefined,
+        lotoPadlockCode: riskLevel === 'HIGH' ? padlockCode.trim() || undefined : undefined,
+        lotoLockStatus: effectiveLockStatus,
+        lotoRecord,
       });
       setDepartment('');
       setCustomDepartment('');
@@ -244,6 +324,10 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
       setNote('');
       setQuotationRef('');
       setPriority('ปกติ');
+      setRiskLevel('NORMAL');
+      setWpRef('');
+      setPadlockCode('');
+      setLotoLockStatus('LOCKED');
       setCustomFieldValues({});
       setShowMore(false);
       setUploadProgress(null);
@@ -280,7 +364,18 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
       <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900 sm:text-lg">แจ้งซ่อมใหม่</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-bold text-slate-900 sm:text-lg">แจ้งซ่อมใหม่</h2>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums ${
+                  riskLevel === 'HIGH'
+                    ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                    : 'bg-blue-50 text-[#0B3D91] border border-blue-200'
+                }`}
+              >
+                {previewWorkOrderCode}
+              </span>
+            </div>
             <p className="mt-0.5 truncate text-xs text-slate-500">
               ผู้แจ้ง:{' '}
               <span className="font-semibold text-slate-800">
@@ -456,6 +551,120 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
                     </button>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+
+          {/* 5. ประเภทความเสี่ยง & Minimal LOTO (ฝังในฟอร์มโดยตรง) */}
+          <div
+            className={`rounded-2xl border-2 p-3.5 space-y-3 transition-colors ${
+              riskLevel === 'HIGH'
+                ? 'border-rose-300 bg-rose-50/50'
+                : 'border-slate-200 bg-slate-50/70'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-extrabold text-slate-800">
+                5. ระดับความเสี่ยง & LOTO (รหัสอัตโนมัติ:{' '}
+                <span className="font-mono text-[#0B3D91]">{previewWorkOrderCode}</span>)
+              </span>
+              <span className="text-[11px] text-slate-500">
+                ผู้ประเมิน: <strong className="text-slate-700">{autoAssessorName}</strong> ·{' '}
+                {autoAssessedTimeLabel}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="ระดับความเสี่ยง LOTO">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={riskLevel === 'NORMAL'}
+                onClick={() => setRiskLevel('NORMAL')}
+                className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl border-2 px-3 py-2 text-xs font-extrabold transition cursor-pointer ${
+                  riskLevel === 'NORMAL'
+                    ? 'border-[#0B3D91] bg-[#0B3D91] text-white shadow-xs'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                <span>งานทั่วไป (ไม่ต้อง LOTO)</span>
+              </button>
+
+              <button
+                type="button"
+                role="radio"
+                aria-checked={riskLevel === 'HIGH'}
+                onClick={() => setRiskLevel('HIGH')}
+                className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl border-2 px-3 py-2 text-xs font-extrabold transition cursor-pointer ${
+                  riskLevel === 'HIGH'
+                    ? 'border-rose-600 bg-rose-600 text-white shadow-xs'
+                    : 'border-rose-200 bg-white text-rose-700 hover:bg-rose-50'
+                }`}
+              >
+                <ShieldAlert className="h-4 w-4 shrink-0" />
+                <span>งานเสี่ยงสูง (บังคับ LOTO)</span>
+              </button>
+            </div>
+
+            {riskLevel === 'HIGH' && (
+              <div className="space-y-2.5 rounded-xl border border-rose-200 bg-white p-3">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="repair-wp-ref" className="block text-[11px] font-bold text-slate-700">
+                      เลขใบอนุญาต Work Permit (wp_ref)
+                    </label>
+                    <input
+                      id="repair-wp-ref"
+                      type="text"
+                      value={wpRef}
+                      onChange={(e) => setWpRef(e.target.value)}
+                      placeholder="เช่น WP-2026-014"
+                      className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-rose-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="repair-padlock-code" className="block text-[11px] font-bold text-slate-700">
+                      รหัสแม่กุญแจ (padlock_code)
+                    </label>
+                    <input
+                      id="repair-padlock-code"
+                      type="text"
+                      value={padlockCode}
+                      onChange={(e) => setPadlockCode(e.target.value)}
+                      placeholder="เช่น LOTO-PAD-07"
+                      className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-rose-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="text-[11px] font-semibold text-slate-600">
+                    สถานะแม่กุญแจ LOTO:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLotoLockStatus((prev) => (prev === 'LOCKED' ? 'UNLOCKED' : 'LOCKED'))
+                    }
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition cursor-pointer ${
+                      lotoLockStatus === 'LOCKED'
+                        ? 'bg-rose-600 text-white hover:bg-rose-700'
+                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    }`}
+                  >
+                    {lotoLockStatus === 'LOCKED' ? (
+                      <>
+                        <Lock className="h-3.5 w-3.5" />
+                        <span>LOCKED (กำลังล็อกพลังงาน)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Unlock className="h-3.5 w-3.5" />
+                        <span>UNLOCKED (ปลดล็อกแล้ว)</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             )}
           </div>

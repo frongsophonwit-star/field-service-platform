@@ -95,6 +95,11 @@ export interface RepairBackupRequest {
 
 export interface RepairTicket {
   id: string;
+  workOrderCode?: string; // WO-N-YYMM-XXXX (งานทั่วไป) หรือ WO-H-YYMM-XXXX (งานเสี่ยงสูง LOTO)
+  riskLevel?: 'NORMAL' | 'HIGH';
+  lotoWpRef?: string;
+  lotoPadlockCode?: string;
+  lotoLockStatus?: 'LOCKED' | 'UNLOCKED' | 'NONE';
   timestamp: string;
   description: string;
   imageUrls: string[];
@@ -1353,6 +1358,9 @@ export interface MobileNotificationItem {
   timestamp: string;
   eventType: string;
   ticketId?: string;
+  workOrderCode?: string;
+  riskLevel?: 'NORMAL' | 'HIGH';
+  lotoLockStatus?: 'LOCKED' | 'UNLOCKED' | 'NONE';
   title: string;
   message: string;
   imageUrl?: string;

@@ -2253,14 +2253,28 @@ export default function App() {
         }
       }
       setNotificationDrawerOpen(false);
-      const target: AppView = item.targetView || 'home';
+      const matchedTicket = item.ticketId
+        ? repairs.find(
+            (r) =>
+              r.id === item.ticketId ||
+              (r.workOrderCode && r.workOrderCode === item.ticketId) ||
+              (item.workOrderCode && r.workOrderCode === item.workOrderCode)
+          ) || null
+        : null;
+      const target: AppView = item.targetView || (matchedTicket ? 'staff' : 'home');
       if (currentUser && canAccessView(currentUser, target)) {
+        if (target === 'portal' && matchedTicket) {
+          setSelectedHistoryTicket(matchedTicket);
+        }
         navigateTo(target);
+      } else if (matchedTicket && currentUser && canAccessView(currentUser, 'portal')) {
+        setSelectedHistoryTicket(matchedTicket);
+        navigateTo('portal');
       } else if (currentUser && canAccessView(currentUser, 'home')) {
         navigateTo('home');
       }
     },
-    [authToken, currentUser]
+    [authToken, currentUser, repairs]
   );
 
   // Server automatically syncs all saves to Google Apps Script Web App URL in the background
@@ -2293,6 +2307,29 @@ export default function App() {
     const nextRepairs = [result.ticket, ...repairs];
     setRepairs(nextRepairs);
     await cacheRepairsOffline(nextRepairs);
+
+    const woCode = result.ticket.workOrderCode || result.ticket.id;
+    const isHighRisk =
+      result.ticket.riskLevel === 'HIGH' ||
+      woCode.toUpperCase().startsWith('WO-H-') ||
+      result.ticket.lotoRecord?.startCheck.decision === 'REQUIRED';
+    const compactAlertItem: MobileNotificationItem = {
+      id: `alert-${result.ticket.id}-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      eventType: 'new_repair',
+      ticketId: result.ticket.id,
+      workOrderCode: woCode,
+      riskLevel: isHighRisk ? 'HIGH' : 'NORMAL',
+      lotoLockStatus: result.ticket.lotoLockStatus || (isHighRisk ? 'LOCKED' : 'NONE'),
+      title: `แจ้งซ่อมใหม่ ${woCode} · ${result.ticket.department}`,
+      message: `${result.ticket.issueGroup}: ${result.ticket.description}`,
+      imageUrl: result.ticket.imageUrls?.[0],
+      targetView: 'staff',
+      priority: isHighRisk || result.ticket.priority === 'ด่วนมาก' ? 'urgent' : 'normal',
+      readBy: [],
+    };
+    setActiveBannerNotification(compactAlertItem);
+    setMobileNotifications((prev) => [compactAlertItem, ...prev].slice(0, 120));
 
     if (result.mode === 'LOCAL_DEVICE_ONLY') {
       await enqueueOfflineSync({
@@ -2384,6 +2421,13 @@ export default function App() {
           : {}),
         ...(updates.startedAt ? { startedAt: updates.startedAt } : {}),
         ...(updates.closedAt !== undefined ? { closedAt: updates.closedAt } : {}),
+        ...(updates.workOrderCode !== undefined ? { workOrderCode: updates.workOrderCode } : {}),
+        ...(updates.riskLevel !== undefined ? { riskLevel: updates.riskLevel } : {}),
+        ...(updates.lotoWpRef !== undefined ? { lotoWpRef: updates.lotoWpRef } : {}),
+        ...(updates.lotoPadlockCode !== undefined
+          ? { lotoPadlockCode: updates.lotoPadlockCode }
+          : {}),
+        ...(updates.lotoLockStatus !== undefined ? { lotoLockStatus: updates.lotoLockStatus } : {}),
         ...(updates.lotoRecord ? { lotoRecord: updates.lotoRecord } : {}),
       };
       const nextRepairs = repairs.map((r) => (r.id === id ? mergedTicket : r));
@@ -7397,6 +7441,7 @@ export default function App() {
                       quotations={quotations}
                       departmentOptions={mergedDepartmentOptions}
                       branchOptions={branchOptions}
+                      existingWorkOrderCodes={repairs.map((r) => r.workOrderCode || r.id)}
                       industryProfile={industryProfile}
                       onSubmitRepair={handleSubmitRepair}
                       onCancel={() => navigateTo(getFirstAllowedView(currentUser))}
@@ -8263,9 +8308,20 @@ export default function App() {
         onCancel={() => setConfirmBackupOpen(false)}
       />
 
-      {/* Mobile Rich Notification Heads-Up Banner (Text + Image Preview) */}
+      {/* Compact Floating Job Alert Card + Zoom Detail Modal (All Departments) */}
       <MobileNotificationBanner
         activeItem={activeBannerNotification}
+        relatedTicket={
+          activeBannerNotification?.ticketId || activeBannerNotification?.workOrderCode
+            ? repairs.find(
+                (r) =>
+                  r.id === activeBannerNotification.ticketId ||
+                  (r.workOrderCode &&
+                    (r.workOrderCode === activeBannerNotification.workOrderCode ||
+                      r.workOrderCode === activeBannerNotification.ticketId))
+              ) || null
+            : null
+        }
         onDismiss={() => setActiveBannerNotification(null)}
         onOpen={handleSelectMobileNotification}
       />

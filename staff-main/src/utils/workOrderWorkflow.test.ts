@@ -8,7 +8,9 @@ import {
   type SmartLotoRecord,
 } from '@field-service/contracts/technician-os-phase52';
 import {
+  buildMinimalLotoRecord,
   canConfigureMandatoryLotoPolicy,
+  generateWorkOrderCode,
   getJobMandatoryLotoMatch,
   mapLegacyStatusToStage,
   mapStageToLegacyStatus,
@@ -269,4 +271,60 @@ test('CoreDataAdapter routes LOTO policy, workflow overlays, and 12_safety_measu
   // PostgresCoreAdapter keeps matching Stub/Contract
   const pgStub = new PostgresCoreAdapter({ authToken: '', envMode: 'DEV', liveMode: false });
   await assert.rejects(() => pgStub.getMandatoryLotoPolicy(), /Stub\/Placeholder/);
+});
+
+test('generateWorkOrderCode runs WO-N-YYMM-XXXX and WO-H-YYMM-XXXX sequences cleanly', () => {
+  const fixedDate = new Date('2026-12-13T08:00:00Z');
+  const firstNormal = generateWorkOrderCode('NORMAL', [], fixedDate);
+  assert.equal(firstNormal, 'WO-N-2612-0001');
+
+  const nextNormal = generateWorkOrderCode(
+    'NORMAL',
+    ['WO-N-2612-0001', 'WO-N-2612-0004', 'WO-H-2612-0009'],
+    fixedDate
+  );
+  assert.equal(nextNormal, 'WO-N-2612-0005');
+
+  const nextHigh = generateWorkOrderCode(
+    'HIGH',
+    ['WO-N-2612-0001', 'WO-H-2612-0002'],
+    fixedDate
+  );
+  assert.equal(nextHigh, 'WO-H-2612-0003');
+});
+
+test('buildMinimalLotoRecord supports zero-friction NORMAL jobs and LOCKED/UNLOCKED HIGH risk jobs', () => {
+  const normalRec = buildMinimalLotoRecord({
+    riskLevel: 'NORMAL',
+    assessorName: 'ช่างสมชาย',
+    nowIso: '2026-12-13T09:00:00.000Z',
+  });
+  assert.equal(normalRec.status, 'EXEMPT_APPROVED');
+  assert.equal(normalRec.startCheck.decision, 'NOT_REQUIRED');
+  assert.equal(normalRec.startCheck.assessorName, 'ช่างสมชาย');
+
+  const lockedRec = buildMinimalLotoRecord({
+    riskLevel: 'HIGH',
+    wpRef: 'WP-2026-088',
+    padlockCode: 'PAD-09',
+    lockStatus: 'LOCKED',
+    assessorName: 'ช่างสมชาย',
+    nowIso: '2026-12-13T09:05:00.000Z',
+  });
+  assert.equal(lockedRec.status, 'LOCKED_IN_PROGRESS');
+  assert.equal(lockedRec.startCheck.decision, 'REQUIRED');
+  assert.match(lockedRec.startCheck.permitNumber || '', /WP-2026-088/);
+  assert.match(lockedRec.startCheck.permitNumber || '', /PAD-09/);
+  assert.equal(lockedRec.deisolationCheck, undefined);
+
+  const unlockedRec = buildMinimalLotoRecord({
+    riskLevel: 'HIGH',
+    wpRef: 'WP-2026-088',
+    padlockCode: 'PAD-09',
+    lockStatus: 'UNLOCKED',
+    assessorName: 'ช่างสมชาย',
+    nowIso: '2026-12-13T10:00:00.000Z',
+  });
+  assert.equal(unlockedRec.status, 'DEISOLATED_CLOSED');
+  assert.equal(unlockedRec.deisolationCheck?.confirmedBy, 'ช่างสมชาย');
 });

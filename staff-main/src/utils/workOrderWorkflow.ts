@@ -265,6 +265,129 @@ export function validateWorkOrderStageTransition(params: {
   return { allowed: true };
 }
 
+export type WorkOrderRiskLevel = 'NORMAL' | 'HIGH';
+export type MinimalLotoLockStatus = 'LOCKED' | 'UNLOCKED' | 'NONE';
+
+/**
+ * Generates an automatic work order code based on risk level:
+ * - NORMAL: WO-N-YYMM-XXXX
+ * - HIGH (Mandatory LOTO): WO-H-YYMM-XXXX
+ */
+export function generateWorkOrderCode(
+  riskLevel: WorkOrderRiskLevel,
+  existingCodes: readonly string[] = [],
+  nowDate: Date = new Date()
+): string {
+  const prefix = riskLevel === 'HIGH' ? 'WO-H' : 'WO-N';
+  const yy = String(nowDate.getFullYear()).slice(-2);
+  const mm = String(nowDate.getMonth() + 1).padStart(2, '0');
+  const yymm = `${yy}${mm}`;
+  const fullPrefix = `${prefix}-${yymm}-`;
+  const existingSet = new Set(existingCodes.map((c) => String(c || '').trim().toUpperCase()));
+
+  let maxSeq = 0;
+  for (const raw of existingCodes) {
+    const code = String(raw || '').trim().toUpperCase();
+    if (code.startsWith(fullPrefix)) {
+      const tail = code.slice(fullPrefix.length);
+      const parsed = Number.parseInt(tail, 10);
+      if (Number.isFinite(parsed) && parsed > maxSeq) {
+        maxSeq = parsed;
+      }
+    }
+  }
+
+  let seq = maxSeq + 1;
+  let candidate = `${fullPrefix}${String(seq).padStart(4, '0')}`;
+  while (existingSet.has(candidate)) {
+    seq += 1;
+    candidate = `${fullPrefix}${String(seq).padStart(4, '0')}`;
+  }
+  return candidate;
+}
+
+export function resolveWorkOrderDisplayCode(
+  ticket: Partial<Pick<RepairTicket, 'id' | 'workOrderCode'>> | null | undefined
+): string {
+  if (!ticket) return '';
+  return String(ticket.workOrderCode || ticket.id || '').trim();
+}
+
+/**
+ * Builds a SmartLotoRecord from the embedded Minimal LOTO form inputs.
+ * - NORMAL: exempts LOTO automatically without requiring a long manual reason.
+ * - HIGH: records wp_ref, padlock_code, lockStatus (LOCKED/UNLOCKED), and auto-filled assessor + timestamp.
+ */
+export function buildMinimalLotoRecord(params: {
+  jobId?: string;
+  riskLevel: WorkOrderRiskLevel;
+  wpRef?: string;
+  padlockCode?: string;
+  lockStatus?: MinimalLotoLockStatus;
+  assessorName: string;
+  assessorId?: string;
+  nowIso?: string;
+}): SmartLotoRecord {
+  const nowIso = params.nowIso || new Date().toISOString();
+  const safeJobId = (params.jobId || '').trim() || 'PENDING-WO';
+  const safeAssessor = (params.assessorName || '').trim() || 'เจ้าหน้าที่ผู้ประเมิน';
+  const wpRef = (params.wpRef || '').trim();
+  const padlockCode = (params.padlockCode || '').trim();
+
+  if (params.riskLevel === 'NORMAL') {
+    return {
+      jobId: safeJobId,
+      status: 'EXEMPT_APPROVED',
+      startCheck: {
+        decision: 'NOT_REQUIRED',
+        ppeChecked: false,
+        isolatedAndLocked: false,
+        liveDeadLiveVerified: false,
+        nonLotoReasonCode: 'NO_HAZARDOUS_ENERGY',
+        nonLotoReasonNote: 'งานทั่วไป (ไม่ต้อง LOTO)',
+        assessorName: safeAssessor,
+        assessorId: params.assessorId,
+        assessedAt: nowIso,
+      },
+      updatedAt: nowIso,
+      updatedBy: safeAssessor,
+    };
+  }
+
+  const isUnlocked = params.lockStatus === 'UNLOCKED';
+  const permitLabel = [wpRef, padlockCode ? `LOCK:${padlockCode}` : ''].filter(Boolean).join(' | ');
+
+  return {
+    jobId: safeJobId,
+    status: isUnlocked ? 'DEISOLATED_CLOSED' : 'LOCKED_IN_PROGRESS',
+    startCheck: {
+      decision: 'REQUIRED',
+      ppeChecked: true,
+      isolatedAndLocked: true,
+      liveDeadLiveVerified: true,
+      permitNumber: permitLabel || wpRef || padlockCode || undefined,
+      assessorName: safeAssessor,
+      assessorId: params.assessorId,
+      assessedAt: nowIso,
+    },
+    ...(isUnlocked
+      ? {
+          deisolationCheck: {
+            areaCleared: true,
+            guardsRestored: true,
+            locksAndTagsRemoved: true,
+            reenergizedVerified: true,
+            confirmedBy: safeAssessor,
+            confirmedAt: nowIso,
+            note: padlockCode ? `ปลดล็อกแม่กุญแจ ${padlockCode}` : 'ปลดล็อก LOTO เรียบร้อย',
+          },
+        }
+      : {}),
+    updatedAt: nowIso,
+    updatedBy: safeAssessor,
+  };
+}
+
 export interface SafetyMeasurementSheetRow {
   id: string;
   tenant_id: string;

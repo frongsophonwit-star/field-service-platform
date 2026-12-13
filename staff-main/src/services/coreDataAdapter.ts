@@ -28,6 +28,12 @@ import type {
   WorkOrderSubStatus,
 } from '../types';
 import {
+  buildMinimalLotoRecord,
+  generateWorkOrderCode,
+  type MinimalLotoLockStatus,
+  type WorkOrderRiskLevel,
+} from '../utils/workOrderWorkflow';
+import {
   DEFAULT_HTTP_TIMEOUT_MS,
   SYNC_STATUS_BADGE_LABELS,
   fetchWithTimeout,
@@ -374,6 +380,12 @@ export interface SubmitRepairTicketInput {
   industryType?: string;
   templateId?: string;
   customFields?: Record<string, string>;
+  workOrderCode?: string;
+  riskLevel?: WorkOrderRiskLevel;
+  lotoWpRef?: string;
+  lotoPadlockCode?: string;
+  lotoLockStatus?: MinimalLotoLockStatus;
+  lotoRecord?: SmartLotoRecord;
   idempotencyKey?: string;
 }
 
@@ -4409,12 +4421,42 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
   ): Promise<SubmitRepairTicketResult> {
     const nowIso = new Date(this.nowFn()).toISOString();
     const nowThai = this.formatThaiNow();
+    const riskLevel: WorkOrderRiskLevel = input.riskLevel === 'HIGH' ? 'HIGH' : 'NORMAL';
+    const generatedWoCode =
+      (input.workOrderCode || '').trim() ||
+      generateWorkOrderCode(riskLevel, [], new Date(this.nowFn()));
+    const lotoLockStatus: MinimalLotoLockStatus =
+      riskLevel === 'HIGH'
+        ? input.lotoLockStatus === 'UNLOCKED'
+          ? 'UNLOCKED'
+          : 'LOCKED'
+        : 'NONE';
+    const resolvedLotoRecord: SmartLotoRecord =
+      input.lotoRecord ||
+      buildMinimalLotoRecord({
+        jobId: generatedWoCode,
+        riskLevel,
+        wpRef: input.lotoWpRef,
+        padlockCode: input.lotoPadlockCode,
+        lockStatus: lotoLockStatus,
+        assessorName: actor.name || input.name || 'เจ้าหน้าที่',
+        assessorId: actor.id,
+        nowIso,
+      });
     const idempotencyKey =
       input.idempotencyKey ||
       buildIdempotencyKey('repair_submit', input.department, input.issueGroup, input.name, nowIso);
 
     const buildOfflineTicket = (reasonNote: string): RepairTicket => ({
       id: `OFF-${String(this.nowFn()).slice(-4)}`,
+      workOrderCode: generatedWoCode,
+      riskLevel,
+      lotoWpRef: input.lotoWpRef ? sanitizeOutboundString(input.lotoWpRef, 80) : undefined,
+      lotoPadlockCode: input.lotoPadlockCode
+        ? sanitizeOutboundString(input.lotoPadlockCode, 60)
+        : undefined,
+      lotoLockStatus,
+      lotoRecord: resolvedLotoRecord,
       timestamp: nowThai,
       description: sanitizeOutboundString(input.description, 1500),
       imageUrls: Array.isArray(input.imageUrls) ? input.imageUrls : [],
@@ -4484,16 +4526,25 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
     });
 
     if (res.ok && res.data?.ticket) {
+      const mergedTicket: RepairTicket = {
+        ...res.data.ticket,
+        workOrderCode: res.data.ticket.workOrderCode || generatedWoCode,
+        riskLevel: res.data.ticket.riskLevel || riskLevel,
+        lotoWpRef: res.data.ticket.lotoWpRef || input.lotoWpRef,
+        lotoPadlockCode: res.data.ticket.lotoPadlockCode || input.lotoPadlockCode,
+        lotoLockStatus: res.data.ticket.lotoLockStatus || lotoLockStatus,
+        lotoRecord: res.data.ticket.lotoRecord || resolvedLotoRecord,
+      };
       await this.appendAuditEvent({
         actor,
         action: 'REPAIR_SUBMIT_SERVER',
         targetType: 'WORK_ORDER',
-        targetId: res.data.ticket.id,
-        summary: `ส่งใบแจ้งซ่อม ${res.data.ticket.id} (${res.data.ticket.department}) [Synced to Server/Worker]`,
+        targetId: mergedTicket.id,
+        summary: `ส่งใบแจ้งซ่อม ${mergedTicket.workOrderCode || mergedTicket.id} (${mergedTicket.department}) [Synced to Server/Worker]`,
         severity: 'INFO',
       });
       return {
-        ticket: res.data.ticket,
+        ticket: mergedTicket,
         mode: 'SERVER_SYNCED',
         syncLabel: SYNC_STATUS_BADGE_LABELS.SERVER_SYNCED,
         lineLog: res.data.lineLog,

@@ -103,7 +103,9 @@ import type {
 } from '@field-service/contracts/technician-os-phase52';
 import {
   buildDefaultMandatoryLotoPolicy,
+  buildMinimalLotoRecord,
   canConfigureMandatoryLotoPolicy,
+  generateWorkOrderCode,
   getJobMandatoryLotoMatch,
   getSubStatusLabel,
   mapLegacyStatusToStage,
@@ -112,6 +114,8 @@ import {
   validateWorkOrderStageTransition,
   WORK_ORDER_STAGES,
   WORK_ORDER_SUB_STATUSES,
+  type MinimalLotoLockStatus,
+  type WorkOrderRiskLevel,
 } from '../utils/workOrderWorkflow';
 import { SmartLotoGateModal, type SmartLotoModalMode } from './SmartLotoGateModal';
 import { exportClosedWorkOrderPdf } from '../utils/workOrderPdfReport';
@@ -140,6 +144,11 @@ export interface RepairJobUpdatePayload {
   resolutionSummary?: string;
   startedAt?: string;
   closedAt?: string;
+  workOrderCode?: string;
+  riskLevel?: WorkOrderRiskLevel;
+  lotoWpRef?: string;
+  lotoPadlockCode?: string;
+  lotoLockStatus?: MinimalLotoLockStatus;
   lotoRecord?: SmartLotoRecord;
   // Admin-only full edit fields
   name?: string;
@@ -1298,6 +1307,21 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         resolutionSummary: overlay?.resolutionSummary ?? job.resolutionSummary ?? '',
         startedAt: overlay?.startedAt ?? job.startedAt ?? '',
         closedAt: overlay?.closedAt ?? job.closedAt ?? '',
+        workOrderCode: job.workOrderCode,
+        riskLevel:
+          job.riskLevel ||
+          ((overlay?.lotoRecord ?? job.lotoRecord)?.startCheck.decision === 'REQUIRED'
+            ? 'HIGH'
+            : 'NORMAL'),
+        lotoWpRef: job.lotoWpRef || (overlay?.lotoRecord ?? job.lotoRecord)?.startCheck.permitNumber || '',
+        lotoPadlockCode: job.lotoPadlockCode || '',
+        lotoLockStatus:
+          job.lotoLockStatus ||
+          ((overlay?.lotoRecord ?? job.lotoRecord)?.startCheck.decision === 'REQUIRED'
+            ? (overlay?.lotoRecord ?? job.lotoRecord)?.status === 'DEISOLATED_CLOSED'
+              ? 'UNLOCKED'
+              : 'LOCKED'
+            : 'NONE'),
         lotoRecord: overlay?.lotoRecord ?? job.lotoRecord,
         technician: job.technician,
         note: job.note,
@@ -3102,109 +3126,241 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
 
           return (
             <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
-              {/* Smart LOTO Safety Status Banner */}
-              <div
-                className={`rounded-2xl border p-3.5 ${
-                  lotoLockedOpen
-                    ? 'border-amber-300 bg-amber-50'
-                    : activeLoto?.status === 'DEISOLATED_CLOSED'
-                      ? 'border-emerald-200 bg-emerald-50/70'
-                      : activeLoto?.status === 'EXEMPT_APPROVED'
-                        ? 'border-blue-200 bg-blue-50/60'
-                        : mandatoryMatched
-                          ? 'border-rose-300 bg-rose-50'
-                          : 'border-slate-200 bg-slate-50'
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
-                    <ShieldCheck
-                      className={`h-4 w-4 shrink-0 ${
-                        lotoLockedOpen
-                          ? 'text-amber-700'
-                          : activeLoto
-                            ? 'text-emerald-700'
-                            : mandatoryMatched
-                              ? 'text-rose-700'
-                              : 'text-[#0B3D91]'
-                      }`}
-                    />
-                    <span>
-                      {lotoLockedOpen
-                        ? '🔒 LOTO กำลังล็อกพลังงานอยู่ (ต้องยืนยันถอด LOTO ก่อนปิดงาน)'
-                        : activeLoto?.status === 'DEISOLATED_CLOSED'
-                          ? '✓ ถอด LOTO และจ่ายไฟกลับเรียบร้อยแล้ว'
-                          : activeLoto?.status === 'EXEMPT_APPROVED'
-                            ? '✓ ประเมินแล้ว: ไม่ต้องทำ LOTO (ลง Audit Log แล้ว)'
-                            : mandatoryMatched
-                              ? `⚠ นโยบายบังคับ LOTO อัตโนมัติ (${mandatoryMatched})`
-                              : 'ด่าน Smart LOTO (ต้องประเมินก่อนเริ่มงาน)'}
-                    </span>
-                  </div>
+              {/* Embedded Minimal LOTO Safety Panel (Auto-filled assessor & time, 2-button toggle) */}
+              {(() => {
+                const isHighRisk =
+                  draft.riskLevel === 'HIGH' ||
+                  activeLoto?.startCheck.decision === 'REQUIRED' ||
+                  Boolean(mandatoryMatched);
+                const currentLockStatus: 'LOCKED' | 'UNLOCKED' =
+                  draft.lotoLockStatus === 'UNLOCKED' ||
+                  activeLoto?.status === 'DEISOLATED_CLOSED'
+                    ? 'UNLOCKED'
+                    : 'LOCKED';
+                const assessorDisplay =
+                  activeLoto?.startCheck.assessorName || currentUserName || 'เจ้าหน้าที่ผู้รับงาน';
+                const assessedTimeDisplay = activeLoto?.startCheck.assessedAt
+                  ? new Date(activeLoto.startCheck.assessedAt).toLocaleString('th-TH', {
+                      day: '2-digit',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : 'อัตโนมัติตามเวลาบันทึก';
+                const displayWoCode =
+                  draft.workOrderCode ||
+                  job.workOrderCode ||
+                  generateWorkOrderCode(isHighRisk ? 'HIGH' : 'NORMAL', [job.id]);
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {lotoLockedOpen ? (
+                const applyMinimalLoto = (next: {
+                  riskLevel: WorkOrderRiskLevel;
+                  wpRef?: string;
+                  padlockCode?: string;
+                  lockStatus?: MinimalLotoLockStatus;
+                }) => {
+                  const nextRecord = buildMinimalLotoRecord({
+                    jobId: job.id,
+                    riskLevel: next.riskLevel,
+                    wpRef: next.wpRef,
+                    padlockCode: next.padlockCode,
+                    lockStatus: next.lockStatus,
+                    assessorName: currentUserName || 'เจ้าหน้าที่ผู้รับงาน',
+                    assessorId: currentUserId || currentEmployeeId,
+                  });
+                  const nextCode =
+                    job.workOrderCode &&
+                    ((next.riskLevel === 'HIGH' && job.workOrderCode.startsWith('WO-H-')) ||
+                      (next.riskLevel === 'NORMAL' && job.workOrderCode.startsWith('WO-N-')))
+                      ? job.workOrderCode
+                      : generateWorkOrderCode(
+                          next.riskLevel,
+                          repairs.map((r) => r.workOrderCode || r.id)
+                        );
+                  updateDraft(job.id, job, {
+                    riskLevel: next.riskLevel,
+                    workOrderCode: nextCode,
+                    lotoWpRef: next.riskLevel === 'HIGH' ? next.wpRef || '' : '',
+                    lotoPadlockCode: next.riskLevel === 'HIGH' ? next.padlockCode || '' : '',
+                    lotoLockStatus:
+                      next.riskLevel === 'HIGH' ? next.lockStatus || 'LOCKED' : 'NONE',
+                    lotoRecord: nextRecord,
+                  });
+                };
+
+                return (
+                  <div
+                    className={`rounded-2xl border-2 p-3.5 space-y-3 ${
+                      isHighRisk
+                        ? currentLockStatus === 'LOCKED'
+                          ? 'border-rose-300 bg-rose-50/70'
+                          : 'border-emerald-300 bg-emerald-50/60'
+                        : 'border-slate-200 bg-slate-50/80'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                        <ShieldCheck
+                          className={`h-4 w-4 shrink-0 ${
+                            isHighRisk ? 'text-rose-600' : 'text-[#0B3D91]'
+                          }`}
+                        />
+                        <span>ประเมิน LOTO แบบย่อ</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-extrabold ${
+                            isHighRisk
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-blue-100 text-[#0B3D91]'
+                          }`}
+                        >
+                          {displayWoCode}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] text-slate-500">
+                          ผู้ประเมิน: <strong className="text-slate-700">{assessorDisplay}</strong> ·{' '}
+                          {assessedTimeDisplay}
+                        </span>
+                        {canManageLotoPolicy && (
+                          <button
+                            type="button"
+                            onClick={() => setLotoModalState({ mode: 'policy', job })}
+                            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-[10px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          >
+                            <ShieldCheck className="h-3 w-3 text-[#0B3D91]" />
+                            <span>นโยบาย LOTO</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        disabled={!canEditJob || Boolean(mandatoryMatched)}
+                        onClick={() =>
+                          applyMinimalLoto({
+                            riskLevel: 'NORMAL',
+                            lockStatus: 'NONE',
+                          })
+                        }
+                        className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                          !isHighRisk
+                            ? 'border-[#0B3D91] bg-[#0B3D91] text-white shadow-xs'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <ShieldCheck className="h-4 w-4 shrink-0" />
+                        <span>งานทั่วไป (ไม่ต้อง LOTO)</span>
+                      </button>
+
                       <button
                         type="button"
                         disabled={!canEditJob}
                         onClick={() =>
-                          setLotoModalState({
-                            mode: 'deisolate',
-                            job,
-                            pendingTargetStage: 'DONE',
-                            autoSaveOnConfirm: false,
+                          applyMinimalLoto({
+                            riskLevel: 'HIGH',
+                            wpRef: draft.lotoWpRef || '',
+                            padlockCode: draft.lotoPadlockCode || '',
+                            lockStatus: currentLockStatus,
                           })
                         }
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                        className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                          isHighRisk
+                            ? 'border-rose-600 bg-rose-600 text-white shadow-xs'
+                            : 'border-rose-200 bg-white text-rose-700 hover:bg-rose-50'
+                        }`}
                       >
-                        <Unlock className="h-3.5 w-3.5" />
-                        <span>ยืนยันถอด LOTO / จ่ายไฟกลับ</span>
+                        <Lock className="h-4 w-4 shrink-0" />
+                        <span>งานเสี่ยงสูง (บังคับ LOTO)</span>
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={!canEditJob}
-                        onClick={() =>
-                          setLotoModalState({
-                            mode: 'start',
-                            job,
-                            pendingTargetStage:
-                              activeStage === 'OPEN' ? 'IN_PROGRESS' : activeStage,
-                            autoSaveOnConfirm: false,
-                          })
-                        }
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3 text-xs font-extrabold text-white shadow-xs hover:bg-[#1565C0] disabled:opacity-50"
-                      >
-                        <Lock className="h-3.5 w-3.5" />
-                        <span>{activeLoto ? 'ดู / อัปเดต LOTO' : 'ประเมิน Smart LOTO'}</span>
-                      </button>
-                    )}
+                    </div>
 
-                    {canManageLotoPolicy && (
-                      <button
-                        type="button"
-                        onClick={() => setLotoModalState({ mode: 'policy', job })}
-                        className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
-                      >
-                        <ShieldCheck className="h-3.5 w-3.5 text-[#0B3D91]" />
-                        <span>นโยบาย LOTO</span>
-                      </button>
+                    {isHighRisk && (
+                      <div className="space-y-2.5 rounded-xl border border-rose-200 bg-white p-3">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-700">
+                              เลขใบอนุญาต Work Permit (wp_ref)
+                            </label>
+                            <input
+                              type="text"
+                              disabled={!canEditJob}
+                              value={draft.lotoWpRef || ''}
+                              onChange={(e) =>
+                                applyMinimalLoto({
+                                  riskLevel: 'HIGH',
+                                  wpRef: e.target.value,
+                                  padlockCode: draft.lotoPadlockCode || '',
+                                  lockStatus: currentLockStatus,
+                                })
+                              }
+                              placeholder="เช่น WP-2026-014"
+                              className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-rose-500 focus:outline-none disabled:bg-slate-100"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-700">
+                              รหัสแม่กุญแจ (padlock_code)
+                            </label>
+                            <input
+                              type="text"
+                              disabled={!canEditJob}
+                              value={draft.lotoPadlockCode || ''}
+                              onChange={(e) =>
+                                applyMinimalLoto({
+                                  riskLevel: 'HIGH',
+                                  wpRef: draft.lotoWpRef || '',
+                                  padlockCode: e.target.value,
+                                  lockStatus: currentLockStatus,
+                                })
+                              }
+                              placeholder="เช่น LOTO-PAD-07"
+                              className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-rose-500 focus:outline-none disabled:bg-slate-100"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                          <span className="text-[11px] font-semibold text-slate-600">
+                            สถานะล็อกพลังงาน LOTO:
+                          </span>
+                          <button
+                            type="button"
+                            disabled={!canEditJob}
+                            onClick={() =>
+                              applyMinimalLoto({
+                                riskLevel: 'HIGH',
+                                wpRef: draft.lotoWpRef || '',
+                                padlockCode: draft.lotoPadlockCode || '',
+                                lockStatus:
+                                  currentLockStatus === 'LOCKED' ? 'UNLOCKED' : 'LOCKED',
+                              })
+                            }
+                            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-extrabold text-white transition cursor-pointer disabled:opacity-50 ${
+                              currentLockStatus === 'LOCKED'
+                                ? 'bg-rose-600 hover:bg-rose-700'
+                                : 'bg-emerald-600 hover:bg-emerald-700'
+                            }`}
+                          >
+                            {currentLockStatus === 'LOCKED' ? (
+                              <>
+                                <Lock className="h-3.5 w-3.5" />
+                                <span>LOCKED — แตะเพื่อปลดล็อก</span>
+                              </>
+                            ) : (
+                              <>
+                                <Unlock className="h-3.5 w-3.5" />
+                                <span>UNLOCKED — แตะเพื่อล็อกใหม่</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
                     )}
                   </div>
-                </div>
-
-                {activeLoto && (
-                  <p className="mt-1.5 text-[11px] text-slate-600">
-                    ผู้ประเมิน: <strong>{activeLoto.startCheck.assessorName}</strong>
-                    {activeLoto.startCheck.permitNumber
-                      ? ` · เลขที่ใบอนุญาต: ${activeLoto.startCheck.permitNumber}`
-                      : ''}
-                    {activeLoto.deisolationCheck
-                      ? ` · ยืนยันถอด LOTO โดย ${activeLoto.deisolationCheck.confirmedBy}`
-                      : ''}
-                  </p>
-                )}
-              </div>
+                );
+              })()}
 
               {/* 5-Stage Large Mobile Touch Buttons */}
               <div>
