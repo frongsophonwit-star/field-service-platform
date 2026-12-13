@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   Loader2,
   RefreshCw,
+  ShoppingBag,
   Upload,
   X,
 } from 'lucide-react';
@@ -74,6 +75,16 @@ function formatItemPrice(item: ImportPreviewItem): string {
   return `฿${(Number(raw) || 0).toLocaleString('th-TH')}`;
 }
 
+function itemImageUrl(item: ImportPreviewItem): string {
+  if ('imageUrl' in item && typeof item.imageUrl === 'string') {
+    return item.imageUrl.trim();
+  }
+  if ('mainImageUrl' in item && typeof item.mainImageUrl === 'string') {
+    return item.mainImageUrl.trim();
+  }
+  return '';
+}
+
 export function SpreadsheetImportModal({
   target,
   onClose,
@@ -87,6 +98,7 @@ export function SpreadsheetImportModal({
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [syncBadge, setSyncBadge] = useState<'Synced to Server/Worker' | 'Local Device Only' | null>(null);
+  const [brokenPreviewImages, setBrokenPreviewImages] = useState<Record<string, boolean>>({});
 
   const isAffiliateIntoGear =
     target === 'gear' &&
@@ -398,6 +410,7 @@ export function SpreadsheetImportModal({
                 <table className="w-full text-xs">
                   <thead className="bg-slate-100 text-slate-600">
                     <tr>
+                      <th className="px-3 py-2 text-left w-12">รูป</th>
                       <th className="px-3 py-2 text-left">ชื่อสินค้า / รุ่นรถ</th>
                       <th className="px-3 py-2 text-right">ราคา</th>
                     </tr>
@@ -405,8 +418,28 @@ export function SpreadsheetImportModal({
                   <tbody>
                     {items.map((item) => {
                       const subtitle = itemSubtitle(item);
+                      const thumbUrl = itemImageUrl(item);
+                      const imgKey = `${item.id}:${thumbUrl}`;
                       return (
                         <tr key={item.id} className="border-t border-slate-100">
+                          <td className="px-3 py-2 align-middle">
+                            <div className="w-10 h-10 rounded-lg bg-slate-200 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                              {thumbUrl && !brokenPreviewImages[imgKey] ? (
+                                <img
+                                  src={thumbUrl}
+                                  alt={itemLabel(item)}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  onError={() =>
+                                    setBrokenPreviewImages((prev) => ({ ...prev, [imgKey]: true }))
+                                  }
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <ShoppingBag className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                              )}
+                            </div>
+                          </td>
                           <td className="px-3 py-2 font-medium text-slate-800">
                             <div>{itemLabel(item)}</div>
                             {subtitle && (

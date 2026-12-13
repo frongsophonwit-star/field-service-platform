@@ -3297,6 +3297,15 @@ export default function App() {
                     onPlaceOrder={handlePlaceSurplusOrder}
                     onOpenCustomerTracking={handleOpenCustomerTracking}
                     onOpenConsignment={() => setConsignmentModalType('SURPLUS_ITEM')}
+                    onUpdateAffiliateItemImage={(id, imageUrl) => {
+                      const nextAffiliateItems = siteContentRef.current.affiliateItems.map((entry) =>
+                        entry.id === id ? { ...entry, imageUrl } : entry
+                      );
+                      handleUpdateSiteContent({
+                        ...siteContentRef.current,
+                        affiliateItems: nextAffiliateItems,
+                      });
+                    }}
                   />
                 </div>
 

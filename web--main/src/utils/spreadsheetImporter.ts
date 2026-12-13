@@ -108,6 +108,7 @@ export interface AffiliatePartnerItem {
   priceRange: string;
   specNote: string;
   affiliateUrl: string;
+  imageUrl?: string;
   isActive: boolean;
 }
 
@@ -119,6 +120,7 @@ export interface VehicleAffiliatePartnerItem {
   priceRange: string;
   specNote: string;
   affiliateUrl: string;
+  imageUrl?: string;
   isActive: boolean;
 }
 
@@ -462,6 +464,7 @@ const TARGET_HEADERS: Record<SpreadsheetImportTarget, string[]> = {
     'Price_Range',
     'Spec_Note',
     'Affiliate_Url',
+    'Image_Url',
     'Is_Active',
   ],
   vehicleAffiliate: [
@@ -549,7 +552,23 @@ const GEAR_ALIASES = {
   stockQty: ['stock_qty', 'quantity', 'จำนวน', 'สต็อก'],
   status: ['status', 'สถานะ'],
   secretMark: ['secret_mark', 'secret_mark_or_serial', 'serial', 'รหัสลับ'],
-  imageUrl: ['image_url', 'image', 'รูป', 'รูปสินค้า'],
+  imageUrl: [
+    'image',
+    'imageurl',
+    'image_url',
+    'Image URL',
+    'Product Image',
+    'product_image',
+    'product_image_url',
+    'thumbnail',
+    'thumbnail_url',
+    'thumb',
+    'รูปภาพ',
+    'ลิงก์รูป',
+    'ลิงก์รูปภาพ',
+    'รูปสินค้า',
+    'รูป',
+  ],
   payloadJson: ['payload_json', 'payload'],
 };
 
@@ -592,6 +611,50 @@ function toText(value: unknown, fallback = ''): string {
   if (value === undefined || value === null) return fallback;
   const sanitized = sanitizeFormulaCell(value);
   return sanitized || fallback;
+}
+
+const AFFILIATE_IMAGE_ALIASES = [
+  'image',
+  'imageurl',
+  'image_url',
+  'Image_Url',
+  'Image URL',
+  'Product Image',
+  'product_image',
+  'product_image_url',
+  'item_image',
+  'item_image_url',
+  'thumbnail',
+  'thumbnail_url',
+  'thumb',
+  'thumb_url',
+  'img',
+  'img_url',
+  'photo',
+  'photo_url',
+  'picture',
+  'picture_url',
+  'รูปภาพ',
+  'ลิงก์รูป',
+  'ลิงก์รูปภาพ',
+  'ลิงก์รูปสินค้า',
+  'รูปสินค้า',
+  'รูป',
+];
+
+function toSafeImageUrl(value: unknown): string {
+  const raw = toText(value).trim();
+  if (!raw) return '';
+  if (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,/i.test(raw)) return raw;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return '';
+  }
+  return '';
 }
 
 function toSafeId(value: unknown, fallback = ''): string {
@@ -740,7 +803,7 @@ export function convertAffiliateToGearProduct(item: AffiliatePartnerItem): GearP
     stockQty: 1,
     status: item.isActive === false ? 'รอตรวจสอบยอด' : 'พร้อมส่ง',
     warrantyNote: noteParts.join(' · ') || 'สินค้าพาร์ทเนอร์จาก Shopee Affiliate',
-    imageUrl: '',
+    imageUrl: item.imageUrl || '',
   };
 }
 
@@ -903,6 +966,7 @@ function mapAffiliateRow(row: RawRow): AffiliatePartnerItem {
     ),
     specNote: explicitSpecNote || synthesizedNote,
     affiliateUrl,
+    imageUrl: toSafeImageUrl(readRowValue(row, AFFILIATE_IMAGE_ALIASES)),
     isActive: rawActive === undefined ? true : toBoolean(rawActive),
   };
 }
@@ -924,6 +988,7 @@ function mapVehicleAffiliateRow(row: RawRow): VehicleAffiliatePartnerItem {
     priceRange: toText(readRowValue(row, ['Price_Range', 'price_range'])),
     specNote: toText(readRowValue(row, ['Spec_Note', 'spec_note'])),
     affiliateUrl: url,
+    imageUrl: toSafeImageUrl(readRowValue(row, AFFILIATE_IMAGE_ALIASES)),
     isActive: toBoolean(readRowValue(row, ['Is_Active', 'is_active'])),
   };
 }
@@ -1395,6 +1460,7 @@ export function downloadCsvTemplate(target: SpreadsheetImportTarget): void {
       '฿290-฿450',
       'True-RMS',
       'https://example.com/affiliate',
+      'https://example.com/product.jpg',
       'TRUE',
     ],
     vehicleAffiliate: [

@@ -22,10 +22,12 @@ import {
   QrCode,
   RefreshCw,
   RotateCcw,
+  ShoppingBag,
   Trash2,
   Upload,
   UserCog,
   Wallet,
+  X,
 } from 'lucide-react';
 import {
   APP_REGISTRY_CATEGORIES,
@@ -41,6 +43,7 @@ import {
   compressImageFileToDataUrl,
   generateStrongOwnerSecretKey,
 } from '../utils/commerceHubLogic';
+import { compressImageFile } from '../utils/imageCompressor';
 import { resolveSafeGoogleSheetHref } from './BackendCodeGsModal';
 import {
   OWNER_BILLING_PRESETS,
@@ -246,19 +249,47 @@ function parseBulkAffiliatePaste(
     }
     seen.add(normalizedUrl);
     const host = new URL(url).hostname.replace(/^www[.]/, '');
-    const nonUrlCells = cells.filter((_, idx) => idx !== urlIdx && Boolean(cells[idx]));
+
+    // Detect optional image URL in any other cell (e.g. ชื่อสินค้า | ลิงก์ | ราคา | ลิงก์รูป)
+    let imageUrl = '';
+    let imageIdx = -1;
+    for (let i = 0; i < cells.length; i += 1) {
+      if (i === urlIdx) continue;
+      const cellVal = cells[i].trim();
+      if (!cellVal) continue;
+      if (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,/i.test(cellVal)) {
+        imageUrl = cellVal;
+        imageIdx = i;
+        break;
+      }
+      const imgMatch = cellVal.match(/https?:\/\/[^\s"'<>]+/i);
+      if (imgMatch) {
+        imageUrl = imgMatch[0];
+        imageIdx = i;
+        break;
+      }
+    }
+
+    const nonUrlCells = cells.filter(
+      (cellVal, idx) =>
+        idx !== urlIdx &&
+        idx !== imageIdx &&
+        Boolean(cellVal) &&
+        !/^https?:\/\//i.test(cellVal) &&
+        !/^data:image\//i.test(cellVal)
+    );
     const firstTitle =
-      urlIdx > 0 && cells[0] && !/^\d+$/.test(cells[0])
+      urlIdx > 0 && cells[0] && !/^\d+$/.test(cells[0]) && !/^https?:\/\//i.test(cells[0])
         ? cells[0]
-        : nonUrlCells.find((c) => !/^[฿\d.,\s%-]+$/.test(c) && !/^https?:\/\//i.test(c)) || '';
+        : nonUrlCells.find((c) => !/^[฿\d.,\s%-]+$/.test(c)) || '';
     const priceCell =
       nonUrlCells.find((c) => /^฿?\s*[\d,]+(\.\d+)?$/.test(c)) ||
-      (urlIdx === 1 ? cells[2] || '' : '');
-    const categoryCell =
-      urlIdx === 1 && cells[3]
+      (urlIdx === 1 && cells[2] && !/^https?:\/\//i.test(cells[2]) ? cells[2] : '');
+    const categoryCandidate =
+      urlIdx === 1 && cells[3] && imageIdx !== 3 && !/^https?:\/\//i.test(cells[3])
         ? cells[3]
-        : nonUrlCells.find((c) => c !== firstTitle && c !== priceCell && !/^https?:\/\//i.test(c)) ||
-          'สินค้าแนะนำ';
+        : nonUrlCells.find((c) => c !== firstTitle && c !== priceCell);
+    const categoryCell = categoryCandidate || 'สินค้าแนะนำ';
     const title = firstTitle || `สินค้าแนะนำ ${platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}`;
     imported.push({
       id: `affiliate-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -268,7 +299,7 @@ function parseBulkAffiliatePaste(
       category: categoryCell,
       specNote: '',
       priceHint: priceCell,
-      imageUrl: '',
+      imageUrl,
       affiliateUrl: url,
       status: 'ACTIVE',
       isVisible: true,
@@ -289,6 +320,9 @@ export function AffiliateManagerTab({
   const [draft, setDraft] = useState(makeEmptyAffiliateDraft);
   const [formError, setFormError] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [imageSummary, setImageSummary] = useState<string | null>(null);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [draftPreviewBroken, setDraftPreviewBroken] = useState(false);
   const [linkEditingId, setLinkEditingId] = useState<string | null>(null);
   const [linkDraft, setLinkDraft] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -310,6 +344,8 @@ export function AffiliateManagerTab({
     setDraft(makeEmptyAffiliateDraft());
     setFormError(null);
     setImageError(null);
+    setImageSummary(null);
+    setDraftPreviewBroken(false);
     setFormOpen(true);
   };
 
@@ -328,6 +364,8 @@ export function AffiliateManagerTab({
     });
     setFormError(null);
     setImageError(null);
+    setImageSummary(null);
+    setDraftPreviewBroken(false);
     setFormOpen(true);
   };
 
@@ -335,13 +373,21 @@ export function AffiliateManagerTab({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const res = await compressImageFileToDataUrl(file, 1024, 0.72);
+    const res = await compressImageFile(file, {
+      maxWidth: 640,
+      maxHeight: 640,
+      quality: 0.72,
+      maxTargetBytes: 120 * 1024,
+    });
     if (!res.ok || !res.dataUrl) {
       setImageError(res.error || 'ไม่สามารถย่อรูปสินค้าได้');
+      setImageSummary(null);
       return;
     }
     setDraft((prev) => ({ ...prev, imageUrl: res.dataUrl || '' }));
+    setDraftPreviewBroken(false);
     setImageError(null);
+    setImageSummary(res.summaryText || 'บีบอัดรูปพร้อมใช้งานแล้ว');
   };
 
   const handleSaveItem = (e: FormEvent) => {
@@ -455,7 +501,7 @@ export function AffiliateManagerTab({
         category: row.category || 'สินค้าแนะนำ',
         specNote: row.specNote || '',
         priceHint: priceHintText,
-        imageUrl: '',
+        imageUrl: String(row.imageUrl || '').trim(),
         affiliateUrl: url,
         status: url ? 'ACTIVE' : 'PENDING_LINK',
         isVisible: row.isActive !== false,
@@ -512,14 +558,14 @@ export function AffiliateManagerTab({
         <div>
           <h4 className="text-sm font-bold">⚡ วางลิงก์แบบกลุ่ม (Bulk Paste · รองรับ CSV / TSV / Pipe / URL ล้วน)</h4>
           <p className="mt-1 text-xs text-slate-300">
-            รองรับ URL ล้วน, <code>ชื่อ | URL | ราคา | หมวดหมู่</code>, ตาราง CSV/Tab จาก Shopee Affiliate และโดเมน <code>shopee.co.th</code>, <code>s.shopee.co.th</code>, <code>th.shp.ee</code>, <code>collshp.com</code>, <code>lazada.co.th</code>
+            รองรับ URL ล้วน, <code>ชื่อสินค้า | ลิงก์ | ราคา | ลิงก์รูป</code>, <code>ชื่อ | URL | ราคา | หมวดหมู่</code>, ตาราง CSV/Tab จาก Shopee Affiliate และโดเมน <code>shopee.co.th</code>, <code>s.shopee.co.th</code>, <code>th.shp.ee</code>, <code>collshp.com</code>, <code>lazada.co.th</code>
           </p>
         </div>
         <textarea
           value={bulkPaste}
           onChange={(event) => setBulkPaste(event.target.value)}
           rows={5}
-          placeholder={'https://s.shopee.co.th/...\nชื่อสินค้า | https://shopee.co.th/... | ฿290 | เครื่องมือช่าง'}
+          placeholder={'https://s.shopee.co.th/...\nชื่อสินค้า | https://shopee.co.th/... | ฿290 | https://cf.shopee.co.th/file/...jpg'}
           className="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
         />
         {bulkError && <p className="text-xs text-red-300">{bulkError}</p>}
@@ -570,122 +616,221 @@ export function AffiliateManagerTab({
       </div>
 
       {formOpen && (
-        <form
-          onSubmit={handleSaveItem}
-          className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingId ? 'แก้ไขสินค้าแนะนำ Affiliate' : 'เพิ่มสินค้าแนะนำ Affiliate'}
+          className="fixed inset-0 z-[100] bg-slate-950/60 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setFormOpen(false);
+          }}
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              value={draft.title}
-              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              placeholder="ชื่อสินค้า / อุปกรณ์"
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            />
-            <input
-              value={draft.shopName}
-              onChange={(e) => setDraft({ ...draft, shopName: e.target.value })}
-              placeholder="ชื่อร้านค้าบน Shopee / Lazada"
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            />
-            <select
-              value={draft.platform}
-              onChange={(e) =>
-                setDraft({ ...draft, platform: e.target.value as AffiliatePlatform })
-              }
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            >
-              <option value="SHOPEE">Shopee</option>
-              <option value="LAZADA">Lazada</option>
-            </select>
-            <input
-              value={draft.category}
-              onChange={(e) => setDraft({ ...draft, category: e.target.value })}
-              placeholder="หมวดหมู่"
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            />
-            <input
-              value={draft.priceHint}
-              onChange={(e) => setDraft({ ...draft, priceHint: e.target.value })}
-              placeholder="ราคาอ้างอิง เช่น ฿290 – ฿450"
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            />
-            <input
-              value={draft.imageUrl}
-              onChange={(e) => setDraft({ ...draft, imageUrl: e.target.value })}
-              placeholder="URL รูปสินค้า"
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            />
-          </div>
-          <textarea
-            value={draft.specNote}
-            onChange={(e) => setDraft({ ...draft, specNote: e.target.value })}
-            placeholder="เหตุผลที่ช่างแนะนำ / สเปกสำคัญ"
-            rows={3}
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-          />
-          <input
-            value={draft.affiliateUrl}
-            onChange={(e) => setDraft({ ...draft, affiliateUrl: e.target.value })}
-            placeholder="ลิงก์รับค่าคอม (ว่างไว้ระหว่างรออนุมัติ)"
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-          />
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
-              <input
-                type="checkbox"
-                checked={draft.isVisible}
-                onChange={(e) =>
-                  setDraft({ ...draft, isVisible: e.target.checked })
-                }
+          <form
+            onSubmit={handleSaveItem}
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden"
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-slate-900 text-white px-5 py-3.5">
+              <h4 className="font-display text-sm sm:text-base font-bold">
+                {editingId ? 'แก้ไขรายการสินค้าแนะนำ' : 'เพิ่มสินค้า/ร้านแนะนำ'}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setFormOpen(false)}
+                aria-label="ปิดหน้าต่าง"
+                className="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {/* Image Preview + URL + Upload (max 640px, quality 0.72) */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-20 h-20 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                    {draft.imageUrl.trim() && !draftPreviewBroken ? (
+                      <img
+                        src={draft.imageUrl.trim()}
+                        alt={draft.title || 'พรีวิวรูปสินค้า'}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={() => setDraftPreviewBroken(true)}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <ShoppingBag className="w-7 h-7 text-slate-400" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      รูปสินค้า (วางลิงก์ https://... หรืออัปโหลดจากมือถือ/คอม)
+                    </label>
+                    <input
+                      value={draft.imageUrl}
+                      onChange={(e) => {
+                        setDraft({ ...draft, imageUrl: e.target.value });
+                        setDraftPreviewBroken(false);
+                        setImageSummary(null);
+                      }}
+                      placeholder="https://cf.shopee.co.th/file/..."
+                      className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>อัปโหลดรูป (ย่อสูงสุด 640px)</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      {draft.imageUrl.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraft({ ...draft, imageUrl: '' });
+                            setDraftPreviewBroken(false);
+                            setImageSummary(null);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200"
+                        >
+                          ลบรูป
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                {imageSummary && (
+                  <p className="text-[11px] font-medium text-emerald-700">{imageSummary}</p>
+                )}
+                {imageError && <p className="text-xs text-red-700">{imageError}</p>}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  value={draft.title}
+                  onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                  placeholder="ชื่อสินค้า / อุปกรณ์"
+                  className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+                <input
+                  value={draft.shopName}
+                  onChange={(e) => setDraft({ ...draft, shopName: e.target.value })}
+                  placeholder="ชื่อร้านค้าบน Shopee / Lazada"
+                  className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+                <select
+                  value={draft.platform}
+                  onChange={(e) =>
+                    setDraft({ ...draft, platform: e.target.value as AffiliatePlatform })
+                  }
+                  className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                >
+                  <option value="SHOPEE">Shopee</option>
+                  <option value="LAZADA">Lazada</option>
+                </select>
+                <input
+                  value={draft.category}
+                  onChange={(e) => setDraft({ ...draft, category: e.target.value })}
+                  placeholder="หมวดหมู่"
+                  className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+                <input
+                  value={draft.priceHint}
+                  onChange={(e) => setDraft({ ...draft, priceHint: e.target.value })}
+                  placeholder="ราคาอ้างอิง เช่น ฿290 – ฿450"
+                  className="px-3 py-2 text-sm border border-slate-300 rounded-lg sm:col-span-2"
+                />
+              </div>
+              <textarea
+                value={draft.specNote}
+                onChange={(e) => setDraft({ ...draft, specNote: e.target.value })}
+                placeholder="เหตุผลที่ช่างแนะนำ / สเปกสำคัญ"
+                rows={3}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
               />
-              แสดงรายการนี้บนหน้าเว็บ
-            </label>
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-blue-800 cursor-pointer">
-              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-              อัปโหลดรูปย่ออัตโนมัติ
               <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={handleImageUpload}
-                className="hidden"
+                value={draft.affiliateUrl}
+                onChange={(e) => setDraft({ ...draft, affiliateUrl: e.target.value })}
+                placeholder="ลิงก์รับค่าคอม (ว่างไว้ระหว่างรออนุมัติ)"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
               />
-            </label>
-          </div>
-          {imageError && <p className="text-xs text-red-700">{imageError}</p>}
-          {formError && <p className="text-xs text-red-700">{formError}</p>}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setFormOpen(false)}
-              className="px-3 py-2 text-xs font-semibold text-slate-600 border border-slate-300 rounded-lg"
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              className="px-3 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg"
-            >
-              บันทึก
-            </button>
-          </div>
-        </form>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={draft.isVisible}
+                  onChange={(e) =>
+                    setDraft({ ...draft, isVisible: e.target.checked })
+                  }
+                />
+                แสดงรายการนี้บนหน้าเว็บ
+              </label>
+              {formError && <p className="text-xs text-red-700">{formError}</p>}
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setFormOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg"
+                >
+                  บันทึก
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        {visibleItems.map((item) => (
+        {visibleItems.map((item) => {
+          const imgKey = `${item.id}:${item.imageUrl || ''}`;
+          return (
           <article
             key={item.id}
             data-testid={`owner-affiliate-card-${item.id}`}
             className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
           >
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold text-blue-800">{item.category}</p>
-                <h4 className="text-sm font-bold text-navy-900">{item.title}</h4>
-                <p className="text-xs text-slate-600">{item.shopName} · {item.platform}</p>
+              <div className="flex items-start gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => openEdit(item)}
+                  title="แตะเพื่อเปลี่ยนรูปหรือแก้ไขรายการ"
+                  className="w-14 h-14 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0 hover:border-amber-400 transition-colors cursor-pointer"
+                >
+                  {item.imageUrl && !brokenImages[imgKey] ? (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setBrokenImages((prev) => ({ ...prev, [imgKey]: true }))
+                      }
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <ShoppingBag className="w-5 h-5 text-slate-400" aria-hidden="true" />
+                  )}
+                </button>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-blue-800 truncate">{item.category}</p>
+                  <h4 className="text-sm font-bold text-navy-900 line-clamp-2">{item.title}</h4>
+                  <p className="text-xs text-slate-600 truncate">
+                    {item.shopName} · {item.platform}
+                    {item.priceHint ? ` · ${item.priceHint}` : ''}
+                  </p>
+                </div>
               </div>
               <span
-                className={`px-2 py-1 text-[11px] font-bold rounded ${
+                className={`px-2 py-1 text-[11px] font-bold rounded shrink-0 ${
                   item.status === 'ACTIVE'
                     ? 'bg-emerald-50 text-emerald-800'
                     : 'bg-amber-50 text-amber-900'
@@ -757,7 +902,8 @@ export function AffiliateManagerTab({
               </button>
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
