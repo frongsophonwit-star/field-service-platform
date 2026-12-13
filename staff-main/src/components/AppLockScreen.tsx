@@ -109,8 +109,10 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const [loading, setLoading] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(false);
   const [recoveryLoading, setRecoveryLoading] = useState(false);
+  const [showAdminHint, setShowAdminHint] = useState(false);
   const [platformBioReady, setPlatformBioReady] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const adminHintTapTimestampsRef = useRef<number[]>([]);
 
   // Customer Repair & Status Tracking state
   const [customerTab, setCustomerTab] = useState<'form' | 'track'>('form');
@@ -158,6 +160,30 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   useEffect(() => {
     setScreenMode(initialMode);
   }, [initialMode]);
+
+  useEffect(() => {
+    const onShortcut = (e: KeyboardEvent) => {
+      if (screenMode !== 'staff') return;
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        setShowAdminHint((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [screenMode]);
+
+  const handleAdminHintSecretTap = () => {
+    const now = Date.now();
+    const recentTaps = adminHintTapTimestampsRef.current.filter((ts) => now - ts <= 3000);
+    recentTaps.push(now);
+    if (recentTaps.length >= 5) {
+      adminHintTapTimestampsRef.current = [];
+      setShowAdminHint((prev) => !prev);
+    } else {
+      adminHintTapTimestampsRef.current = recentTaps;
+    }
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1474,15 +1500,17 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               {loading ? 'กำลังตรวจสอบสิทธิ์ผู้ใช้งาน...' : 'เข้าสู่ระบบ'}
             </button>
 
-            <button
-              type="button"
-              onClick={() => void handleEmergencyPinRecovery()}
-              disabled={loading || recoveryLoading}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
-            >
-              <KeyRound className="h-4 w-4" />
-              {recoveryLoading ? 'กำลังขอ PIN ชั่วคราว...' : 'กู้คืน PIN สำหรับ Admin'}
-            </button>
+            {showAdminHint && (
+              <button
+                type="button"
+                onClick={() => void handleEmergencyPinRecovery()}
+                disabled={loading || recoveryLoading}
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+              >
+                <KeyRound className="h-4 w-4" />
+                {recoveryLoading ? 'กำลังขอ PIN ชั่วคราว...' : 'กู้คืน PIN สำหรับ Admin'}
+              </button>
+            )}
 
             {authStatus.hasBiometric && isOnline && (
               <button
@@ -1541,11 +1569,13 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               <p className="font-medium text-emerald-800">
                 ● เข้าสู่ระบบสำเร็จจะบันทึกเวลาเข้างาน (Check-in) อัตโนมัติ และกด &ldquo;ออกจากระบบ&rdquo; เมื่อเลิกงานเพื่อบันทึกเวลาออกงาน
               </p>
-              <p>
-                บัญชีผู้ดูแลระบบเริ่มต้น: <strong className="font-semibold text-slate-700">Admin</strong>{' '}
-                (PIN เริ่มต้น <span className="font-mono font-bold text-slate-800">9999</span> — สามารถเปลี่ยนได้หลังเข้าสู่ระบบ)
-              </p>
-              <p>
+              {showAdminHint && (
+                <p>
+                  บัญชีผู้ดูแลระบบเริ่มต้น: <strong className="font-semibold text-slate-700">Admin</strong>{' '}
+                  (PIN เริ่มต้น <span className="font-mono font-bold text-slate-800">9999</span> — สามารถเปลี่ยนได้หลังเข้าสู่ระบบ)
+                </p>
+              )}
+              <p onClick={handleAdminHintSecretTap} className="select-none">
                 {authStatus.hasBiometric
                   ? 'รองรับทั้งรหัส PIN (4–6 หลัก)ประจำตัวและลายนิ้วมือ / Face ID ที่ลงทะเบียนไว้'
                   : platformBioReady
