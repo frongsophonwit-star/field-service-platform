@@ -137,6 +137,7 @@ interface TechnicianOSViewProps {
   onOpenQuickRepair?: () => void;
   onOpenQuotations?: () => void;
   onNotify?: (message: string, type?: 'success' | 'error') => void;
+  focusWorkSignal?: number;
 }
 
 function formatThaiTimestamp(iso?: string): string {
@@ -788,6 +789,7 @@ export function TechnicianOSView({
   onOpenQuickRepair,
   onOpenQuotations,
   onNotify,
+  focusWorkSignal = 0,
 }: TechnicianOSViewProps) {
   const [gate, setGate] = useState<LotoSafetyGate>({
     requires_loto: true,
@@ -834,6 +836,11 @@ export function TechnicianOSView({
   const [partUsedQty, setPartUsedQty] = useState(1);
   const [partStockError, setPartStockError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TechnicianTab>('work');
+  useEffect(() => {
+    if (focusWorkSignal > 0) {
+      setActiveTab('work');
+    }
+  }, [focusWorkSignal]);
   const [dashboardRange, setDashboardRange] = useState<TechnicianDashboardRange>('today');
   const [shiftDates] = useState(buildShiftDates);
   const [shiftEntries, setShiftEntries] = useState<ShiftEntry[]>(() =>

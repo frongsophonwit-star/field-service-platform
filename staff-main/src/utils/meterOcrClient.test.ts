@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_METER_OCR_ENDPOINT,
+  extractMeterDigitsOnly,
   extractOcrReadingFromPayload,
   resolveMeterOcrEndpoint,
   scanMeterImageWithOcr,
@@ -46,4 +47,20 @@ test('scanMeterImageWithOcr returns graceful fallback result when worker fails o
   assert.equal(res.ok, false);
   assert.equal(res.numericReading, '');
   assert.equal(res.endpoint, DEFAULT_METER_OCR_ENDPOINT);
+});
+
+test('extractMeterDigitsOnly keeps dial digits + max 1 decimal and strips serials, specs, and units', () => {
+  assert.equal(extractMeterDigitsOnly('kWh 00458.2'), '00458.2');
+  assert.equal(extractMeterDigitsOnly('๑๒,๓๔๕.๖ ลบ.ม.'), '12345.6');
+  assert.equal(
+    extractMeterDigitsOnly('220V 5(15)A 50Hz 1200 rev/kWh S/N: 202401009912 04128.5 kWh'),
+    '04128.5'
+  );
+  // Rejects 10+ digit serial/barcode when no dial reading exists
+  assert.equal(extractMeterDigitsOnly('S/N: 987654321012'), '');
+  assert.equal(extractMeterDigitsOnly('9876543210'), '');
+  // Collapses multiple decimal points to at most 1 decimal point
+  assert.equal(extractMeterDigitsOnly('123.4.5'), '123.45');
+  assert.equal(extractMeterDigitsOnly('220V 50Hz Class 2'), '');
+  assert.equal(extractMeterDigitsOnly(''), '');
 });

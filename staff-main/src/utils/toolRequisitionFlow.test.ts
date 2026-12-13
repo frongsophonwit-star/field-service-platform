@@ -206,3 +206,39 @@ test('identifyToolFromImage sends mode tool_identify and handles AI_AUTO_LOCK vs
   assert.equal(offlineRes.ok, false);
   assert.equal(offlineRes.identificationMode, 'MANUAL_FALLBACK');
 });
+
+test('identifyToolFromImage parses strict worker schema (confidence_pct, brand_model, estimated_qty, notes)', async () => {
+  const workerSchemaFetch: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({
+        ok: true,
+        mode: 'tool_identify',
+        tool_name: 'คลิปแอมป์ดิจิทัล',
+        tool_category: 'เครื่องมือวัดและทดสอบ',
+        tool_code: 'TL-CLAMP-09',
+        brand_model: 'Fluke 376 FC',
+        estimated_qty: 2,
+        confidence_pct: 91,
+        notes: 'สภาพพร้อมใช้งาน มีสายวัดครบชุด',
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    );
+
+  const res = await identifyToolFromImage({
+    imageBase64: 'data:image/jpeg;base64,/9j/4AAQ',
+    endpointUrl: 'https://meter-ocr-worker.example.dev',
+    fetchImpl: workerSchemaFetch,
+    isOffline: false,
+  });
+
+  assert.equal(res.ok, true);
+  assert.equal(res.toolName, 'คลิปแอมป์ดิจิทัล');
+  assert.equal(res.toolCategory, 'เครื่องมือวัดและทดสอบ');
+  assert.equal(res.toolCode, 'TL-CLAMP-09');
+  assert.equal(res.brandModel, 'Fluke 376 FC');
+  assert.equal(res.estimatedQty, 2);
+  assert.equal(res.confidence, 91);
+  assert.equal(res.notes, 'สภาพพร้อมใช้งาน มีสายวัดครบชุด');
+  assert.equal(res.aiLocked, true);
+  assert.equal(res.identificationMode, 'AI_AUTO_LOCK');
+});

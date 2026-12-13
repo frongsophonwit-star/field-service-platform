@@ -18,7 +18,11 @@ import {
 } from 'lucide-react';
 import type { UtilityMeter, UtilityMeterReading, UtilityMeterType } from '../types';
 import { compressImageFile, formatFileSizeLabel } from '../utils/imageCompressor';
-import { scanMeterImageWithOcr } from '../utils/meterOcrClient';
+import {
+  extractMeterDigitsOnly,
+  METER_OCR_TIMEOUT_MS,
+  scanMeterImageWithOcr,
+} from '../utils/meterOcrClient';
 import { getTodayBangkokDateKey, REPAIR_DEPARTMENTS } from '../utils/repairLogic';
 import { computeMeterReadingMetrics } from '../utils/utilityPmLogic';
 import { UploadProgressBanner, type UploadProgressState } from './UploadProgressBanner';
@@ -145,6 +149,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
   const [ocrStatus, setOcrStatus] = useState('');
   const [ocrLoading, setOcrLoading] = useState(false);
   const [ocrFallbackPending, setOcrFallbackPending] = useState(false);
+  const [hasScannedOnce, setHasScannedOnce] = useState(false);
   const [editingReading, setEditingReading] = useState<UtilityMeterReading | null>(null);
   const [editReadingValue, setEditReadingValue] = useState('');
   const [editReadingError, setEditReadingError] = useState('');
@@ -262,6 +267,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
     setOcrStatus('');
     setOcrLoading(false);
     setOcrFallbackPending(false);
+    setHasScannedOnce(false);
   };
 
   const handleMeterSubmit = async (e: React.FormEvent) => {
@@ -297,12 +303,66 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
     }
   };
 
+  const runOcrScan = async (photoDataUrl: string) => {
+    if (!photoDataUrl || ocrLoading) return;
+    setReadingError('');
+    setOcrLoading(true);
+    setOcrFallbackPending(false);
+    setOcrStatus('กำลังส่งภาพไปอ่านเลขมิเตอร์อัตโนมัติ (OCR Worker · Timeout 18 วินาที)...');
+
+    try {
+      const ocrResult = await scanMeterImageWithOcr({
+        imageBase64: photoDataUrl,
+        meterCode: recordingMeter?.code || '',
+        meterType: recordingMeter?.type || 'ELECTRIC',
+        timeoutMs: METER_OCR_TIMEOUT_MS,
+      });
+
+      setHasScannedOnce(true);
+
+      if (ocrResult.rawReading) {
+        setOcrRawReading(ocrResult.rawReading);
+      }
+
+      const strictDigits = extractMeterDigitsOnly(
+        ocrResult.numericReading || ocrResult.rawReading || ''
+      );
+
+      if (ocrResult.ok && strictDigits) {
+        setReadingValue(strictDigits);
+        setOcrFallbackPending(false);
+        const confSuffix =
+          typeof ocrResult.confidencePct === 'number' && ocrResult.confidencePct > 0
+            ? ` (ความมั่นใจ ${(Number(ocrResult.confidencePct) || 0).toLocaleString('th-TH')}%)`
+            : '';
+        setOcrStatus(
+          `อ่านเลขมิเตอร์อัตโนมัติสำเร็จ${confSuffix} — ตรวจสอบและแก้ไขได้ก่อนยืนยัน`
+        );
+      } else {
+        setOcrFallbackPending(true);
+        const detailNote = ocrResult.notes ? ` (${ocrResult.notes})` : '';
+        setOcrStatus(
+          `${ocrResult.error || 'อ่านเลขไม่ชัดเจนหรือไม่มีสัญญาณเน็ต'}${detailNote} — พิมพ์ตัวเลขเอง กด "🔄 สแกนอีกครั้ง" หรือกด "ยืนยัน & บันทึก" เพื่อเก็บเป็น PENDING_OCR`
+        );
+      }
+    } catch (err) {
+      setHasScannedOnce(true);
+      setOcrFallbackPending(true);
+      setOcrStatus(
+        `ไม่สามารถอ่านภาพอัตโนมัติได้ (${err instanceof Error ? err.message : 'Error'}) — สามารถกด "🔄 สแกนอีกครั้ง", กรอกเลขเอง หรือบันทึกแบบ PENDING_OCR ได้`
+      );
+    } finally {
+      setOcrLoading(false);
+    }
+  };
+
   const handlePhotoAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     setReadingError('');
     setOcrFallbackPending(false);
+    setHasScannedOnce(false);
     try {
       setUploadBanner({ stage: 'compressing', percent: 15, label: 'กำลังบีบอัดรูปหน้าปัดมิเตอร์...' });
       const res = await compressImageFile(file, {
@@ -314,44 +374,19 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
       });
       setReadingPhoto(res.dataUrl);
       setOcrRawReading('');
-      setOcrLoading(true);
-      setOcrStatus('กำลังส่งภาพไปอ่านเลขมิเตอร์อัตโนมัติ (OCR Worker)...');
-
-      const ocrResult = await scanMeterImageWithOcr({
-        imageBase64: res.dataUrl,
-        meterCode: recordingMeter?.code || '',
-        meterType: recordingMeter?.type || 'ELECTRIC',
-      });
-
-      if (ocrResult.rawReading) {
-        setOcrRawReading(ocrResult.rawReading);
-      }
-
-      if (ocrResult.ok && ocrResult.numericReading) {
-        setReadingValue(ocrResult.numericReading);
-        setOcrFallbackPending(false);
-        setOcrStatus('อ่านเลขมิเตอร์อัตโนมัติสำเร็จ — ตรวจสอบและแก้ไขได้ก่อนยืนยัน');
-      } else {
-        setOcrFallbackPending(true);
-        setOcrStatus(
-          'อ่านเลขไม่ชัดเจนหรือไม่มีสัญญาณเน็ต — พิมพ์ตัวเลขเอง หรือกด "ยืนยัน & บันทึก" เพื่อเก็บเป็น PENDING_OCR ให้หัวหน้าช่างเปิดรูปกรอกย้อนหลังได้'
-        );
-      }
-
       setUploadBanner({
         stage: 'done',
         percent: 100,
         label: 'เตรียมรูปหน้าปัดมิเตอร์พร้อมส่งแล้ว',
         detail: `${formatFileSizeLabel(res.originalSizeBytes)} → ${formatFileSizeLabel(res.compressedSizeBytes)}`,
       });
+      await runOcrScan(res.dataUrl);
     } catch (err) {
       setUploadBanner(null);
       setOcrFallbackPending(true);
       setOcrStatus(
-        `ไม่สามารถอ่านภาพอัตโนมัติได้ (${err instanceof Error ? err.message : 'Error'}) — สามารถกรอกเลขเองหรือบันทึกแบบ PENDING_OCR ได้`
+        `ไม่สามารถเตรียมรูปภาพได้ (${err instanceof Error ? err.message : 'Error'}) — สามารถกรอกเลขเองหรือบันทึกแบบ PENDING_OCR ได้`
       );
-    } finally {
-      setOcrLoading(false);
     }
   };
 
@@ -1173,6 +1208,46 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                     <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoAttach} />
                   </label>
                 </div>
+
+                {readingPhoto && (
+                  <div className="sm:col-span-2 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImageUrl(readingPhoto)}
+                      className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white cursor-pointer"
+                      title="แตะเพื่อดูรูปหน้าปัดเต็มจอ"
+                    >
+                      <img
+                        src={readingPhoto}
+                        alt="รูปหน้าปัดมิเตอร์ที่แนบ"
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <p className="text-[11px] font-semibold text-slate-700">
+                        แนบรูปหน้าปัดแล้ว — สั่งสแกนตัวเลขจากรูปเดิมได้ทันที
+                      </p>
+                      <button
+                        type="button"
+                        data-testid="meter-ocr-scan-button"
+                        disabled={ocrLoading}
+                        onClick={() => void runOcrScan(readingPhoto)}
+                        className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0B3D91] px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#1565C0] disabled:opacity-60 cursor-pointer transition"
+                      >
+                        {ocrLoading ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>กำลังสแกนตัวเลขจากรูป...</span>
+                          </>
+                        ) : hasScannedOnce ? (
+                          <span>🔄 สแกนอีกครั้ง</span>
+                        ) : (
+                          <span>🔍 สแกนตัวเลขจากรูป</span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {uploadBanner && <UploadProgressBanner progress={uploadBanner} />}

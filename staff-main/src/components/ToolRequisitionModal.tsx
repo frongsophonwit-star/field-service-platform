@@ -172,6 +172,8 @@ export const ToolRequisitionModal: React.FC<ToolRequisitionModalProps> = ({
   const [scanCompleted, setScanCompleted] = useState(false);
   const [scanSucceeded, setScanSucceeded] = useState(false);
   const [scanConfidence, setScanConfidence] = useState<number>(0);
+  const [scanBrandModel, setScanBrandModel] = useState<string>('');
+  const [scanNotes, setScanNotes] = useState<string>('');
   const [scanFallbackReason, setScanFallbackReason] = useState<string>('');
   const [scanIsOffline, setScanIsOffline] = useState<boolean>(false);
 
@@ -293,6 +295,8 @@ export const ToolRequisitionModal: React.FC<ToolRequisitionModalProps> = ({
     setScanCompleted(false);
     setScanSucceeded(false);
     setScanConfidence(0);
+    setScanBrandModel('');
+    setScanNotes('');
     setScanFallbackReason('');
     setScanIsOffline(false);
     setToolName('');
@@ -364,6 +368,8 @@ export const ToolRequisitionModal: React.FC<ToolRequisitionModalProps> = ({
     setScanCompleted(false);
     setScanSucceeded(false);
     setScanConfidence(0);
+    setScanBrandModel('');
+    setScanNotes('');
     setScanFallbackReason('');
     setScanIsOffline(false);
     setToolName('');
@@ -441,6 +447,8 @@ export const ToolRequisitionModal: React.FC<ToolRequisitionModalProps> = ({
       });
 
       setScanConfidence(scanRes.confidence);
+      setScanBrandModel(scanRes.brandModel || '');
+      setScanNotes(scanRes.notes || '');
       setScanSucceeded(scanRes.ok);
       setScanFallbackReason(scanRes.fallbackReason || '');
       setScanCompleted(true);
@@ -449,6 +457,9 @@ export const ToolRequisitionModal: React.FC<ToolRequisitionModalProps> = ({
         setToolName(scanRes.toolName);
         setToolCategory(scanRes.toolCategory || TOOL_CATEGORIES[0]);
         setToolCode(scanRes.toolCode);
+        if (scanRes.estimatedQty && scanRes.estimatedQty >= 1) {
+          setQuantity(String(scanRes.estimatedQty));
+        }
       } else {
         setToolName('');
         setToolCode('');
@@ -874,7 +885,15 @@ export const ToolRequisitionModal: React.FC<ToolRequisitionModalProps> = ({
                         >
                           ความมั่นใจ {(Number(scanConfidence) || 0).toLocaleString('th-TH')}%
                         </span>
+                        {scanBrandModel && (
+                          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-[#0B3D91]">
+                            รุ่น/ยี่ห้อ: {scanBrandModel}
+                          </span>
+                        )}
                       </div>
+                      {scanNotes && (
+                        <p className="mt-0.5 text-[11px] text-slate-600">{scanNotes}</p>
+                      )}
                       {fieldLocks.toolName ? (
                         <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
                           <Lock className="h-3 w-3" />

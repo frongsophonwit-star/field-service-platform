@@ -532,7 +532,24 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
         }
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'บันทึกตารางกะไม่สำเร็จ');
+      const msg = err instanceof Error ? err.message : 'บันทึกตารางกะไม่สำเร็จ';
+      if (/ไม่ใช่ JSON|text\/html|content-type/i.test(msg) || isLocalFallbackAuthToken(authToken)) {
+        setRosterMap((prev) => {
+          const next = { ...prev };
+          for (const item of itemsToSave) {
+            next[`${item.employeeId}__${item.workDate}`] = item.shiftCode;
+          }
+          safeStorageSet(cacheKey, next);
+          return next;
+        });
+        setDirtyKeys(new Set());
+        setSyncMode('LOCAL_DEVICE_ONLY');
+        const fallbackMsg = `บันทึกตารางกะลงเครื่องสำเร็จ ${(Number(itemsToSave.length) || 0).toLocaleString('th-TH')} ช่อง [${SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY}]`;
+        setStatusMsg(fallbackMsg);
+        onToast?.(fallbackMsg);
+      } else {
+        setErrorMsg(msg);
+      }
     } finally {
       setSaving(false);
     }

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -360,6 +360,7 @@ interface StaffJobsViewProps {
   currentUserGranular?: GranularPermissions;
   incomingAddonPayload?: AddonDiagnosticPayload | null;
   onConsumeIncomingAddonPayload?: () => void;
+  focusPendingJobsSignal?: number;
 }
 
 const FILTER_OPTIONS: Array<{ value: RepairStatus | 'ALL'; label: string }> = [
@@ -431,8 +432,10 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   currentUserGranular,
   incomingAddonPayload = null,
   onConsumeIncomingAddonPayload,
+  focusPendingJobsSignal = 0,
 }) => {
   const [workspaceTab, setWorkspaceTab] = useState<'jobs' | 'route' | 'calendar' | 'pm' | 'meters' | 'assets' | 'contracts'>('jobs');
+  const pendingJobsSectionRef = useRef<HTMLDivElement | null>(null);
   const [slaTickNow, setSlaTickNow] = useState<number>(() => Date.now());
   const [triageByJobId, setTriageByJobId] = useState<Record<string, AiTicketTriageResult>>({});
   const [triageBusyId, setTriageBusyId] = useState<string | null>(null);
@@ -486,6 +489,29 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   const [myJobsOnly, setMyJobsOnly] = useState(false);
   const [branchFilter, setBranchFilter] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    if (!focusPendingJobsSignal || focusPendingJobsSignal <= 0) return;
+    setWorkspaceTab('jobs');
+    setFilter('ALL');
+    setMyJobsOnly(false);
+    setBranchFilter('ALL');
+    setSearchTerm('');
+    if (typeof window === 'undefined') return;
+    let timeoutId: number | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      timeoutId = window.setTimeout(() => {
+        pendingJobsSectionRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      }, 60);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+    };
+  }, [focusPendingJobsSignal]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, RepairJobUpdatePayload>>({});
@@ -3734,7 +3760,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         )}
 
       {workspaceTab === 'jobs' && (
-        <div className="space-y-3">
+        <div ref={pendingJobsSectionRef} data-testid="staff-jobs-list-section" className="space-y-3 scroll-mt-16">
           {/* Clean, Non-Intrusive Filter & Search Toolbar (Zero duplicate summary noise) */}
           <section className="rounded-2xl border border-slate-200/90 bg-white px-3 py-3 sm:px-4">
             <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">

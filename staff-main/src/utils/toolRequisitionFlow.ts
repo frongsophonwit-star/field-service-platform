@@ -25,6 +25,9 @@ export interface ToolIdentifyResult {
   toolName: string;
   toolCategory: string;
   toolCode: string;
+  brandModel?: string;
+  estimatedQty?: number;
+  notes?: string;
   confidence: number; // 0..100
   aiLocked: boolean;
   identificationMode: ToolIdentificationMode;
@@ -202,10 +205,21 @@ function extractToolPayload(payload: unknown): {
   toolName: string;
   toolCategory: string;
   toolCode: string;
+  brandModel: string;
+  estimatedQty: number;
+  notes: string;
   confidence: number;
 } {
   if (!payload || typeof payload !== 'object') {
-    return { toolName: '', toolCategory: '', toolCode: '', confidence: 0 };
+    return {
+      toolName: '',
+      toolCategory: '',
+      toolCode: '',
+      brandModel: '',
+      estimatedQty: 1,
+      notes: '',
+      confidence: 0,
+    };
   }
   const root = payload as Record<string, unknown>;
   const source =
@@ -224,11 +238,20 @@ function extractToolPayload(payload: unknown): {
   const toolCode = String(
     source.toolCode ?? source.tool_code ?? source.code ?? source.sku ?? source.referenceCode ?? ''
   ).trim();
+  const brandModel = String(source.brandModel ?? source.brand_model ?? '').trim();
+  const rawQty = Math.floor(Number(source.estimatedQty ?? source.estimated_qty ?? 1));
+  const estimatedQty = Number.isFinite(rawQty) && rawQty >= 1 ? rawQty : 1;
+  const notes = String(source.notes ?? '').trim();
   const confidence = normalizeConfidencePercent(
-    source.confidence ?? source.confidencePercent ?? source.confidence_percent ?? source.score ?? 0
+    source.confidence_pct ??
+      source.confidence ??
+      source.confidencePercent ??
+      source.confidence_percent ??
+      source.score ??
+      0
   );
 
-  return { toolName, toolCategory, toolCode, confidence };
+  return { toolName, toolCategory, toolCode, brandModel, estimatedQty, notes, confidence };
 }
 
 function matchCatalogCode(
@@ -370,6 +393,9 @@ export async function identifyToolFromImage(params: {
       toolName: extracted.toolName,
       toolCategory: finalCategory,
       toolCode: finalCode,
+      ...(extracted.brandModel ? { brandModel: extracted.brandModel } : {}),
+      estimatedQty: extracted.estimatedQty,
+      ...(extracted.notes ? { notes: extracted.notes } : {}),
       confidence: extracted.confidence,
       aiLocked: locks.toolName,
       identificationMode: locks.identificationMode,

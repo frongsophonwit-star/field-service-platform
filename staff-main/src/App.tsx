@@ -552,6 +552,7 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [urgentAlertDismissedCount, setUrgentAlertDismissedCount] = useState<number>(0);
+  const [urgentJobsFocusSignal, setUrgentJobsFocusSignal] = useState<number>(0);
   // Critical Anti-Overwrite Lock: ห้าม Auto-Sync หรือ Push ข้อมูลขึ้น Google Sheets จนกว่าจะ Pull/Hydrate ข้อมูลจริงเสร็จสมบูรณ์
   const [hasHydratedFromCloud, setHasHydratedFromCloud] = useState<boolean>(false);
   const hasHydratedFromCloudRef = useRef<boolean>(false);
@@ -7132,7 +7133,7 @@ export default function App() {
               <div
                 role="alert"
                 data-testid="urgent-jobs-alert-bar"
-                className="no-print border-b border-red-200 bg-red-50/95 px-3.5 py-1.5 text-red-950 lg:px-8"
+                className="no-print relative z-30 pointer-events-auto border-b border-red-200 bg-red-50/95 px-3.5 py-1.5 text-red-950 lg:px-8"
               >
                 <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-xs">
                   <div className="flex min-w-0 items-center gap-2">
@@ -7152,8 +7153,12 @@ export default function App() {
                   <div className="flex shrink-0 items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => navigateTo('staff')}
-                      className="min-h-[32px] rounded-lg bg-red-600 px-2.5 text-[11px] font-bold text-white hover:bg-red-700 whitespace-nowrap cursor-pointer"
+                      data-testid="urgent-jobs-view-button"
+                      onClick={() => {
+                        navigateTo('staff');
+                        setUrgentJobsFocusSignal((prev) => prev + 1);
+                      }}
+                      className="relative z-10 pointer-events-auto touch-manipulation min-h-[34px] rounded-lg bg-red-600 px-3 text-[11px] font-bold text-white hover:bg-red-700 active:bg-red-800 whitespace-nowrap cursor-pointer"
                     >
                       ดูงาน ({urgentJobsSummary.urgentJobsCount})
                     </button>
@@ -7514,9 +7519,11 @@ export default function App() {
                               : undefined
                           }
                           onNotify={showToast}
+                          focusWorkSignal={urgentJobsFocusSignal}
                         />
                         <MeterOcrScanner />
                         <StaffJobsView
+                          focusPendingJobsSignal={urgentJobsFocusSignal}
                           repairs={repairs}
                           employees={employees}
                           products={products}
