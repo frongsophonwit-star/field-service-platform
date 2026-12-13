@@ -1,6 +1,7 @@
 import { sanitizeSheetRecord } from './sheetSanitizer';
 import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from './safeHttp';
 import { safeJsonParse, safeStorageSet } from './safeStorage';
+import { getEffectiveGasUrl, isConfiguredGasWebAppUrl } from '../config/defaultEndpoints';
 
 export type GasMode = 'PROD' | 'DEV';
 
@@ -86,10 +87,15 @@ export function readGasModeConfig(
 ): GasModeConfig {
   const stored = readStoredConfig(mode, storage);
   const envKeys = ENV_KEYS[mode];
+  const rawGasUrl = (stored.gasUrl || readEnv(envKeys.gasUrl)).trim();
+  const effectiveProdFallback =
+    mode === 'PROD' ? getEffectiveGasUrl(storage) : '';
+  const resolvedGasUrl =
+    rawGasUrl || (isConfiguredGasWebAppUrl(effectiveProdFallback) ? effectiveProdFallback : '');
   return {
     envMode: mode,
     tenantId: (stored.tenantId || readEnv(envKeys.tenantId)).trim(),
-    gasUrl: (stored.gasUrl || readEnv(envKeys.gasUrl)).trim(),
+    gasUrl: resolvedGasUrl,
     gasApiKey: (stored.gasApiKey || readEnv(envKeys.gasApiKey)).trim(),
   };
 }

@@ -28,10 +28,6 @@ export const REPAIR_ISSUE_GROUPS: string[] = [
 ];
 
 export const REPAIR_DEPARTMENTS: string[] = [
-  'ฝ่ายอาคาร',
-  'พิมพ์ที่อยู่: หมู่บ้านกลางกรุง',
-  'พิมพ์ที่อยู่: 4/3',
-  'พิมพ์ที่อยู่: ชั้น30 ตึกโมเดิร์นโฮม',
   'อื่นๆ',
 ];
 

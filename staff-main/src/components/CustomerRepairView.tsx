@@ -40,6 +40,11 @@ import {
   mapPublicRepairsToTimeline,
 } from './AssetMaintenanceTimeline';
 import { compressImageFilesBatch, formatFileSizeLabel } from '../utils/imageCompressor';
+import {
+  reportActionError,
+  reportOfflineLocalSaved,
+  reportValidationError,
+} from '../utils/actionFeedback';
 
 interface CustomerRepairViewProps {
   isOnline: boolean;
@@ -50,13 +55,6 @@ interface CustomerRepairViewProps {
 }
 
 const ISSUE_GROUPS = REPAIR_ISSUE_GROUPS;
-
-const LOCATION_PRESETS = [
-  'ฝ่ายอาคาร',
-  'พิมพ์ที่อยู่: หมู่บ้านกลางกรุง',
-  'พิมพ์ที่อยู่: 4/3',
-  'พิมพ์ที่อยู่: ชั้น30 ตึกโมเดิร์นโฮม',
-];
 const PRIORITIES: RepairPriority[] = ['ปกติ', 'ด่วน', 'ด่วนมาก'];
 
 export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
@@ -77,6 +75,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
     return (new URLSearchParams(window.location.search).get('dept') || '').trim().slice(0, 140);
   });
   const [issueGroup, setIssueGroup] = useState('');
+  const [customIssueGroup, setCustomIssueGroup] = useState('');
   const [priority, setPriority] = useState<RepairPriority>('ปกติ');
   const [description, setDescription] = useState('');
   const [images, setImages] = useState<string[]>([]);
@@ -154,8 +153,8 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
       await navigator.clipboard.writeText(shareUrl);
       setCopiedShareLink(true);
       setTimeout(() => setCopiedShareLink(false), 2500);
-    } catch {
-      // Ignore clipboard failure
+    } catch (err) {
+      reportActionError(err, { actionName: 'คัดลอกลิงก์แจ้งซ่อมลูกค้า' });
     }
   };
 
@@ -208,15 +207,41 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
     e.preventDefault();
     setFormError('');
 
+    const missingFields: string[] = [];
+    if (!name.trim()) missingFields.push('ชื่อลูกค้า / ผู้ติดต่อ');
+    if (!customerPhone.trim()) missingFields.push('เบอร์โทรศัพท์ติดต่อ');
+    if (!department.trim()) missingFields.push('สถานที่ / อาคาร / สาขา');
+    if (!issueGroup) {
+      missingFields.push('ประเภทปัญหาที่พบ');
+    } else if (issueGroup === 'อื่นๆ' && !customIssueGroup.trim()) {
+      missingFields.push('ประเภทปัญหา (อื่นๆ)');
+    }
+    if (!description.trim()) missingFields.push('รายละเอียดอาการเสีย');
+
+    if (missingFields.length > 0) {
+      const msg =
+        issueGroup === 'อื่นๆ' && !customIssueGroup.trim()
+          ? 'กรุณาระบุประเภทปัญหา (อื่นๆ)'
+          : `กรุณากรอกข้อมูลให้ครบถ้วน: ${missingFields.join(', ')}`;
+      setFormError(msg);
+      reportValidationError('ส่งแบบฟอร์มแจ้งซ่อมลูกค้า', missingFields, msg);
+      return;
+    }
+
+    const resolvedIssueGroup =
+      issueGroup === 'อื่นๆ' ? `อื่นๆ: ${customIssueGroup.trim()}` : issueGroup;
+
     const check = validateCustomerRepairInput({
       name,
       customerPhone,
       department,
-      issueGroup,
+      issueGroup: resolvedIssueGroup,
       description,
     });
     if (!check.valid) {
-      setFormError(check.error || 'กรุณากรอกข้อมูลให้ครบถ้วน');
+      const msg = check.error || 'กรุณากรอกข้อมูลให้ครบถ้วน';
+      setFormError(msg);
+      reportValidationError('ส่งแบบฟอร์มแจ้งซ่อมลูกค้า', [msg], msg);
       return;
     }
 
@@ -225,7 +250,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
       customerPhone: customerPhone.trim(),
       company: company.trim(),
       department: department.trim(),
-      issueGroup,
+      issueGroup: resolvedIssueGroup,
       priority,
       description: description.trim(),
       imageUrls: images,
@@ -257,6 +282,10 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
           payload,
           createdAt: new Date().toISOString(),
         });
+        reportOfflineLocalSaved(
+          'ส่งแบบฟอร์มแจ้งซ่อมลูกค้า',
+          `รหัสติดตามชั่วคราว ${offlineId}`
+        );
         setSubmittedTicket({
           id: offlineId,
           timestamp: formatThaiDateTime(),
@@ -290,6 +319,12 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
             payload,
             createdAt: new Date().toISOString(),
           });
+          reportActionError(new Error(res.error || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้'), {
+            actionName: 'ส่งแบบฟอร์มแจ้งซ่อมลูกค้า',
+            savedLocally: true,
+            httpStatus: res.status,
+            contentType: res.contentType,
+          });
           setSubmittedTicket({
             id: offlineId,
             timestamp: formatThaiDateTime(),
@@ -303,7 +338,13 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
           });
         } else {
           setUploadProgress(null);
-          setFormError(res.error || 'ส่งคำขอแจ้งซ่อมไม่สำเร็จ กรุณาลองใหม่');
+          const msg = res.error || 'ส่งคำขอแจ้งซ่อมไม่สำเร็จ กรุณาลองใหม่';
+          setFormError(msg);
+          reportActionError(new Error(msg), {
+            actionName: 'ส่งแบบฟอร์มแจ้งซ่อมลูกค้า',
+            httpStatus: res.status,
+            contentType: res.contentType,
+          });
           return;
         }
       }
@@ -313,13 +354,19 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
       setCompany('');
       setDepartment('');
       setIssueGroup('');
+      setCustomIssueGroup('');
       setPriority('ปกติ');
       setDescription('');
       setImages([]);
       setUploadProgress(null);
-    } catch {
+    } catch (err) {
       setUploadProgress(null);
-      setFormError('ไม่สามารถส่งคำขอแจ้งซ่อมได้ กรุณาตรวจสอบการเชื่อมต่อ');
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'ไม่สามารถส่งคำขอแจ้งซ่อมได้ กรุณาตรวจสอบการเชื่อมต่อ';
+      setFormError(msg);
+      reportActionError(err, { actionName: 'ส่งแบบฟอร์มแจ้งซ่อมลูกค้า' });
     } finally {
       setSubmitting(false);
     }
@@ -672,7 +719,11 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                     <select
                       id="cust-issue"
                       value={issueGroup}
-                      onChange={(e) => setIssueGroup(e.target.value)}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setIssueGroup(next);
+                        if (next !== 'อื่นๆ') setCustomIssueGroup('');
+                      }}
                       className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
                     >
                       <option value="">-- เลือกประเภทปัญหา --</option>
@@ -682,6 +733,17 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                         </option>
                       ))}
                     </select>
+                    {issueGroup === 'อื่นๆ' && (
+                      <input
+                        id="cust-issue-other"
+                        type="text"
+                        required
+                        value={customIssueGroup}
+                        onChange={(e) => setCustomIssueGroup(e.target.value)}
+                        placeholder="กรุณาระบุประเภทปัญหา (อื่นๆ) *"
+                        className="mt-2 min-h-[42px] w-full rounded-xl border border-amber-400 bg-amber-50/40 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                      />
+                    )}
                   </div>
                 </div>
 
@@ -694,25 +756,9 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                     type="text"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    placeholder="ระบุอาคาร ชั้น ห้อง หรือที่อยู่หน้างาน"
+                    placeholder="พิมพ์อาคาร ชั้น ห้อง หรือที่อยู่หน้างาน"
                     className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
                   />
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {LOCATION_PRESETS.map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setDepartment(preset)}
-                        className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                          department === preset
-                            ? 'border-[#0B3D91] bg-blue-50 text-[#0B3D91]'
-                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        {preset}
-                      </button>
-                    ))}
-                  </div>
                 </div>
 
                 <div>

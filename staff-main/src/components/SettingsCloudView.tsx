@@ -95,6 +95,19 @@ import {
   getGovernanceTierLabel,
   resolveGovernanceTier,
 } from '../utils/orgRoleHelper';
+import {
+  DEFAULT_GAS_PROD_URL,
+  getEffectiveGasUrl,
+  getEffectiveGasUrlInfo,
+  isConfiguredGasWebAppUrl,
+  resetEffectiveGasUrlToDefault,
+  saveEffectiveGasUrl,
+} from '../config/defaultEndpoints';
+import {
+  reportActionError,
+  reportActionStatus,
+  reportValidationError,
+} from '../utils/actionFeedback';
 
 interface SettingsCloudViewProps {
   currentUser: AppUser;
@@ -335,7 +348,11 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [showPinText, setShowPinText] = useState(false);
-  const [gasUrlInput, setGasUrlInput] = useState(backupConfig.gasWebAppUrl || '');
+  const effectiveGasInfo = getEffectiveGasUrlInfo();
+  const activeDisplayGasUrl = (backupConfig.gasWebAppUrl || effectiveGasInfo.url || '').trim();
+  const [gasUrlInput, setGasUrlInput] = useState(
+    backupConfig.gasWebAppUrl || (effectiveGasInfo.isConfigured ? effectiveGasInfo.url : '')
+  );
   const [showGasCode, setShowGasCode] = useState(false);
   const [copiedGasCode, setCopiedGasCode] = useState(false);
   const [busyGas, setBusyGas] = useState(false);
@@ -465,7 +482,8 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
   };
 
   useEffect(() => {
-    setGasUrlInput(backupConfig.gasWebAppUrl || '');
+    const info = getEffectiveGasUrlInfo();
+    setGasUrlInput(backupConfig.gasWebAppUrl || (info.isConfigured ? info.url : ''));
   }, [backupConfig.gasWebAppUrl]);
 
   const bioSupported = isBiometricSupported();
@@ -548,24 +566,65 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
     setCloudMsg(null);
     const trimmed = gasUrlInput.trim();
     if (!trimmed) {
-      setCloudMsg({
-        text: 'กรุณาวาง Web App URL ของ Google Apps Script (ขึ้นต้นด้วย https://script.google.com/macros/s/...)',
-        isError: true,
-      });
+      const msg =
+        'กรุณาวาง Web App URL ของ Google Apps Script (ขึ้นต้นด้วย https://script.google.com/macros/s/...)';
+      setCloudMsg({ text: msg, isError: true });
+      reportValidationError('บันทึกและทดสอบเชื่อมต่อ Apps Script URL', ['Google Apps Script Web App URL'], msg);
       return;
     }
     setBusyGas(true);
     try {
+      saveEffectiveGasUrl(trimmed);
       await onSaveGasUrl(trimmed);
       const testRes = await onTestGasConnection(trimmed);
-      setCloudMsg({
-        text: `เชื่อมต่อ Google Apps Script สำเร็จ (${testRes.spreadsheetName} · ${testRes.latencyMs} ms)`,
+      const okMsg = `เชื่อมต่อ Google Apps Script สำเร็จ (${testRes.spreadsheetName} · ${(Number(testRes.latencyMs) || 0).toLocaleString('th-TH')} ms)`;
+      setCloudMsg({ text: okMsg });
+      reportActionStatus({
+        actionName: 'บันทึกและทดสอบเชื่อมต่อ Apps Script URL',
+        category: 'SUCCESS',
+        tone: 'success',
+        headline: okMsg,
       });
     } catch (err) {
-      setCloudMsg({
-        text: err instanceof Error ? err.message : 'เชื่อมต่อ Google Apps Script ไม่สำเร็จ',
-        isError: true,
-      });
+      const msg = err instanceof Error ? err.message : 'เชื่อมต่อ Google Apps Script ไม่สำเร็จ';
+      setCloudMsg({ text: msg, isError: true });
+      reportActionError(err, { actionName: 'บันทึกและทดสอบเชื่อมต่อ Apps Script URL' });
+    } finally {
+      setBusyGas(false);
+    }
+  };
+
+  const handleResetGasUrlToDefault = async () => {
+    setCloudMsg(null);
+    setBusyGas(true);
+    try {
+      const restoredUrl = resetEffectiveGasUrlToDefault();
+      setGasUrlInput(restoredUrl);
+      if (isConfiguredGasWebAppUrl(restoredUrl)) {
+        await onSaveGasUrl(restoredUrl);
+        const msg = `คืนค่าเริ่มต้น (Default PROD) สำเร็จ: ${restoredUrl}`;
+        setCloudMsg({ text: msg });
+        reportActionStatus({
+          actionName: 'คืนค่าเริ่มต้น (Default PROD)',
+          category: 'SUCCESS',
+          tone: 'success',
+          headline: msg,
+        });
+      } else {
+        const msg = `คืนค่าเริ่มต้นเป็น "${restoredUrl}" แล้ว (ยังเป็นค่า Placeholder — กรุณาวางลิงก์ /exec จริงของ PROD)`;
+        setCloudMsg({ text: msg, isError: true });
+        reportActionStatus({
+          actionName: 'คืนค่าเริ่มต้น (Default PROD)',
+          category: 'SERVER_ERROR',
+          tone: 'warning',
+          headline: '⚠️ ยังไม่ได้ตั้งค่า Apps Script URL',
+          detail: msg,
+        });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'คืนค่าเริ่มต้น (Default PROD) ไม่สำเร็จ';
+      setCloudMsg({ text: msg, isError: true });
+      reportActionError(err, { actionName: 'คืนค่าเริ่มต้น (Default PROD)' });
     } finally {
       setBusyGas(false);
     }
@@ -575,14 +634,17 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
     setCloudMsg(null);
     setBusyGas(true);
     try {
+      saveEffectiveGasUrl('');
       await onSaveGasUrl('');
-      setGasUrlInput('');
+      const fallback = getEffectiveGasUrl();
+      setGasUrlInput(isConfiguredGasWebAppUrl(fallback) ? fallback : '');
       setCloudMsg({ text: 'ยกเลิกการเชื่อมต่อ Google Apps Script Web App URL เรียบร้อยแล้ว' });
     } catch (err) {
       setCloudMsg({
         text: err instanceof Error ? err.message : 'ไม่สามารถยกเลิกการเชื่อมต่อได้',
         isError: true,
       });
+      reportActionError(err, { actionName: 'ยกเลิก Apps Script URL' });
     } finally {
       setBusyGas(false);
     }
@@ -590,17 +652,30 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
 
   const handleTestGas = async () => {
     setCloudMsg(null);
+    const targetUrl = gasUrlInput.trim() || getEffectiveGasUrl();
+    if (!isConfiguredGasWebAppUrl(targetUrl)) {
+      const msg = 'ยังไม่ได้ตั้งค่า Apps Script URL (กรุณาวางลิงก์ https://script.google.com/macros/s/.../exec)';
+      setCloudMsg({ text: msg, isError: true });
+      reportActionError(new Error(msg), { actionName: 'ทดสอบเชื่อมต่อ Apps Script' });
+      return;
+    }
     setBusyGas(true);
     try {
-      const res = await onTestGasConnection(gasUrlInput.trim() || undefined);
-      setCloudMsg({
-        text: `ทดสอบเชื่อมต่อสำเร็จ: "${res.spreadsheetName}" (ตอบกลับใน ${res.latencyMs} ms)`,
+      const res = await onTestGasConnection(targetUrl);
+      const msg = `ทดสอบเชื่อมต่อสำเร็จ: "${res.spreadsheetName}" (ตอบกลับใน ${(Number(res.latencyMs) || 0).toLocaleString('th-TH')} ms)`;
+      setCloudMsg({ text: msg });
+      reportActionStatus({
+        actionName: 'ทดสอบเชื่อมต่อ Apps Script',
+        category: 'SUCCESS',
+        tone: 'success',
+        headline: msg,
       });
     } catch (err) {
       setCloudMsg({
         text: err instanceof Error ? err.message : 'ทดสอบเชื่อมต่อไม่สำเร็จ',
         isError: true,
       });
+      reportActionError(err, { actionName: 'ทดสอบเชื่อมต่อ Apps Script' });
     } finally {
       setBusyGas(false);
     }
@@ -611,14 +686,20 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
     setBusyGas(true);
     try {
       const counts = await onPullFromGas();
-      setCloudMsg({
-        text: `ดึงข้อมูลล่าสุดจาก Google Apps Script สำเร็จ (งานซ่อม ${counts.repairs} · อะไหล่ ${counts.products} · ใบเสนอราคา ${counts.quotations})`,
+      const msg = `ดึงข้อมูลล่าสุดจาก Google Apps Script สำเร็จ (งานซ่อม ${(Number(counts.repairs) || 0).toLocaleString('th-TH')} · อะไหล่ ${(Number(counts.products) || 0).toLocaleString('th-TH')} · ใบเสนอราคา ${(Number(counts.quotations) || 0).toLocaleString('th-TH')})`;
+      setCloudMsg({ text: msg });
+      reportActionStatus({
+        actionName: 'ดึงข้อมูลจาก Google Sheets (Pull)',
+        category: 'SUCCESS',
+        tone: 'success',
+        headline: msg,
       });
     } catch (err) {
       setCloudMsg({
         text: err instanceof Error ? err.message : 'ดึงข้อมูลจาก Google Apps Script ไม่สำเร็จ',
         isError: true,
       });
+      reportActionError(err, { actionName: 'ดึงข้อมูลจาก Google Sheets (Pull)' });
     } finally {
       setBusyGas(false);
     }
@@ -2050,6 +2131,40 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
         </div>
 
         <div className="mt-4 space-y-4">
+          {/* Active Effective Apps Script URL Summary + Reset to Default PROD */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-bold text-slate-800">URL ที่ใช้งานอยู่ปัจจุบัน:</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    backupConfig.gasWebAppUrl || effectiveGasInfo.source === 'localStorage'
+                      ? 'bg-blue-100 text-[#0B3D91]'
+                      : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {backupConfig.gasWebAppUrl
+                    ? 'Server / Config'
+                    : effectiveGasInfo.source === 'localStorage'
+                      ? 'localStorage'
+                      : 'Default PROD'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleResetGasUrlToDefault()}
+                disabled={busyGas || isSyncing}
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" />
+                คืนค่าเริ่มต้น (Default PROD)
+              </button>
+            </div>
+            <p className="break-all font-mono text-[11px] text-slate-700 bg-white rounded-lg border border-slate-200 px-2.5 py-1.5">
+              {activeDisplayGasUrl || DEFAULT_GAS_PROD_URL}
+            </p>
+          </div>
+
           <form onSubmit={handleSaveAndTestGasUrl} className="space-y-2.5">
             <label htmlFor="gas-webapp-url" className="block text-xs font-semibold text-slate-700">
               Google Apps Script Web App URL (ลงท้ายด้วย /exec)

@@ -75,6 +75,13 @@ import {
   resolveDepartmentByRole,
   type ClaimRepairJobUser,
 } from '../utils/orgRoleHelper';
+import {
+  DEFAULT_GAS_PROD_URL,
+  getEffectiveGasUrl,
+  isConfiguredGasWebAppUrl,
+} from '../config/defaultEndpoints';
+
+export { DEFAULT_GAS_PROD_URL, getEffectiveGasUrl, isConfiguredGasWebAppUrl };
 
 // ============================================================================
 // Core Types & Constants (Database-Agnostic Control Center Contract)
@@ -1184,7 +1191,10 @@ export class SheetsCoreAdapter implements CoreDataAdapter {
   public getConnectorDescriptor(): ConnectorDescriptor {
     let endpointLabel = '/api/owner/tenants -> Google Apps Script (/exec)';
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
+      const effectiveUrl = getEffectiveGasUrl();
+      if (isConfiguredGasWebAppUrl(effectiveUrl)) {
+        endpointLabel = effectiveUrl;
+      } else if (typeof window !== 'undefined' && window.localStorage) {
         const gasCfg = readGasModeConfig(this.envMode, window.localStorage);
         if (gasCfg.gasUrl) {
           endpointLabel = gasCfg.gasUrl;

@@ -24,6 +24,7 @@ import {
   scanMeterImageWithOcr,
 } from '../utils/meterOcrClient';
 import { getTodayBangkokDateKey, REPAIR_DEPARTMENTS } from '../utils/repairLogic';
+import { reportActionError } from '../utils/actionFeedback';
 import { computeMeterReadingMetrics } from '../utils/utilityPmLogic';
 import { UploadProgressBanner, type UploadProgressState } from './UploadProgressBanner';
 import { ImagePreviewModal } from './ImagePreviewModal';
@@ -1048,7 +1049,13 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                         {isAdmin && onDeleteMeter && (
                           <button
                             type="button"
-                            onClick={() => void onDeleteMeter(m.id)}
+                            onClick={async () => {
+                              try {
+                                await onDeleteMeter(m.id);
+                              } catch (err) {
+                                reportActionError(err, { actionName: 'ลบจุดมิเตอร์' });
+                              }
+                            }}
                             title="ลบจุดมิเตอร์"
                             className="inline-flex h-[38px] items-center justify-center rounded-xl border border-rose-200 px-2.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
                           >
@@ -1156,7 +1163,13 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                         <td className="px-3 py-2.5 text-right">
                           <button
                             type="button"
-                            onClick={() => void onDeleteReading(r.id)}
+                            onClick={async () => {
+                              try {
+                                await onDeleteReading(r.id);
+                              } catch (err) {
+                                reportActionError(err, { actionName: 'ลบรายการจดมิเตอร์' });
+                              }
+                            }}
                             title="ลบรายการจดผิดพลาด"
                             className="rounded-lg border border-rose-200 p-1 text-rose-600 hover:bg-rose-50 cursor-pointer"
                           >

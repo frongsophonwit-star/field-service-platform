@@ -47,6 +47,7 @@ import {
   validateDueReturnDateTime,
   type ToolCatalogSuggestion,
 } from '../utils/toolRequisitionFlow';
+import { reportActionError, reportValidationError } from '../utils/actionFeedback';
 
 export interface ToolRequisitionModalProps {
   open: boolean;
@@ -520,7 +521,9 @@ export const ToolRequisitionModal: React.FC<ToolRequisitionModalProps> = ({
     const parsedQty = parseInt(quantity, 10);
     const dueCheck = validateDueReturnDateTime(dueReturnDate, dueReturnTime);
     if (!dueCheck.valid) {
-      setFormError(dueCheck.error || 'วัน-เวลากำหนดคืนไม่ถูกต้อง');
+      const msg = dueCheck.error || 'วัน-เวลากำหนดคืนไม่ถูกต้อง';
+      setFormError(msg);
+      reportValidationError('ยืนยันใบเบิกเครื่องมือ', ['วัน-เวลากำหนดคืน'], msg);
       setCurrentStep(3);
       return;
     }
@@ -575,6 +578,7 @@ export const ToolRequisitionModal: React.FC<ToolRequisitionModalProps> = ({
       const msg = err instanceof Error ? err.message : 'บันทึกใบเบิกเครื่องมือไม่สำเร็จ';
       setFormError(msg);
       onNotify?.(msg, 'error');
+      reportActionError(err, { actionName: 'ยืนยันใบเบิกเครื่องมือ' });
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -600,6 +604,7 @@ export const ToolRequisitionModal: React.FC<ToolRequisitionModalProps> = ({
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'บันทึกรับคืนเครื่องมือไม่สำเร็จ';
       setFormError(msg);
+      reportActionError(err, { actionName: 'ยืนยันรับคืนเครื่องมือ' });
     } finally {
       setReturningId(null);
     }

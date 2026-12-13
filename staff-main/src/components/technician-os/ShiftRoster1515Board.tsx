@@ -30,6 +30,7 @@ import {
   type RosterShiftTimeSlot,
 } from '../../utils/shiftOtLogic';
 import { safeStorageGet, safeStorageSet } from '../../utils/safeStorage';
+import { reportRbacDenied, reportValidationError } from '../../utils/actionFeedback';
 
 export type RosterShiftCode = Roster1515ShiftCode;
 export type { RosterShiftTimeSlot };
@@ -527,13 +528,23 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
 
   const handleSaveCellTime = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!timeEditor || !canManageRoster) return;
+    if (!canManageRoster) {
+      reportRbacDenied(
+        'แก้ไขเวลากะ 15-15',
+        'STAFF (อ่านอย่างเดียว)',
+        'เฉพาะหัวหน้าช่าง / ผู้จัดการอาคาร / ผู้ดูแลระบบเท่านั้น'
+      );
+      return;
+    }
+    if (!timeEditor) return;
     setTimeEditorError('');
 
     const startTrimmed = timeEditor.startTime.trim();
     const endTrimmed = timeEditor.endTime.trim();
     if (!isValidHHmm(startTrimmed) || !isValidHHmm(endTrimmed)) {
-      setTimeEditorError('กรุณาระบุเวลาเริ่มและเวลาเลิกกะให้ถูกต้องในรูปแบบ HH:mm (เช่น 08:30 และ 17:30)');
+      const msg = 'กรุณาระบุเวลาเริ่มและเวลาเลิกกะให้ถูกต้องในรูปแบบ HH:mm (เช่น 08:30 และ 17:30)';
+      setTimeEditorError(msg);
+      reportValidationError('แก้ไขเวลากะ 15-15', ['เวลาเริ่มกะ (HH:mm)', 'เวลาเลิกกะ (HH:mm)'], msg);
       return;
     }
 
@@ -590,7 +601,15 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
   };
 
   const handleResetCellTimeToDefault = () => {
-    if (!timeEditor || !canManageRoster) return;
+    if (!canManageRoster) {
+      reportRbacDenied(
+        'รีเซ็ตเวลากะ 15-15',
+        'STAFF (อ่านอย่างเดียว)',
+        'เฉพาะหัวหน้าช่าง / ผู้จัดการอาคาร / ผู้ดูแลระบบเท่านั้น'
+      );
+      return;
+    }
+    if (!timeEditor) return;
     const member = roster.members.find((m) => m.id === timeEditor.memberId);
     if (!member) {
       setTimeEditor(null);
@@ -626,7 +645,14 @@ export const ShiftRoster1515Board: React.FC<ShiftRoster1515BoardProps> = ({
   };
 
   const handleRemoveMember = (member: RosterMemberRow) => {
-    if (!canManageRoster) return;
+    if (!canManageRoster) {
+      reportRbacDenied(
+        'นำรายชื่อออกจากตารางกะ 15-15',
+        'STAFF (อ่านอย่างเดียว)',
+        'เฉพาะหัวหน้าช่าง / ผู้จัดการอาคาร / ผู้ดูแลระบบเท่านั้น'
+      );
+      return;
+    }
     setRoster((prev) => ({
       ...prev,
       members: prev.members.filter((m) => m.id !== member.id),

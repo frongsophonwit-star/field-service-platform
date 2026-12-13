@@ -35,6 +35,7 @@ import {
   type NotificationModuleKey,
   type PushNotificationPrefs,
 } from '../services/pwaSyncPush';
+import { reportActionError, reportRbacDenied } from '../utils/actionFeedback';
 
 interface MobileNotificationBannerProps {
   activeItem: MobileNotificationItem | null;
@@ -226,7 +227,22 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
   );
 
   const handleQuickClaimFromModal = async () => {
-    if (!canShowClaimInModal || !onClaimJob || !effectiveTicket) return;
+    if (!canClaimJob) {
+      reportRbacDenied(
+        'รับงานซ่อมจากแจ้งเตือน',
+        'แผนกอื่นที่ไม่ใช่สายช่าง',
+        'เฉพาะสตาฟช่าง/หัวหน้าช่าง/รองหัวหน้าช่างเท่านั้น'
+      );
+      return;
+    }
+    if (!onClaimJob || !effectiveTicket) {
+      reportActionError(
+        new Error('ไม่พบข้อมูลใบงานที่ต้องการรับงาน กรุณารีเฟรชข้อมูลล่าสุด'),
+        { actionName: 'รับงานซ่อมจากแจ้งเตือน' }
+      );
+      return;
+    }
+    if (!canShowClaimInModal) return;
     setClaiming(true);
     setClaimFeedback(null);
     try {
@@ -235,10 +251,12 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
         text: `รับงาน ${displayWoCode || effectiveTicket.id} เรียบร้อยแล้ว`,
       });
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'รับงานไม่สำเร็จ';
       setClaimFeedback({
-        text: err instanceof Error ? err.message : 'ไม่สามารถรับงานได้',
+        text: msg,
         isError: true,
       });
+      reportActionError(err, { actionName: 'รับงานซ่อมจากแจ้งเตือน' });
     } finally {
       setClaiming(false);
     }
@@ -268,7 +286,7 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
               type="button"
               onClick={() => setZoomOpen(true)}
               aria-label="แตะเพื่อขยายดูรายละเอียดแจ้งเตือนใบงาน"
-              className="block w-full text-left cursor-pointer pointer-events-auto group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B3D91]"
+              className="block w-full text-left cursor-pointer pointer-events-auto touch-manipulation group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B3D91]"
             >
               <div
                 className={`h-1.5 w-full ${
@@ -344,7 +362,7 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
                 onDismiss();
               }}
               aria-label="ปิดแถบแจ้งเตือน"
-              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer pointer-events-auto"
+              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer pointer-events-auto touch-manipulation"
             >
               <X className="h-4 w-4" />
             </button>
@@ -625,6 +643,16 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
               <button
                 type="button"
                 onClick={() => {
+                  const hasTicketRef = Boolean(activeItem.ticketId || activeItem.workOrderCode);
+                  if (hasTicketRef && !effectiveTicket) {
+                    reportActionError(
+                      new Error(
+                        `ไม่พบใบงาน ${displayWoCode || activeItem.ticketId} ในรายการปัจจุบัน (อาจถูกลบหรือยังไม่ได้ซิงก์)`
+                      ),
+                      { actionName: 'เปิดใบงานจากแจ้งเตือน' }
+                    );
+                    return;
+                  }
                   setZoomOpen(false);
                   onOpen(activeItem);
                   onDismiss();

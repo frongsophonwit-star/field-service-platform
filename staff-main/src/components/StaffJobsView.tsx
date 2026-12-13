@@ -119,6 +119,11 @@ import {
 } from '../utils/workOrderWorkflow';
 import { SmartLotoGateModal, type SmartLotoModalMode } from './SmartLotoGateModal';
 import { canClaimRepairJob } from '../utils/orgRoleHelper';
+import {
+  reportActionError,
+  reportRbacDenied,
+  reportValidationError,
+} from '../utils/actionFeedback';
 import { exportClosedWorkOrderPdf } from '../utils/workOrderPdfReport';
 import {
   pushGalaxyHistory,
@@ -871,11 +876,19 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
 
   const handleSelfClaim = async (job: RepairTicket) => {
     if (!effectiveCanClaimJobs || !onClaimJob) {
+      const roleNow =
+        currentUserOrgRole || currentUserDepartment || currentUserRole || 'ไม่ระบุ';
+      const msg = `สิทธิ์ไม่ถึง (Role ปัจจุบัน: ${roleNow} — เฉพาะสตาฟช่าง/หัวหน้าช่าง/รองหัวหน้าช่างเท่านั้น)`;
       setFeedback({
         id: job.id,
-        text: 'ไม่มีสิทธิ์รับงาน (อนุญาตเฉพาะสตาฟแผนกช่าง หัวหน้าช่าง และรองหัวหน้าช่างเท่านั้น)',
+        text: msg,
         isError: true,
       });
+      reportRbacDenied(
+        'รับงานซ่อม',
+        roleNow,
+        'เฉพาะสตาฟช่าง/หัวหน้าช่าง/รองหัวหน้าช่างเท่านั้น'
+      );
       return;
     }
     setClaimingId(job.id);
@@ -892,11 +905,13 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         text: `คุณรับงาน ${job.workOrderCode || job.id} เรียบร้อยแล้ว (ล็อกสิทธิ์เจ้าของงาน + แจ้งเตือนในแอปแล้ว)`,
       });
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'รับงานไม่สำเร็จ';
       setFeedback({
         id: job.id,
-        text: err instanceof Error ? err.message : 'รับงานไม่สำเร็จ',
+        text: msg,
         isError: true,
       });
+      reportActionError(err, { actionName: 'รับงานซ่อม' });
     } finally {
       setClaimingId(null);
     }
@@ -1015,7 +1030,22 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
 
   const handleInventoryAction = async (job: RepairTicket, action: 'ISSUE' | 'RETURN') => {
     const handler = action === 'ISSUE' ? onWithdrawPartForJob : onReturnPartForJob;
-    if (!handler || !partSku || partQty < 1) return;
+    const actionLabel = action === 'ISSUE' ? 'เบิกอะไหล่สำหรับใบงาน' : 'คืนอะไหล่เข้าคลัง';
+    if (!handler) {
+      reportActionError(new Error('ระบบคลังอะไหล่ยังไม่พร้อมเชื่อมต่อในหน้านี้'), {
+        actionName: actionLabel,
+      });
+      return;
+    }
+    const missing: string[] = [];
+    if (!partSku) missing.push('รายการอะไหล่ (SKU)');
+    if (partQty < 1) missing.push('จำนวนอะไหล่ (ต้องมากกว่า 0)');
+    if (missing.length > 0) {
+      const msg = `กรุณาระบุข้อมูลให้ครบ: ${missing.join(', ')}`;
+      setFeedback({ id: job.id, text: msg, isError: true });
+      reportValidationError(actionLabel, missing, msg);
+      return;
+    }
     const selectedProduct = products.find((p) => p.sku === partSku);
     if (!selectedProduct) {
       setFeedback({ id: job.id, text: `ไม่พบอะไหล่รหัส ${partSku} ในคลังหลัก`, isError: true });

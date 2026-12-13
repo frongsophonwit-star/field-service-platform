@@ -38,6 +38,11 @@ import {
   resolveIndustryTemplate,
   validateIndustryCustomFields,
 } from '../utils/industryPacks';
+import {
+  reportActionError,
+  reportOfflineLocalSaved,
+  reportValidationError,
+} from '../utils/actionFeedback';
 
 export interface RepairFormSubmitPayload {
   name: string;
@@ -106,10 +111,21 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
   );
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
   const [department, setDepartment] = useState('');
-  const [customDepartment, setCustomDepartment] = useState('');
   const [issueGroup, setIssueGroup] = useState('');
+  const [customIssueGroup, setCustomIssueGroup] = useState('');
   const [description, setDescription] = useState('');
   const [images, setImages] = useState<string[]>([]);
+
+  const issueGroupOptions = useMemo(() => {
+    const base =
+      selectedTemplate.issueGroups && selectedTemplate.issueGroups.length > 0
+        ? [...selectedTemplate.issueGroups]
+        : [...REPAIR_ISSUE_GROUPS];
+    if (!base.includes('อื่นๆ')) {
+      base.push('อื่นๆ');
+    }
+    return base;
+  }, [selectedTemplate.issueGroups]);
 
   // Auto-filled reporter + Accordion optional fields
   const [showMore, setShowMore] = useState(false);
@@ -220,31 +236,64 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
     setSuccessMsg('');
 
     const finalName = name.trim() || defaultReporterName.trim() || 'เจ้าหน้าที่';
-    const finalDepartment =
-      department === 'อื่นๆ'
-        ? customDepartment.trim()
-          ? `อื่นๆ: ${customDepartment.trim()}`
+    const finalDepartment = department.trim();
+    const finalIssueGroup =
+      issueGroup === 'อื่นๆ'
+        ? customIssueGroup.trim()
+          ? `อื่นๆ: ${customIssueGroup.trim()}`
           : ''
-        : department;
+        : issueGroup;
+
+    const missingFields: string[] = [];
+    if (!finalDepartment) missingFields.push('สถานที่ / จุดติดตั้ง');
+    if (!issueGroup) {
+      missingFields.push('ประเภทปัญหาที่พบ');
+    } else if (issueGroup === 'อื่นๆ' && !customIssueGroup.trim()) {
+      missingFields.push('ประเภทปัญหา (อื่นๆ)');
+    }
+    if (!description.trim()) missingFields.push('รายละเอียดอาการเสีย');
 
     const fieldCheck = validateIndustryCustomFields(selectedTemplate, customFieldValues);
     if (!fieldCheck.valid) {
-      setError(fieldCheck.errors[0]);
+      const msg = fieldCheck.errors[0];
+      setError(msg);
+      reportValidationError('ส่งใบแจ้งซ่อม', [msg], msg);
       return;
     }
+
+    if (missingFields.length > 0) {
+      const msg =
+        issueGroup === 'อื่นๆ' && !customIssueGroup.trim()
+          ? 'กรุณาระบุประเภทปัญหา (อื่นๆ)'
+          : `กรุณากรอกข้อมูลให้ครบถ้วน: ${missingFields.join(', ')}`;
+      setError(msg);
+      reportValidationError('ส่งใบแจ้งซ่อม', missingFields, msg);
+      return;
+    }
+
     const check = validateRepairInput({
       name: finalName,
       department: finalDepartment,
-      issueGroup,
+      issueGroup: finalIssueGroup,
       description,
     });
     if (!check.valid) {
-      setError(check.error || 'กรุณากรอกข้อมูลที่มีเครื่องหมาย * ให้ครบถ้วน');
+      const msg = check.error || 'กรุณากรอกข้อมูลที่มีเครื่องหมาย * ให้ครบถ้วน';
+      setError(msg);
+      reportValidationError('ส่งใบแจ้งซ่อม', [msg], msg);
       return;
     }
 
     if (riskLevel === 'HIGH' && !wpRef.trim() && !padlockCode.trim()) {
-      setError('งานเสี่ยงสูง (บังคับ LOTO) กรุณาระบุเลขใบอนุญาต Work Permit (wp_ref) หรือรหัสแม่กุญแจ (padlock_code)');
+      const msg = 'กรุณากรอกเลข Work Permit และรหัสแม่กุญแจ';
+      setError(
+        'งานเสี่ยงสูง (บังคับ LOTO) กรุณาระบุเลขใบอนุญาต Work Permit (wp_ref) หรือรหัสแม่กุญแจ (padlock_code)'
+      );
+      reportValidationError(
+        'ส่งใบแจ้งซ่อม (LOTO)',
+        ['เลขใบอนุญาต Work Permit (wp_ref)', 'รหัสแม่กุญแจ (padlock_code)'],
+        msg
+      );
       return;
     }
 
@@ -296,7 +345,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
         company: company.trim(),
         department: finalDepartment,
         branch: branch.trim() || undefined,
-        issueGroup,
+        issueGroup: finalIssueGroup,
         description: description.trim(),
         imageUrls: images,
         assetId: assetId.trim() || undefined,
@@ -316,8 +365,8 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
         lotoRecord,
       });
       setDepartment('');
-      setCustomDepartment('');
       setIssueGroup('');
+      setCustomIssueGroup('');
       setDescription('');
       setImages([]);
       setAssetId('');
@@ -334,6 +383,12 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
       setShowMore(false);
       setUploadProgress(null);
       const isLocalOnly = submitRes?.mode === 'LOCAL_DEVICE_ONLY' || !isOnline;
+      if (isLocalOnly) {
+        reportOfflineLocalSaved(
+          'ส่งใบแจ้งซ่อม',
+          `บันทึกใบงาน ${effectiveWoCode} ในเครื่องแล้ว (Local Device Only)`
+        );
+      }
       setSyncBadge(
         submitRes?.syncLabel || (isLocalOnly ? 'Local Device Only' : 'Synced to Server/Worker')
       );
@@ -348,6 +403,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
       setUploadProgress(null);
       setSyncBadge(null);
       setError(err instanceof Error ? err.message : 'ส่งใบแจ้งซ่อมไม่สำเร็จ');
+      reportActionError(err, { actionName: 'ส่งใบแจ้งซ่อม' });
     } finally {
       setSubmitting(false);
     }
@@ -420,53 +476,54 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
               </select>
             </div>
           )}
-          {/* 1. สถานที่ / จุดติดตั้ง */}
+          {/* 1. สถานที่ / จุดติดตั้ง (พิมพ์เองเท่านั้น ไม่มีปุ่มแนะนำสถานที่) */}
           <div>
             <label htmlFor="repair-dept" className="block text-xs font-bold text-slate-700">
               1. สถานที่ / จุดติดตั้ง *
             </label>
-            <select
+            <input
               id="repair-dept"
+              type="text"
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
+              placeholder="พิมพ์สถานที่ อาคาร ชั้น ห้อง หรือจุดติดตั้ง..."
               className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
-            >
-              <option value="">-- เลือกสถานที่ / ชั้น / จุดติดตั้ง --</option>
-              {effectiveDepartments.map((dept) => (
-                <option key={dept} value={dept}>
-                  {dept}
-                </option>
-              ))}
-            </select>
-            {department === 'อื่นๆ' && (
-              <input
-                type="text"
-                value={customDepartment}
-                onChange={(e) => setCustomDepartment(e.target.value)}
-                placeholder="ระบุสถานที่หรือจุดติดตั้งเพิ่มเติม..."
-                className="mt-2 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none"
-              />
-            )}
+            />
           </div>
 
-          {/* 2. กลุ่มอาการ / หมวดระบบ */}
+          {/* 2. ประเภทปัญหาที่พบ / กลุ่มอาการ */}
           <div>
             <label htmlFor="repair-issue" className="block text-xs font-bold text-slate-700">
-              2. กลุ่มอาการ / หมวดระบบ *
+              2. ประเภทปัญหาที่พบ *
             </label>
             <select
               id="repair-issue"
               value={issueGroup}
-              onChange={(e) => setIssueGroup(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setIssueGroup(next);
+                if (next !== 'อื่นๆ') setCustomIssueGroup('');
+              }}
               className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
             >
-              <option value="">-- เลือกหมวดระบบงานซ่อม --</option>
-              {selectedTemplate.issueGroups.map((grp) => (
+              <option value="">-- เลือกประเภทปัญหา --</option>
+              {issueGroupOptions.map((grp) => (
                 <option key={grp} value={grp}>
                   {grp}
                 </option>
               ))}
             </select>
+            {issueGroup === 'อื่นๆ' && (
+              <input
+                id="repair-issue-other"
+                type="text"
+                required
+                value={customIssueGroup}
+                onChange={(e) => setCustomIssueGroup(e.target.value)}
+                placeholder="กรุณาระบุประเภทปัญหา (อื่นๆ) *"
+                className="mt-2 min-h-[42px] w-full rounded-xl border border-amber-400 bg-amber-50/40 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:bg-white focus:outline-none"
+              />
+            )}
           </div>
 
           {selectedTemplate.customFields.map((field) => (

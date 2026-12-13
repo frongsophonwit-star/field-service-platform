@@ -92,6 +92,10 @@ import {
   resolveGovernanceTier,
   type GovernanceSubject,
 } from '../utils/orgRoleHelper';
+import {
+  reportRbacDenied,
+  reportValidationError,
+} from '../utils/actionFeedback';
 
 function escapeCsvCell(val: unknown): string {
   const s = String(val ?? '').replace(/\r?\n/g, ' ');
@@ -848,7 +852,14 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
 
   const handleAddCustomRole = () => {
     const cleaned = customRoleInput.trim();
-    if (cleaned.length < 2) return;
+    if (cleaned.length < 2) {
+      reportValidationError(
+        'เพิ่มตำแหน่งงานใหม่',
+        ['ชื่อตำแหน่งงาน (อย่างน้อย 2 ตัวอักษร)'],
+        'กรุณาระบุชื่อตำแหน่งงานอย่างน้อย 2 ตัวอักษร'
+      );
+      return;
+    }
     setRoles((prev) => (prev.includes(cleaned) ? prev : [...prev, cleaned]));
     setCustomRoleInput('');
   };
@@ -951,9 +962,18 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   };
 
   const handleAccessRoleChange = (nextRole: UserAccessRole) => {
-    if (isDeptHeadTier) return;
+    if (isDeptHeadTier) {
+      reportRbacDenied(
+        'เปลี่ยนระดับสิทธิ์พนักงาน',
+        'DEPT_HEAD',
+        'เฉพาะผู้จัดการอาคารหรือผู้ดูแลระบบเท่านั้น'
+      );
+      return;
+    }
     if (nextRole === 'Admin' && !canAssignAdminRole) {
-      setFormError('ผู้จัดการอาคารไม่สามารถแต่งตั้งบัญชีระดับ Admin ได้');
+      const msg = 'ผู้จัดการอาคารไม่สามารถแต่งตั้งบัญชีระดับ Admin ได้';
+      setFormError(msg);
+      reportRbacDenied('แต่งตั้งระดับสิทธิ์ Admin', 'MANAGER', 'เฉพาะผู้ดูแลระบบสูงสุด (OWNER_ADMIN) เท่านั้น');
       return;
     }
     setFormError('');
@@ -965,7 +985,14 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   };
 
   const handleApplyPreset = (presetId: string) => {
-    if (isDeptHeadTier) return;
+    if (isDeptHeadTier) {
+      reportRbacDenied(
+        'เลือกชุดสิทธิ์สำเร็จรูป (Preset)',
+        'DEPT_HEAD',
+        'เฉพาะผู้จัดการอาคารหรือผู้ดูแลระบบเท่านั้น'
+      );
+      return;
+    }
     const applied = applyGranularRolePreset(presetId);
     if (!applied) return;
     if (applied.accessRole === 'Admin' && !canAssignAdminRole) {

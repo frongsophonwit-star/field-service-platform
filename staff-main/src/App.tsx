@@ -212,6 +212,18 @@ import {
   type PinSyncMode,
 } from './utils/pinSecurity';
 import { safeJsonParse, safeStorageGetString, safeStorageSet } from './utils/safeStorage';
+import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from './utils/safeHttp';
+import {
+  getEffectiveGasUrl,
+  isConfiguredGasWebAppUrl,
+  saveEffectiveGasUrl,
+} from './config/defaultEndpoints';
+import {
+  reportActionError,
+  reportActionStatus,
+  reportOfflineLocalSaved,
+  reportRbacDenied,
+} from './utils/actionFeedback';
 import { createCoreDataAdapter } from './services/coreDataAdapter';
 
 const CustomerRepairView = lazy(() =>
@@ -514,18 +526,22 @@ export default function App() {
     [pendingOfflineItems, isFlushingOfflineQueue, offlineConflict]
   );
 
-  // Google Apps Script Web App Cloud Sync State
-  const [backupConfig, setBackupConfig] = useState<CloudBackupConfig>({
-    gasWebAppUrl: null,
-    spreadsheetId: null,
-    spreadsheetName: 'ระบบงานช่าง',
-    folderPath: 'Google Apps Script Web App → ระบบงานช่าง',
-    autoBackupEnabled: true,
-    lastBackupAt: null,
-    lastBackupCount: 0,
-    lastPullAt: null,
-    spreadsheetUrl: null,
+  // Google Apps Script Web App Cloud Sync State (auto-falls back to DEFAULT_GAS_PROD_URL when localStorage is empty)
+  const [backupConfig, setBackupConfig] = useState<CloudBackupConfig>(() => {
+    const effectiveGas = getEffectiveGasUrl();
+    return {
+      gasWebAppUrl: isConfiguredGasWebAppUrl(effectiveGas) ? effectiveGas : null,
+      spreadsheetId: null,
+      spreadsheetName: 'ระบบงานช่าง',
+      folderPath: 'Google Apps Script Web App → ระบบงานช่าง',
+      autoBackupEnabled: true,
+      lastBackupAt: null,
+      lastBackupCount: 0,
+      lastPullAt: null,
+      spreadsheetUrl: null,
+    };
   });
+  const autoBootstrapEmployeesRanRef = useRef(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [branding, setBranding] = useState<CompanyBranding>(DEFAULT_COMPANY_BRANDING);
   const [impactBaseline, setImpactBaseline] = useState<ImpactBaselineConfig>(DEFAULT_IMPACT_BASELINE);
@@ -1303,7 +1319,10 @@ export default function App() {
           }
           const isLocalStorageEmpty =
             !hadLocalHydrationMarker || (cachedRepairs.length === 0 && cachedEmp.employees.length <= 1);
-          const hasGasConfigured = Boolean(data.backupConfig?.gasWebAppUrl);
+          const effectiveGasUrlOnBoot =
+            data.backupConfig?.gasWebAppUrl ||
+            (isConfiguredGasWebAppUrl(getEffectiveGasUrl()) ? getEffectiveGasUrl() : '');
+          const hasGasConfigured = Boolean(effectiveGasUrlOnBoot);
           const isBootstrapZeroState = loadedEmps.length <= 1 || loadedRepairs.length === 0;
           const mustPullFromCloudFirst =
             hasGasConfigured && (isLocalStorageEmpty || !data.backupConfig?.lastPullAt || isBootstrapZeroState);
@@ -2259,6 +2278,16 @@ export default function App() {
       }
       setNotificationDrawerOpen(false);
       const matchedTicket = resolveNotificationRelatedTicket(item, repairs);
+      const referencedTicketCode = (item.workOrderCode || item.ticketId || '').trim();
+      if (referencedTicketCode && !matchedTicket) {
+        reportActionError(
+          new Error(
+            `ไม่พบข้อมูลใบงาน ${referencedTicketCode} ในระบบ (อาจถูกลบหรือยังไม่ได้ดึงข้อมูลล่าสุดจาก Google Sheets)`
+          ),
+          { actionName: 'เปิดใบงานจากแจ้งเตือน' }
+        );
+        return;
+      }
       const target: AppView = item.targetView || (matchedTicket ? 'staff' : 'home');
       if (currentUser && canAccessView(currentUser, target)) {
         if (target === 'portal' && matchedTicket) {
@@ -2744,35 +2773,51 @@ export default function App() {
   };
 
   const handleSaveGasUrl = async (gasWebAppUrl: string) => {
+    const trimmed = (gasWebAppUrl || '').trim();
+    saveEffectiveGasUrl(trimmed);
     if (!authToken || authToken === 'offline-verified') {
+      setBackupConfig((prev) => ({ ...prev, gasWebAppUrl: trimmed || null }));
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        reportOfflineLocalSaved(
+          'บันทึก Apps Script URL',
+          'บันทึก URL ไว้ในเครื่องแล้ว — รอซิงก์กับเซิร์ฟเวอร์เมื่อมีสัญญาณ'
+        );
+        return;
+      }
       throw new Error('กรุณาเชื่อมต่อออนไลน์เพื่อตั้งค่า Google Apps Script');
     }
-    const res = await fetch('/api/gas/config', {
-      method: 'POST',
-      headers: authHeaders(authToken),
-      body: JSON.stringify({ gasWebAppUrl }),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
+    const res = await safeFetchJson<{
       backupConfig?: CloudBackupConfig;
       error?: string;
       forceLogout?: boolean;
-    };
-    if (!res.ok || !data.backupConfig) {
-      if (data.forceLogout) handleLogout(data.error);
-      throw new Error(data.error || 'บันทึก Web App URL ไม่สำเร็จ');
-    }
-    setBackupConfig(data.backupConfig);
-    try {
-      const lineRes = await fetch('/api/line/status', {
-        headers: authHeaders(authToken),
+    }>('/api/gas/config', {
+      method: 'POST',
+      headers: authHeaders(authToken),
+      body: JSON.stringify({ gasWebAppUrl: trimmed }),
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    });
+    if (!res.ok || !res.data?.backupConfig) {
+      if (res.data?.forceLogout) handleLogout(res.data.error);
+      reportActionError(new Error(res.error || 'บันทึก Web App URL ไม่สำเร็จ'), {
+        actionName: 'บันทึก Apps Script URL',
+        httpStatus: res.status,
+        contentType: res.contentType,
+        savedLocally: Boolean(trimmed),
       });
-      if (lineRes.ok) {
-        const lineData = (await lineRes.json()) as {
-          configured?: boolean;
-          deliveryMode?: LineDeliveryMode;
-        };
-        setLineConfigured(Boolean(lineData.configured));
-        if (lineData.deliveryMode) setLineDeliveryMode(lineData.deliveryMode);
+      throw new Error(res.error || 'บันทึก Web App URL ไม่สำเร็จ');
+    }
+    setBackupConfig(res.data.backupConfig);
+    try {
+      const lineRes = await safeFetchJson<{
+        configured?: boolean;
+        deliveryMode?: LineDeliveryMode;
+      }>('/api/line/status', {
+        headers: authHeaders(authToken),
+        timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      });
+      if (lineRes.ok && lineRes.data) {
+        setLineConfigured(Boolean(lineRes.data.configured));
+        if (lineRes.data.deliveryMode) setLineDeliveryMode(lineRes.data.deliveryMode);
       }
     } catch {
       // Ignore transient refresh failure
@@ -2780,17 +2825,23 @@ export default function App() {
   };
 
   const handleTestGasConnection = async (gasWebAppUrl?: string) => {
+    const effectiveUrl = (gasWebAppUrl || backupConfig.gasWebAppUrl || getEffectiveGasUrl()).trim();
+    if (!isConfiguredGasWebAppUrl(effectiveUrl)) {
+      const msg = 'ยังไม่ได้ตั้งค่า Apps Script URL';
+      reportActionError(new Error(msg), { actionName: 'ทดสอบเชื่อมต่อ Apps Script' });
+      throw new Error(msg);
+    }
     if (!authToken || authToken === 'offline-verified') {
-      throw new Error('กรุณาเชื่อมต่อออนไลน์เพื่อทดสอบการเชื่อมต่อ');
+      const msg = 'กรุณาเชื่อมต่อออนไลน์เพื่อทดสอบการเชื่อมต่อ';
+      reportActionError(new Error(msg), {
+        actionName: 'ทดสอบเชื่อมต่อ Apps Script',
+        isOffline: typeof navigator !== 'undefined' ? !navigator.onLine : true,
+      });
+      throw new Error(msg);
     }
     setIsSyncing(true);
     try {
-      const res = await fetch('/api/gas/test', {
-        method: 'POST',
-        headers: authHeaders(authToken),
-        body: JSON.stringify(gasWebAppUrl ? { gasWebAppUrl } : {}),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
+      const res = await safeFetchJson<{
         ok?: boolean;
         suspended?: boolean;
         spreadsheetName?: string;
@@ -2800,7 +2851,13 @@ export default function App() {
         branding?: CompanyBranding;
         error?: string;
         forceLogout?: boolean;
-      };
+      }>('/api/gas/test', {
+        method: 'POST',
+        headers: authHeaders(authToken),
+        body: JSON.stringify({ gasWebAppUrl: effectiveUrl }),
+        timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      });
+      const data = res.data || {};
       if (res.status === 503 && data.suspended) {
         setSystemSuspended({
           message: data.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์',
@@ -2810,7 +2867,13 @@ export default function App() {
       }
       if (!res.ok || !data.ok) {
         if (data.forceLogout) handleLogout(data.error);
-        throw new Error(data.error || 'ทดสอบเชื่อมต่อ Google Apps Script ไม่สำเร็จ');
+        const errMsg = res.error || data.error || 'ทดสอบเชื่อมต่อ Google Apps Script ไม่สำเร็จ';
+        reportActionError(new Error(errMsg), {
+          actionName: 'ทดสอบเชื่อมต่อ Apps Script',
+          httpStatus: res.status,
+          contentType: res.contentType,
+        });
+        throw new Error(errMsg);
       }
       if (data.backupConfig) {
         setBackupConfig(data.backupConfig);
@@ -2829,17 +2892,23 @@ export default function App() {
   };
 
   const handlePullFromGas = async () => {
+    const effectiveUrl = (backupConfig.gasWebAppUrl || getEffectiveGasUrl()).trim();
+    if (!isConfiguredGasWebAppUrl(effectiveUrl)) {
+      const msg = 'ยังไม่ได้ตั้งค่า Apps Script URL';
+      reportActionError(new Error(msg), { actionName: 'ดึงข้อมูลจาก Google Sheets (Pull)' });
+      throw new Error(msg);
+    }
     if (!authToken || authToken === 'offline-verified') {
-      throw new Error('กรุณาเชื่อมต่อออนไลน์เพื่อดึงข้อมูลจาก Google Apps Script');
+      const msg = 'กรุณาเชื่อมต่อออนไลน์เพื่อดึงข้อมูลจาก Google Apps Script';
+      reportActionError(new Error(msg), {
+        actionName: 'ดึงข้อมูลจาก Google Sheets (Pull)',
+        isOffline: typeof navigator !== 'undefined' ? !navigator.onLine : true,
+      });
+      throw new Error(msg);
     }
     setIsSyncing(true);
     try {
-      const res = await fetch('/api/gas/pull', {
-        method: 'POST',
-        headers: authHeaders(authToken),
-        body: JSON.stringify({}),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
+      const res = await safeFetchJson<{
         ok?: boolean;
         suspended?: boolean;
         counts?: { repairs: number; products: number; transactions: number; quotations: number };
@@ -2863,7 +2932,13 @@ export default function App() {
         branding?: CompanyBranding;
         error?: string;
         forceLogout?: boolean;
-      };
+      }>('/api/gas/pull', {
+        method: 'POST',
+        headers: authHeaders(authToken),
+        body: JSON.stringify({ gasWebAppUrl: effectiveUrl }),
+        timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      });
+      const data = res.data || {};
       if (res.status === 503 && data.suspended) {
         setSystemSuspended({
           message: data.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์',
@@ -2873,7 +2948,13 @@ export default function App() {
       }
       if (!res.ok || !data.ok) {
         if (data.forceLogout) handleLogout(data.error);
-        throw new Error(data.error || 'ดึงข้อมูลจาก Google Apps Script ไม่สำเร็จ');
+        const errMsg = res.error || data.error || 'ดึงข้อมูลจาก Google Apps Script ไม่สำเร็จ';
+        reportActionError(new Error(errMsg), {
+          actionName: 'ดึงข้อมูลจาก Google Sheets (Pull)',
+          httpStatus: res.status,
+          contentType: res.contentType,
+        });
+        throw new Error(errMsg);
       }
       if (data.branding) {
         setBranding(data.branding);
@@ -2935,6 +3016,100 @@ export default function App() {
       setIsSyncing(false);
     }
   };
+
+  // Auto-Bootstrap Sync: When app opens with a valid GAS URL and 0 employees (e.g. after Clear Site Data / Incognito),
+  // automatically pull latest employees from Google Sheets once (18s timeout, release loading in finally, real ActionStatusToast on failure).
+  useEffect(() => {
+    if (autoBootstrapEmployeesRanRef.current) return;
+    if (!authToken) return;
+    if (employees.length > 0) return;
+
+    const effectiveUrl = (backupConfig.gasWebAppUrl || getEffectiveGasUrl()).trim();
+    if (!isConfiguredGasWebAppUrl(effectiveUrl)) return;
+
+    autoBootstrapEmployeesRanRef.current = true;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      reportActionError(new Error('ไม่มีสัญญาณอินเทอร์เน็ต ไม่สามารถดึงรายชื่อพนักงานอัตโนมัติได้'), {
+        actionName: 'ดึงรายชื่อพนักงานอัตโนมัติ (Auto-Bootstrap)',
+        isOffline: true,
+      });
+      return;
+    }
+
+    let cancelled = false;
+    setIsSyncing(true);
+    void (async () => {
+      try {
+        const res = await safeFetchJson<{
+          ok?: boolean;
+          employees?: Employee[];
+          departments?: DepartmentConfig[];
+          workShifts?: WorkShift[];
+          repairs?: RepairTicket[];
+          backupConfig?: CloudBackupConfig;
+          error?: string;
+        }>('/api/gas/pull', {
+          method: 'POST',
+          headers: authHeaders(authToken),
+          body: JSON.stringify({ gasWebAppUrl: effectiveUrl, reason: 'auto_bootstrap_employees' }),
+          timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+        });
+        if (cancelled) return;
+        if (!res.ok || !res.data?.ok) {
+          reportActionError(
+            new Error(res.error || res.data?.error || 'ดึงรายชื่อพนักงานอัตโนมัติจาก Google Sheets ไม่สำเร็จ'),
+            {
+              actionName: 'ดึงรายชื่อพนักงานอัตโนมัติ (Auto-Bootstrap)',
+              httpStatus: res.status,
+              contentType: res.contentType,
+            }
+          );
+          return;
+        }
+        if (Array.isArray(res.data.employees) && res.data.employees.length > 0) {
+          setEmployees(res.data.employees);
+          await cacheEmployeesOffline(res.data.employees, activeEmployeeId);
+        }
+        if (Array.isArray(res.data.departments) && res.data.departments.length > 0) {
+          setDepartments(res.data.departments);
+        }
+        if (Array.isArray(res.data.workShifts) && res.data.workShifts.length > 0) {
+          setWorkShifts(res.data.workShifts);
+        }
+        if (Array.isArray(res.data.repairs) && res.data.repairs.length > 0 && repairs.length === 0) {
+          setRepairs(res.data.repairs);
+          await cacheRepairsOffline(res.data.repairs);
+        }
+        if (res.data.backupConfig) {
+          setBackupConfig(res.data.backupConfig);
+        }
+        markHydratedFromCloud(true);
+        const empCount = res.data.employees?.length || 0;
+        if (empCount > 0) {
+          reportActionStatus({
+            actionName: 'ดึงรายชื่อพนักงานอัตโนมัติ (Auto-Bootstrap)',
+            category: 'SUCCESS',
+            tone: 'success',
+            headline: `ซิงก์รายชื่อพนักงานจาก Google Sheets อัตโนมัติแล้ว ${(Number(empCount) || 0).toLocaleString('th-TH')} คน`,
+          });
+        }
+      } catch (err) {
+        if (!cancelled) {
+          reportActionError(err, {
+            actionName: 'ดึงรายชื่อพนักงานอัตโนมัติ (Auto-Bootstrap)',
+          });
+        }
+      } finally {
+        if (!cancelled) {
+          setIsSyncing(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authToken, employees.length, backupConfig.gasWebAppUrl]);
 
   const handleCleanupUnusedTabs = async () => {
     if (!authToken || authToken === 'offline-verified') {
@@ -4971,7 +5146,18 @@ export default function App() {
     };
 
     if (!canClaimRepairJob(claimActorProfile)) {
-      const msg = 'ไม่มีสิทธิ์รับงาน (อนุญาตเฉพาะสตาฟแผนกช่าง หัวหน้าช่าง และรองหัวหน้าช่างเท่านั้น)';
+      const currentRoleLabel =
+        claimActorProfile.orgRole ||
+        claimActorProfile.role ||
+        claimActorProfile.department ||
+        claimActorProfile.accessRole ||
+        'ไม่ระบุ';
+      const msg = `สิทธิ์ไม่ถึง (Role ปัจจุบัน: ${currentRoleLabel} — เฉพาะสตาฟช่าง/หัวหน้าช่าง/รองหัวหน้าช่างเท่านั้น)`;
+      reportRbacDenied(
+        'รับงานซ่อม',
+        String(currentRoleLabel),
+        'เฉพาะสตาฟช่าง/หัวหน้าช่าง/รองหัวหน้าช่างเท่านั้น'
+      );
       showToast(msg, 'error');
       throw new Error(msg);
     }
@@ -4979,19 +5165,25 @@ export default function App() {
     const targetTicket =
       repairs.find((r) => r.id === id || (r.workOrderCode && r.workOrderCode === id)) || null;
     const adapter = createCoreDataAdapter({ authToken: authToken || '' });
-    const result = await adapter.claimRepairTicket(
-      {
-        ticketId: targetTicket?.id || id,
-        ticket: targetTicket,
-        actorUser: claimActorProfile,
-        matchedEmployeeId: matchedEmp?.id || actorUser?.id,
-      },
-      {
-        id: actorUser?.id || matchedEmp?.id || 'TECH',
-        name: actorUser?.name || matchedEmp?.name || 'เจ้าหน้าที่ช่าง',
-        role: claimActorProfile.orgRole || claimActorProfile.role || 'TECH',
-      }
-    );
+    let result;
+    try {
+      result = await adapter.claimRepairTicket(
+        {
+          ticketId: targetTicket?.id || id,
+          ticket: targetTicket,
+          actorUser: claimActorProfile,
+          matchedEmployeeId: matchedEmp?.id || actorUser?.id,
+        },
+        {
+          id: actorUser?.id || matchedEmp?.id || 'TECH',
+          name: actorUser?.name || matchedEmp?.name || 'เจ้าหน้าที่ช่าง',
+          role: claimActorProfile.orgRole || claimActorProfile.role || 'TECH',
+        }
+      );
+    } catch (err) {
+      reportActionError(err, { actionName: 'รับงานซ่อม' });
+      throw err;
+    }
 
     if (result.forceLogout) {
       handleLogout(result.forceLogoutReason);
@@ -5016,6 +5208,21 @@ export default function App() {
         payload: { ticketId: claimedTicket.id },
         createdAt: new Date().toISOString(),
       });
+      const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (isOfflineNow) {
+        reportOfflineLocalSaved(
+          'รับงานซ่อม',
+          `รับงาน ${claimedTicket.workOrderCode || claimedTicket.id} โดย ${claimedTicket.technician}`
+        );
+      } else {
+        reportActionStatus({
+          actionName: 'รับงานซ่อม',
+          category: 'INFO',
+          tone: 'warning',
+          headline: `รับงาน ${claimedTicket.workOrderCode || claimedTicket.id} สำเร็จ — บันทึกในเครื่องแล้ว (Local Device Only) — รอซิงก์เมื่อมีสัญญาณ`,
+          savedLocally: true,
+        });
+      }
       showToast(
         `รับงาน ${claimedTicket.workOrderCode || claimedTicket.id} เรียบร้อยแล้ว [${result.syncLabel}]`
       );
