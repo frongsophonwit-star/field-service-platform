@@ -1253,15 +1253,18 @@ export function lookupCustomerTrackingByPhone(
     return { orders: [], repairJobs: [] };
   }
 
-  const matchedOrders = orders
-    .filter((o) => normalizePhoneDigitsHub(o.customerPhone) === digits)
+  const safeOrders = Array.isArray(orders) ? orders : [];
+  const safeRepairs = Array.isArray(repairJobs) ? repairJobs : [];
+
+  const matchedOrders = safeOrders
+    .filter((o) => o && normalizePhoneDigitsHub(o.customerPhone || '') === digits)
     .map(({ shippingAddress, ...rest }) => ({
       ...rest,
-      maskedAddress: maskAddressForCustomer(shippingAddress),
+      maskedAddress: maskAddressForCustomer(shippingAddress || ''),
     }));
 
-  const matchedRepairs = repairJobs
-    .filter((r) => normalizePhoneDigitsHub(r.customerPhone) === digits)
+  const matchedRepairs = safeRepairs
+    .filter((r) => r && normalizePhoneDigitsHub(r.customerPhone || '') === digits)
     .map(({ customerAddress: _hiddenAddr, ...rest }) => rest);
 
   return { orders: matchedOrders, repairJobs: matchedRepairs };
@@ -1269,12 +1272,12 @@ export function lookupCustomerTrackingByPhone(
 
 /**
  * Compresses an uploaded image file cleanly on the client via HTML5 Canvas (`imageCompressor.ts`)
- * maxWidth 1024px, JPEG quality 0.72 (target ~300-450KB) so mobile uploads stay fast & lightweight.
+ * maxWidth 1280px, JPEG quality 0.78 (target ~300-450KB) so mobile uploads stay fast & lightweight.
  */
 export async function compressImageFileToDataUrl(
   file: File,
-  maxDimension = 1024,
-  quality = 0.72
+  maxDimension = 1280,
+  quality = 0.78
 ): Promise<{
   ok: boolean;
   dataUrl?: string;
@@ -2056,9 +2059,17 @@ export async function lookupCustomerTrackingRemote(
 export async function submitSurplusOrderRemote(
   apiUrl: string,
   draft: SurplusOrderDraft
-): Promise<{ ok: boolean; orderNo?: string; slipDriveUrl?: string; error?: string }> {
+): Promise<{
+  ok: boolean;
+  orderNo?: string;
+  slipDriveUrl?: string;
+  error?: string;
+  shouldFallbackLocal?: boolean;
+}> {
   const valid = validateMotoApiUrl(apiUrl);
-  if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
+  if (!valid.ok || !valid.value) {
+    return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL', shouldFallbackLocal: true };
+  }
   const res = await safeFetchJson<{
     ok?: boolean;
     orderNo?: string;
@@ -2082,7 +2093,11 @@ export async function submitSurplusOrderRemote(
     allowTextJson: true,
   });
   if (!res.ok || !res.data?.ok) {
-    return { ok: false, error: res.data?.error || res.error || 'ส่งออเดอร์ไม่สำเร็จ' };
+    return {
+      ok: false,
+      error: res.data?.error || res.error || 'ส่งออเดอร์ไม่สำเร็จ',
+      shouldFallbackLocal: res.shouldFallbackLocal || res.timedOut || res.isNetworkError,
+    };
   }
   return { ok: true, orderNo: res.data.orderNo, slipDriveUrl: res.data.slipDriveUrl };
 }

@@ -170,20 +170,25 @@ export function CustomerTrackingPortal({
     setLoading(true);
     setSearchedPhone(rawPhone.trim());
 
-    if (commerceApiUrl) {
-      const remote = await lookupCustomerTrackingRemote(commerceApiUrl, rawPhone);
-      if (remote.ok) {
-        setRemoteResults({
-          orders: remote.orders || [],
-          repairJobs: remote.repairJobs || [],
-        });
+    try {
+      if (commerceApiUrl) {
+        const remote = await lookupCustomerTrackingRemote(commerceApiUrl, rawPhone);
+        if (remote.ok) {
+          setRemoteResults({
+            orders: Array.isArray(remote.orders) ? remote.orders.filter(Boolean) : [],
+            repairJobs: Array.isArray(remote.repairJobs) ? remote.repairJobs.filter(Boolean) : [],
+          });
+        } else {
+          setRemoteResults(null);
+        }
       } else {
         setRemoteResults(null);
       }
-    } else {
+    } catch {
       setRemoteResults(null);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   useEffect(() => {
@@ -203,34 +208,44 @@ export function CustomerTrackingPortal({
     ? lookupCustomerTrackingByPhone(orders, repairJobs, searchedPhone)
     : { orders: [], repairJobs: [] };
 
-  // Merge remote + local deduplicated by id
+  // Merge remote + local deduplicated by id (null/undefined-safe)
   const displayedOrders = (() => {
     const map = new Map<
       string,
       Omit<SurplusOrder, 'shippingAddress'> & { maskedAddress: string }
     >();
-    for (const o of remoteResults?.orders || []) map.set(o.id, o);
-    for (const o of localResults.orders) map.set(o.id, o);
+    for (const o of remoteResults?.orders || []) {
+      if (o && o.id) map.set(o.id, o);
+    }
+    for (const o of localResults.orders || []) {
+      if (o && o.id) map.set(o.id, o);
+    }
     return Array.from(map.values());
   })();
 
   const displayedRepairs = (() => {
     const map = new Map<string, Omit<RepairJob, 'customerAddress'>>();
-    for (const r of remoteResults?.repairJobs || []) map.set(r.id, r);
-    for (const r of localResults.repairJobs) map.set(r.id, r);
+    for (const r of remoteResults?.repairJobs || []) {
+      if (r && r.id) map.set(r.id, r);
+    }
+    for (const r of localResults.repairJobs || []) {
+      if (r && r.id) map.set(r.id, r);
+    }
     return Array.from(map.values());
   })();
 
   const displayedMotoBookings: CustomerOrderRecord[] = searchedPhone
-    ? motoBookings
+    ? (Array.isArray(motoBookings) ? motoBookings : [])
         .filter(
-          (b) => normalizePhoneDigitsHub(b.customerPhone) === normalizePhoneDigitsHub(searchedPhone)
+          (b) =>
+            b &&
+            normalizePhoneDigitsHub(b.customerPhone || '') === normalizePhoneDigitsHub(searchedPhone)
         )
         .map((b) => motoBookingToCustomerOrderRecord(b, false))
     : [];
 
   const displayedSubscriptions = searchedPhone
-    ? lookupSubscriptionsByPhone(subscriptions, searchedPhone)
+    ? lookupSubscriptionsByPhone(Array.isArray(subscriptions) ? subscriptions : [], searchedPhone)
     : [];
 
   useEffect(() => {
@@ -272,14 +287,18 @@ export function CustomerTrackingPortal({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const res = await compressImageFileToDataUrl(file, 1024, 0.72);
-    if (!res.ok || !res.dataUrl) {
-      setRepairPayError(res.error || 'ไฟล์รูปภาพไม่ถูกต้อง');
-      return;
+    try {
+      const res = await compressImageFileToDataUrl(file, 1280, 0.78);
+      if (!res.ok || !res.dataUrl) {
+        setRepairPayError(res.error || 'ไฟล์รูปภาพไม่ถูกต้อง');
+        return;
+      }
+      setRepairSlipDataUrl(res.dataUrl);
+      setRepairSlipFileName(file.name);
+      setRepairPayError(null);
+    } catch {
+      setRepairPayError('ไม่สามารถบีบอัดรูปสลิปได้ กรุณาลองใหม่');
     }
-    setRepairSlipDataUrl(res.dataUrl);
-    setRepairSlipFileName(file.name);
-    setRepairPayError(null);
   };
 
   const handleConfirmRepairSlip = async (e: FormEvent) => {
@@ -291,21 +310,26 @@ export function CustomerTrackingPortal({
     }
     setSubmittingRepairSlip(true);
     setRepairPayError(null);
-    const res = await onSubmitRepairSlip(payingRepairJob.id, searchedPhone, {
-      slipDataUrl: repairSlipDataUrl,
-      slipFileName: repairSlipFileName,
-    });
-    setSubmittingRepairSlip(false);
-    if (!res.ok) {
-      setRepairPayError(res.error || 'ไม่สามารถส่งสลิปได้');
-      return;
+    try {
+      const res = await onSubmitRepairSlip(payingRepairJob.id, searchedPhone, {
+        slipDataUrl: repairSlipDataUrl,
+        slipFileName: repairSlipFileName,
+      });
+      if (!res.ok) {
+        setRepairPayError(res.error || 'ไม่สามารถส่งสลิปได้');
+        return;
+      }
+      setRepairSlipSuccess(
+        `ส่งสลิปค่าซ่อมใบงาน ${payingRepairJob.jobNo} เรียบร้อยแล้ว ช่างเจ้าของจะตรวจสอบยอดและจัดส่งพัสดุกลับให้ทันที`
+      );
+      setPayingRepairJob(null);
+      setRepairSlipDataUrl('');
+      setRepairSlipFileName('');
+    } catch (err) {
+      setRepairPayError(err instanceof Error ? err.message : 'ไม่สามารถส่งสลิปได้');
+    } finally {
+      setSubmittingRepairSlip(false);
     }
-    setRepairSlipSuccess(
-      `ส่งสลิปค่าซ่อมใบงาน ${payingRepairJob.jobNo} เรียบร้อยแล้ว ช่างจะตรวจสอบยอดและจัดส่งพัสดุกลับให้ทันที`
-    );
-    setPayingRepairJob(null);
-    setRepairSlipDataUrl('');
-    setRepairSlipFileName('');
   };
 
   const handleSubmitInboundTracking = async (job: Omit<RepairJob, 'customerAddress'>) => {
@@ -321,40 +345,56 @@ export function CustomerTrackingPortal({
     }
     setInboundBusyJobId(job.id);
     setInboundErrorByJob((prev) => ({ ...prev, [job.id]: null }));
-    const res = await onSubmitRepairInbound(job.id, searchedPhone, {
-      inboundTrackingNo: trackingNo,
-      inboundCarrierName: carrierName,
-    });
-    setInboundBusyJobId(null);
-    if (!res.ok) {
+    try {
+      const res = await onSubmitRepairInbound(job.id, searchedPhone, {
+        inboundTrackingNo: trackingNo,
+        inboundCarrierName: carrierName,
+      });
+      if (!res.ok) {
+        setInboundErrorByJob((prev) => ({
+          ...prev,
+          [job.id]: res.error || 'ไม่สามารถบันทึกเลขพัสดุขาเข้าได้',
+        }));
+        return;
+      }
+      setInboundFormJobId(null);
+      setConfirmCancelJobId(null);
+      setRepairSlipSuccess(
+        `บันทึกเลขพัสดุขาเข้า (${carrierName}: ${trackingNo}) สำหรับใบงาน ${job.jobNo} เรียบร้อยแล้ว`
+      );
+    } catch (err) {
       setInboundErrorByJob((prev) => ({
         ...prev,
-        [job.id]: res.error || 'ไม่สามารถบันทึกเลขพัสดุขาเข้าได้',
+        [job.id]: err instanceof Error ? err.message : 'ไม่สามารถบันทึกเลขพัสดุขาเข้าได้',
       }));
-      return;
+    } finally {
+      setInboundBusyJobId(null);
     }
-    setInboundFormJobId(null);
-    setConfirmCancelJobId(null);
-    setRepairSlipSuccess(
-      `บันทึกเลขพัสดุขาเข้า (${carrierName}: ${trackingNo}) สำหรับใบงาน ${job.jobNo} เรียบร้อยแล้ว`
-    );
   };
 
   const handleConfirmCancelJob = async (job: Omit<RepairJob, 'customerAddress'>) => {
     setInboundBusyJobId(job.id);
     setInboundErrorByJob((prev) => ({ ...prev, [job.id]: null }));
-    const res = await onCancelRepairJob(job.id, searchedPhone);
-    setInboundBusyJobId(null);
-    if (!res.ok) {
+    try {
+      const res = await onCancelRepairJob(job.id, searchedPhone);
+      if (!res.ok) {
+        setInboundErrorByJob((prev) => ({
+          ...prev,
+          [job.id]: res.error || 'ไม่สามารถยกเลิกใบซ่อมได้',
+        }));
+        return;
+      }
+      setConfirmCancelJobId(null);
+      setInboundFormJobId(null);
+      setRepairSlipSuccess(`ยกเลิกใบแจ้งซ่อม ${job.jobNo} เรียบร้อยแล้ว`);
+    } catch (err) {
       setInboundErrorByJob((prev) => ({
         ...prev,
-        [job.id]: res.error || 'ไม่สามารถยกเลิกใบซ่อมได้',
+        [job.id]: err instanceof Error ? err.message : 'ไม่สามารถยกเลิกใบซ่อมได้',
       }));
-      return;
+    } finally {
+      setInboundBusyJobId(null);
     }
-    setConfirmCancelJobId(null);
-    setInboundFormJobId(null);
-    setRepairSlipSuccess(`ยกเลิกใบแจ้งซ่อม ${job.jobNo} เรียบร้อยแล้ว`);
   };
 
   const totalFound =

@@ -201,14 +201,18 @@ export function SurplusStoreSection({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const res = await compressImageFileToDataUrl(file, 1024, 0.72);
-    if (!res.ok || !res.dataUrl) {
-      setCheckoutError(res.error || 'ไม่สามารถอ่านรูปสลิปได้');
-      return;
+    try {
+      const res = await compressImageFileToDataUrl(file, 1280, 0.78);
+      if (!res.ok || !res.dataUrl) {
+        setCheckoutError(res.error || 'ไม่สามารถอ่านรูปสลิปได้');
+        return;
+      }
+      setSlipDataUrl(res.dataUrl);
+      setSlipFileName(file.name);
+      setCheckoutError(null);
+    } catch {
+      setCheckoutError('ไม่สามารถบีบอัดรูปสลิปได้ กรุณาลองเลือกรูปใหม่อีกครั้ง');
     }
-    setSlipDataUrl(res.dataUrl);
-    setSlipFileName(file.name);
-    setCheckoutError(null);
   };
 
   const handleConfirmOrder = async (e: FormEvent) => {
@@ -224,21 +228,26 @@ export function SurplusStoreSection({
     }
     setSubmitting(true);
     setCheckoutError(null);
-    const res = await onPlaceOrder({
-      productId: selectedProduct.id,
-      customerName,
-      customerPhone,
-      shippingAddress,
-      slipDataUrl,
-      slipFileName,
-      notes,
-    });
-    setSubmitting(false);
-    if (!res.ok || !res.createdOrder) {
-      setCheckoutError(res.error || 'ไม่สามารถส่งคำสั่งซื้อได้');
-      return;
+    try {
+      const res = await onPlaceOrder({
+        productId: selectedProduct.id,
+        customerName,
+        customerPhone,
+        shippingAddress,
+        slipDataUrl,
+        slipFileName,
+        notes,
+      });
+      if (!res.ok || !res.createdOrder) {
+        setCheckoutError(res.error || 'ไม่สามารถส่งคำสั่งซื้อได้');
+        return;
+      }
+      setCompletedOrder(res.createdOrder);
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : 'ไม่สามารถส่งคำสั่งซื้อได้');
+    } finally {
+      setSubmitting(false);
     }
-    setCompletedOrder(res.createdOrder);
   };
 
   const checkoutTotal = selectedProduct

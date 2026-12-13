@@ -17,9 +17,9 @@ export interface ImageCompressOptions {
   maxTargetBytes?: number;
 }
 
-const DEFAULT_MAX_WIDTH = 1024;
-const DEFAULT_MAX_HEIGHT = 1024;
-const DEFAULT_QUALITY = 0.72;
+const DEFAULT_MAX_WIDTH = 1280;
+const DEFAULT_MAX_HEIGHT = 1280;
+const DEFAULT_QUALITY = 0.78;
 const DEFAULT_MAX_TARGET_BYTES = 450 * 1024; // ~450 KB target ceiling
 
 export function formatFileSize(bytes: number): string {
@@ -76,7 +76,7 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
 
 /**
  * บีบอัดรูปภาพฝั่งหน้าเว็บด้วย HTML5 Canvas อัตโนมัติ
- * จำกัดความกว้างสูงสุด 1024px (JPEG quality 0.72, ลดขนาดซ้ำอัตโนมัติหากยังเกิน ~450KB)
+ * จำกัดความกว้างสูงสุด 1280px (JPEG quality 0.78, ลดขนาดซ้ำอัตโนมัติหากยังเกิน ~450KB)
  */
 export async function compressImageFile(
   file: File,

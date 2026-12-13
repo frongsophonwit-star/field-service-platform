@@ -1,6 +1,6 @@
 import { DEFAULT_WEBMAIN_GAS_URL } from './commerceEngine';
 import { safeJsonParse } from './safeStorage';
-import { DEFAULT_HTTP_TIMEOUT_MS, fetchWithTimeout } from './safeHttp';
+import { DEFAULT_HTTP_TIMEOUT_MS, fetchWithTimeout, safeFetchJson } from './safeHttp';
 
 export const DYNAMIC_HUB_STORAGE_KEY = 'webmain_dynamic_sheets_hub_v1';
 
@@ -622,18 +622,20 @@ export async function discoverAllSheetsRemote(
     if (sawUnsupported) {
       const fallbackUrl = new URL(valid.value);
       fallbackUrl.searchParams.set('action', 'getPublicCatalog');
-      const fbRes = await fetch(fallbackUrl.toString(), {
+      const fbRes = await safeFetchJson<{
+        success?: boolean;
+        motorcycles?: DynamicSheetRecord[];
+        products?: DynamicSheetRecord[];
+      }>(fallbackUrl.toString(), {
         method: 'GET',
         mode: 'cors',
         cache: 'no-store',
         signal: controller.signal,
+        timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+        allowTextJson: true,
       });
-      const fbJson = (await fbRes.json()) as {
-        success?: boolean;
-        motorcycles?: DynamicSheetRecord[];
-        products?: DynamicSheetRecord[];
-      };
-      if (fbJson.success) {
+      const fbJson = fbRes.data || {};
+      if (fbRes.ok && fbJson.success) {
         const prodRows = Array.isArray(fbJson.products) ? fbJson.products : [];
         const motoRows = Array.isArray(fbJson.motorcycles) ? fbJson.motorcycles : [];
         const sheets: DynamicSheetTab[] = [

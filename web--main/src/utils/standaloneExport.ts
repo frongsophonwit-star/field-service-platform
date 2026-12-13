@@ -8,6 +8,7 @@ import {
   WORK_EXPERIENCE,
 } from '../data/portfolioData';
 import { isSafeImageDataUrl, isSafePdfDataUrl } from './portfolioLogic';
+import { DEFAULT_HTTP_TIMEOUT_MS, fetchWithTimeout } from './safeHttp';
 
 function escapeHtml(text: string): string {
   return text
@@ -543,8 +544,10 @@ async function imageUrlToDataUrl(url?: string): Promise<string | undefined> {
   if (alreadySafe) return alreadySafe;
   if (url.startsWith('data:')) return undefined;
   try {
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url, { timeoutMs: DEFAULT_HTTP_TIMEOUT_MS });
     if (!res.ok) return undefined;
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (contentType && !contentType.startsWith('image/')) return undefined;
     const blob = await res.blob();
     if (!/^image\/(png|jpe?g|webp|gif)$/i.test(blob.type)) return undefined;
     return await new Promise<string>((resolve, reject) => {

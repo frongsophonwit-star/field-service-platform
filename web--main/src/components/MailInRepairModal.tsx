@@ -98,16 +98,18 @@ export function MailInRepairModal({
     const added: string[] = [];
     let firstErr: string | null = null;
 
-    for (const file of toProcess) {
-      const res = await compressImageFileToDataUrl(file, 1200, 0.72);
-      if (res.ok && res.dataUrl) {
-        added.push(res.dataUrl);
-      } else if (!firstErr && res.error) {
-        firstErr = res.error;
+    try {
+      for (const file of toProcess) {
+        const res = await compressImageFileToDataUrl(file, 1280, 0.78);
+        if (res.ok && res.dataUrl) {
+          added.push(res.dataUrl);
+        } else if (!firstErr && res.error) {
+          firstErr = res.error;
+        }
       }
+    } finally {
+      setCompressing(false);
     }
-
-    setCompressing(false);
 
     if (added.length > 0) {
       setFaultPhotos((prev) => [...prev, ...added].slice(0, MAX_REPAIR_FAULT_PHOTOS));
@@ -262,7 +264,7 @@ export function MailInRepairModal({
                 <p className="text-xs sm:text-sm text-slate-600 max-w-md leading-relaxed">
                   {isEn
                     ? 'The technician will inspect your photos and update the estimated cost together with the shipping address directly in the Customer Tracking Portal.'
-                    : 'ช่างจะตรวจสอบรูปอาการเสียและแจ้งราคาประเมิน พร้อมแสดงที่อยู่สำหรับส่งพัสดุให้อัตโนมัติในหน้าเช็กสถานะงานซ่อม'}
+                    : 'ช่างเจ้าของจะลงมือตรวจเช็กอาการเสียเองและแจ้งราคาประเมิน พร้อมแสดงที่อยู่สำหรับส่งพัสดุให้อัตโนมัติในหน้าเช็กสถานะงานซ่อม'}
                 </p>
               </div>
 

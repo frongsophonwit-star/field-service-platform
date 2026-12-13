@@ -78,7 +78,7 @@ export interface VehicleAffiliatePartner {
 const LEGACY_SERVICE_IDS = new Set(['svc-pos-billing', 'svc-setup-ma']);
 
 export const DEFAULT_REPAIR_SHOP_ADDRESS =
-  'โสภณวิชญ์ สุขสวัสดิ์ (149. Galaxy place ถนนนนทรี เขตยานนาวา แขวงช่องนนทรี 10120 กทม. )\nโทร. 02-000-TECH (ฝ่ายปฏิบัติการกลาง) · กรุณาเขียนรหัสใบซ่อม (REP-XXXX) และเบอร์โทรแนบไว้ในกล่องพัสดุ';
+  'โสภณวิชญ์ สุขสวัสดิ์ — 149 Galaxy Place ถนนนนทรี แขวงช่องนนทรี เขตยานนาวา กทม. 10120 โทร. 080-384-8064';
 
 function replaceLegacyDemoDomains(raw: string): string {
   return raw
@@ -176,16 +176,16 @@ export const DEFAULT_AFFILIATE_ITEMS: AffiliateShowcaseItem[] = [
 ];
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
-  shopName: 'Field Service Platform',
-  heroTitle: 'คลังอะไหล่คัดสภาพพร้อมส่ง & ศูนย์รับซ่อมบอร์ดอิเล็กทรอนิกส์',
+  shopName: 'โสภณวิชญ์ เซอร์วิส · ช่างเจ้าของลงมือซ่อมเอง',
+  heroTitle: 'ซ่อมแผงวงจรอินเวอร์เตอร์ สแกน OBD2 และเครื่องใช้ไฟฟ้า — ช่างเจ้าของลงมือซ่อมเองทุกเคส',
   heroSubtitle:
-    'เลือกซื้ออะไหล่และเครื่องมือช่างที่ทดสอบจริงบนโต๊ะช่าง หรือส่งบอร์ดแอร์ เครื่องใช้ไฟฟ้า และบอร์ดควบคุมให้ช่างตรวจซ่อมระดับวงจรทางพัสดุ',
-  storeCta: 'เลือกซื้ออะไหล่พร้อมส่ง',
-  repairCta: 'ส่งซ่อมบอร์ดทางพัสดุ',
+    'คุยตรงกับคนซ่อมจริง ไม่ผ่านนายหน้า · (1) ซ่อมแผงวงจร/บอร์ดอินเวอร์เตอร์ส่งพัสดุทั่วประเทศ (ตรวจเช็กฟรี) · (2) สแกนไฟโชว์รถ OBD2 + ออกใบรายงาน PDF โซนพระราม 3–ยานนาวา–สาทร · (3) ซ่อมเครื่องใช้ไฟฟ้าทั่วไป',
+  storeCta: 'ดูคลังอะไหล่พร้อมส่ง',
+  repairCta: 'แจ้งซ่อมบอร์ดส่งพัสดุ (ตรวจเช็กฟรี)',
   trustItems: [
-    'เทสต์จริงบนโต๊ะช่าง',
-    'รับประกันใจ 7 วัน',
-    'เช็กสถานะด้วยเบอร์โทร 24 ชม.',
+    'ช่างเจ้าของลงมือตรวจเช็กและซ่อมเองทุกเคส คุยตรงกับคนซ่อมจริง',
+    'ตรวจเช็กฟรี ส่งคลิปเทสต์โหลดจริงก่อนโอนเงิน',
+    'เช็กสถานะด้วยเบอร์โทร 10 หลัก 24 ชม.',
   ],
   announcementEnabled: false,
   announcementText: '',
@@ -199,18 +199,18 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   repairShopAddress: DEFAULT_REPAIR_SHOP_ADDRESS,
   repairSteps: [
     'ลงทะเบียนอาการเสียรับรหัส REP-XXXX',
-    'แพ็กส่งพัสดุมาที่ร้าน',
-    'ช่างซ่อมและส่งคลิปเทสต์ให้ดูก่อนโอน',
+    'แพ็กส่งพัสดุมาที่ร้าน (ตรวจเช็กฟรี)',
+    'ช่างเจ้าของซ่อมเองและส่งคลิปเทสต์ให้ดูก่อนโอน',
     'สแกนจ่าย QR PromptPay และรอรับของกลับ',
   ],
   repairPrices: [
-    { label: 'บอร์ดแอร์/เครื่องซักผ้า/ตู้เย็นอินเวอร์เตอร์', price: '฿450–฿1,500' },
-    { label: 'เครื่องมือช่าง/เพาเวอร์ซัพพลาย/บอร์ดควบคุม', price: '฿350–฿950' },
-    { label: 'บอร์ดอิเล็กทรอนิกส์ทั่วไป', price: 'แจ้งราคาก่อนซ่อม' },
+    { label: 'ซ่อมแผงวงจร/บอร์ดอินเวอร์เตอร์ (แอร์/เครื่องซักผ้า/ตู้เย็น) ส่งพัสดุทั่วประเทศ', price: 'ตรวจเช็กฟรี · เริ่มต้น ฿450–฿1,500' },
+    { label: 'สแกนไฟโชว์รถ OBD2 + ออกใบรายงาน PDF (โซนพระราม 3–ยานนาวา–สาทร)', price: 'เริ่มต้น ฿350–฿600' },
+    { label: 'ซ่อมเครื่องใช้ไฟฟ้าทั่วไป / เพาเวอร์ซัพพลาย / บอร์ดควบคุม', price: 'ตรวจเช็กฟรี · แจ้งราคาก่อนซ่อม' },
   ],
   profile: {
     ownerName: 'โสภณวิชญ์ สุขสวัสดิ์',
-    phone: '02-000-TECH (ฝ่ายปฏิบัติการกลาง)',
+    phone: '080-384-8064',
     line: '0803848064',
     resumeUrl: '',
     promptPay: '0803848064',
@@ -312,9 +312,20 @@ export function parseSiteContent(raw: string | null): SiteContent {
   if (!rawObj || typeof rawObj !== 'object') return structuredClone(DEFAULT_SITE_CONTENT);
   try {
     const parsed = sanitizeLegacyContent(rawObj) as Partial<SiteContent>;
+    const savedAddress =
+      typeof parsed.repairShopAddress === 'string' ? parsed.repairShopAddress.trim() : '';
+    const resolvedRepairAddress =
+      !savedAddress || savedAddress.includes('02-000-TECH')
+        ? DEFAULT_REPAIR_SHOP_ADDRESS
+        : savedAddress;
+    const mergedProfile = { ...DEFAULT_SITE_CONTENT.profile, ...(parsed.profile || {}) };
+    if (!mergedProfile.phone || mergedProfile.phone.includes('02-000-TECH')) {
+      mergedProfile.phone = DEFAULT_SITE_CONTENT.profile.phone;
+    }
     return {
       ...structuredClone(DEFAULT_SITE_CONTENT),
       ...parsed,
+      repairShopAddress: resolvedRepairAddress,
       trustItems: parsed.trustItems?.length === 3
         ? parsed.trustItems
         : DEFAULT_SITE_CONTENT.trustItems,
@@ -325,7 +336,7 @@ export function parseSiteContent(raw: string | null): SiteContent {
         ...DEFAULT_SITE_CONTENT.showCategories,
         ...(parsed.showCategories || {}),
       },
-      profile: { ...DEFAULT_SITE_CONTENT.profile, ...(parsed.profile || {}) },
+      profile: mergedProfile,
       domains: { ...DEFAULT_SITE_CONTENT.domains, ...(parsed.domains || {}) },
       repairPrices: Array.isArray(parsed.repairPrices)
         ? parsed.repairPrices

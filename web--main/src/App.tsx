@@ -1001,10 +1001,12 @@ export default function App() {
       try {
         const remote = await submitSurplusOrderRemote(commerceHub.commerceApiUrl, draft);
         if (!remote.ok) {
-          // If the server explicitly rejected due to stock lock / validation (not a network outage), stop immediately to prevent double-booking!
+          // If the server explicitly rejected due to stock lock / validation (not a timeout/network outage), stop immediately to prevent double-booking!
           if (
+            !remote.shouldFallbackLocal &&
             remote.error &&
             !remote.error.includes('เชื่อมต่อระบบหลังบ้านไม่สำเร็จ') &&
+            !remote.error.includes('หมดเวลาการเชื่อมต่อ') &&
             !remote.error.includes('ยังไม่ได้ตั้งค่า')
           ) {
             return { ok: false, error: remote.error };
@@ -3230,7 +3232,7 @@ export default function App() {
             {/* CATEGORY 01: หน้าแรก 3 โซนหลัก + แคตตาล็อกสินค้า บริการช่าง และขอใบเสนอราคา */}
             {resolvedCategory === 'store' && (
               <>
-                {/* Zone 2: Clean 5-Second Hero with 2 Main Buttons */}
+                {/* Zone 2: Clean 5-Second Hero with 3 Core Services & Owner-Technician Positioning */}
                 <HeroSection
                   profile={profile}
                   lang={lang}
@@ -3244,6 +3246,8 @@ export default function App() {
                       .getElementById('platform-roadmap')
                       ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
+                  onOpenRepairRequest={() => setRepairRequestOpen(true)}
+                  onOpenCustomerTracking={() => handleOpenCustomerTracking()}
                 />
 
                 {/* Zone 3: 2 Core Pillars + 3-Phase Roadmap */}
