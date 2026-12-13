@@ -61,6 +61,7 @@ import {
   PreliminaryQuotationModal,
 } from './PreliminaryQuotationModal';
 import { QrCodeSvg } from './QrCodeSvg';
+import { EditableText } from './EditableText';
 import { SolutionPricingComparisonSection } from './SolutionPricingComparisonSection';
 
 interface ServicesAndAppsSectionProps {
@@ -433,19 +434,33 @@ export function ServicesAndAppsSection({
         {/* Section Header + Category Filter + Owner Add Button */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold text-blue-800 mb-2">
-              04. Code Store, Apps Registry &amp; Setup Packages
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-navy-900 tracking-tight text-balance">
-              {isEn
-                ? 'Source Code Store, Apps Registry & Setup Packages'
-                : 'ร้านขายโค้ด ศูนย์รวมแอป & แพ็กเกจวางระบบ'}
-            </h2>
-            <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
-              {isEn
-                ? 'Explore live apps from Apps Registry, one-time source code setups, interactive slider estimation, and instant A4 preliminary quotations.'
-                : 'เลือกใช้งานเว็บแอปจากศูนย์รวมแอป (Apps Registry) ซื้อขาดซอร์สโค้ด เช่าใช้งานรายเดือน/รายปี ประเมินงบด้วยแถบเลื่อน หรือออกใบเสนอราคาเบื้องต้น A4 ได้ทันที'}
-            </p>
+            <EditableText
+              as="p"
+              id={`software.eyebrow.${lang}`}
+              className="text-xs font-semibold text-blue-800 mb-2"
+              defaultValue="04. Code Store, Apps Registry & Setup Packages"
+            />
+            <EditableText
+              as="h2"
+              id={`software.title.${lang}`}
+              className="font-display text-2xl sm:text-3xl font-bold text-navy-900 tracking-tight text-balance"
+              defaultValue={
+                isEn
+                  ? 'Source Code Store, Apps Registry & Setup Packages'
+                  : 'ร้านขายโค้ด ศูนย์รวมแอป & แพ็กเกจวางระบบ'
+              }
+            />
+            <EditableText
+              as="p"
+              id={`software.subtitle.${lang}`}
+              multiline
+              className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed"
+              defaultValue={
+                isEn
+                  ? 'Explore live apps from Apps Registry, one-time source code setups, interactive slider estimation, and instant A4 preliminary quotations.'
+                  : 'เลือกใช้งานเว็บแอปจากศูนย์รวมแอป (Apps Registry) ซื้อขาดซอร์สโค้ด เช่าใช้งานรายเดือน/รายปี ประเมินงบด้วยแถบเลื่อน หรือออกใบเสนอราคาเบื้องต้น A4 ได้ทันที'
+              }
+            />
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
               <a
                 href="#apps-registry-showcase"

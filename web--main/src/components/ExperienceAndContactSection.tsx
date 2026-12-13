@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { Check, Copy, FileText, Lock, Mail, MessageSquare, Phone, Unlock } from 'lucide-react';
-import { ProfileData, WORK_EXPERIENCE } from '../data/portfolioData';
-import { CONTACT_I18N, EXPERIENCE_EN_ITEMS, PortfolioLang } from '../data/portfolioI18n';
+import { Check, Copy, Mail, MessageSquare, Phone, Unlock } from 'lucide-react';
+import { ProfileData } from '../data/portfolioData';
+import { CONTACT_I18N, PortfolioLang } from '../data/portfolioI18n';
+import { EditableText } from './EditableText';
 import { QrCodeSvg } from './QrCodeSvg';
 import { PWAInstallButton, ShareAppButton } from './PWAControls';
 
@@ -18,7 +19,6 @@ export function ExperienceAndContactSection({
   profile,
   lang,
   isOwnerMode,
-  onOpenResume,
   onOpenOwnerModal,
   onLockOwnerMode,
 }: ExperienceAndContactSectionProps) {
@@ -26,7 +26,6 @@ export function ExperienceAndContactSection({
   const footerTapTimestampsRef = useRef<number[]>([]);
   const isEn = lang === 'en';
   const contactCopy = CONTACT_I18N[lang];
-  const experienceItems = isEn ? EXPERIENCE_EN_ITEMS : WORK_EXPERIENCE;
 
   const handleFooterSecretTap = () => {
     if (isOwnerMode) return;
@@ -69,94 +68,29 @@ export function ExperienceAndContactSection({
 
   return (
     <>
-      {/* Section 5: Work Experience */}
-      <section
-        id="experience"
-        className="bg-slate-50 border-t border-slate-200 py-16 sm:py-20"
-      >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold text-blue-800 mb-2">Work Experience</p>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-navy-900 tracking-tight">
-                {isEn ? 'Work Experience' : 'ประสบการณ์ทำงาน'}
-              </h2>
-            </div>
-
-            {onOpenResume && (
-              <button
-                type="button"
-                data-testid="experience-download-resume-btn"
-                onClick={onOpenResume}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors duration-150 whitespace-nowrap shrink-0 self-start sm:self-end focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-              >
-                <FileText className="w-4 h-4 text-blue-800" aria-hidden="true" />
-                <span>{contactCopy.resumeLabel}</span>
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-6">
-            {experienceItems.map((exp) => (
-              <article
-                key={exp.id}
-                className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8"
-              >
-                <div className="flex flex-col md:flex-row md:items-baseline justify-between gap-3 pb-5 mb-5 border-b border-slate-100">
-                  <div>
-                    <p className="font-mono text-sm font-semibold text-blue-800 tabular-nums">
-                      {exp.period}
-                    </p>
-                    <h3 className="font-display text-xl font-semibold text-navy-900 mt-1">
-                      {exp.role}
-                    </h3>
-                  </div>
-
-                  <div className="md:text-right">
-                    <p className="font-display text-base font-semibold text-navy-900">
-                      {exp.organization}
-                    </p>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                      {exp.buildingTypes}
-                    </p>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="text-xs font-semibold text-slate-500 mb-3">
-                    {isEn ? 'Key Responsibilities' : 'หน้าที่รับผิดชอบหลัก'}
-                  </p>
-                  <ul className="space-y-2.5 text-sm sm:text-base text-slate-700">
-                    {exp.responsibilities.map((item) => (
-                      <li key={item} className="flex items-start gap-3 leading-relaxed">
-                        <span
-                          className="text-blue-800 font-semibold select-none"
-                          aria-hidden="true"
-                        >
-                          —
-                        </span>
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Section 6: Contact */}
+      {/* Contact Section */}
       <section id="contact" className="bg-navy-900 text-white py-16 sm:py-20">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="max-w-2xl mb-10">
-            <p className="text-xs font-semibold text-blue-300 mb-2">Contact</p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-              {contactCopy.sectionHeading}
-            </h2>
-            <p className="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed">
-              {contactCopy.sectionSubtitle}
-            </p>
+            <EditableText
+              as="p"
+              id={`contact.eyebrow.${lang}`}
+              className="text-xs font-semibold text-blue-300 mb-2"
+              defaultValue="Contact"
+            />
+            <EditableText
+              as="h2"
+              id={`contact.heading.${lang}`}
+              className="font-display text-2xl sm:text-3xl font-bold tracking-tight"
+              defaultValue={contactCopy.sectionHeading}
+            />
+            <EditableText
+              as="p"
+              id={`contact.subtitle.${lang}`}
+              multiline
+              className="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed"
+              defaultValue={contactCopy.sectionSubtitle}
+            />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -371,7 +305,10 @@ export function ExperienceAndContactSection({
       <footer className="bg-navy-950 text-slate-400 border-t border-white/10 pt-5 pb-24 lg:pb-5 no-print">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           <p className="text-slate-400" onClick={handleFooterSecretTap}>
-            © 2569 {profile.fullName} · Multi-Skilled Building Maintenance Technician
+            <EditableText
+              id="footer.profile.copyright"
+              defaultValue={`© 2569 ${profile.fullName} · Multi-Skilled Building Maintenance Technician`}
+            />
           </p>
 
           {isOwnerMode && (

@@ -178,13 +178,14 @@ import {
   validateMotoApiUrl,
 } from './utils/motorcycleLogic';
 import { type PublicCategoryId } from './components/CategoryShortcutCards';
-import { SiteCmsModal } from './components/SiteCmsModal';
+import { InlineEditProvider } from './contexts/InlineEditContext';
+import { FloatingOwnerBar } from './components/FloatingOwnerBar';
+import { EditableText } from './components/EditableText';
 import { ElectronicsRepairSection } from './components/ElectronicsRepairSection';
 import { SurplusStoreSection } from './components/SurplusStoreSection';
 import { MotorcycleShowroomSection } from './components/MotorcycleShowroomSection';
 import { CustomerTrackingPortal } from './components/CustomerTrackingPortal';
 import { LiveSystemsDomainsSection } from './components/LiveSystemsDomainsSection';
-import { NoCodeSiteEditorModal } from './components/NoCodeSiteEditorModal';
 import { SystemDemoPlaygroundModal } from './components/SystemDemoPlaygroundModal';
 import { DemoSystemSlug, parseDemoSlugFromSearch } from './utils/demoDomainsLogic';
 import {
@@ -387,9 +388,6 @@ export default function App() {
   const [noCodeConfig, setNoCodeConfig] = useState<NoCodeSiteConfig>(
     loadNoCodeConfig
   );
-  const [liveEditEnabled, setLiveEditEnabled] = useState(false);
-  const [cmsModalOpen, setCmsModalOpen] = useState(false);
-  const [noCodeEditorOpen, setNoCodeEditorOpen] = useState(false);
   const [isOwnerMode, setIsOwnerMode] = useState(false);
   const [ownerSurface, setOwnerSurface] = useState<'workspace' | 'portfolio'>('workspace');
   const [pinModalMode, setPinModalMode] = useState<'unlock' | 'change' | null>(() => {
@@ -2978,6 +2976,7 @@ export default function App() {
   const showPortfolioEditSurface = isOwnerMode && ownerSurface === 'portfolio';
 
   return (
+    <InlineEditProvider isOwnerMode={isOwnerMode}>
     <div className="min-h-screen min-w-0 overflow-x-clip flex flex-col bg-slate-200 text-slate-900">
       <OfflineIndicator />
 
@@ -3154,36 +3153,13 @@ export default function App() {
       ) : (
         <>
           {showPortfolioEditSurface && (
-            <div
-              data-testid="owner-portfolio-edit-bar"
-              className="bg-slate-900 text-white border-b border-slate-700 no-print"
-            >
-              <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <span className="font-medium text-slate-200">
-                  โหมดแก้ไขหน้า Portfolio — สามารถแก้ไขใบอนุญาตและเปลี่ยนรูปผลงานหน้างานได้โดยตรง
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    data-testid="back-to-owner-workspace-btn"
-                    onClick={() => {
-                      setOwnerSurface('workspace');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="px-3 py-1.5 font-semibold text-navy-950 bg-white hover:bg-slate-100 rounded-md transition-colors"
-                  >
-                    กลับระบบจัดการหลังบ้าน
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleLockOwner}
-                    className="px-3 py-1.5 font-medium text-slate-300 hover:text-white transition-colors"
-                  >
-                    ออกจากระบบ
-                  </button>
-                </div>
-              </div>
-            </div>
+            <FloatingOwnerBar
+              onBackToWorkspace={() => {
+                setOwnerSurface('workspace');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onLockOwnerMode={handleLockOwner}
+            />
           )}
 
           <Header
@@ -3194,10 +3170,6 @@ export default function App() {
             onGoContact={handleGoContact}
             onChangeLang={setLang}
             onOpenCustomerPortal={() => handleOpenCustomerTracking('')}
-            isOwnerMode={isOwnerMode}
-            liveEditEnabled={liveEditEnabled}
-            onToggleLiveEdit={setLiveEditEnabled}
-            onOpenCms={() => setCmsModalOpen(true)}
           />
 
           {/* Zone 1: Early Access (Beta) Status Banner */}
@@ -3455,6 +3427,7 @@ export default function App() {
                   onOpenDemoDomain={handleOpenDemoDomain}
                   onOpenCustomerTracking={() => handleOpenCustomerTracking('')}
                   onSelectCategory={handleSelectCategory}
+                  onOpenResume={() => setResumeOpen(true)}
                 />
 
                 <ExperienceAndContactSection
@@ -3473,7 +3446,10 @@ export default function App() {
               <footer className="bg-slate-950 text-slate-300 border-t border-slate-700 pt-6 pb-24 lg:pb-6 no-print">
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                   <p onClick={handleFooterSecretTap}>
-                    {profile.fullName} · {profile.phoneDisplay} · Line: {profile.lineId}
+                    <EditableText
+                      id="footer.compact.info"
+                      defaultValue={`${profile.fullName} · ${profile.phoneDisplay} · Line: ${profile.lineId}`}
+                    />
                   </p>
                   <div className="flex items-center gap-4">
                     <button
@@ -3481,7 +3457,10 @@ export default function App() {
                       onClick={handleGoContact}
                       className="text-slate-300 hover:text-white transition-colors"
                     >
-                      {lang === 'en' ? 'Contact' : 'ช่องทางติดต่อ'}
+                      <EditableText
+                        id={`footer.compact.contact.${lang}`}
+                        defaultValue={lang === 'en' ? 'Contact' : 'ช่องทางติดต่อ'}
+                      />
                     </button>
                     {isOwnerMode && (
                       <button
@@ -3491,25 +3470,6 @@ export default function App() {
                         className="text-slate-300 hover:text-white transition-colors"
                       >
                         ออกจากโหมดเจ้าของระบบ
-                      </button>
-                    )}
-                    {isOwnerMode && (
-                      <label className="inline-flex items-center gap-2 text-slate-300">
-                        <input
-                          type="checkbox"
-                          checked={liveEditEnabled}
-                          onChange={(event) => setLiveEditEnabled(event.target.checked)}
-                        />
-                        เปิดโหมดแก้ไขหน้าเว็บสด
-                      </label>
-                    )}
-                    {isOwnerMode && liveEditEnabled && (
-                      <button
-                        type="button"
-                        onClick={() => setCmsModalOpen(true)}
-                        className="text-blue-300 hover:text-white"
-                      >
-                        แก้ไขเนื้อหาเว็บ
                       </button>
                     )}
                   </div>
@@ -3563,21 +3523,6 @@ export default function App() {
           onClose={() => setPinModalMode(null)}
           onUnlock={handleUnlockOwner}
           onChangePassword={handleChangePassword}
-        />
-      )}
-
-      {cmsModalOpen && (
-        <SiteCmsModal
-          content={siteContent}
-          onChange={handleUpdateSiteContent}
-          onClose={() => setCmsModalOpen(false)}
-        />
-      )}
-
-      {noCodeEditorOpen && isOwnerMode && (
-        <NoCodeSiteEditorModal
-          isOpen
-          onClose={() => setNoCodeEditorOpen(false)}
         />
       )}
 
@@ -3905,5 +3850,6 @@ export default function App() {
         />
       )}
     </div>
+    </InlineEditProvider>
   );
 }

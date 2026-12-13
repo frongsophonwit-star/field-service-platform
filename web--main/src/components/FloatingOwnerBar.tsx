@@ -1,0 +1,117 @@
+import { useRef, useState, type ChangeEvent } from 'react';
+import { Download, LayoutDashboard, LogOut, Upload } from 'lucide-react';
+import { useInlineEdit } from '../contexts/InlineEditContext';
+
+interface FloatingOwnerBarProps {
+  onBackToWorkspace: () => void;
+  onLockOwnerMode: () => void;
+}
+
+export function FloatingOwnerBar({
+  onBackToWorkspace,
+  onLockOwnerMode,
+}: FloatingOwnerBarProps) {
+  const { isOwnerMode, overridesCount, exportBackupJson, importBackupJson } =
+    useInlineEdit();
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(
+    null
+  );
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  if (!isOwnerMode) return null;
+
+  const handleImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const res = await importBackupJson(file);
+    setNotice({ ok: res.ok, text: res.message });
+    window.setTimeout(() => setNotice(null), 4000);
+  };
+
+  return (
+    <div
+      data-testid="floating-owner-bar"
+      role="region"
+      aria-label="แถบสถานะโหมดแก้ไขสำหรับเจ้าของระบบ"
+      className="sticky top-0 z-50 bg-slate-950/95 backdrop-blur-md text-white border-b border-amber-400/50 shadow-md no-print"
+    >
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="inline-block w-2 h-2 rounded-full bg-amber-400 shrink-0 animate-pulse" />
+          <span className="font-semibold text-amber-200 truncate">
+            โหมดแก้ไข (แตะข้อความ ✏️ หรือรูป 📷 เพื่อแก้ได้ทุกหน้า)
+          </span>
+          {overridesCount > 0 && (
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-200 text-[11px] font-mono">
+              แก้แล้ว {overridesCount} จุด
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            data-testid="owner-bar-export-json-btn"
+            onClick={exportBackupJson}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-medium transition-colors cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+            <span>สำรอง .json</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="owner-bar-import-json-btn"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-medium transition-colors cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" />
+            <span>กู้คืน .json</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="back-to-owner-workspace-btn"
+            onClick={onBackToWorkspace}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white hover:bg-slate-100 text-slate-950 font-semibold transition-colors cursor-pointer"
+          >
+            <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">กลับระบบหลังบ้าน</span>
+            <span className="sm:hidden">หลังบ้าน</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="owner-bar-exit-btn"
+            onClick={onLockOwnerMode}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-600/90 hover:bg-red-600 text-white font-semibold transition-colors cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>ออกจากโหมด Owner</span>
+          </button>
+        </div>
+      </div>
+
+      {notice && (
+        <div
+          className={`px-4 py-1.5 text-center text-xs font-medium ${
+            notice.ok
+              ? 'bg-emerald-900/90 text-emerald-100'
+              : 'bg-red-900/90 text-red-100'
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
+    </div>
+  );
+}

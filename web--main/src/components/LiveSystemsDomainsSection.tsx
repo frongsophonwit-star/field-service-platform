@@ -6,18 +6,20 @@ import {
   Copy,
   Cpu,
   Database,
+  FileText,
   Globe,
   PackageSearch,
   Play,
   Wrench,
 } from 'lucide-react';
-import { PortfolioLang } from '../data/portfolioI18n';
+import { CONTACT_I18N, PortfolioLang } from '../data/portfolioI18n';
 import {
   buildShareableDemoUrl,
   DEMO_DOMAIN_CATALOG,
   DemoSystemSlug,
 } from '../utils/demoDomainsLogic';
 import { PublicCategoryId } from './CategoryShortcutCards';
+import { EditableText } from './EditableText';
 
 interface LiveSystemsDomainsSectionProps {
   lang: PortfolioLang;
@@ -25,6 +27,7 @@ interface LiveSystemsDomainsSectionProps {
   onOpenDemoDomain: (slug: DemoSystemSlug) => void;
   onOpenCustomerTracking: () => void;
   onSelectCategory: (category: PublicCategoryId) => void;
+  onOpenResume?: () => void;
 }
 
 export function LiveSystemsDomainsSection({
@@ -32,8 +35,10 @@ export function LiveSystemsDomainsSection({
   onOpenDemoDomain,
   onOpenCustomerTracking,
   onSelectCategory,
+  onOpenResume,
 }: LiveSystemsDomainsSectionProps) {
   const isEn = lang === 'en';
+  const contactCopy = CONTACT_I18N[lang];
   const [copiedSlug, setCopiedSlug] = useState<DemoSystemSlug | null>(null);
 
   const handleCopyDemoLink = async (slug: DemoSystemSlug) => {
@@ -65,22 +70,36 @@ export function LiveSystemsDomainsSection({
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-800">
               <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                {isEn
-                  ? '05. Profile, Track Record & Live Playable Domains'
-                  : '05. โปรไฟล์ ผลงาน & โดเมนทดลองเล่นจริงครบทุกหัวข้อ'}
-              </span>
+              <EditableText
+                id={`profile.domains.eyebrow.${lang}`}
+                defaultValue={
+                  isEn
+                    ? '05. Profile, Track Record & Live Playable Domains'
+                    : '05. โปรไฟล์ ผลงาน & โดเมนทดลองเล่นจริงครบทุกหัวข้อ'
+                }
+              />
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-navy-900 mt-1.5">
-              {isEn
-                ? 'Live Systems & Interactive Test Domains'
-                : 'ระบบทั้งหมด & โดเมนทดลองเล่นจริง (Interactive Test Domains)'}
-            </h1>
-            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-              {isEn
-                ? 'Every system below includes a live interactive sandbox and direct shareable test link (?demo=...) you can try immediately.'
-                : 'รวมเว็บแอป ระบบช่าง เครื่องมือวิเคราะห์โค้ด พอร์ทัลลูกค้า และระบบหลังบ้าน 7 ชีต กดทดลองเล่นจริงได้ครบทั้ง 5 ระบบพร้อมลิงก์โดเมนทดสอบแยกแต่ละหัวข้อ'}
-            </p>
+            <EditableText
+              as="h1"
+              id={`profile.domains.title.${lang}`}
+              className="font-display text-2xl sm:text-3xl font-bold text-navy-900 mt-1.5"
+              defaultValue={
+                isEn
+                  ? 'Live Systems & Interactive Test Domains'
+                  : 'ระบบทั้งหมด & โดเมนทดลองเล่นจริง (Interactive Test Domains)'
+              }
+            />
+            <EditableText
+              as="p"
+              id={`profile.domains.subtitle.${lang}`}
+              multiline
+              className="text-sm text-slate-600 mt-2 leading-relaxed"
+              defaultValue={
+                isEn
+                  ? 'Every system below includes a live interactive sandbox and direct shareable test link (?demo=...) you can try immediately.'
+                  : 'รวมเว็บแอป ระบบช่าง เครื่องมือวิเคราะห์โค้ด พอร์ทัลลูกค้า และระบบหลังบ้าน 7 ชีต กดทดลองเล่นจริงได้ครบทั้ง 5 ระบบพร้อมลิงก์โดเมนทดสอบแยกแต่ละหัวข้อ'
+              }
+            />
           </div>
 
           <button
@@ -162,7 +181,13 @@ export function LiveSystemsDomainsSection({
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-600 leading-relaxed">{sys.summary}</p>
+                  <EditableText
+                    as="p"
+                    id={`profile.domain.summary.${sys.slug}`}
+                    multiline
+                    className="text-xs text-slate-600 leading-relaxed"
+                    defaultValue={sys.summary}
+                  />
                   <p className="font-mono text-[11px] text-slate-500 pt-2 border-t border-slate-100">
                     {sys.techStack}
                   </p>
@@ -214,6 +239,42 @@ export function LiveSystemsDomainsSection({
             );
           })}
         </div>
+
+        {onOpenResume && (
+          <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <EditableText
+                as="p"
+                id={`profile.resume.eyebrow.${lang}`}
+                className="text-xs font-semibold text-blue-800"
+                defaultValue={isEn ? 'Technician Profile Document' : 'เอกสารแนะนำตัวและประวัติการทำงาน'}
+              />
+              <EditableText
+                as="h2"
+                id={`profile.resume.title.${lang}`}
+                className="font-display text-base sm:text-lg font-bold text-navy-900 mt-0.5"
+                defaultValue={
+                  isEn
+                    ? 'Download / Preview Resume (PDF)'
+                    : 'ดาวน์โหลดหรือดูเอกสาร Resume ฉบับเต็ม'
+                }
+              />
+            </div>
+
+            <button
+              type="button"
+              data-testid="experience-download-resume-btn"
+              onClick={onOpenResume}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-blue-800 hover:bg-blue-900 rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              <FileText className="w-4 h-4" aria-hidden="true" />
+              <EditableText
+                id={`profile.resume.btn.${lang}`}
+                defaultValue={contactCopy.resumeLabel}
+              />
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

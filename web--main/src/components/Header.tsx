@@ -3,6 +3,7 @@ import { Menu, PackageSearch, X } from 'lucide-react';
 import { HEADER_I18N, PortfolioLang } from '../data/portfolioI18n';
 import { DEFAULT_SITE_CONFIG, SiteConfig } from '../utils/portfolioLogic';
 import { PublicCategoryId } from './CategoryShortcutCards';
+import { EditableText } from './EditableText';
 import { PWAInstallButton, ShareAppButton } from './PWAControls';
 
 interface HeaderProps {
@@ -13,10 +14,6 @@ interface HeaderProps {
   onGoContact: () => void;
   onOpenCustomerPortal: () => void;
   onChangeLang: (lang: PortfolioLang) => void;
-  isOwnerMode?: boolean;
-  liveEditEnabled?: boolean;
-  onToggleLiveEdit?: (enabled: boolean) => void;
-  onOpenCms?: () => void;
 }
 
 const CATEGORY_TABS: Array<{
@@ -71,10 +68,6 @@ export function Header({
   onGoContact,
   onOpenCustomerPortal,
   onChangeLang,
-  isOwnerMode = false,
-  liveEditEnabled = false,
-  onToggleLiveEdit,
-  onOpenCms,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const t = HEADER_I18N[lang];
@@ -95,7 +88,7 @@ export function Header({
           onClick={() => onSelectCategory(siteConfig.showStore ? 'store' : 'profile')}
           className="font-display text-base sm:text-lg font-bold tracking-tight text-navy-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 rounded-sm cursor-pointer"
         >
-          {t.brandName}
+          <EditableText id="header.brandName" defaultValue={t.brandName} />
         </button>
 
         {/* Zone 2: 5 Ordered Clean Single-Line Category Navigation Tabs */}
@@ -231,28 +224,6 @@ export function Header({
             <ShareAppButton lang={lang} />
           </div>
           <div className="pt-2 space-y-2">
-            {isOwnerMode && (
-              <label className="w-full flex items-center justify-between gap-3 px-3 py-2 text-sm rounded-lg bg-slate-50">
-                <span>เปิดโหมดแก้ไขหน้าเว็บสด</span>
-                <input
-                  type="checkbox"
-                  checked={liveEditEnabled}
-                  onChange={(event) => onToggleLiveEdit?.(event.target.checked)}
-                />
-              </label>
-            )}
-            {isOwnerMode && liveEditEnabled && (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenCms?.();
-                  setMobileMenuOpen(false);
-                }}
-                className="w-full px-3 py-2 text-sm font-semibold text-blue-800 bg-blue-50 rounded-lg"
-              >
-                ✏️ แก้ไขเนื้อหาเว็บ
-              </button>
-            )}
             <button
               type="button"
               data-testid="mobile-customer-portal-btn"

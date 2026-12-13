@@ -34,6 +34,8 @@ import {
 import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPay';
 import { AffiliateShowcaseItem } from '../utils/siteContent';
+import { EditableImage } from './EditableImage';
+import { EditableText } from './EditableText';
 import { QrCodeSvg } from './QrCodeSvg';
 
 interface SurplusStoreSectionProps {
@@ -302,11 +304,16 @@ export function SurplusStoreSection({
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-navy-900">
-              {isEn
-                ? 'Technician-Tested Parts & Workshop Tools'
-                : 'คลังอะไหล่ & เครื่องมือช่างแบ่งปัน'}
-            </h2>
+            <EditableText
+              as="h2"
+              id={`store.title.${lang}`}
+              className="font-display text-2xl sm:text-3xl font-bold text-navy-900"
+              defaultValue={
+                isEn
+                  ? 'Technician-Tested Parts & Workshop Tools'
+                  : 'คลังอะไหล่ & เครื่องมือช่างแบ่งปัน'
+              }
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -511,26 +518,23 @@ export function SurplusStoreSection({
                 >
                   <div>
                     <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
-                      {item.imageUrl && !brokenImages[item.id] ? (
-                        <img
-                          src={item.imageUrl}
-                          alt={item.title}
-                          loading="lazy"
-                          onError={() =>
-                            setBrokenImages((prev) => ({ ...prev, [item.id]: true }))
-                          }
-                          className={`w-full h-full object-cover ${
-                            item.status === 'SOLD' ? 'grayscale opacity-75' : ''
-                          }`}
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-400">
-                          <ShoppingBag className="w-10 h-10" aria-hidden="true" />
-                        </div>
-                      )}
+                      <EditableImage
+                        id={`store.product.img.${item.id}`}
+                        defaultSrc={item.imageUrl || ''}
+                        alt={item.title}
+                        className={`w-full h-full object-cover ${
+                          item.status === 'SOLD' ? 'grayscale opacity-75' : ''
+                        }`}
+                        containerClassName="relative w-full h-full"
+                        fallback={
+                          <div className="w-full h-full flex items-center justify-center text-slate-400">
+                            <ShoppingBag className="w-10 h-10" aria-hidden="true" />
+                          </div>
+                        }
+                      />
                       <span
                         data-testid={`surplus-status-${item.id}`}
-                        className={`absolute top-3 right-3 px-2.5 py-1 text-[11px] font-semibold rounded-md border ${
+                        className={`absolute top-3 left-3 px-2.5 py-1 text-[11px] font-semibold rounded-md border ${
                           isAvailable
                             ? 'bg-white/95 text-emerald-800 border-emerald-200'
                             : isPending
@@ -551,13 +555,20 @@ export function SurplusStoreSection({
                         <span className="text-slate-600">{item.conditionLabel}</span>
                       </div>
 
-                      <h2 className="font-display text-base font-bold text-navy-900 leading-snug line-clamp-2">
-                        {item.title}
-                      </h2>
+                      <EditableText
+                        as="h2"
+                        id={`store.product.title.${item.id}`}
+                        className="font-display text-base font-bold text-navy-900 leading-snug line-clamp-2"
+                        defaultValue={item.title}
+                      />
 
-                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-1 sm:line-clamp-3">
-                        {item.description}
-                      </p>
+                      <EditableText
+                        as="p"
+                        id={`store.product.desc.${item.id}`}
+                        multiline
+                        className="text-xs text-slate-600 leading-relaxed line-clamp-1 sm:line-clamp-3"
+                        defaultValue={item.description}
+                      />
                     </div>
                   </div>
 

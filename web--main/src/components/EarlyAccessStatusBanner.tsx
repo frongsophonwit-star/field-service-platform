@@ -1,5 +1,6 @@
 import { Sparkles } from 'lucide-react';
 import { PortfolioLang } from '../data/portfolioI18n';
+import { EditableText } from './EditableText';
 
 interface EarlyAccessStatusBannerProps {
   lang: PortfolioLang;
@@ -23,13 +24,21 @@ export function EarlyAccessStatusBanner({
             aria-hidden="true"
           />
           <Sparkles className="w-3 h-3" aria-hidden="true" />
-          <span>Early Access (Beta)</span>
+          <EditableText
+            id={`banner.badge.${lang}`}
+            defaultValue="Early Access (Beta)"
+          />
         </span>
-        <p className="text-slate-100 font-medium">
-          {isEn
-            ? 'Early Access (Beta) — We are continuously shipping new platform features. You can browse products, book services, and request quotations as usual.'
-            : 'เวอร์ชันพัฒนา (Early Access) — ระบบกำลังอัปเดตฟีเจอร์ใหม่อย่างต่อเนื่อง ท่านสามารถเลือกดูสินค้า บริการ และขอใบเสนอราคาได้ตามปกติ'}
-        </p>
+        <EditableText
+          as="p"
+          id={`banner.text.${lang}`}
+          className="text-slate-100 font-medium"
+          defaultValue={
+            isEn
+              ? 'Early Access (Beta) — We are continuously shipping new platform features. You can browse products, book services, and request quotations as usual.'
+              : 'เวอร์ชันพัฒนา (Early Access) — ระบบกำลังอัปเดตฟีเจอร์ใหม่อย่างต่อเนื่อง ท่านสามารถเลือกดูสินค้า บริการ และขอใบเสนอราคาได้ตามปกติ'
+          }
+        />
       </div>
     </div>
   );

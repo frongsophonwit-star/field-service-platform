@@ -15,6 +15,7 @@ import {
   isSafeImageDataUrl,
   isSafePdfDataUrl,
 } from '../utils/portfolioLogic';
+import { EditableText } from './EditableText';
 
 interface CertificationsSectionProps {
   certifications: CertificationItem[];
@@ -186,17 +187,31 @@ export function CertificationsSection({
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold text-blue-800 mb-2">
-              Licenses &amp; Safety Certifications
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-navy-900 tracking-tight text-balance">
-              {isEn ? 'Licenses, Safety Training & Education' : 'ใบอนุญาตและประวัติการอบรม'}
-            </h2>
-            <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
-              {isEn
-                ? 'Verified trade licenses, workplace safety certifications, and technical diplomas ready for original verification at interview.'
-                : 'คุณสมบัติทางวิชาชีพ การอบรมด้านความปลอดภัย และวุฒิการศึกษาที่พร้อมแสดงเอกสารตัวจริงในวันสัมภาษณ์'}
-            </p>
+            <EditableText
+              as="p"
+              id={`certs.eyebrow.${lang}`}
+              className="text-xs font-semibold text-blue-800 mb-2"
+              defaultValue="Licenses & Safety Certifications"
+            />
+            <EditableText
+              as="h2"
+              id={`certs.title.${lang}`}
+              className="font-display text-2xl sm:text-3xl font-bold text-navy-900 tracking-tight text-balance"
+              defaultValue={
+                isEn ? 'Licenses, Safety Training & Education' : 'ใบอนุญาตและประวัติการอบรม'
+              }
+            />
+            <EditableText
+              as="p"
+              id={`certs.subtitle.${lang}`}
+              multiline
+              className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed"
+              defaultValue={
+                isEn
+                  ? 'Verified trade licenses, workplace safety certifications, and technical diplomas ready for original verification at interview.'
+                  : 'คุณสมบัติทางวิชาชีพ การอบรมด้านความปลอดภัย และวุฒิการศึกษาที่พร้อมแสดงเอกสารตัวจริงในวันสัมภาษณ์'
+              }
+            />
           </div>
 
           {isOwnerMode && (

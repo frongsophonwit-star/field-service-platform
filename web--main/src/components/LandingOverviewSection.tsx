@@ -10,6 +10,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { PortfolioLang } from '../data/portfolioI18n';
+import { EditableText } from './EditableText';
 
 interface LandingOverviewSectionProps {
   lang: PortfolioLang;
@@ -110,16 +111,26 @@ export function LandingOverviewSection({
         {/* 2 Core Pillars */}
         <div className="space-y-4">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold text-blue-800">
-              {isEn
-                ? 'Two Clear Pillars · Built for Customers & Field Teams'
-                : 'โครงสร้างแพลตฟอร์ม · แยกชัดเจน 2 เสาหลัก'}
-            </p>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-navy-900 mt-1">
-              {isEn
-                ? 'Ready-to-Order Services Today, Unified Field Platform Tomorrow'
-                : 'พร้อมให้บริการงานขายและงานช่างทันที ควบคู่การพัฒนาระบบภาคสนามอย่างต่อเนื่อง'}
-            </h2>
+            <EditableText
+              as="p"
+              id={`overview.eyebrow.${lang}`}
+              className="text-xs font-semibold text-blue-800"
+              defaultValue={
+                isEn
+                  ? 'Two Clear Pillars · Built for Customers & Field Teams'
+                  : 'โครงสร้างแพลตฟอร์ม · แยกชัดเจน 2 เสาหลัก'
+              }
+            />
+            <EditableText
+              as="h2"
+              id={`overview.title.${lang}`}
+              className="font-display text-xl sm:text-2xl font-bold text-navy-900 mt-1"
+              defaultValue={
+                isEn
+                  ? 'Ready-to-Order Services Today, Unified Field Platform Tomorrow'
+                  : 'พร้อมให้บริการงานขายและงานช่างทันที ควบคู่การพัฒนาระบบภาคสนามอย่างต่อเนื่อง'
+              }
+            />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -146,17 +157,28 @@ export function LandingOverviewSection({
                   </span>
                 </div>
 
-                <h3 className="font-display text-lg sm:text-xl font-bold text-navy-900 leading-snug">
-                  {isEn
-                    ? 'Service Packages, Spare Parts, Store & Instant Quotations'
-                    : 'แพ็กเกจงานบริการ อะไหล่ สินค้า และขอใบเสนอราคา'}
-                </h3>
+                <EditableText
+                  as="h3"
+                  id={`overview.sales.title.${lang}`}
+                  className="font-display text-lg sm:text-xl font-bold text-navy-900 leading-snug"
+                  defaultValue={
+                    isEn
+                      ? 'Service Packages, Spare Parts, Store & Instant Quotations'
+                      : 'แพ็กเกจงานบริการ อะไหล่ สินค้า และขอใบเสนอราคา'
+                  }
+                />
 
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  {isEn
-                    ? 'Order bench-tested parts and partner tools directly, send electronics boards for repair, or request a preliminary quotation for building and technical services.'
-                    : 'เลือกซื้ออะไหล่และเครื่องมือช่างคัดสภาพ สินค้าแนะนำจากร้านพาร์ทเนอร์ ส่งซ่อมบอร์ดอิเล็กทรอนิกส์ หรือเลือกแพ็กเกจงานบริการเพื่อขอใบเสนอราคาได้ทันที'}
-                </p>
+                <EditableText
+                  as="p"
+                  id={`overview.sales.desc.${lang}`}
+                  multiline
+                  className="text-sm text-slate-600 leading-relaxed"
+                  defaultValue={
+                    isEn
+                      ? 'Order bench-tested parts and partner tools directly, send electronics boards for repair, or request a preliminary quotation for building and technical services.'
+                      : 'เลือกซื้ออะไหล่และเครื่องมือช่างคัดสภาพ สินค้าแนะนำจากร้านพาร์ทเนอร์ ส่งซ่อมบอร์ดอิเล็กทรอนิกส์ หรือเลือกแพ็กเกจงานบริการเพื่อขอใบเสนอราคาได้ทันที'
+                  }
+                />
 
                 <ul className="space-y-2 pt-1 text-xs sm:text-sm text-slate-700">
                   <li className="flex items-start gap-2">
@@ -233,17 +255,28 @@ export function LandingOverviewSection({
                   </span>
                 </div>
 
-                <h3 className="font-display text-lg sm:text-xl font-bold text-navy-900 leading-snug">
-                  {isEn
-                    ? 'Building an End-to-End Field Operations & Repair Platform'
-                    : 'พัฒนาระบบทีมช่าง คลังอะไหล่ และเครื่องมือวิเคราะห์งานซ่อม'}
-                </h3>
+                <EditableText
+                  as="h3"
+                  id={`overview.platform.title.${lang}`}
+                  className="font-display text-lg sm:text-xl font-bold text-navy-900 leading-snug"
+                  defaultValue={
+                    isEn
+                      ? 'Building an End-to-End Field Operations & Repair Platform'
+                      : 'พัฒนาระบบทีมช่าง คลังอะไหล่ และเครื่องมือวิเคราะห์งานซ่อม'
+                  }
+                />
 
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  {isEn
-                    ? 'We are actively developing an integrated operations platform tailored for field technicians—connecting work orders, spare parts inventory, and guided troubleshooting.'
-                    : 'กำลังพัฒนาระบบบริหารงานภาคสนามจากโจทย์หน้างานจริง เพื่อเชื่อมต่อการจัดการทีมช่าง คลังอะไหล่ และเครื่องมือช่วยวิเคราะห์อาการเสียไว้ในแพลตฟอร์มเดียว'}
-                </p>
+                <EditableText
+                  as="p"
+                  id={`overview.platform.desc.${lang}`}
+                  multiline
+                  className="text-sm text-slate-600 leading-relaxed"
+                  defaultValue={
+                    isEn
+                      ? 'We are actively developing an integrated operations platform tailored for field technicians—connecting work orders, spare parts inventory, and guided troubleshooting.'
+                      : 'กำลังพัฒนาระบบบริหารงานภาคสนามจากโจทย์หน้างานจริง เพื่อเชื่อมต่อการจัดการทีมช่าง คลังอะไหล่ และเครื่องมือช่วยวิเคราะห์อาการเสียไว้ในแพลตฟอร์มเดียว'
+                  }
+                />
 
                 <ul className="space-y-2 pt-1 text-xs sm:text-sm text-slate-700">
                   <li className="flex items-start gap-2">
@@ -298,20 +331,33 @@ export function LandingOverviewSection({
         <div id="platform-roadmap" data-testid="platform-roadmap-section" className="space-y-4 scroll-mt-24">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold text-blue-800">
-                {isEn ? 'Transparent Release Plan' : 'แผนการพัฒนาและอัปเดตฟีเจอร์'}
-              </p>
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-navy-900 mt-1">
-                {isEn
-                  ? '3-Phase Platform Roadmap'
-                  : 'ความคืบหน้าระบบ 3 ระยะ (Roadmap)'}
-              </h2>
+              <EditableText
+                as="p"
+                id={`overview.roadmap.eyebrow.${lang}`}
+                className="text-xs font-semibold text-blue-800"
+                defaultValue={isEn ? 'Transparent Release Plan' : 'แผนการพัฒนาและอัปเดตฟีเจอร์'}
+              />
+              <EditableText
+                as="h2"
+                id={`overview.roadmap.title.${lang}`}
+                className="font-display text-xl sm:text-2xl font-bold text-navy-900 mt-1"
+                defaultValue={
+                  isEn
+                    ? '3-Phase Platform Roadmap'
+                    : 'ความคืบหน้าระบบ 3 ระยะ (Roadmap)'
+                }
+              />
             </div>
-            <p className="text-xs text-slate-600">
-              {isEn
-                ? 'Core shopping, repair & quotation flows are live today.'
-                : 'ฟีเจอร์งานขาย แจ้งซ่อม และขอใบเสนอราคาเปิดใช้งานจริงแล้ววันนี้'}
-            </p>
+            <EditableText
+              as="p"
+              id={`overview.roadmap.subtitle.${lang}`}
+              className="text-xs text-slate-600"
+              defaultValue={
+                isEn
+                  ? 'Core shopping, repair & quotation flows are live today.'
+                  : 'ฟีเจอร์งานขาย แจ้งซ่อม และขอใบเสนอราคาเปิดใช้งานจริงแล้ววันนี้'
+              }
+            />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">

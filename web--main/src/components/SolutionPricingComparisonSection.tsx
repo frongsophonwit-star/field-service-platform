@@ -21,6 +21,7 @@ import {
 } from '../data/solutionPackagesData';
 import { DemoSystemSlug } from '../utils/demoDomainsLogic';
 import { PreliminaryPackageContext } from './PreliminaryQuotationModal';
+import { EditableText } from './EditableText';
 
 interface SolutionPricingComparisonSectionProps {
   profile: ProfileData;
@@ -61,21 +62,37 @@ export function SolutionPricingComparisonSection({
         {/* Header + Billing Mode Toggle */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-2.5">
-            <p className="text-xs font-semibold text-blue-800">
-              {isEn
-                ? 'Transparent Pricing · 3 Standard Plans + Separate Onboarding'
-                : 'โครงสร้างแพ็กเกจชัดเจน · เปรียบเทียบเข้าใจได้ภายใน 10 วินาที'}
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-navy-900 tracking-tight text-balance">
-              {isEn
-                ? 'Compare Starter, Pro & Field & Auto / Enterprise'
-                : 'เลือกแพ็กเกจให้ตรงขนาดทีม: Starter, Pro และ Field & Auto / Enterprise'}
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              {isEn
-                ? 'Standard package prices cover software access only. Setup, data migration, and custom development are listed separately below for full cost transparency.'
-                : 'ราคาแพ็กเกจมาตรฐานด้านล่างเป็นค่าสิทธิ์ใช้งานซอฟต์แวร์เท่านั้น โดยแยกค่าบริการติดตั้ง ย้ายข้อมูล และปรับแต่งเฉพาะองค์กรไว้อีกส่วนอย่างชัดเจน'}
-            </p>
+            <EditableText
+              as="p"
+              id={`pricing.eyebrow.${lang}`}
+              className="text-xs font-semibold text-blue-800"
+              defaultValue={
+                isEn
+                  ? 'Transparent Pricing · 3 Standard Plans + Separate Onboarding'
+                  : 'โครงสร้างแพ็กเกจชัดเจน · เปรียบเทียบเข้าใจได้ภายใน 10 วินาที'
+              }
+            />
+            <EditableText
+              as="h2"
+              id={`pricing.title.${lang}`}
+              className="font-display text-2xl sm:text-3xl font-bold text-navy-900 tracking-tight text-balance"
+              defaultValue={
+                isEn
+                  ? 'Compare Starter, Pro & Field & Auto / Enterprise'
+                  : 'เลือกแพ็กเกจให้ตรงขนาดทีม: Starter, Pro และ Field & Auto / Enterprise'
+              }
+            />
+            <EditableText
+              as="p"
+              id={`pricing.subtitle.${lang}`}
+              multiline
+              className="text-sm sm:text-base text-slate-600 leading-relaxed"
+              defaultValue={
+                isEn
+                  ? 'Standard package prices cover software access only. Setup, data migration, and custom development are listed separately below for full cost transparency.'
+                  : 'ราคาแพ็กเกจมาตรฐานด้านล่างเป็นค่าสิทธิ์ใช้งานซอฟต์แวร์เท่านั้น โดยแยกค่าบริการติดตั้ง ย้ายข้อมูล และปรับแต่งเฉพาะองค์กรไว้อีกส่วนอย่างชัดเจน'
+              }
+            />
           </div>
 
           <div

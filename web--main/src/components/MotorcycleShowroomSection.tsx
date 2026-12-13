@@ -22,6 +22,8 @@ import {
 } from '../utils/motorcycleLogic';
 import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { MotorcycleDetailModal } from './MotorcycleDetailModal';
+import { EditableImage } from './EditableImage';
+import { EditableText } from './EditableText';
 import type {
   VehicleAffiliateCategory,
   VehicleAffiliatePartner,
@@ -112,7 +114,6 @@ export function MotorcycleShowroomSection({
     'DEFAULT'
   );
   const [selectedBikeId, setSelectedBikeId] = useState<string | null>(null);
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [vehicleCategory, setVehicleCategory] = useState<
     'ALL' | VehicleAffiliateCategory
   >('ALL');
@@ -171,21 +172,37 @@ export function MotorcycleShowroomSection({
         {/* Editorial Showroom Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-slate-200">
           <div className="max-w-3xl">
-            <p className="text-xs font-semibold text-blue-800 mb-2">
-              {isEn
-                ? 'Used Motorcycle Showroom · Cash & Installment'
-                : 'โชว์รูมรถมอเตอร์ไซค์มือ 2 · สด & ผ่อน'}
-            </p>
-            <h1 className="font-display text-2xl sm:text-4xl font-bold text-navy-900 tracking-tight leading-tight">
-              {isEn
-                ? 'Technician-Inspected Used Motorcycles Ready to Ride'
-                : 'รถมอเตอร์ไซค์มือ 2 คัดสภาพ ตรวจเช็กระบบไฟ และเครื่องยนต์ทุกคัน'}
-            </h1>
-            <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
-              {isEn
-                ? 'Buy with cash or flexible monthly installments (6–36 months). Every unit passes our full electrical, engine, brake, and legal document inspection before delivery.'
-                : 'เลือกซื้อได้ทั้งเงินสดและผ่อนชำระ 6–36 งวด ทุกคันผ่านการตรวจเช็กและเก็บงานระบบไฟ-เครื่องยนต์อย่างละเอียด คลิกที่รถแต่ละคันเพื่อดูภาพรอบคัน ฟังเสียงเครื่อง และคำนวณค่างวดได้ทันที'}
-            </p>
+            <EditableText
+              as="p"
+              id={`showroom.eyebrow.${lang}`}
+              className="text-xs font-semibold text-blue-800 mb-2"
+              defaultValue={
+                isEn
+                  ? 'Used Motorcycle Showroom · Cash & Installment'
+                  : 'โชว์รูมรถมอเตอร์ไซค์มือ 2 · สด & ผ่อน'
+              }
+            />
+            <EditableText
+              as="h1"
+              id={`showroom.title.${lang}`}
+              className="font-display text-2xl sm:text-4xl font-bold text-navy-900 tracking-tight leading-tight"
+              defaultValue={
+                isEn
+                  ? 'Technician-Inspected Used Motorcycles Ready to Ride'
+                  : 'รถมอเตอร์ไซค์มือ 2 คัดสภาพ ตรวจเช็กระบบไฟ และเครื่องยนต์ทุกคัน'
+              }
+            />
+            <EditableText
+              as="p"
+              id={`showroom.subtitle.${lang}`}
+              multiline
+              className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed"
+              defaultValue={
+                isEn
+                  ? 'Buy with cash or flexible monthly installments (6–36 months). Every unit passes our full electrical, engine, brake, and legal document inspection before delivery.'
+                  : 'เลือกซื้อได้ทั้งเงินสดและผ่อนชำระ 6–36 งวด ทุกคันผ่านการตรวจเช็กและเก็บงานระบบไฟ-เครื่องยนต์อย่างละเอียด คลิกที่รถแต่ละคันเพื่อดูภาพรอบคัน ฟังเสียงเครื่อง และคำนวณค่างวดได้ทันที'
+              }
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-end shrink-0">
@@ -374,7 +391,6 @@ export function MotorcycleShowroomSection({
                   : isEn
                     ? 'Classic / Gear'
                     : 'รถคลาสสิก/เกียร์';
-              const hasFailed = Boolean(failedImages[bike.id]);
 
               return (
                 <article
@@ -395,27 +411,24 @@ export function MotorcycleShowroomSection({
                   <div>
                     {/* Uniform 4:3 Studio Image Slot */}
                     <div className="aspect-[4/3] w-full bg-slate-100 overflow-hidden border-b border-slate-100">
-                      {!hasFailed ? (
-                        <img
-                          src={bike.mainImageUrl}
-                          alt={`${bike.model} ปี ${bike.year} สี${bike.color}`}
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setFailedImages((prev) => ({ ...prev, [bike.id]: true }))
-                          }
-                          className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-600">
-                          <Bike className="w-8 h-8 text-navy-900 mb-2" aria-hidden="true" />
-                          <p className="font-display text-sm font-semibold text-navy-900">
-                            {bike.model}
-                          </p>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            ปี {bike.year} · {bike.color}
-                          </p>
-                        </div>
-                      )}
+                      <EditableImage
+                        id={`showroom.bike.img.${bike.id}`}
+                        defaultSrc={bike.mainImageUrl}
+                        alt={`${bike.model} ปี ${bike.year} สี${bike.color}`}
+                        className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
+                        containerClassName="relative w-full h-full"
+                        fallback={
+                          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-600">
+                            <Bike className="w-8 h-8 text-navy-900 mb-2" aria-hidden="true" />
+                            <p className="font-display text-sm font-semibold text-navy-900">
+                              {bike.model}
+                            </p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              ปี {bike.year} · {bike.color}
+                            </p>
+                          </div>
+                        }
+                      />
                     </div>
 
                     {/* Clean Unboxed Metadata + Model Title */}
@@ -443,9 +456,12 @@ export function MotorcycleShowroomSection({
                         )}
                       </div>
 
-                      <h2 className="font-display text-lg font-bold text-navy-900 leading-snug group-hover:text-blue-800 transition-colors">
-                        {bike.model}
-                      </h2>
+                      <EditableText
+                        as="h2"
+                        id={`showroom.bike.model.${bike.id}`}
+                        className="font-display text-lg font-bold text-navy-900 leading-snug group-hover:text-blue-800 transition-colors"
+                        defaultValue={bike.model}
+                      />
 
                       <p className="text-xs text-slate-600 font-mono tabular-nums">
                         {isEn
