@@ -6,7 +6,12 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const BUILD_VERSION = String(Date.now());
+
   return {
+    define: {
+      __APP_BUILD_VERSION__: JSON.stringify(BUILD_VERSION),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -77,6 +82,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
@@ -115,6 +123,19 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      {
+        name: 'emit-build-version-json',
+        apply: 'build',
+        writeBundle(options): void {
+          const outDir = options.dir ? path.resolve(options.dir) : path.resolve(__dirname, 'dist');
+          fs.mkdirSync(outDir, {recursive: true});
+          fs.writeFileSync(
+            path.join(outDir, 'version.json'),
+            JSON.stringify({version: BUILD_VERSION}),
+            'utf8',
+          );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
