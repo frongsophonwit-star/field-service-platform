@@ -1,4 +1,4 @@
-﻿export type CaseCategory = 'all' | 'electrical' | 'hvac' | 'plumbing_other' | 'it_system';
+export type CaseCategory = 'all' | 'electrical' | 'hvac' | 'plumbing_other' | 'it_system';
 
 export interface SkillSystem {
   id: string;
@@ -14,7 +14,7 @@ export interface SkillSystem {
 export interface CertificationItem {
   id: string;
   title: string;
-  category: 'เนเธเธญเธเธธเธเธฒเธ•เธงเธดเธเธฒเธเธตเธ' | 'เธญเธเธฃเธกเธเธงเธฒเธกเธเธฅเธญเธ”เธ เธฑเธข' | 'เธงเธธเธ’เธดเธเธฒเธฃเธจเธถเธเธฉเธฒ' | 'เนเธเธฃเธฑเธเธฃเธญเธเธญเธทเนเธเน';
+  category: 'เนเธเธญเธเธธเธเธฒเธ•เธงเธดเธเธฒเธเธตเธ' | 'เธญเธเธฃเธกเธเธงเธฒเธกเธเธฅเธญเธ”เธ เธฑเธข' | 'เธงเธธเธ’เธดเธเธฒเธฃเธจเธถเธเธฉเธฒ' | 'เนเธเธฃเธฑเธเธฃเธญเธเธญเธทเนเธเน' | 'ใบอนุญาตวิชาชีพ' | 'อบรมความปลอดภัย' | 'วุฒิการศึกษา' | 'ใบรับรองอื่นๆ';
   issuer: string;
   year: string;
   credentialCode?: string;

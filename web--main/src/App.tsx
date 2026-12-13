@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Building2, ClipboardList, Megaphone, MessageCircle, PenLine, X } from 'lucide-react';
 import { INITIAL_PROFILE, INITIAL_WORK_STATS } from './data/portfolioData';
 import { HEADER_I18N, PortfolioLang } from './data/portfolioI18n';
@@ -268,11 +268,9 @@ import {
   syncConsignmentSoldByPublishedId,
 } from './utils/consignmentLogic';
 import { ConsignmentSubmitModal } from './components/ConsignmentSubmitModal';
-import { SolutionPricingComparisonSection } from './components/SolutionPricingComparisonSection';
 import {
-  buildSolutionTierQuotationContext,
-  SOLUTION_TIER_PACKAGES,
-  SolutionTierId,
+  buildOnboardingQuotationContext,
+  ONBOARDING_CUSTOM_SERVICES,
 } from './data/solutionPackagesData';
 import {
   CampaignAttribution,
@@ -490,9 +488,6 @@ export default function App() {
   );
   const [activeLandingPrelimPkg, setActiveLandingPrelimPkg] =
     useState<PreliminaryPackageContext | null>(null);
-  const [highlightedTierId, setHighlightedTierId] = useState<SolutionTierId | null>(
-    () => initialCampaignRoute.highlightedTierId
-  );
 
   // Persist inbound UTM / Campaign attribution in session & auto-scroll to matched landing section
   useEffect(() => {
@@ -501,11 +496,15 @@ export default function App() {
     setCampaignAttribution(initialCampaignRoute.attribution);
 
     if (initialCampaignRoute.scrollTargetId) {
-      const targetId = initialCampaignRoute.scrollTargetId;
-      const timer = window.setTimeout(() => {
-        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
-      }, 180);
-      return () => window.clearTimeout(timer);
+      if (initialCampaignRoute.scrollTargetId === 'solution-pricing') {
+        handleSelectCategory('software');
+      } else {
+        const targetId = initialCampaignRoute.scrollTargetId;
+        const timer = window.setTimeout(() => {
+          document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+        }, 180);
+        return () => window.clearTimeout(timer);
+      }
     }
   }, [initialCampaignRoute]);
   const [handoverDocAppId, setHandoverDocAppId] = useState<string | null>(null);
@@ -2959,16 +2958,6 @@ export default function App() {
     }
   };
 
-  const handleOpenBudgetEstimator = () => {
-    handleSelectCategory('software');
-    window.setTimeout(() => {
-      document.getElementById('quote-estimator')?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-    }, 80);
-  };
-
   const showDedicatedOwnerWorkspace = isOwnerMode && ownerSurface === 'workspace';
   const showPortfolioEditSurface = isOwnerMode && ownerSurface === 'portfolio';
 
@@ -3230,11 +3219,7 @@ export default function App() {
                   workStats={workStats}
                   lang={lang}
                   onGoContact={handleGoContact}
-                  onExploreWork={() => {
-                    document
-                      .getElementById('landing-3zones')
-                      ?.scrollIntoView({ behavior: 'smooth' });
-                  }}
+                  onExploreWork={() => handleSelectCategory('software')}
                   onOpenStore={() => handleOpenCustomerTracking('')}
                   onOpenRepair={() =>
                     window.open(staffAppUrl, '_blank', 'noopener,noreferrer')
@@ -3321,15 +3306,11 @@ export default function App() {
                         )}
                         <button
                           type="button"
-                          onClick={() => {
-                            const matchedTier =
-                              SOLUTION_TIER_PACKAGES.find(
-                                (t) => t.id === (initialCampaignRoute.highlightedTierId ?? 'pro')
-                              ) ?? SOLUTION_TIER_PACKAGES[1];
+                          onClick={() =>
                             setActiveLandingPrelimPkg(
-                              buildSolutionTierQuotationContext(matchedTier, 'MONTHLY')
-                            );
-                          }}
+                              buildOnboardingQuotationContext(ONBOARDING_CUSTOM_SERVICES[0])
+                            )
+                          }
                           className="px-3 py-1.5 font-semibold text-navy-900 bg-white border border-slate-300 hover:border-navy-900 rounded-lg whitespace-nowrap"
                         >
                           ขอใบเสนอราคาตรงสายงาน
@@ -3345,16 +3326,6 @@ export default function App() {
                     </div>
                   </div>
                 )}
-
-                <SolutionPricingComparisonSection
-                  profile={profile}
-                  lang={lang}
-                  sectionId="solution-pricing"
-                  highlightedTierId={highlightedTierId}
-                  onOpenDemoDomain={handleOpenDemoDomain}
-                  onRequestQuotation={(ctx) => setActiveLandingPrelimPkg(ctx)}
-                  onOpenBudgetEstimator={handleOpenBudgetEstimator}
-                />
 
               </>
             )}
@@ -3417,7 +3388,7 @@ export default function App() {
               />
             )}
 
-            {/* CATEGORY 04: ร้านขายโค้ด เช่าระบบ & แพ็กเกจวางระบบ (Zone 1 ซื้อขาด + Zone 2 เช่ารายเดือน/รายปี) */}
+            {/* CATEGORY 04: ระบบ & ราคา (Live Apps + Onboarding & MA + เครื่องมือประเมินงบ) */}
             {resolvedCategory === 'software' && (
               <ServicesAndAppsSection
                 services={state.serviceCatalog}
@@ -3428,13 +3399,13 @@ export default function App() {
                 profile={profile}
                 paymentProfile={ownerExtras.paymentProfile}
                 onOpenFacilityDemo={() => setAppDemoOpen(true)}
-                onOpenDemoDomain={handleOpenDemoDomain}
                 onAddService={handleAddServiceOffer}
                 onUpdateService={handleUpdateServiceOffer}
                 onDeleteService={handleDeleteServiceOffer}
                 onSubmitSubscription={handleSubmitCodeSubscription}
                 onSaveLeadQuotation={handleSaveLeadQuotation}
                 onOpenCustomerTracking={handleOpenCustomerTracking}
+                onOpenResume={() => setResumeOpen(true)}
               />
             )}
 

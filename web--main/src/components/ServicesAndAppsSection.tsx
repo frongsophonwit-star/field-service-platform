@@ -1,32 +1,36 @@
 import { ChangeEvent, FormEvent, useMemo, useState } from 'react';
 import {
+  ArrowRight,
   Calculator,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
+  Download,
   ExternalLink,
   FileText,
   Globe,
   Layers,
   MapPin,
   MessageCircle,
+  PackageSearch,
   Pencil,
   Play,
   Plus,
   QrCode,
+  ShieldCheck,
   SlidersHorizontal,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import {
-  ProfileData,
-  SERVICE_COVERAGE_NOTICE,
-  SERVICE_PRICING_ADDONS,
-  SERVICE_PRICING_PACKAGES,
-  ServicePricingPackage,
-} from '../data/portfolioData';
+import { ProfileData } from '../data/portfolioData';
 import { PortfolioLang } from '../data/portfolioI18n';
+import {
+  buildOnboardingQuotationContext,
+  ONBOARDING_CUSTOM_SERVICES,
+} from '../data/solutionPackagesData';
 import {
   APP_REGISTRY_CATEGORIES,
   AppRegistryCategory,
@@ -54,14 +58,11 @@ import {
   CodeSubscriptionItem,
   SubscriptionBillingCycle,
 } from '../utils/subscriptionLogic';
-import { DemoSystemSlug } from '../utils/demoDomainsLogic';
-import { CodeRentalSection } from './CodeRentalSection';
 import {
   PreliminaryPackageContext,
   PreliminaryQuotationModal,
 } from './PreliminaryQuotationModal';
 import { QrCodeSvg } from './QrCodeSvg';
-import { SolutionPricingComparisonSection } from './SolutionPricingComparisonSection';
 
 interface ServicesAndAppsSectionProps {
   profile: ProfileData;
@@ -78,11 +79,11 @@ interface ServicesAndAppsSectionProps {
   ) => { ok: boolean; error?: string };
   onDeleteService: (id: string) => void;
   onOpenFacilityDemo: () => void;
-  onOpenDemoDomain?: (slug: DemoSystemSlug) => void;
   onSubmitSubscription?: (
     draft: CodeSubscriptionDraft
   ) => Promise<{ ok: boolean; error?: string; created?: CodeSubscriptionItem }>;
   onOpenCustomerTracking?: (prefillPhone?: string) => void;
+  onOpenResume?: () => void;
   onSaveLeadQuotation?: (
     input: PreliminaryLeadInput
   ) => { ok: boolean; created?: QuotationItem; error?: string };
@@ -125,22 +126,6 @@ async function copyToClipboardSafe(text: string): Promise<void> {
   document.body.removeChild(el);
 }
 
-function buildPackageModalContext(pkg: ServicePricingPackage): PreliminaryPackageContext {
-  const numericMatches = pkg.priceDisplay.replace(/,/g, '').match(/\d+/g) || [];
-  const firstNum = Number(numericMatches[0] || 0);
-  const isMonthly = pkg.priceDisplay.includes('/เดือน') || pkg.id.includes('ma');
-  return {
-    id: pkg.id,
-    name: `${pkg.nameTh} (${pkg.nameEn})`,
-    subtitle: pkg.subtitleTh,
-    priceRangeDisplay: pkg.priceDisplay,
-    priceUnit: pkg.priceUnitTh,
-    estimatedBasePriceThb: isMonthly ? 0 : firstNum,
-    estimatedMonthlyThb: isMonthly ? firstNum : 0,
-    features: pkg.features,
-  };
-}
-
 export function ServicesAndAppsSection({
   profile,
   paymentProfile,
@@ -153,14 +138,15 @@ export function ServicesAndAppsSection({
   onUpdateService,
   onDeleteService,
   onOpenFacilityDemo,
-  onOpenDemoDomain,
   onSubmitSubscription,
   onOpenCustomerTracking,
+  onOpenResume,
   onSaveLeadQuotation,
 }: ServicesAndAppsSectionProps) {
   const isEn = lang === 'en';
   const [catFilter, setCatFilter] = useState<'ALL' | ServiceOfferCategory>('ALL');
   const [appCatFilter, setAppCatFilter] = useState<'ALL' | AppRegistryCategory>('ALL');
+  const [estimatorOpen, setEstimatorOpen] = useState(false);
 
   // Owner inline catalog editor
   const [formOpen, setFormOpen] = useState(false);
@@ -298,12 +284,15 @@ export function ServicesAndAppsSection({
 
   const scrollToEstimator = (presetSystem?: QuoteSystemType) => {
     if (presetSystem) setSystemType(presetSystem);
+    setEstimatorOpen(true);
     setEstimatorHighlight(true);
     window.setTimeout(() => setEstimatorHighlight(false), 1800);
-    document.getElementById('quote-estimator')?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'center',
-    });
+    window.setTimeout(() => {
+      document.getElementById('quote-estimator')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }, 60);
   };
 
   const openAppCheckoutModal = (app: AppRegistryItem) => {
@@ -434,36 +423,38 @@ export function ServicesAndAppsSection({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold text-blue-800 mb-2">
-              04. Code Store, Apps Registry &amp; Setup Packages
+              {isEn
+                ? '04. Systems & Pricing · Live Apps, Onboarding & MA'
+                : '04. ระบบ & ราคา · แอปพร้อมใช้งานจริง ค่าบริการติดตั้ง & ดูแลระบบ'}
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-navy-900 tracking-tight text-balance">
               {isEn
-                ? 'Source Code Store, Apps Registry & Setup Packages'
-                : 'ร้านขายโค้ด ศูนย์รวมแอป & แพ็กเกจวางระบบ'}
+                ? 'Live Apps, Onboarding & Maintenance Services'
+                : 'ศูนย์รวมแอปพร้อมใช้งาน ค่าบริการติดตั้ง & ดูแลระบบ'}
             </h2>
             <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
               {isEn
-                ? 'Explore live apps from Apps Registry, one-time source code setups, interactive slider estimation, and instant A4 preliminary quotations.'
-                : 'เลือกใช้งานเว็บแอปจากศูนย์รวมแอป (Apps Registry) ซื้อขาดซอร์สโค้ด เช่าใช้งานรายเดือน/รายปี ประเมินงบด้วยแถบเลื่อน หรือออกใบเสนอราคาเบื้องต้น A4 ได้ทันที'}
+                ? 'Try live production apps, review transparent Onboarding & MA service fees, estimate your budget, or check active subscription status.'
+                : 'ทดลองใช้งานแอปจริงที่เปิดใช้งานอยู่ ดูค่าบริการติดตั้งและดูแลระบบ (Onboarding & MA) ประเมินงบประมาณเบื้องต้น หรือเช็กวันหมดอายุเช่าระบบได้ทันที'}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
               <a
                 href="#apps-registry-showcase"
                 className="px-3 py-1.5 font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800"
               >
-                ศูนย์รวมแอป (Apps Registry)
+                {isEn ? 'Live Apps' : 'แอปพร้อมใช้งานจริง (Live Apps)'}
               </a>
               <a
-                href="#service-pricing"
+                href="#onboarding-ma-section"
                 className="px-3 py-1.5 font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
               >
-                แพ็กเกจติดตั้ง &amp; ขอใบเสนอราคา A4
+                {isEn ? 'Onboarding & MA' : 'ค่าบริการติดตั้ง & ดูแลระบบ (Onboarding & MA)'}
               </a>
               <a
-                href="#quote-estimator"
+                href="#bottom-tools-bar"
                 className="px-3 py-1.5 font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100"
               >
-                แถบเลื่อนประเมินงบ
+                {isEn ? 'Budget Estimator & Tools' : 'ตัวช่วยประเมินงบ & เครื่องมือ'}
               </a>
             </div>
           </div>
@@ -1032,55 +1023,67 @@ export function ServicesAndAppsSection({
           ))}
         </div>
 
-        {/* 3-Tier Solution Comparison (Starter / Pro / Field & Auto Enterprise) + Separated Onboarding */}
-        <div className="-mx-4 sm:-mx-6 rounded-2xl overflow-hidden border border-slate-200">
-          <SolutionPricingComparisonSection
-            profile={profile}
-            lang={lang}
-            sectionId="software-solution-pricing"
-            onOpenDemoDomain={(slug) =>
-              onOpenDemoDomain ? onOpenDemoDomain(slug) : onOpenFacilityDemo()
-            }
-            onRequestQuotation={(ctx) => setActivePrelimPkg(ctx)}
-            onOpenBudgetEstimator={() => scrollToEstimator('facility')}
-          />
-        </div>
-
-        {/* Service & Setup Pricing Packages (Image 2: 2-Step Preliminary Quotation A4 + Keep LINE button) */}
+        {/* ================================================================
+            ONBOARDING & MA SERVICES (ค่าบริการติดตั้ง & ดูแลระบบ)
+            ================================================================ */}
         <div
-          id="service-pricing"
-          data-testid="service-pricing-section"
-          className="space-y-6 pt-4 border-t border-slate-200"
+          id="onboarding-ma-section"
+          data-testid="onboarding-custom-pricing-section"
+          className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6"
         >
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold text-blue-800 mb-1.5">
-                Service &amp; Setup Pricing
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 pb-5">
+            <div className="max-w-2xl space-y-1.5">
+              <p className="text-xs font-semibold text-blue-800">
+                {isEn
+                  ? 'Onboarding & Maintenance (MA)'
+                  : 'ค่าบริการติดตั้ง & ดูแลระบบ (Onboarding & MA)'}
               </p>
               <h3 className="font-display text-xl sm:text-2xl font-bold text-navy-900 tracking-tight">
                 {isEn
-                  ? 'System Setup, Repair & Maintenance Packages'
-                  : 'แพ็กเกจบริการติดตั้ง ซ่อมระบบ และดูแลหลังการขาย'}
+                  ? 'Installation, Data Migration, Custom Setup & MA Support'
+                  : 'บริการติดตั้งระบบ ย้ายข้อมูล ปรับแต่งเฉพาะองค์กร และสัญญาดูแล MA'}
               </h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                กดปุ่มขอใบเสนอราคาเพื่อกรอกข้อมูลและออกเอกสารใบเสนอราคาประเมินเบื้องต้น (A4 พร้อมพิมพ์) ได้ใน 2 ขั้นตอนทันที
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {isEn
+                  ? 'Choose only the onboarding, migration, or ongoing MA support your team needs—with instant A4 preliminary quotation.'
+                  : 'เลือกเฉพาะบริการติดตั้ง ย้ายข้อมูล หรือดูแลระบบหลังส่งมอบ (MA) ตามขอบเขตจริง พร้อมออกใบเสนอราคาประเมินเบื้องต้น A4 ได้ทันที'}
               </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <a
+                href={`https://line.me/ti/p/~${encodeURIComponent(profile.lineId)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <MessageCircle className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                <span>
+                  {isEn
+                    ? `Consult on LINE (${profile.lineId})`
+                    : `ปรึกษาขอบเขตทาง LINE (${profile.lineId})`}
+                </span>
+              </a>
             </div>
           </div>
 
           {/* Nationwide Online 100% vs BKK Onsite Coverage Strip */}
           <div
             data-testid="service-coverage-notice"
-            className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4"
+            className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4"
           >
             <div className="flex items-start gap-3">
               <Globe className="w-4 h-4 text-blue-800 mt-0.5 shrink-0" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-navy-900">
-                  {SERVICE_COVERAGE_NOTICE.remoteHeadline}
+                  {isEn
+                    ? '100% Online Setup & Training Nationwide'
+                    : 'ติดตั้งและอบรมการใช้งานผ่านระบบออนไลน์ 100% (ทั่วประเทศ)'}
                 </p>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  {SERVICE_COVERAGE_NOTICE.remoteDescription}
+                  {isEn
+                    ? 'Deploy on your account, connect LINE notifications, and train your team remotely nationwide.'
+                    : 'ดำเนินการติดตั้งระบบบนบัญชีลูกค้า เชื่อมต่อแจ้งเตือน LINE และอบรมการใช้งานแบบออนไลน์ครบทุกขั้นตอนทั่วประเทศ'}
                 </p>
               </div>
             </div>
@@ -1089,150 +1092,148 @@ export function ServicesAndAppsSection({
               <MapPin className="w-4 h-4 text-emerald-700 mt-0.5 shrink-0" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-navy-900">
-                  {SERVICE_COVERAGE_NOTICE.onsiteHeadline}
+                  {isEn
+                    ? 'Onsite Survey & QR Tagging (Bangkok & Metro)'
+                    : 'บริการเข้าสำรวจหน้างานและติดป้าย QR Code (กทม. และปริมณฑล)'}
                 </p>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  รองรับการเข้าสำรวจจุดติดตั้งเครื่องจักร ติดป้าย QR Code แจ้งซ่อม และเทรนนิ่งหน้างานเฉพาะพื้นที่ กทม. และปริมณฑล
+                  {isEn
+                    ? 'Available for equipment survey, repair QR tagging, and onsite technician training (+฿2,500/day).'
+                    : 'รองรับการเข้าสำรวจจุดติดตั้งเครื่องจักร ติดป้าย QR Code แจ้งซ่อม และเทรนนิ่งหน้างานเฉพาะพื้นที่ กทม. และปริมณฑล (+฿2,500/วัน)'}
                 </p>
               </div>
             </div>
           </div>
 
-          {/* 3-Column Pricing Comparison Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {SERVICE_PRICING_PACKAGES.map((pkg) => {
-              const lineChatHref = `https://line.me/ti/p/~${encodeURIComponent(profile.lineId)}`;
-              return (
-                <article
-                  key={pkg.id}
-                  data-testid={`pricing-card-${pkg.id}`}
-                  className={`bg-white rounded-xl p-6 flex flex-col justify-between gap-6 ${
-                    pkg.highlighted
-                      ? 'border-2 border-navy-900 shadow-xs'
-                      : 'border border-slate-200'
-                  }`}
-                >
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-semibold text-blue-800">
-                        {pkg.tierCode}
-                      </span>
-                      {pkg.highlightLabel && (
-                        <span className="text-[11px] font-semibold text-navy-900">
-                          ★ {pkg.highlightLabel}
-                        </span>
-                      )}
-                    </div>
-
-                    <div>
-                      <h4 className="font-display text-lg font-bold text-navy-900">
-                        {pkg.nameTh}{' '}
-                        <span className="text-sm font-medium text-slate-500">
-                          ({pkg.nameEn})
-                        </span>
-                      </h4>
-                      <p className="text-xs text-slate-600 mt-1">{pkg.subtitleTh}</p>
-                    </div>
-
-                    <div className="pt-3 border-t border-slate-100">
-                      <p className="font-mono text-2xl font-bold text-navy-900 tabular-nums">
-                        {pkg.priceDisplay}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {ONBOARDING_CUSTOM_SERVICES.map((svc) => (
+              <div
+                key={svc.id}
+                data-testid={`onboarding-item-${svc.id}`}
+                className="bg-slate-50 border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="font-mono text-xs font-semibold text-blue-800">
+                      {svc.code}
+                    </span>
+                    <div className="text-right">
+                      <p className="font-mono text-sm sm:text-base font-bold text-navy-900 tabular-nums whitespace-nowrap">
+                        {isEn ? svc.priceDisplayEn : svc.priceDisplayTh}
                       </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{pkg.priceUnitTh}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {isEn ? svc.billingNoteEn : svc.billingNoteTh}
+                      </p>
                     </div>
-
-                    <ul className="space-y-2.5 pt-2 text-xs text-slate-700">
-                      {pkg.features.map((feat) => (
-                        <li key={feat} className="flex items-start gap-2 leading-relaxed">
-                          <Check
-                            className="w-3.5 h-3.5 text-emerald-700 mt-0.5 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
                   </div>
-
-                  <div className="pt-4 border-t border-slate-100 space-y-2">
-                    <button
-                      type="button"
-                      data-testid={`inquire-pkg-btn-${pkg.id}`}
-                      onClick={() => setActivePrelimPkg(buildPackageModalContext(pkg))}
-                      className={`w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
-                        pkg.highlighted
-                          ? 'text-white bg-navy-900 hover:bg-navy-800'
-                          : 'text-navy-900 bg-slate-100 hover:bg-slate-200'
-                      }`}
-                    >
-                      <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>ขอใบเสนอราคา / สอบถามแพ็กเกจนี้</span>
-                    </button>
-
-                    <a
-                      href={lineChatHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition-colors whitespace-nowrap"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>เปิดแชต LINE ({profile.lineId})</span>
-                    </a>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-
-          {/* Add-On Services Note Bar */}
-          <div
-            data-testid="service-pricing-addons"
-            className="bg-white border border-slate-200 rounded-xl p-5 space-y-3"
-          >
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-              บริการเสริม &amp; แก้ปัญหารายครั้ง (Add-On Services)
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {SERVICE_PRICING_ADDONS.map((addon) => (
-                <div
-                  key={addon.id}
-                  className="flex items-start justify-between gap-4 bg-slate-50 border border-slate-200/80 rounded-lg p-3.5"
-                >
-                  <div className="space-y-1">
-                    <p className="text-xs sm:text-sm font-semibold text-navy-900">
-                      {addon.titleTh}
-                    </p>
-                    <p className="text-xs text-slate-600 leading-relaxed">{addon.detailTh}</p>
-                  </div>
-                  <span className="font-mono text-xs sm:text-sm font-bold text-blue-800 whitespace-nowrap shrink-0">
-                    {addon.priceDisplay}
-                  </span>
+                  <h4 className="font-display text-sm sm:text-base font-bold text-navy-900 leading-snug">
+                    {isEn ? svc.titleEn : svc.titleTh}
+                  </h4>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {isEn ? svc.scopeEn : svc.scopeTh}
+                  </p>
                 </div>
-              ))}
-            </div>
+
+                <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    data-testid={`onboarding-quote-btn-${svc.id}`}
+                    onClick={() =>
+                      setActivePrelimPkg(buildOnboardingQuotationContext(svc))
+                    }
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-800 hover:text-navy-900 transition-colors whitespace-nowrap"
+                  >
+                    <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {isEn
+                        ? 'Request A4 Quote for This Service'
+                        : 'ขอใบเสนอราคา A4 รายการนี้'}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* ZONE 2: เช่าใช้งานระบบ รายเดือน / รายปี */}
-        {onSubmitSubscription && paymentProfile && (
-          <CodeRentalSection
-            lang={lang}
-            paymentProfile={paymentProfile}
-            onSubmitSubscription={onSubmitSubscription}
-            onOpenCustomerTracking={onOpenCustomerTracking}
-          />
-        )}
+        {/* ================================================================
+            BOTTOM TOOLS BAR (กล่องพับได้ประเมินงบ + เช็กวันหมดอายุ + ดาวน์โหลด Resume)
+            ================================================================ */}
+        <div id="bottom-tools-bar" data-testid="bottom-tools-bar" className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="w-5 h-5 text-blue-800 mt-0.5 shrink-0" aria-hidden="true" />
+              <div>
+                <h3 className="font-display text-base font-bold text-navy-900">
+                  {isEn
+                    ? 'Quick Tools · Budget Estimator, Customer Portal & Resume'
+                    : 'เครื่องมือด่วน · ประเมินงบประมาณ เช็กวันหมดอายุเช่าระบบ และดาวน์โหลด Resume'}
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {isEn
+                    ? 'Open the collapsible budget slider, check active subscription expiry by phone number, or view/download the technical resume.'
+                    : 'เปิดกล่องพับตัวช่วยประเมินงบประมาณ ตรวจสอบวันหมดอายุเช่าระบบด้วยเบอร์โทร หรือเปิดดู/ดาวน์โหลด Resume ฉบับเต็ม'}
+                </p>
+              </div>
+            </div>
 
-        {/* Interactive Slider Quote Estimator (Image 1 Upgrade) */}
-        <div
-          id="quote-estimator"
-          data-testid="quote-estimator"
-          className={`bg-white rounded-xl p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start transition-all duration-300 ${
-            estimatorHighlight
-              ? 'border-2 border-blue-700 ring-4 ring-blue-100'
-              : 'border border-slate-200'
-          }`}
-        >
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                data-testid="toggle-budget-estimator-btn"
+                aria-expanded={estimatorOpen}
+                onClick={() => setEstimatorOpen((prev) => !prev)}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {isEn ? 'Budget Estimator' : 'ตัวช่วยประเมินงบประมาณ'}
+                </span>
+                {estimatorOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+              </button>
+
+              {onOpenCustomerTracking && (
+                <button
+                  type="button"
+                  data-testid="rental-open-customer-portal-btn"
+                  onClick={() => onOpenCustomerTracking('')}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-navy-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition-colors whitespace-nowrap"
+                >
+                  <PackageSearch className="w-3.5 h-3.5 text-blue-800" aria-hidden="true" />
+                  <span>{isEn ? 'Check Subscription Expiry' : 'เช็กวันหมดอายุเช่าระบบ'}</span>
+                </button>
+              )}
+
+              {onOpenResume && (
+                <button
+                  type="button"
+                  data-testid="services-download-resume-btn"
+                  onClick={onOpenResume}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5 text-blue-800" aria-hidden="true" />
+                  <span>{isEn ? 'Download Resume' : 'ดาวน์โหลด Resume'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Collapsible Interactive Slider Quote Estimator */}
+          {estimatorOpen && (
+            <div
+              id="quote-estimator"
+              data-testid="quote-estimator"
+              className={`bg-white rounded-xl p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start transition-all duration-300 ${
+                estimatorHighlight
+                  ? 'border-2 border-blue-700 ring-4 ring-blue-100'
+                  : 'border border-slate-200'
+              }`}
+            >
           <div className="lg:col-span-7 space-y-5">
             <div className="flex items-start gap-2.5">
               <Calculator
@@ -1514,6 +1515,8 @@ export function ServicesAndAppsSection({
               </div>
             </div>
           </div>
+            </div>
+          )}
         </div>
       </div>
 

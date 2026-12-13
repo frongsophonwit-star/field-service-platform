@@ -1,11 +1,5 @@
-import { PreliminaryPackageContext } from '../components/PreliminaryQuotationModal';
 import { DemoSystemSlug } from '../utils/demoDomainsLogic';
-import {
-  buildSolutionTierQuotationContext,
-  SOLUTION_TIER_PACKAGES,
-  SolutionBillingDisplay,
-  SolutionTierId,
-} from './solutionPackagesData';
+import { SolutionTierId } from './solutionPackagesData';
 
 export type CaseStudyTrackId = 'building_staff' | 'field_diag' | 'obd2_auto';
 
@@ -329,22 +323,6 @@ export const BEFORE_AFTER_CASE_STUDIES: BeforeAfterCaseStudy[] = [
       'Uses synthetic workshop scenarios only; contains no real license plates, owner names, or customer phone numbers.',
   },
 ];
-
-export function buildCaseStudyQuotationContext(
-  study: BeforeAfterCaseStudy,
-  billing: SolutionBillingDisplay = 'MONTHLY'
-): PreliminaryPackageContext {
-  const tier =
-    SOLUTION_TIER_PACKAGES.find((t) => t.id === study.recommendedTierId) ??
-    SOLUTION_TIER_PACKAGES[0];
-  const base = buildSolutionTierQuotationContext(tier, billing);
-  return {
-    ...base,
-    initialNote: `สนใจแพ็กเกจ ${tier.name} จากเคสตัวอย่าง "${study.titleTh}" (${
-      billing === 'BUYOUT' ? 'รูปแบบซื้อขาด' : 'รูปแบบรายเดือน SaaS'
-    })`,
-  };
-}
 
 /**
  * PDPA & Zero Trust static data hygiene guard for public client-side case studies.

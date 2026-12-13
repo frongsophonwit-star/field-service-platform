@@ -1,4 +1,4 @@
-﻿export interface SiteContent {
+export interface SiteContent {
   shopName: string;
   heroTitle: string;
   heroSubtitle: string;
@@ -58,7 +58,10 @@ export interface AffiliateShowcaseItem {
 export type VehicleAffiliateCategory =
   | 'เธกเธญเน€เธ•เธญเธฃเนเนเธเธเน'
   | 'เธฃเธ–เธขเธเธ•เน'
-  | 'เธฃเธ–เธเธฃเธฐเธเธฐ/เธ•เธนเน';
+  | 'เธฃเธ–เธเธฃเธฐเธเธฐ/เธ•เธนเน'
+  | 'มอเตอร์ไซค์'
+  | 'รถยนต์'
+  | 'รถกระบะ/ตู้';
 
 export interface VehicleAffiliatePartner {
   id: string;

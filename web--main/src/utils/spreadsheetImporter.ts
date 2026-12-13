@@ -361,9 +361,6 @@ function mapMotorcycleRow(row: RawRow): MotorcycleItem {
     mileageKm: toNumber(
       readRowValue(row, MOTORCYCLE_ALIASES.mileageKm) ?? payload.mileageKm
     ),
-    plateNo:
-      toText(readRowValue(row, MOTORCYCLE_ALIASES.plateNo) ?? payload.plateNo) ||
-      undefined,
     cashPriceThb: toNumber(
       readRowValue(row, MOTORCYCLE_ALIASES.cashPrice) ?? payload.cashPrice
     ),

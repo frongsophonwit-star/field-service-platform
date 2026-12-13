@@ -2,32 +2,6 @@ import { PreliminaryPackageContext } from '../components/PreliminaryQuotationMod
 import { DemoSystemSlug } from '../utils/demoDomainsLogic';
 
 export type SolutionTierId = 'starter' | 'pro' | 'enterprise';
-export type SolutionBillingDisplay = 'MONTHLY' | 'BUYOUT';
-
-export interface StaffCoreModuleItem {
-  id: string;
-  code: string;
-  titleTh: string;
-  titleEn: string;
-  summaryTh: string;
-  summaryEn: string;
-}
-
-export interface AddonModuleDefinition {
-  id: 'field-diagnostic' | 'obd2-auto';
-  code: string;
-  targetTierLabelTh: string;
-  targetTierLabelEn: string;
-  titleTh: string;
-  titleEn: string;
-  subtitleTh: string;
-  subtitleEn: string;
-  capabilitiesTh: string[];
-  capabilitiesEn: string[];
-  demoActionType: 'field_preview' | 'demo_domain';
-  demoSlug?: DemoSystemSlug;
-  tierIdForQuote: SolutionTierId;
-}
 
 export interface SolutionTierPackage {
   id: SolutionTierId;
@@ -57,17 +31,6 @@ export interface SolutionTierPackage {
   demoLabelEn: string;
 }
 
-export interface SolutionComparisonRow {
-  id: string;
-  categoryTh: string;
-  categoryEn: string;
-  featureTh: string;
-  featureEn: string;
-  starter: { included: boolean; textTh: string; textEn: string };
-  pro: { included: boolean; textTh: string; textEn: string };
-  enterprise: { included: boolean; textTh: string; textEn: string };
-}
-
 export interface OnboardingCustomServiceItem {
   id: string;
   code: string;
@@ -93,140 +56,6 @@ export interface FieldDiagnosticSampleCase {
   probableCauseTh: string;
   recommendedActionTh: string;
 }
-
-export const ZONE_ONE_GENERAL_SERVICES = [
-  {
-    id: 'z1-mep',
-    index: '01',
-    titleTh: 'งานช่างระบบอาคาร 5 ระบบ (MEP & PM)',
-    titleEn: '5 Building MEP Systems & PM',
-    summaryTh:
-      'ตรวจเช็กตู้ MDB/ไฟฟ้า 1–3 เฟส, ระบบแอร์ Split/VRV/Cooling Tower, ปั๊มน้ำ Booster, Fire Alarm และวางแผน PM ประจำเดือน',
-    summaryEn:
-      'MDB & 3-phase electrical, Split/VRV/Cooling Tower HVAC, Booster pumps, Fire Alarm FCP, and scheduled PM reports.',
-  },
-  {
-    id: 'z1-pcb',
-    index: '02',
-    titleTh: 'รับซ่อมบอร์ดอิเล็กทรอนิกส์ทางพัสดุ',
-    titleEn: 'Mail-in PCB & Electronics Repair',
-    summaryTh:
-      'ส่งภาพอาการประเมินราคาเบื้องต้นก่อนส่งพัสดุ ทดสอบวงจรจริง พร้อมติดตามสถานะและชำระเงินผ่านพอร์ทัลออนไลน์',
-    summaryEn:
-      'Photo-based pre-quote before shipping, bench circuit diagnostics, and self-service online repair tracking.',
-  },
-  {
-    id: 'z1-parts',
-    index: '03',
-    titleTh: 'คลังอะไหล่ เครื่องมือช่าง และรถคัดสภาพ',
-    titleEn: 'Parts Store & Inspected Motorcycles',
-    summaryTh:
-      'อะไหล่และเครื่องมือช่างตรวจเช็กพร้อมส่ง รวมถึงโชว์รูมรถมอเตอร์ไซค์คัดสภาพโดยช่างพร้อมเครื่องคำนวณผ่อน',
-    summaryEn:
-      'Bench-tested surplus tools and parts plus mechanic-inspected motorcycles with cash/installment calculators.',
-  },
-] as const;
-
-export const STAFF_CORE_MODULES: StaffCoreModuleItem[] = [
-  {
-    id: 'core-shift-ot',
-    code: '01',
-    titleTh: 'กะการทำงาน & คำนวณ OT',
-    titleEn: 'Shifts & OT Tracking',
-    summaryTh: 'ลงเวลาเข้า-ออกตามกะ แยกชั่วโมงปกติและ OT อัตโนมัติ ลดงานสรุปมือ',
-    summaryEn: 'Shift check-in/out logs with automatic regular hours and overtime totals.',
-  },
-  {
-    id: 'core-workorder',
-    code: '02',
-    titleTh: 'ใบงานซ่อม (CM) ครบวงจร',
-    titleEn: 'Work Order Lifecycle',
-    summaryTh: 'เปิดใบงาน รันเลขอัตโนมัติ มอบหมายช่าง อัปเดตสถานะ 3 ขั้นพร้อมบันทึกเวลา',
-    summaryEn: 'Auto-numbered repair tickets, technician assignment, and 3-stage audit logs.',
-  },
-  {
-    id: 'core-pm',
-    code: '03',
-    titleTh: 'แผนซ่อมบำรุงเชิงป้องกัน (PM)',
-    titleEn: 'Preventive Maintenance (PM)',
-    summaryTh: 'วางรอบตรวจเช็กเครื่องจักร/ระบบอาคาร แนบเช็กลิสต์และประวัติย้อนหลัง',
-    summaryEn: 'Scheduled asset checklists, inspection intervals, and traceable service history.',
-  },
-  {
-    id: 'core-stock',
-    code: '04',
-    titleTh: 'คลังสต็อก & เบิก-รับอะไหล่',
-    titleEn: 'Spare Parts Inventory',
-    summaryTh: 'ตัดสต็อกตามใบงาน รับอะไหล่เข้าคลัง และแจ้งเตือนจุดสั่งซื้อเมื่อของใกล้หมด',
-    summaryEn: 'Issue and receive spare parts with automatic low-stock threshold alerts.',
-  },
-  {
-    id: 'core-docs',
-    code: '05',
-    titleTh: 'เอกสารงานช่าง & รายงาน A4',
-    titleEn: 'Documents & A4 Reports',
-    summaryTh: 'ออกใบเสนอราคา ใบแจ้งหนี้ ใบส่งมอบงาน และส่งออกสรุปผู้บริหารพร้อมพิมพ์',
-    summaryEn: 'Print-ready A4 quotations, invoices, handover reports, and management summaries.',
-  },
-  {
-    id: 'core-rbac',
-    code: '06',
-    titleTh: 'สิทธิ์ผู้ใช้ & ล็อกหน้าจอช่าง',
-    titleEn: 'User Roles & Access Control',
-    summaryTh: 'แยกบทบาทผู้ดูแลระบบ หัวหน้าช่าง และพนักงานหน้างานตามสิทธิ์จริง (Zero Trust)',
-    summaryEn: 'Clear separation between admin, supervisor, and field technician permissions.',
-  },
-];
-
-export const FIELD_ADDON_MODULES: AddonModuleDefinition[] = [
-  {
-    id: 'field-diagnostic',
-    code: 'Add-on 01',
-    targetTierLabelTh: 'รวมในแพ็กเกจ Pro และ Enterprise',
-    targetTierLabelEn: 'Included in Pro & Enterprise',
-    titleTh: 'โมดูลวิเคราะห์ปัญหาหน้างาน',
-    titleEn: 'Field Problem Diagnostic Module',
-    subtitleTh: 'วิเคราะห์จากรูปภาพหน้างาน อาการผิดปกติ และจุดเช็กมาตรฐาน เพื่อลดเวลาหาสาเหตุและส่งผลกลับใบงานได้ทันที',
-    subtitleEn:
-      'Analyze site photos, fault symptoms, and structured inspection checkpoints to accelerate root-cause diagnosis.',
-    capabilitiesTh: [
-      'รับรูปถ่ายหน้างานจริง (ตู้ไฟ แอร์ ปั๊มน้ำ บอร์ดควบคุม) ประกอบการวิเคราะห์',
-      'คัดกรองตามอาการผิดปกติและลำดับจุดตรวจเช็กความปลอดภัยทีละขั้น',
-      'สรุปสาเหตุที่เป็นไปได้ แนวทางแก้ไข และส่งผลวิเคราะห์แนบกลับเข้าใบงานได้',
-    ],
-    capabilitiesEn: [
-      'Attach field photos (MDB panels, HVAC, pumps, control boards) directly to the diagnosis.',
-      'Step-by-step symptom triage and safety inspection checkpoints.',
-      'Generate structured cause & action summaries ready to attach back to work orders.',
-    ],
-    demoActionType: 'field_preview',
-    tierIdForQuote: 'pro',
-  },
-  {
-    id: 'obd2-auto',
-    code: 'Add-on 02',
-    targetTierLabelTh: 'รวมในแพ็กเกจ Field & Auto / Enterprise',
-    targetTierLabelEn: 'Included in Field & Auto / Enterprise',
-    titleTh: 'โมดูล OBD2 ยานยนต์ & มอเตอร์ไซค์',
-    titleEn: 'OBD2 Automotive & Motorcycle Module',
-    subtitleTh: 'อ่านและแปลโค้ดไฟ MIL / DTC เช็กค่าเซนเซอร์ บันทึกประวัติซ่อมตามทะเบียนรถ และออกใบเสร็จพร้อม QR',
-    subtitleEn:
-      'Decode MIL / OBD2 DTC faults, track sensor readings, log vehicle service history by plate, and issue QR receipts.',
-    capabilitiesTh: [
-      'สแกนและแปลรหัสโค้ดไฟเตือน MIL / OBD2 DTC พร้อมแนวทางซ่อมและประมาณการค่าใช้จ่าย',
-      'เก็บประวัติการซ่อมและเปลี่ยนอะไหล่แยกตามทะเบียนรถ/รุ่นรถ ย้อนดูได้ทันที',
-      'เชื่อมต่อใบงานซ่อมอู่และศูนย์บริการ พร้อมออกเอกสารและ QR รับชำระเงิน',
-    ],
-    capabilitiesEn: [
-      'Decode MIL / OBD2 DTC fault codes with probable causes and repair cost estimates.',
-      'Track full maintenance and replacement history per vehicle registration plate.',
-      'Connects garage job cards directly with customer receipts and PromptPay QR.',
-    ],
-    demoActionType: 'demo_domain',
-    demoSlug: 'motodiag-ecu',
-    tierIdForQuote: 'enterprise',
-  },
-];
 
 export const FIELD_DIAGNOSTIC_SAMPLE_CASES: FieldDiagnosticSampleCase[] = [
   {
@@ -378,59 +207,6 @@ export const SOLUTION_TIER_PACKAGES: SolutionTierPackage[] = [
   },
 ];
 
-export const SOLUTION_COMPARISON_ROWS: SolutionComparisonRow[] = [
-  {
-    id: 'row-core-staff',
-    categoryTh: 'ระบบหลัก (Core)',
-    categoryEn: 'Core System',
-    featureTh: 'staff-main: กะ/OT, ใบงานซ่อม, แผน PM, สต็อกอะไหล่, เอกสาร A4 และสิทธิ์ผู้ใช้',
-    featureEn: 'staff-main: Shifts/OT, Work Orders, PM, Stock, A4 Docs & User Roles',
-    starter: { included: true, textTh: 'รวมครบ 6 โมดูล', textEn: 'All 6 modules' },
-    pro: { included: true, textTh: 'รวมครบ 6 โมดูล', textEn: 'All 6 modules' },
-    enterprise: { included: true, textTh: 'รวมครบ + หลายสาขา', textEn: 'All 6 + Multi-site' },
-  },
-  {
-    id: 'row-field-diag',
-    categoryTh: 'Add-on 01',
-    categoryEn: 'Add-on 01',
-    featureTh: 'โมดูลวิเคราะห์ปัญหาหน้างาน (รูปภาพ / อาการ / จุดเช็กมาตรฐาน)',
-    featureEn: 'Field Problem Diagnostic Module (Photos / Symptoms / Checkpoints)',
-    starter: { included: false, textTh: 'ไม่รวม', textEn: 'Not included' },
-    pro: { included: true, textTh: 'รวมในแพ็กเกจ', textEn: 'Included' },
-    enterprise: { included: true, textTh: 'รวมในแพ็กเกจ', textEn: 'Included' },
-  },
-  {
-    id: 'row-obd2',
-    categoryTh: 'Add-on 02',
-    categoryEn: 'Add-on 02',
-    featureTh: 'โมดูล OBD2 ยานยนต์ & มอเตอร์ไซค์ (โค้ดไฟ MIL/DTC + ประวัติตามทะเบียน)',
-    featureEn: 'OBD2 Automotive & Motorcycle Module (MIL/DTC + Plate History)',
-    starter: { included: false, textTh: 'ไม่รวม', textEn: 'Not included' },
-    pro: { included: false, textTh: 'ไม่รวม', textEn: 'Not included' },
-    enterprise: { included: true, textTh: 'รวมในแพ็กเกจ', textEn: 'Included' },
-  },
-  {
-    id: 'row-scale',
-    categoryTh: 'การขยายระบบ',
-    categoryEn: 'Scale & Custom',
-    featureTh: 'รองรับหลายสาขา, แยกสิทธิ์รายศูนย์ และปรับแต่งเวิร์กโฟลว์/เชื่อมต่อระบบ',
-    featureEn: 'Multi-branch scale, site-level permissions & custom integrations',
-    starter: { included: false, textTh: '1 สาขา/อาคาร', textEn: '1 site' },
-    pro: { included: false, textTh: 'สูงสุด 2 สาขา', textEn: 'Up to 2 sites' },
-    enterprise: { included: true, textTh: 'ไม่จำกัด / ปรับแต่งได้', textEn: 'Scalable / Custom' },
-  },
-  {
-    id: 'row-onboarding-sep',
-    categoryTh: 'ความโปร่งใสราคา',
-    categoryEn: 'Pricing Clarity',
-    featureTh: 'ค่าติดตั้ง / ย้ายข้อมูล / ปรับแต่งเฉพาะองค์กร (Onboarding / Custom)',
-    featureEn: 'Setup / Data Migration / Custom Work (Onboarding / Custom)',
-    starter: { included: false, textTh: 'แยกคิดตามจริงด้านล่าง', textEn: 'Priced separately below' },
-    pro: { included: false, textTh: 'แยกคิดตามจริงด้านล่าง', textEn: 'Priced separately below' },
-    enterprise: { included: false, textTh: 'แยกคิดตามขอบเขตงาน', textEn: 'Scoped separately below' },
-  },
-];
-
 export const ONBOARDING_CUSTOM_SERVICES: OnboardingCustomServiceItem[] = [
   {
     id: 'onb-standard-remote',
@@ -518,30 +294,6 @@ export const ONBOARDING_CUSTOM_SERVICES: OnboardingCustomServiceItem[] = [
     ],
   },
 ];
-
-export function buildSolutionTierQuotationContext(
-  tier: SolutionTierPackage,
-  billing: SolutionBillingDisplay
-): PreliminaryPackageContext {
-  const isBuyout = billing === 'BUYOUT';
-  const priceDisplay = isBuyout ? tier.buyoutPriceLabelTh : tier.monthlyPriceLabelTh;
-  return {
-    id: `tier-${tier.id}-${billing.toLowerCase()}`,
-    name: `แพ็กเกจ ${tier.name} — ${tier.taglineTh}`,
-    subtitle: `${tier.audienceTh} (ราคามาตรฐานยังไม่รวมค่าติดตั้ง/ย้ายข้อมูล/ปรับแต่ง)`,
-    priceRangeDisplay: priceDisplay,
-    priceUnit: isBuyout
-      ? 'ซื้อขาดซอร์สโค้ด / สิทธิ์ใช้งาน (ไม่รวม Onboarding)'
-      : 'เช่าใช้งานรายเดือน SaaS (ไม่รวม Onboarding)',
-    estimatedBasePriceThb: isBuyout ? tier.buyoutPriceThb || 0 : 0,
-    estimatedMonthlyThb: isBuyout ? 0 : tier.monthlyPriceThb || 0,
-    features: [
-      ...tier.highlightsTh,
-      'หมายเหตุ: ค่าบริการติดตั้ง ย้ายข้อมูล และปรับแต่งเฉพาะองค์กรแยกคิดตามรายการ Onboarding ที่เลือก',
-    ],
-    initialNote: `สนใจแพ็กเกจ ${tier.name} (${isBuyout ? 'รูปแบบซื้อขาด' : 'รูปแบบรายเดือน SaaS'})`,
-  };
-}
 
 export function buildOnboardingQuotationContext(
   item: OnboardingCustomServiceItem

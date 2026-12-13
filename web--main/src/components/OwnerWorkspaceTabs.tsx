@@ -1,4 +1,4 @@
-﻿import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
   Activity,
   BellRing,
@@ -3661,15 +3661,15 @@ interface AppsRegistryManagerTabProps {
 
 const EMPTY_APP_REGISTRY_DRAFT: AppRegistryDraft = {
   Title: '',
-  Category: 'เธฃเธฐเธเธเธญเธเธเนเธเธฃ',
+  Category: 'ระบบองค์กร',
   Description: '',
   Live_URL: '',
-  Pricing_Model: 'เน€เธเนเธฒเธฃเธฒเธขเน€เธ”เธทเธญเธ-เธฃเธฒเธขเธเธต',
+  Pricing_Model: 'เช่ารายเดือน-รายปี',
   Monthly_Price: 1200,
   Yearly_Price: 11900,
   Buyout_Price: 15900,
-  Visibility: 'เธชเธฒเธเธฒเธฃเธ“เธฐ',
-  Badge_Text: 'เธเธฃเนเธญเธกเนเธเนเธเธฒเธ',
+  Visibility: 'สาธารณะ',
+  Badge_Text: 'พร้อมใช้งาน',
 };
 
 export function AppsRegistryManagerTab({
@@ -3946,7 +3946,7 @@ export function AppsRegistryManagerTab({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {apps.map((app) => {
           const isHidden =
-            app.Visibility === 'เน€เธเธเธฒเธฐ Owner Mode' ||
+            app.Visibility === 'เฉพาะ Owner Mode' ||
             app.Badge_Text.trim().toLowerCase() === 'in progress';
           return (
             <article
@@ -3989,7 +3989,7 @@ export function AppsRegistryManagerTab({
                     onClick={() => onToggleVisibility(app.App_ID)}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
                   >
-                    {app.Visibility === 'เธชเธฒเธเธฒเธฃเธ“เธฐ' ? (
+                    {app.Visibility === 'สาธารณะ' ? (
                       <>
                         <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>เธเนเธญเธ</span>
