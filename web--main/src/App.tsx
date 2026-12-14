@@ -129,7 +129,6 @@ import {
   type WebNavId,
 } from './config/webNavigation';
 import { WebAppShell } from './components/WebAppShell';
-import { EarlyAccessStatusBanner } from './components/EarlyAccessStatusBanner';
 import { HeroSection } from './components/HeroSection';
 import { LandingOverviewSection } from './components/LandingOverviewSection';
 import { CertificationsSection } from './components/CertificationsSection';
@@ -3218,40 +3217,37 @@ export default function App() {
   const showDedicatedOwnerWorkspace = isOwnerMode && isOwnerNavId(resolvedNavId);
   const showPortfolioEditSurface = isOwnerMode && !showDedicatedOwnerWorkspace;
 
-  const topBanners = !showDedicatedOwnerWorkspace ? (
-    <>
-      <EarlyAccessStatusBanner lang={lang} />
-      {siteConfig.announcementEnabled &&
-        siteConfig.announcementText.trim().length > 0 &&
-        !announcementDismissed && (
-          <div
-            data-testid="site-announcement-bar"
-            role="status"
-            className="bg-slate-800 text-white border-b border-slate-700 no-print"
-          >
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 h-10 flex items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <Megaphone className="w-3.5 h-3.5 text-blue-300 shrink-0" aria-hidden="true" />
-                <p className="truncate font-medium">{siteConfig.announcementText}</p>
-              </div>
-              <button
-                type="button"
-                aria-label="ปิดประกาศ"
-                onClick={() => setAnnouncementDismissed(true)}
-                className="p-1 text-slate-300 hover:text-white rounded transition-colors shrink-0"
-              >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
+  const topBanners =
+    !showDedicatedOwnerWorkspace &&
+    siteConfig.announcementEnabled &&
+    siteConfig.announcementText.trim().length > 0 &&
+    !announcementDismissed ? (
+      <div
+        data-testid="site-announcement-bar"
+        role="status"
+        className="bg-[#0F244A] text-white border-b border-white/10 no-print"
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-10 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <Megaphone className="w-3.5 h-3.5 text-blue-300 shrink-0" aria-hidden="true" />
+            <p className="truncate font-medium">{siteConfig.announcementText}</p>
           </div>
-        )}
-    </>
-  ) : null;
+          <button
+            type="button"
+            aria-label="ปิดประกาศ"
+            onClick={() => setAnnouncementDismissed(true)}
+            className="p-1 text-blue-200 hover:text-white rounded transition-colors shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    ) : null;
 
   return (
     <ToastProvider>
     <InlineEditProvider isOwnerMode={isOwnerMode}>
-    <div className="min-h-screen min-w-0 overflow-x-clip flex flex-col bg-slate-100/80 text-slate-900">
+    <div className="min-h-screen min-w-0 overflow-x-clip flex flex-col bg-[#F4F7FB] text-slate-900">
       <OfflineIndicator />
 
       {portalRequest ? (
@@ -3275,6 +3271,10 @@ export default function App() {
             storefrontItems={visibleNav.storefront}
             ownerItems={visibleNav.owner}
             isOwnerMode={isOwnerMode}
+            staffAppUrl={staffAppUrl}
+            phoneDisplay={profile.phoneDisplay}
+            phoneHref={profile.phoneHref}
+            lineId={profile.lineId}
             topBanners={topBanners}
             onSelectNav={handleSelectNav}
             onOpenRepairRequest={() => {
@@ -3438,13 +3438,14 @@ export default function App() {
                   />
                 )}
 
-                {/* 1. หน้าหลัก (ภาพรวมบริการหลัก 3 ด้าน + ปุ่มลัดแจ้งซ่อม/ดูอะไหล่) */}
+                {/* 1. หน้าหลัก (Hero + 3 การ์ดทางลัด + ผลงานซ่อมล่าสุด + แถบความมั่นใจ) */}
                 {resolvedNavId === 'home' && (
                   <>
                     <HeroSection
                       profile={profile}
                       lang={lang}
                       onExploreCatalog={() => handleSelectNav('store')}
+                      onJumpToRepairPage={() => handleSelectNav('repair')}
                       onScrollToRoadmap={() => {
                         document
                           .getElementById('platform-roadmap')
@@ -3455,6 +3456,18 @@ export default function App() {
                         setRepairRequestOpen(true);
                       }}
                       onOpenCustomerTracking={() => handleOpenCustomerTracking('')}
+                    />
+
+                    <RepairShowcaseSection
+                      lang={lang}
+                      isOwnerMode={isOwnerMode}
+                      variant="home"
+                      maxItems={3}
+                      onViewAll={() => handleSelectNav('showcase')}
+                      onRequestSimilarRepair={(prefill) => {
+                        setRepairPrefill(prefill);
+                        setRepairRequestOpen(true);
+                      }}
                     />
 
                     <LandingOverviewSection
@@ -3673,7 +3686,7 @@ export default function App() {
             )}
           </WebAppShell>
 
-          {/* General Inquiry Floating LINE Chat Button (Public Views Only) */}
+          {/* General Inquiry Floating LINE Chat Button (Public Views Only, clears Mobile Bottom Nav) */}
           {!showDedicatedOwnerWorkspace && (
             <a
               href={`https://line.me/ti/p/~${encodeURIComponent(profile.lineId)}`}
@@ -3681,7 +3694,7 @@ export default function App() {
               rel="noopener noreferrer"
               data-testid="floating-line-inquiry-btn"
               aria-label={lang === 'en' ? 'Contact via LINE' : 'ติดต่อสอบถามผ่าน LINE'}
-              className="fixed right-4 bottom-5 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg transition-colors no-print"
+              className="fixed right-4 bottom-20 lg:bottom-5 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg transition-colors no-print"
             >
               <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">

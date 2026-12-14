@@ -27,6 +27,9 @@ interface RepairShowcaseSectionProps {
   lang?: PortfolioLang;
   isOwnerMode?: boolean;
   gasUrl?: string;
+  variant?: 'page' | 'home';
+  maxItems?: number;
+  onViewAll?: () => void;
   onRequestSimilarRepair: (prefill: SimilarRepairPrefill) => void;
 }
 
@@ -34,6 +37,9 @@ export function RepairShowcaseSection({
   lang = 'th',
   isOwnerMode = false,
   gasUrl,
+  variant = 'page',
+  maxItems,
+  onViewAll,
   onRequestSimilarRepair,
 }: RepairShowcaseSectionProps) {
   const isEn = lang === 'en';
@@ -83,9 +89,12 @@ export function RepairShowcaseSection({
   }, [items]);
 
   const filteredItems = useMemo(() => {
-    if (selectedCategory === 'ALL') return items;
-    return items.filter((item) => item.category === selectedCategory);
-  }, [items, selectedCategory]);
+    const base =
+      selectedCategory === 'ALL'
+        ? items
+        : items.filter((item) => item.category === selectedCategory);
+    return maxItems && maxItems > 0 ? base.slice(0, maxItems) : base;
+  }, [items, selectedCategory, maxItems]);
 
   const handleHideItem = (id: string) => {
     addHiddenShowcaseId(id);
@@ -104,9 +113,9 @@ export function RepairShowcaseSection({
     });
   };
 
-  // If not loading and no opt-in items exist, show clean empty state in Owner Mode or hide quietly for visitors
+  // If not loading and no opt-in items exist, hide quietly on Home and for visitors
   if (!loading && items.length === 0) {
-    if (!isOwnerMode) {
+    if (variant === 'home' || !isOwnerMode) {
       return null;
     }
     return (
@@ -137,51 +146,72 @@ export function RepairShowcaseSection({
     );
   }
 
+  // While loading on Home, avoid layout jump / empty skeleton if no items exist yet
+  if (variant === 'home' && loading && items.length === 0) {
+    return null;
+  }
+
   return (
     <section
       id="repair-showcase"
-      className="py-12 px-4 sm:px-6 max-w-6xl mx-auto"
-      aria-label="ผลงานซ่อมจริงจากโต๊ะช่าง"
+      className={
+        variant === 'home'
+          ? 'pt-8 sm:pt-10 pb-2 px-4 sm:px-6 max-w-6xl mx-auto'
+          : 'py-8 sm:py-12 px-4 sm:px-6 max-w-6xl mx-auto'
+      }
+      aria-label="ผลงานซ่อมล่าสุด"
     >
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-[11px] font-bold text-[#0B3D91]">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-[11px] font-bold text-blue-700">
             <Sparkles className="w-3.5 h-3.5" />
-            {isEn ? 'Verified Opt-in Repair Showcase' : 'ผลงานซ่อมจริงจากห้องแล็บ (ผ่านการยินยอม PDPA)'}
+            {isEn ? 'Verified Opt-in Cases (PDPA Safe)' : 'ผลงานซ่อมจริง (ผ่านการยินยอม PDPA)'}
           </div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-            {isEn ? 'Completed Repair Cases' : 'คลังผลงานซ่อมจริง — ซ่อมเสร็จพร้อมส่งมอบ'}
+          <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#0F244A] tracking-tight">
+            {variant === 'home'
+              ? isEn
+                ? 'Recent Repair Cases'
+                : 'ผลงานซ่อมล่าสุด'
+              : isEn
+                ? 'Completed Repair Cases'
+                : 'คลังผลงานซ่อมจริง — ซ่อมเสร็จพร้อมส่งมอบ'}
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600">
-            {isEn
-              ? 'Real technician-approved repair cases with customer PII strictly redacted.'
-              : 'คัดเฉพาะงานที่ซ่อมเสร็จและได้รับอนุญาตให้เผยแพร่ ปิดบังข้อมูลส่วนบุคคลลูกค้า 100%'}
-          </p>
         </div>
 
-        {isOwnerMode && (
-          <button
-            type="button"
-            disabled={refreshing}
-            onClick={() => void loadItems(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 shadow-xs cursor-pointer disabled:opacity-50 shrink-0"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            {refreshing ? 'กำลังรีเฟรช...' : 'รีเฟรชผลงาน'}
-          </button>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {variant === 'home' && onViewAll && items.length > (maxItems ?? 3) && (
+            <button
+              type="button"
+              onClick={onViewAll}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 px-3.5 py-2 text-xs font-bold text-blue-700 transition cursor-pointer"
+            >
+              ดูทั้งหมด ({(Number(items.length) || 0).toLocaleString('th-TH')})
+            </button>
+          )}
+          {isOwnerMode && (
+            <button
+              type="button"
+              disabled={refreshing}
+              onClick={() => void loadItems(true)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              {refreshing ? 'กำลังรีเฟรช...' : 'รีเฟรชผลงาน'}
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Category Filter Chips */}
-      {categories.length > 1 && (
+      {/* Category Filter Chips (Full Page Only) */}
+      {variant === 'page' && categories.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 mb-5">
           <button
             type="button"
             onClick={() => setSelectedCategory('ALL')}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
               selectedCategory === 'ALL'
-                ? 'bg-[#0B3D91] text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
             ทั้งหมด ({(Number(items.length) || 0).toLocaleString('th-TH')})
@@ -191,10 +221,10 @@ export function RepairShowcaseSection({
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
                 selectedCategory === cat
-                  ? 'bg-[#0B3D91] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
               {cat}
@@ -257,7 +287,7 @@ export function RepairShowcaseSection({
                     </div>
                   )}
 
-                  <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-emerald-600/95 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                  <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-blue-600/95 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-xs">
                     <CheckCircle2 className="w-3 h-3" />
                     {item.statusLabel}
                   </span>
@@ -285,7 +315,7 @@ export function RepairShowcaseSection({
                     <button
                       type="button"
                       onClick={() => handleTriggerSimilar(item)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0B3D91] hover:bg-[#1565C0] text-white px-2.5 py-2 text-[11px] sm:text-xs font-bold transition cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-2 text-[11px] sm:text-xs font-bold transition cursor-pointer"
                     >
                       <Wrench className="w-3.5 h-3.5 shrink-0" />
                       ส่งซ่อมอาการคล้ายกัน

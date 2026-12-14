@@ -269,4 +269,15 @@ export function parseInitialWebNavFromLocation(
   return 'home';
 }
 
+export const MOBILE_BOTTOM_NAV_ITEMS: Array<{
+  id: StorefrontNavId;
+  label: string;
+  icon: LucideIcon;
+}> = [
+  { id: 'home', label: 'หน้าหลัก', icon: Home },
+  { id: 'store', label: 'คลังอะไหล่', icon: ShoppingBag },
+  { id: 'repair', label: 'แจ้งซ่อม', icon: Wrench },
+  { id: 'tracking', label: 'เช็กสถานะ', icon: PackageSearch },
+];
+
 export const STAFF_BACKEND_URL = 'https://main.staff-os-prod.pages.dev/#view=staff';
