@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Building2, ClipboardList, Megaphone, MessageCircle, PenLine, X } from 'lucide-react';
 import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from './utils/safeHttp';
-import { safeStorageGetString, safeStorageSet } from './utils/safeStorage';
+import { safeJsonParse, safeStorageGetString, safeStorageSet } from './utils/safeStorage';
 import { INITIAL_PROFILE, INITIAL_WORK_STATS } from './data/portfolioData';
 import { HEADER_I18N, PortfolioLang } from './data/portfolioI18n';
 import {
@@ -59,6 +59,7 @@ import {
   BillingRecordStatus,
   cycleFuturePlanStage,
   ExpenseCategory,
+  exportFullOwnerBackupJson,
   FuturePlanCategory,
   MaFollowUpState,
   OWNER_EXTRAS_STORAGE_KEY,
@@ -120,16 +121,26 @@ import {
   updateServiceOffer,
 } from './utils/hubLogic';
 import { prepareStandaloneHtmlWithEmbeddedImages } from './utils/standaloneExport';
-import { Header } from './components/Header';
+import {
+  getWebNavItemById,
+  isOwnerNavId,
+  parseInitialWebNavFromLocation,
+  resolveVisibleWebNavItems,
+  type WebNavId,
+} from './config/webNavigation';
+import { WebAppShell } from './components/WebAppShell';
 import { EarlyAccessStatusBanner } from './components/EarlyAccessStatusBanner';
 import { HeroSection } from './components/HeroSection';
 import { LandingOverviewSection } from './components/LandingOverviewSection';
 import { CertificationsSection } from './components/CertificationsSection';
 import { ExperienceAndContactSection } from './components/ExperienceAndContactSection';
-import { OwnerSaasControlSection } from './components/OwnerSaasControlSection';
+import {
+  OwnerSaasControlSection,
+  type OwnerWorkspaceTabId,
+} from './components/OwnerSaasControlSection';
 import { FacilityAppDemoModal } from './components/FacilityAppDemoModal';
 import { MobileInstallBanner, OfflineIndicator } from './components/PWAControls';
-import { MobileBottomNav } from './components/MobileBottomNav';
+import { loadRepairShowcaseWithSwr } from './utils/repairShowcaseBridge';
 import {
   HandoverDocumentModal,
   ImageLightbox,
@@ -216,6 +227,7 @@ import {
   ChannelOrderDraft,
   COMMERCE_HUB_STORAGE_KEY,
   confirmSurplusOrderPayment,
+  countPendingRepairNotifications,
   createChannelOrder,
   createCustomerRepairRequest,
   createSurplusOrderWithStockLock,
@@ -326,34 +338,43 @@ export default function App() {
     parseStoredOwnerHub(safeStorageGetString(OWNER_HUB_STORAGE_KEY, '') || null)
   );
 
-  const [activeCategory, setActiveCategory] = useState<PublicCategoryId>(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (parseSubscriptionUpgradeIntent(window.location.search)) return 'software';
-    const cat = (params.get('tab') || params.get('view') || '').toLowerCase();
-    const hash = (window.location.hash || '').replace(/^#/, '').toLowerCase();
-    if (cat === 'store' || cat === 'surplus' || cat === 'parts') return 'store';
-    if (cat === 'mep' || cat === 'repair') return 'mep';
-    if (cat === 'showroom' || cat === 'moto' || cat === 'bikes' || cat === 'motorcycles') return 'showroom';
-    if (
-      cat === 'services' ||
-      cat === 'software' ||
-      cat === 'code' ||
-      cat === 'pricing' ||
-      cat === 'profile' ||
-      cat === 'overview' ||
-      cat === 'domains' ||
-      cat === 'resume' ||
-      hash === 'profile' ||
-      hash === 'domains' ||
-      hash === 'contact' ||
-      hash === 'code' ||
-      hash === 'software' ||
-      hash === 'pricing'
-    ) {
-      return 'software';
-    }
-    return 'store';
-  });
+  const [activeNavId, setActiveNavId] = useState<WebNavId>(() =>
+    parseInitialWebNavFromLocation(
+      window.location.search,
+      window.location.hash,
+      Boolean(parseSubscriptionUpgradeIntent(window.location.search))
+    )
+  );
+  const [showcaseCount, setShowcaseCount] = useState<number>(0);
+  const [ownerNavTarget, setOwnerNavTarget] = useState<{
+    tab: OwnerWorkspaceTabId;
+    cmsSection?: 'billing' | 'clients' | 'settings';
+    settingsSection?:
+      | 'sheets_codegs'
+      | 'storefront'
+      | 'staff_control'
+      | 'backup_security'
+      | 'profile_tools';
+    nonce: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadRepairShowcaseWithSwr({
+      onRevalidated: (freshItems) => {
+        if (active) setShowcaseCount(freshItems.length);
+      },
+    })
+      .then((res) => {
+        if (active) setShowcaseCount(res.items.length);
+      })
+      .catch(() => {
+        if (active) setShowcaseCount(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -366,7 +387,7 @@ export default function App() {
         hash === 'software' ||
         hash === 'pricing'
       ) {
-        setActiveCategory('software');
+        setActiveNavId('software');
         if (hash === 'contact') {
           window.setTimeout(() => {
             document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
@@ -705,6 +726,7 @@ export default function App() {
           setQuotationDocId(null);
           setInvoiceDocId(null);
           setAgreementDoc(null);
+          setActiveNavId((prev) => (isOwnerNavId(prev) ? 'home' : prev));
         } else {
           setPinModalMode('unlock');
         }
@@ -761,15 +783,24 @@ export default function App() {
     siteConfig.staffAppUrl,
     import.meta.env.VITE_STAFF_APP_URL
   );
-  const normalizedCategory: PublicCategoryId =
-    activeCategory === 'profile' ? 'software' : activeCategory;
-  const resolvedCategory: PublicCategoryId =
-    (normalizedCategory === 'mep' && !effectiveSiteConfig.showMep) ||
-    (normalizedCategory === 'software' && !effectiveSiteConfig.showSoftware) ||
-    (normalizedCategory === 'store' && !effectiveSiteConfig.showStore) ||
-    (normalizedCategory === 'showroom' && !effectiveSiteConfig.showShowroom)
-      ? 'software'
-      : normalizedCategory;
+  const pendingRepairsCount = countPendingRepairNotifications(commerceHub.repairJobs);
+  const pendingOrdersCount = commerceHub.orders.filter(
+    (o) => o.status === 'PENDING_SLIP'
+  ).length;
+  const visibleNav = resolveVisibleWebNavItems({
+    isOwnerMode,
+    showcaseCount,
+    pendingRepairsCount,
+    pendingOrdersCount,
+    showStore: effectiveSiteConfig.showStore,
+    showMep: effectiveSiteConfig.showMep,
+    showSoftware: effectiveSiteConfig.showSoftware,
+    showShowroom: effectiveSiteConfig.showShowroom,
+  });
+  const resolvedNavId: WebNavId = visibleNav.all.some((item) => item.id === activeNavId)
+    ? activeNavId
+    : visibleNav.storefront[0]?.id ?? 'home';
+  const activeNavItem = getWebNavItemById(resolvedNavId);
   const backupReminder = computeBackupReminderStatus(
     ownerHub.lastBackupAt,
     ownerHub.unsavedChangesSinceBackup
@@ -796,21 +827,119 @@ export default function App() {
       ? motoWorkspace.contracts.find((c) => c.id === motoHireContractId) || null
       : null;
 
-  const handleSelectCategory = (category: PublicCategoryId) => {
-    setActiveCategory(category === 'profile' ? 'software' : category);
+  const applyOwnerNavSelection = (id: WebNavId) => {
+    const nonce = Date.now();
+    if (id === 'owner_sales') {
+      setOwnerNavTarget({ tab: 'sales', nonce });
+    } else if (id === 'owner_repairs') {
+      setOwnerNavTarget({ tab: 'repairs', nonce });
+    } else if (id === 'owner_import') {
+      setOwnerNavTarget({
+        tab: 'cms',
+        cmsSection: 'settings',
+        settingsSection: 'sheets_codegs',
+        nonce,
+      });
+    } else if (id === 'owner_backup') {
+      setOwnerNavTarget({
+        tab: 'cms',
+        cmsSection: 'settings',
+        settingsSection: 'backup_security',
+        nonce,
+      });
+    } else if (id === 'owner_settings') {
+      setOwnerNavTarget({
+        tab: 'cms',
+        cmsSection: 'settings',
+        settingsSection: 'storefront',
+        nonce,
+      });
+    }
+  };
+
+  const handleSelectNav = (id: WebNavId) => {
+    if (id === 'tracking') {
+      setTrackingPortalPhone((prev) => prev ?? '');
+    } else if (trackingPortalPhone !== null) {
+      setTrackingPortalPhone(null);
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('track')) {
+          url.searchParams.delete('track');
+          window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+        }
+      } catch {
+        // Ignore history restrictions
+      }
+    }
+    if (isOwnerNavId(id)) {
+      applyOwnerNavSelection(id);
+      setOwnerSurface('workspace');
+    } else if (isOwnerMode) {
+      setOwnerSurface('portfolio');
+    }
+    setActiveNavId(id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleSelectCategory = (category: PublicCategoryId) => {
+    if (category === 'store') {
+      handleSelectNav('store');
+    } else if (category === 'mep') {
+      handleSelectNav('repair');
+    } else if (category === 'showroom') {
+      handleSelectNav('showroom');
+    } else {
+      handleSelectNav('software');
+    }
+  };
+
   const handleGoContact = () => {
-    setActiveCategory('software');
+    handleSelectNav('software');
     window.setTimeout(() => {
       const el = document.getElementById('contact');
       if (el) el.scrollIntoView({ behavior: 'smooth' });
     }, 80);
   };
 
-  const handleOpenElectronicsRepair = () => {
-    setRepairRequestOpen(true);
+  const handleHeaderBackupJson = () => {
+    const baseObj = safeJsonParse<Record<string, unknown>>(
+      exportFullOwnerBackupJson(saasApps, ownerExtras, ownerHub, state.serviceCatalog),
+      {}
+    );
+    const fullBackup = {
+      ...baseObj,
+      siteConfig,
+      siteContent,
+      motoWorkspace: {
+        motorcycles: motoWorkspace.motorcycles,
+        contracts: motoWorkspace.contracts,
+        bookings: motoWorkspace.bookings,
+        motoApiUrl: motoWorkspace.motoApiUrl,
+        motoSheetName: motoWorkspace.motoSheetName,
+        motoSheetUrl: motoWorkspace.motoSheetUrl,
+      },
+      commerceHub: {
+        products: commerceHub.products,
+        orders: commerceHub.orders,
+        repairJobs: commerceHub.repairJobs,
+        commerceApiUrl: commerceHub.commerceApiUrl,
+        commerceSheetName: commerceHub.commerceSheetName,
+        commerceSheetUrl: commerceHub.commerceSheetUrl,
+      },
+    };
+    const json = JSON.stringify(fullBackup, null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `owner-workspace-backup-${getCurrentYearMonth()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    handleMarkBackupCompleted();
+    emitAppToast('ดาวน์โหลดไฟล์สำรองข้อมูล .json เรียบร้อยแล้ว', 'success', 3000);
   };
 
   const handleUnlockOwner = async (inputPin: string): Promise<boolean> => {
@@ -822,6 +951,8 @@ export default function App() {
     if (valid) {
       setIsOwnerMode(true);
       setOwnerSurface('workspace');
+      applyOwnerNavSelection('owner_sales');
+      setActiveNavId('owner_sales');
       emitAppToast('เข้าสู่โหมดเจ้าของระบบเรียบร้อยแล้ว', 'success', 3000);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
@@ -841,6 +972,9 @@ export default function App() {
     setAgreementDoc(null);
     setMotoInvoiceContractId(null);
     setMotoHireContractId(null);
+    if (isOwnerNavId(activeNavId)) {
+      setActiveNavId('home');
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1034,11 +1168,13 @@ export default function App() {
   // =========================================================================
   const handleOpenCustomerTracking = (prefillPhone?: string) => {
     setTrackingPortalPhone(prefillPhone?.trim() || '');
+    setActiveNavId('tracking');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleExitCustomerTracking = () => {
     setTrackingPortalPhone(null);
+    setActiveNavId('home');
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.has('track')) {
@@ -3079,32 +3215,46 @@ export default function App() {
     }, 80);
   };
 
-  const showDedicatedOwnerWorkspace = isOwnerMode && ownerSurface === 'workspace';
-  const showPortfolioEditSurface = isOwnerMode && ownerSurface === 'portfolio';
+  const showDedicatedOwnerWorkspace = isOwnerMode && isOwnerNavId(resolvedNavId);
+  const showPortfolioEditSurface = isOwnerMode && !showDedicatedOwnerWorkspace;
+
+  const topBanners = !showDedicatedOwnerWorkspace ? (
+    <>
+      <EarlyAccessStatusBanner lang={lang} />
+      {siteConfig.announcementEnabled &&
+        siteConfig.announcementText.trim().length > 0 &&
+        !announcementDismissed && (
+          <div
+            data-testid="site-announcement-bar"
+            role="status"
+            className="bg-slate-800 text-white border-b border-slate-700 no-print"
+          >
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 h-10 flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Megaphone className="w-3.5 h-3.5 text-blue-300 shrink-0" aria-hidden="true" />
+                <p className="truncate font-medium">{siteConfig.announcementText}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="ปิดประกาศ"
+                onClick={() => setAnnouncementDismissed(true)}
+                className="p-1 text-slate-300 hover:text-white rounded transition-colors shrink-0"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+    </>
+  ) : null;
 
   return (
     <ToastProvider>
     <InlineEditProvider isOwnerMode={isOwnerMode}>
-    <div className="min-h-screen min-w-0 overflow-x-clip flex flex-col bg-slate-200 text-slate-900">
+    <div className="min-h-screen min-w-0 overflow-x-clip flex flex-col bg-slate-100/80 text-slate-900">
       <OfflineIndicator />
 
-      {trackingPortalPhone !== null ? (
-        <CustomerTrackingPortal
-          initialPhone={trackingPortalPhone}
-          orders={commerceHub.orders}
-          repairJobs={commerceHub.repairJobs}
-          motoBookings={motoWorkspace.bookings}
-          subscriptions={subscriptions}
-          commerceApiUrl={commerceHub.commerceApiUrl}
-          repairShopAddress={siteConfig.repairShopAddress}
-          profile={profile}
-          paymentProfile={ownerExtras.paymentProfile}
-          onBackToSite={handleExitCustomerTracking}
-          onSubmitRepairSlip={handleSubmitRepairSlip}
-          onSubmitRepairInbound={handleSubmitRepairInbound}
-          onCancelRepairJob={handleCancelRepairByCustomer}
-        />
-      ) : portalRequest ? (
+      {portalRequest ? (
         <CustomerInstallmentPortal
           initialContractNo={portalRequest.contractNo}
           initialPortalToken={portalRequest.token}
@@ -3117,471 +3267,431 @@ export default function App() {
           onOpenReceipt={(contract, record) => setActiveMotoReceipt({ contract, record })}
           onCustomerSubmitSlip={handleCustomerSubmitSlip}
         />
-      ) : showDedicatedOwnerWorkspace ? (
-        <main className="flex-1 bg-slate-300/70">
-          <OwnerSaasControlSection
-            profile={profile}
-            customResumeFileName={state.customResumeFileName}
-            apps={saasApps}
-            extras={ownerExtras}
-            hub={ownerHub}
-            serviceCatalog={state.serviceCatalog}
-            siteContent={siteContent}
-            onUpdateSiteContent={handleUpdateSiteContent}
-            backupReminder={backupReminder}
-            onViewPortfolioEdit={() => {
-              setOwnerSurface('portfolio');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onAddApp={handleAddSaasApp}
-            onUpdateApp={handleUpdateSaasApp}
-            onDeleteApp={handleDeleteSaasApp}
-            onReplaceWorkspace={handleReplaceWorkspace}
-            onMarkBackupCompleted={handleMarkBackupCompleted}
-            onToggleChecklistStep={handleToggleChecklistStep}
-            onOpenHandoverDoc={(app) => setHandoverDocAppId(app.id)}
-            onConfirmPaymentLocal={handleConfirmSaasPayment}
-            onToggleStatusLocal={handleToggleSaasStatus}
-            onAddQuotation={handleAddQuotation}
-            onUpdateQuotationStatus={handleUpdateQuotationStatus}
-            onDeleteQuotation={handleDeleteQuotation}
-            onOpenQuotationDoc={(id) => setQuotationDocId(id)}
-            onCreateOrUpdateInvoice={handleCreateOrUpdateInvoice}
-            onToggleBillingStatus={handleToggleBillingStatus}
-            onDeleteBillingRecord={handleDeleteBillingRecord}
-            onOpenInvoiceDoc={(id) => setInvoiceDocId(id)}
-            onSetMaStatus={handleSetMaStatus}
-            onAddFuturePlan={handleAddFuturePlan}
-            onCycleFuturePlanStage={handleCycleFuturePlanStage}
-            onDeleteFuturePlan={handleDeleteFuturePlan}
-            onOpenAgreement={(draft) => setAgreementDoc(draft)}
-            onSavePaymentProfile={handleSavePaymentProfile}
-            onAddExpense={handleAddExpense}
-            onDeleteExpense={handleDeleteExpense}
-            onAddPipelineJob={handleAddPipelineJob}
-            onMovePipelineStage={handleMovePipelineStage}
-            onDeletePipelineJob={handleDeletePipelineJob}
-            onAddMilestone={handleAddMilestone}
-            onToggleMilestonePaid={handleToggleMilestonePaid}
-            onDeleteMilestone={handleDeleteMilestone}
-            onAddSupportTicket={handleAddSupportTicket}
-            onCycleSupportTicketStatus={handleCycleSupportTicketStatus}
-            onDeleteSupportTicket={handleDeleteSupportTicket}
-            onAddAppLink={handleAddAppLink}
-            onDeleteAppLink={handleDeleteAppLink}
-            onToggleTemplateStep={handleToggleTemplateStep}
-            onResetTemplateSteps={handleResetTemplateSteps}
-            onAddSetupTemplate={handleAddSetupTemplate}
-            onDeleteSetupTemplate={handleDeleteSetupTemplate}
-            liveStatsEndpoint={state.liveStatsEndpoint}
-            onSaveLiveStatsEndpoint={handleSaveLiveStatsEndpoint}
-            onRenewMaAndOpenInvoice={handleRenewMaAndOpenInvoice}
-            motorcycles={motoWorkspace.motorcycles}
-            motoContracts={motoWorkspace.contracts}
-            motoBookings={motoWorkspace.bookings}
-            motoApiUrl={motoWorkspace.motoApiUrl}
-            motoSheetName={motoWorkspace.motoSheetName}
-            motoSheetUrl={motoWorkspace.motoSheetUrl}
-            motoSecretKey={motoSecretKey}
-            isSyncingMotoGas={isSyncingMotoGas}
-            onAddMotorcycle={handleAddMotorcycle}
-            onUpdateMotorcycle={handleUpdateMotorcycle}
-            onImportMotorcycles={handleImportMotorcycles}
-            onDeleteMotorcycle={handleDeleteMotorcycle}
-            onApproveMotoBooking={handleApproveMotoBooking}
-            onCancelMotoBooking={handleCancelMotoBooking}
-            onAddMotoContract={handleAddMotoContract}
-            onRecordMotoPaymentWithSlip={handleRecordMotoPaymentWithSlip}
-            onApproveMotoPendingSlip={handleApproveMotoPendingSlip}
-            onDeleteMotoContract={handleDeleteMotoContract}
-            onOpenMotoInstallmentInvoice={(c) => setMotoInvoiceContractId(c.id)}
-            onOpenMotoHirePurchaseContract={(c) => setMotoHireContractId(c.id)}
-            onOpenMotoReceipt={(contract, record) => setActiveMotoReceipt({ contract, record })}
-            onPreviewMotoCustomerPortal={handlePreviewMotoCustomerPortal}
-            onSaveMotoApiConfig={handleSaveMotoApiConfig}
-            onUpdateMotoSheetMeta={handleUpdateMotoSheetMeta}
-            onRotateMotoSecretKey={handleRotateMotoSecretKey}
-            onPushSyncMotoGas={handlePushSyncMotoGas}
-            onPullSyncMotoGas={handlePullSyncMotoGas}
-            surplusProducts={commerceHub.products}
-            surplusOrders={commerceHub.orders}
-            repairJobs={commerceHub.repairJobs}
-            commerceApiUrl={commerceHub.commerceApiUrl}
-            commerceSheetName={commerceHub.commerceSheetName}
-            commerceSheetUrl={commerceHub.commerceSheetUrl}
-            commerceSecretKey={commerceSecretKey}
-            isSyncingCommerceGas={isSyncingCommerceGas}
-            onAddSurplusProduct={handleAddSurplusProduct}
-            onUpdateSurplusProduct={handleUpdateSurplusProduct}
-            onImportGearProducts={handleImportGearProducts}
-            onDeleteSurplusProduct={handleDeleteSurplusProduct}
-            onConfirmSurplusOrder={handleConfirmSurplusOrder}
-            onCancelSurplusOrderRestoreStock={handleCancelSurplusOrderRestoreStock}
-            onSaveSurplusOrderTracking={handleSaveSurplusOrderTracking}
-            onCreateChannelOrder={handleCreateChannelOrder}
-            onAddRepairJob={handleAddRepairJob}
-            onUpdateRepairJob={handleUpdateRepairJob}
-            onDeleteRepairJob={handleDeleteRepairJob}
-            onSaveCommerceApiConfig={handleSaveCommerceApiConfig}
-            onUpdateCommerceSheetMeta={handleUpdateCommerceSheetMeta}
-            onRotateCommerceSecretKey={handleRotateCommerceSecretKey}
-            onPushSyncCommerceGas={handlePushSyncCommerceGas}
-            onPullSyncCommerceGas={handlePullSyncCommerceGas}
-            consignments={commerceHub.consignments}
-            consignmentRates={commerceHub.consignmentRates}
-            onUpdateConsignmentRates={handleUpdateConsignmentRates}
-            onAddOwnerConsignment={handleAddOwnerConsignment}
-            onApprovePublishConsignment={handleApprovePublishConsignment}
-            onMarkConsignmentSold={handleMarkConsignmentSold}
-            onMarkConsignmentPaidOut={handleMarkConsignmentPaidOut}
-            onRejectConsignment={handleRejectConsignment}
-            onDeleteConsignment={handleDeleteConsignment}
-            subscriptions={subscriptions}
-            onApproveSubscription={handleApproveCodeSubscription}
-            onExtendSubscription={handleExtendCodeSubscription}
-            onSwitchSubscriptionCycle={handleSwitchCodeSubscriptionCycle}
-            onToggleSubscriptionSuspend={handleToggleCodeSubscriptionSuspend}
-            onAddManualSubscription={handleAddManualCodeSubscription}
-            onDeleteSubscription={handleDeleteCodeSubscription}
-            appsRegistry={appsRegistry}
-            onUpsertRegistryApp={handleUpsertRegistryApp}
-            onDeleteRegistryApp={handleDeleteRegistryApp}
-            onToggleRegistryAppVisibility={handleToggleRegistryAppVisibility}
-            siteConfig={siteConfig}
-            onUpdateSiteConfig={handleUpdateSiteConfig}
-            onChangePassword={handleChangePassword}
-            onUpdateProfile={handleUpdateProfileOverrides}
-            onUploadResumePdf={handleUploadResumePdf}
-            onClearResumePdf={handleClearResumePdf}
-            onExportStandaloneHtml={handleExportStandaloneHtml}
-            onLockOwnerMode={handleLockOwner}
-            onResetSystemData={handleResetSystemData}
-          />
-        </main>
       ) : (
         <>
-          {showPortfolioEditSurface && (
-            <FloatingOwnerBar
-              onBackToWorkspace={() => {
-                setOwnerSurface('workspace');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onLockOwnerMode={handleLockOwner}
-            />
-          )}
-
-          <Header
-            lang={lang}
-            activeCategory={resolvedCategory}
-            siteConfig={effectiveSiteConfig}
-            onSelectCategory={handleSelectCategory}
+          <WebAppShell
+            activeNavId={resolvedNavId}
+            activeNavItem={activeNavItem}
+            storefrontItems={visibleNav.storefront}
+            ownerItems={visibleNav.owner}
+            isOwnerMode={isOwnerMode}
+            topBanners={topBanners}
+            onSelectNav={handleSelectNav}
+            onOpenRepairRequest={() => {
+              setRepairPrefill(null);
+              setRepairRequestOpen(true);
+            }}
+            onOpenTracking={() => handleOpenCustomerTracking('')}
+            onBackupJson={handleHeaderBackupJson}
+            onLockOwnerMode={handleLockOwner}
+            onFooterSecretTap={handleFooterSecretTap}
             onGoContact={handleGoContact}
-            onChangeLang={setLang}
-            onOpenCustomerPortal={() => handleOpenCustomerTracking('')}
-          />
-
-          {/* Zone 1: Early Access (Beta) Status Banner */}
-          <EarlyAccessStatusBanner lang={lang} />
-
-          {siteConfig.announcementEnabled &&
-            siteConfig.announcementText.trim().length > 0 &&
-            !announcementDismissed && (
-              <div
-                data-testid="site-announcement-bar"
-                role="status"
-                className="bg-slate-800 text-white border-b border-slate-700 no-print"
-              >
-                <div className="max-w-6xl mx-auto px-4 sm:px-6 h-10 flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Megaphone className="w-3.5 h-3.5 text-blue-300 shrink-0" aria-hidden="true" />
-                    <p className="truncate font-medium">{siteConfig.announcementText}</p>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="ปิดประกาศ"
-                    onClick={() => setAnnouncementDismissed(true)}
-                    className="p-1 text-slate-300 hover:text-white rounded transition-colors shrink-0"
-                  >
-                    <X className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            )}
-
-          <main className="flex-1">
-            {/* CATEGORY 01: หน้าแรก 3 โซนหลัก + แคตตาล็อกสินค้า บริการช่าง และขอใบเสนอราคา */}
-            {resolvedCategory === 'store' && (
+          >
+            {showDedicatedOwnerWorkspace ? (
+              <OwnerSaasControlSection
+                embeddedInAppShell
+                externalNavTarget={ownerNavTarget}
+                profile={profile}
+                customResumeFileName={state.customResumeFileName}
+                apps={saasApps}
+                extras={ownerExtras}
+                hub={ownerHub}
+                serviceCatalog={state.serviceCatalog}
+                siteContent={siteContent}
+                onUpdateSiteContent={handleUpdateSiteContent}
+                backupReminder={backupReminder}
+                onViewPortfolioEdit={() => {
+                  handleSelectNav('home');
+                }}
+                onAddApp={handleAddSaasApp}
+                onUpdateApp={handleUpdateSaasApp}
+                onDeleteApp={handleDeleteSaasApp}
+                onReplaceWorkspace={handleReplaceWorkspace}
+                onMarkBackupCompleted={handleMarkBackupCompleted}
+                onToggleChecklistStep={handleToggleChecklistStep}
+                onOpenHandoverDoc={(app) => setHandoverDocAppId(app.id)}
+                onConfirmPaymentLocal={handleConfirmSaasPayment}
+                onToggleStatusLocal={handleToggleSaasStatus}
+                onAddQuotation={handleAddQuotation}
+                onUpdateQuotationStatus={handleUpdateQuotationStatus}
+                onDeleteQuotation={handleDeleteQuotation}
+                onOpenQuotationDoc={(id) => setQuotationDocId(id)}
+                onCreateOrUpdateInvoice={handleCreateOrUpdateInvoice}
+                onToggleBillingStatus={handleToggleBillingStatus}
+                onDeleteBillingRecord={handleDeleteBillingRecord}
+                onOpenInvoiceDoc={(id) => setInvoiceDocId(id)}
+                onSetMaStatus={handleSetMaStatus}
+                onAddFuturePlan={handleAddFuturePlan}
+                onCycleFuturePlanStage={handleCycleFuturePlanStage}
+                onDeleteFuturePlan={handleDeleteFuturePlan}
+                onOpenAgreement={(draft) => setAgreementDoc(draft)}
+                onSavePaymentProfile={handleSavePaymentProfile}
+                onAddExpense={handleAddExpense}
+                onDeleteExpense={handleDeleteExpense}
+                onAddPipelineJob={handleAddPipelineJob}
+                onMovePipelineStage={handleMovePipelineStage}
+                onDeletePipelineJob={handleDeletePipelineJob}
+                onAddMilestone={handleAddMilestone}
+                onToggleMilestonePaid={handleToggleMilestonePaid}
+                onDeleteMilestone={handleDeleteMilestone}
+                onAddSupportTicket={handleAddSupportTicket}
+                onCycleSupportTicketStatus={handleCycleSupportTicketStatus}
+                onDeleteSupportTicket={handleDeleteSupportTicket}
+                onAddAppLink={handleAddAppLink}
+                onDeleteAppLink={handleDeleteAppLink}
+                onToggleTemplateStep={handleToggleTemplateStep}
+                onResetTemplateSteps={handleResetTemplateSteps}
+                onAddSetupTemplate={handleAddSetupTemplate}
+                onDeleteSetupTemplate={handleDeleteSetupTemplate}
+                liveStatsEndpoint={state.liveStatsEndpoint}
+                onSaveLiveStatsEndpoint={handleSaveLiveStatsEndpoint}
+                onRenewMaAndOpenInvoice={handleRenewMaAndOpenInvoice}
+                motorcycles={motoWorkspace.motorcycles}
+                motoContracts={motoWorkspace.contracts}
+                motoBookings={motoWorkspace.bookings}
+                motoApiUrl={motoWorkspace.motoApiUrl}
+                motoSheetName={motoWorkspace.motoSheetName}
+                motoSheetUrl={motoWorkspace.motoSheetUrl}
+                motoSecretKey={motoSecretKey}
+                isSyncingMotoGas={isSyncingMotoGas}
+                onAddMotorcycle={handleAddMotorcycle}
+                onUpdateMotorcycle={handleUpdateMotorcycle}
+                onImportMotorcycles={handleImportMotorcycles}
+                onDeleteMotorcycle={handleDeleteMotorcycle}
+                onApproveMotoBooking={handleApproveMotoBooking}
+                onCancelMotoBooking={handleCancelMotoBooking}
+                onAddMotoContract={handleAddMotoContract}
+                onRecordMotoPaymentWithSlip={handleRecordMotoPaymentWithSlip}
+                onApproveMotoPendingSlip={handleApproveMotoPendingSlip}
+                onDeleteMotoContract={handleDeleteMotoContract}
+                onOpenMotoInstallmentInvoice={(c) => setMotoInvoiceContractId(c.id)}
+                onOpenMotoHirePurchaseContract={(c) => setMotoHireContractId(c.id)}
+                onOpenMotoReceipt={(contract, record) => setActiveMotoReceipt({ contract, record })}
+                onPreviewMotoCustomerPortal={handlePreviewMotoCustomerPortal}
+                onSaveMotoApiConfig={handleSaveMotoApiConfig}
+                onUpdateMotoSheetMeta={handleUpdateMotoSheetMeta}
+                onRotateMotoSecretKey={handleRotateMotoSecretKey}
+                onPushSyncMotoGas={handlePushSyncMotoGas}
+                onPullSyncMotoGas={handlePullSyncMotoGas}
+                surplusProducts={commerceHub.products}
+                surplusOrders={commerceHub.orders}
+                repairJobs={commerceHub.repairJobs}
+                commerceApiUrl={commerceHub.commerceApiUrl}
+                commerceSheetName={commerceHub.commerceSheetName}
+                commerceSheetUrl={commerceHub.commerceSheetUrl}
+                commerceSecretKey={commerceSecretKey}
+                isSyncingCommerceGas={isSyncingCommerceGas}
+                onAddSurplusProduct={handleAddSurplusProduct}
+                onUpdateSurplusProduct={handleUpdateSurplusProduct}
+                onImportGearProducts={handleImportGearProducts}
+                onDeleteSurplusProduct={handleDeleteSurplusProduct}
+                onConfirmSurplusOrder={handleConfirmSurplusOrder}
+                onCancelSurplusOrderRestoreStock={handleCancelSurplusOrderRestoreStock}
+                onSaveSurplusOrderTracking={handleSaveSurplusOrderTracking}
+                onCreateChannelOrder={handleCreateChannelOrder}
+                onAddRepairJob={handleAddRepairJob}
+                onUpdateRepairJob={handleUpdateRepairJob}
+                onDeleteRepairJob={handleDeleteRepairJob}
+                onSaveCommerceApiConfig={handleSaveCommerceApiConfig}
+                onUpdateCommerceSheetMeta={handleUpdateCommerceSheetMeta}
+                onRotateCommerceSecretKey={handleRotateCommerceSecretKey}
+                onPushSyncCommerceGas={handlePushSyncCommerceGas}
+                onPullSyncCommerceGas={handlePullSyncCommerceGas}
+                consignments={commerceHub.consignments}
+                consignmentRates={commerceHub.consignmentRates}
+                onUpdateConsignmentRates={handleUpdateConsignmentRates}
+                onAddOwnerConsignment={handleAddOwnerConsignment}
+                onApprovePublishConsignment={handleApprovePublishConsignment}
+                onMarkConsignmentSold={handleMarkConsignmentSold}
+                onMarkConsignmentPaidOut={handleMarkConsignmentPaidOut}
+                onRejectConsignment={handleRejectConsignment}
+                onDeleteConsignment={handleDeleteConsignment}
+                subscriptions={subscriptions}
+                onApproveSubscription={handleApproveCodeSubscription}
+                onExtendSubscription={handleExtendCodeSubscription}
+                onSwitchSubscriptionCycle={handleSwitchCodeSubscriptionCycle}
+                onToggleSubscriptionSuspend={handleToggleCodeSubscriptionSuspend}
+                onAddManualSubscription={handleAddManualCodeSubscription}
+                onDeleteSubscription={handleDeleteCodeSubscription}
+                appsRegistry={appsRegistry}
+                onUpsertRegistryApp={handleUpsertRegistryApp}
+                onDeleteRegistryApp={handleDeleteRegistryApp}
+                onToggleRegistryAppVisibility={handleToggleRegistryAppVisibility}
+                siteConfig={siteConfig}
+                onUpdateSiteConfig={handleUpdateSiteConfig}
+                onChangePassword={handleChangePassword}
+                onUpdateProfile={handleUpdateProfileOverrides}
+                onUploadResumePdf={handleUploadResumePdf}
+                onClearResumePdf={handleClearResumePdf}
+                onExportStandaloneHtml={handleExportStandaloneHtml}
+                onLockOwnerMode={handleLockOwner}
+                onResetSystemData={handleResetSystemData}
+              />
+            ) : (
               <>
-                {/* Zone 2: Clean 5-Second Hero with 3 Core Services & Owner-Technician Positioning */}
-                <HeroSection
-                  profile={profile}
-                  lang={lang}
-                  onExploreCatalog={() => {
-                    document
-                      .getElementById('catalog-services')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  onScrollToRoadmap={() => {
-                    document
-                      .getElementById('platform-roadmap')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  onOpenRepairRequest={() => setRepairRequestOpen(true)}
-                  onOpenCustomerTracking={() => handleOpenCustomerTracking('')}
-                />
-
-                {/* Zone 3: 2 Core Pillars + 3-Phase Roadmap */}
-                <LandingOverviewSection
-                  lang={lang}
-                  availableProductsCount={availableSurplusCount}
-                  activeAffiliateCount={activeAffiliateItemsCount}
-                  onJumpToCatalog={() => {
-                    document
-                      .getElementById('surplus-store')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  onJumpToRepair={() => setRepairRequestOpen(true)}
-                  onJumpToPricing={() => handleSelectCategory('software')}
-                  onJumpToRoadmap={() => {
-                    document
-                      .getElementById('platform-roadmap')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                />
-
-                <div id="catalog-services" className="scroll-mt-20">
-                  <SurplusStoreSection
-                    products={commerceHub.products}
-                    profile={profile}
-                    paymentProfile={ownerExtras.paymentProfile}
-                    affiliateItems={siteContent.affiliateItems}
-                    lang={lang}
-                    isOwnerMode={isOwnerMode}
-                    isLoading={isSyncingCommerceGas}
-                    surplusCommissionPct={commerceHub.consignmentRates.surplusCommissionPct}
-                    onPlaceOrder={handlePlaceSurplusOrder}
-                    onOpenCustomerTracking={handleOpenCustomerTracking}
-                    onOpenConsignment={() => setConsignmentModalType('SURPLUS_ITEM')}
-                    onUpdateAffiliateItemImage={(id, imageUrl) => {
-                      const nextAffiliateItems = siteContentRef.current.affiliateItems.map((entry) =>
-                        entry.id === id ? { ...entry, imageUrl } : entry
-                      );
-                      handleUpdateSiteContent({
-                        ...siteContentRef.current,
-                        affiliateItems: nextAffiliateItems,
-                      });
+                {showPortfolioEditSurface && (
+                  <FloatingOwnerBar
+                    onBackToWorkspace={() => {
+                      handleSelectNav('owner_sales');
                     }}
+                    onLockOwnerMode={handleLockOwner}
                   />
-                </div>
-
-                {initialCampaignRoute.hasCampaignParams && !campaignBannerDismissed && (
-                  <div
-                    role="region"
-                    aria-label="แถบนำทางจากลิงก์แคมเปญ"
-                    data-testid="campaign-landing-bar"
-                    className="bg-slate-50 border-b border-slate-200"
-                  >
-                    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <p className="font-medium text-navy-900">
-                        {initialCampaignRoute.headlineTh}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {initialCampaignRoute.autoOpenDemoSlug && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleOpenDemoDomain(initialCampaignRoute.autoOpenDemoSlug!)
-                            }
-                            className="px-3 py-1.5 font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
-                          >
-                            เปิดเดโมตรงเคสทันที
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const matchedTier =
-                              SOLUTION_TIER_PACKAGES.find(
-                                (t) => t.id === (initialCampaignRoute.highlightedTierId ?? 'pro')
-                              ) ?? SOLUTION_TIER_PACKAGES[1];
-                            setActiveLandingPrelimPkg(
-                              buildSolutionTierQuotationContext(matchedTier, 'MONTHLY')
-                            );
-                          }}
-                          className="px-3 py-1.5 font-semibold text-navy-900 bg-white border border-slate-300 hover:border-navy-900 rounded-lg whitespace-nowrap"
-                        >
-                          ขอใบเสนอราคาตรงสายงาน
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCampaignBannerDismissed(true)}
-                          className="px-2 py-1 text-slate-500 hover:text-navy-900"
-                        >
-                          ซ่อน
-                        </button>
-                      </div>
-                    </div>
-                  </div>
                 )}
 
-              </>
-            )}
-
-            {/* CATEGORY 02: รับซ่อมบอร์ดอิเล็กทรอนิกส์ทางพัสดุ & ใบรับรอง */}
-            {resolvedCategory === 'mep' && (
-              <>
-                <ElectronicsRepairSection
-                  profile={profile}
-                  lang={lang}
-                  repairShopAddress={siteConfig.repairShopAddress}
-                  requestModalOpen={false}
-                  onRequestModalOpenChange={(open) => {
-                    if (open) {
-                      setRepairPrefill(null);
-                      setRepairRequestOpen(true);
-                    }
-                  }}
-                  onOpenCustomerTracking={handleOpenCustomerTracking}
-                  onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
-                  content={siteContent}
-                />
-
-                <RepairShowcaseSection
-                  lang={lang}
-                  isOwnerMode={isOwnerMode}
-                  onRequestSimilarRepair={(prefill) => {
-                    setRepairPrefill(prefill);
-                    setRepairRequestOpen(true);
-                  }}
-                />
-
-                <CertificationsSection
-                  certifications={state.certifications}
-                  isOwnerMode={showPortfolioEditSurface}
-                  lang={lang}
-                  customResumeFileName={state.customResumeFileName}
-                  onAddCertification={handleAddCertification}
-                  onUpdateCertification={handleUpdateCertification}
-                  onDeleteCertification={handleDeleteCertification}
-                  onUploadResumePdf={handleUploadResumePdf}
-                  onClearResumePdf={handleClearResumePdf}
-                  onExportStandaloneHtml={handleExportStandaloneHtml}
-                  onOpenPinSettings={() => setPinModalMode('change')}
-                  onLockOwnerMode={handleLockOwner}
-                  onOpenLightbox={(src, caption) => setLightbox({ src, caption })}
-                />
-
-              </>
-            )}
-
-            {/* CATEGORY 03: โชว์รูมรถมอเตอร์ไซค์คัดสภาพ */}
-            {resolvedCategory === 'showroom' && (
-              <MotorcycleShowroomSection
-                motorcycles={motoWorkspace.motorcycles}
-                profile={profile}
-                paymentProfile={ownerExtras.paymentProfile}
-                lang={lang}
-                isSyncingRemote={isSyncingMotoGas}
-                hasRemoteBackend={Boolean(motoWorkspace.motoApiUrl)}
-                motoCommissionPct={commerceHub.consignmentRates.motoCommissionPct}
-                onRefreshRemote={() => void fetchPublicMotorcycles()}
-                onOpenCustomerPortal={handleOpenCustomerPortal}
-                onOpenConsignment={() => setConsignmentModalType('MOTORCYCLE')}
-                onSubmitBooking={handleSubmitMotoBooking}
-                vehicleAffiliatePartners={siteContent.vehicleAffiliatePartners}
-                vehicleStorefrontUrl={siteContent.vehicleStorefrontUrl}
-              />
-            )}
-
-            {/* CATEGORY 04: ระบบ & ราคา (Unified Pricing & Apps Hub + ประวัติ 5 ปี + ติดต่อ) */}
-            {resolvedCategory === 'software' && (
-              <>
-                <UnifiedPricingAppsHub
-                  profile={profile}
-                  paymentProfile={ownerExtras.paymentProfile}
-                  lang={lang}
-                  staffAppUrl={staffAppUrl}
-                  isOwnerMode={showPortfolioEditSurface || isOwnerMode}
-                  sectionId="unified-pricing-hub"
-                  highlightedTierId={highlightedTierId}
-                  onOpenDemoDomain={handleOpenDemoDomain}
-                  onSubmitSubscription={handleSubmitCodeSubscription}
-                  onSaveLeadQuotation={handleSaveLeadQuotation}
-                  onOpenCustomerTracking={handleOpenCustomerTracking}
-                  onOpenResume={() => setResumeOpen(true)}
-                />
-
-                <ExperienceAndContactSection
-                  profile={profile}
-                  isOwnerMode={showPortfolioEditSurface}
-                  lang={lang}
-                  onOpenResume={() => setResumeOpen(true)}
-                  onOpenOwnerModal={() => setPinModalMode('unlock')}
-                  onLockOwnerMode={handleLockOwner}
-                />
-              </>
-            )}
-
-            {/* Compact Subtle Footer for Sub-Category Tabs (Tab 04 has full Contact + Footer) */}
-            {resolvedCategory !== 'software' && (
-              <footer className="bg-slate-950 text-slate-300 border-t border-slate-700 pt-6 pb-24 lg:pb-6 no-print">
-                <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-                  <p onClick={handleFooterSecretTap} className="select-none">
-                    <EditableText
-                      id="footer.compact.info"
-                      defaultValue="Tech Flow · โสภณวิชญ์ สุขสวัสดิ์ · โทร. 080-384-8064 · Line: @techflow.official"
+                {/* 1. หน้าหลัก (ภาพรวมบริการหลัก 3 ด้าน + ปุ่มลัดแจ้งซ่อม/ดูอะไหล่) */}
+                {resolvedNavId === 'home' && (
+                  <>
+                    <HeroSection
+                      profile={profile}
+                      lang={lang}
+                      onExploreCatalog={() => handleSelectNav('store')}
+                      onScrollToRoadmap={() => {
+                        document
+                          .getElementById('platform-roadmap')
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
+                      onOpenRepairRequest={() => {
+                        setRepairPrefill(null);
+                        setRepairRequestOpen(true);
+                      }}
+                      onOpenCustomerTracking={() => handleOpenCustomerTracking('')}
                     />
-                  </p>
-                  <div className="flex items-center gap-4">
-                    <button
-                      type="button"
-                      onClick={handleGoContact}
-                      className="text-slate-300 hover:text-white transition-colors"
-                    >
-                      <EditableText
-                        id={`footer.compact.contact.${lang}`}
-                        defaultValue={lang === 'en' ? 'Contact' : 'ช่องทางติดต่อ'}
+
+                    <LandingOverviewSection
+                      lang={lang}
+                      availableProductsCount={availableSurplusCount}
+                      activeAffiliateCount={activeAffiliateItemsCount}
+                      onJumpToCatalog={() => handleSelectNav('store')}
+                      onJumpToRepair={() => handleSelectNav('repair')}
+                      onJumpToPricing={() => handleSelectNav('software')}
+                      onJumpToRoadmap={() => {
+                        document
+                          .getElementById('platform-roadmap')
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
+                    />
+                  </>
+                )}
+
+                {/* 2. คลังอะไหล่ & ร้านแนะนำ */}
+                {resolvedNavId === 'store' && (
+                  <>
+                    <div id="catalog-services" className="scroll-mt-20">
+                      <SurplusStoreSection
+                        products={commerceHub.products}
+                        profile={profile}
+                        paymentProfile={ownerExtras.paymentProfile}
+                        affiliateItems={siteContent.affiliateItems}
+                        lang={lang}
+                        isOwnerMode={isOwnerMode}
+                        isLoading={isSyncingCommerceGas}
+                        surplusCommissionPct={commerceHub.consignmentRates.surplusCommissionPct}
+                        onPlaceOrder={handlePlaceSurplusOrder}
+                        onOpenCustomerTracking={handleOpenCustomerTracking}
+                        onOpenConsignment={() => setConsignmentModalType('SURPLUS_ITEM')}
+                        onUpdateAffiliateItemImage={(id, imageUrl) => {
+                          const nextAffiliateItems = siteContentRef.current.affiliateItems.map((entry) =>
+                            entry.id === id ? { ...entry, imageUrl } : entry
+                          );
+                          handleUpdateSiteContent({
+                            ...siteContentRef.current,
+                            affiliateItems: nextAffiliateItems,
+                          });
+                        }}
                       />
-                    </button>
-                    {isOwnerMode && (
-                      <button
-                        type="button"
-                        data-testid="footer-owner-entry-btn"
-                        onClick={handleLockOwner}
-                        className="text-slate-300 hover:text-white transition-colors"
+                    </div>
+
+                    {initialCampaignRoute.hasCampaignParams && !campaignBannerDismissed && (
+                      <div
+                        role="region"
+                        aria-label="แถบนำทางจากลิงก์แคมเปญ"
+                        data-testid="campaign-landing-bar"
+                        className="bg-slate-50 border-b border-slate-200"
                       >
-                        ออกจากโหมดเจ้าของระบบ
-                      </button>
+                        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                          <p className="font-medium text-navy-900">
+                            {initialCampaignRoute.headlineTh}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {initialCampaignRoute.autoOpenDemoSlug && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleOpenDemoDomain(initialCampaignRoute.autoOpenDemoSlug!)
+                                }
+                                className="px-3 py-1.5 font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
+                              >
+                                เปิดเดโมตรงเคสทันที
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const matchedTier =
+                                  SOLUTION_TIER_PACKAGES.find(
+                                    (t) => t.id === (initialCampaignRoute.highlightedTierId ?? 'pro')
+                                  ) ?? SOLUTION_TIER_PACKAGES[1];
+                                setActiveLandingPrelimPkg(
+                                  buildSolutionTierQuotationContext(matchedTier, 'MONTHLY')
+                                );
+                              }}
+                              className="px-3 py-1.5 font-semibold text-navy-900 bg-white border border-slate-300 hover:border-navy-900 rounded-lg whitespace-nowrap"
+                            >
+                              ขอใบเสนอราคาตรงสายงาน
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCampaignBannerDismissed(true)}
+                              className="px-2 py-1 text-slate-500 hover:text-navy-900"
+                            >
+                              ซ่อน
+                            </button>
+                          </div>
+                        </div>
+                      </div>
                     )}
-                  </div>
-                </div>
-              </footer>
+                  </>
+                )}
+
+                {/* 3. ส่งซ่อมบอร์ด & แจ้งซ่อม */}
+                {resolvedNavId === 'repair' && (
+                  <>
+                    <ElectronicsRepairSection
+                      profile={profile}
+                      lang={lang}
+                      repairShopAddress={siteConfig.repairShopAddress}
+                      requestModalOpen={false}
+                      onRequestModalOpenChange={(open) => {
+                        if (open) {
+                          setRepairPrefill(null);
+                          setRepairRequestOpen(true);
+                        }
+                      }}
+                      onOpenCustomerTracking={handleOpenCustomerTracking}
+                      onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
+                      content={siteContent}
+                    />
+
+                    <CertificationsSection
+                      certifications={state.certifications}
+                      isOwnerMode={showPortfolioEditSurface}
+                      lang={lang}
+                      customResumeFileName={state.customResumeFileName}
+                      onAddCertification={handleAddCertification}
+                      onUpdateCertification={handleUpdateCertification}
+                      onDeleteCertification={handleDeleteCertification}
+                      onUploadResumePdf={handleUploadResumePdf}
+                      onClearResumePdf={handleClearResumePdf}
+                      onExportStandaloneHtml={handleExportStandaloneHtml}
+                      onOpenPinSettings={() => setPinModalMode('change')}
+                      onLockOwnerMode={handleLockOwner}
+                      onOpenLightbox={(src, caption) => setLightbox({ src, caption })}
+                    />
+                  </>
+                )}
+
+                {/* 4. ผลงานการซ่อมจริง (Opt-in PDPA Showcase) */}
+                {resolvedNavId === 'showcase' && (
+                  <RepairShowcaseSection
+                    lang={lang}
+                    isOwnerMode={isOwnerMode}
+                    onRequestSimilarRepair={(prefill) => {
+                      setRepairPrefill(prefill);
+                      setRepairRequestOpen(true);
+                    }}
+                  />
+                )}
+
+                {/* 5. เช็กสถานะงานซ่อม / พัสดุ */}
+                {resolvedNavId === 'tracking' && (
+                  <CustomerTrackingPortal
+                    initialPhone={trackingPortalPhone ?? ''}
+                    orders={commerceHub.orders}
+                    repairJobs={commerceHub.repairJobs}
+                    motoBookings={motoWorkspace.bookings}
+                    subscriptions={subscriptions}
+                    commerceApiUrl={commerceHub.commerceApiUrl}
+                    repairShopAddress={siteConfig.repairShopAddress}
+                    profile={profile}
+                    paymentProfile={ownerExtras.paymentProfile}
+                    onBackToSite={handleExitCustomerTracking}
+                    onSubmitRepairSlip={handleSubmitRepairSlip}
+                    onSubmitRepairInbound={handleSubmitRepairInbound}
+                    onCancelRepairJob={handleCancelRepairByCustomer}
+                  />
+                )}
+
+                {/* 6. ระบบ & แอปพร้อมใช้ */}
+                {resolvedNavId === 'software' && (
+                  <>
+                    <UnifiedPricingAppsHub
+                      profile={profile}
+                      paymentProfile={ownerExtras.paymentProfile}
+                      lang={lang}
+                      staffAppUrl={staffAppUrl}
+                      isOwnerMode={showPortfolioEditSurface || isOwnerMode}
+                      sectionId="unified-pricing-hub"
+                      highlightedTierId={highlightedTierId}
+                      onOpenDemoDomain={handleOpenDemoDomain}
+                      onSubmitSubscription={handleSubmitCodeSubscription}
+                      onSaveLeadQuotation={handleSaveLeadQuotation}
+                      onOpenCustomerTracking={handleOpenCustomerTracking}
+                      onOpenResume={() => setResumeOpen(true)}
+                    />
+
+                    <ExperienceAndContactSection
+                      profile={profile}
+                      isOwnerMode={showPortfolioEditSurface}
+                      lang={lang}
+                      hideFooter
+                      onOpenResume={() => setResumeOpen(true)}
+                      onOpenOwnerModal={() => setPinModalMode('unlock')}
+                      onLockOwnerMode={handleLockOwner}
+                    />
+                  </>
+                )}
+
+                {/* โชว์รูมรถคัดสภาพ (แสดงเฉพาะเมื่อเปิดใช้งาน) */}
+                {resolvedNavId === 'showroom' && (
+                  <MotorcycleShowroomSection
+                    motorcycles={motoWorkspace.motorcycles}
+                    profile={profile}
+                    paymentProfile={ownerExtras.paymentProfile}
+                    lang={lang}
+                    isSyncingRemote={isSyncingMotoGas}
+                    hasRemoteBackend={Boolean(motoWorkspace.motoApiUrl)}
+                    motoCommissionPct={commerceHub.consignmentRates.motoCommissionPct}
+                    onRefreshRemote={() => void fetchPublicMotorcycles()}
+                    onOpenCustomerPortal={handleOpenCustomerPortal}
+                    onOpenConsignment={() => setConsignmentModalType('MOTORCYCLE')}
+                    onSubmitBooking={handleSubmitMotoBooking}
+                    vehicleAffiliatePartners={siteContent.vehicleAffiliatePartners}
+                    vehicleStorefrontUrl={siteContent.vehicleStorefrontUrl}
+                  />
+                )}
+              </>
             )}
-          </main>
+          </WebAppShell>
 
           {/* General Inquiry Floating LINE Chat Button (Public Views Only) */}
-          <a
-            href={`https://line.me/ti/p/~${encodeURIComponent(profile.lineId)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="floating-line-inquiry-btn"
-            aria-label={lang === 'en' ? 'Contact via LINE' : 'ติดต่อสอบถามผ่าน LINE'}
-            className="fixed right-3 bottom-32 scale-90 lg:right-4 lg:bottom-6 lg:scale-100 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg transition-colors no-print"
-          >
-            <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">
-              {lang === 'en' ? 'Chat on LINE' : 'สอบถามผ่าน LINE'}
-            </span>
-            <span className="sm:hidden">LINE</span>
-          </a>
+          {!showDedicatedOwnerWorkspace && (
+            <a
+              href={`https://line.me/ti/p/~${encodeURIComponent(profile.lineId)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="floating-line-inquiry-btn"
+              aria-label={lang === 'en' ? 'Contact via LINE' : 'ติดต่อสอบถามผ่าน LINE'}
+              className="fixed right-4 bottom-5 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg transition-colors no-print"
+            >
+              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">
+                {lang === 'en' ? 'Chat on LINE' : 'สอบถามผ่าน LINE'}
+              </span>
+              <span className="sm:hidden">LINE</span>
+            </a>
+          )}
 
-          <MobileInstallBanner lang={lang} />
-          <MobileBottomNav
-            lang={lang}
-            activeCategory={resolvedCategory}
-            siteConfig={effectiveSiteConfig}
-            onSelectCategory={handleSelectCategory}
-          />
+          {!showDedicatedOwnerWorkspace && <MobileInstallBanner lang={lang} />}
 
           {(isOwnerMode || (Boolean(clientPortalTenantId) && Boolean(clientPortalSiteCode))) && (
             <button

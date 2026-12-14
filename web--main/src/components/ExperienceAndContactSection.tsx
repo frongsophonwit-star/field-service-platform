@@ -10,6 +10,7 @@ interface ExperienceAndContactSectionProps {
   profile: ProfileData;
   lang: PortfolioLang;
   isOwnerMode: boolean;
+  hideFooter?: boolean;
   onOpenResume?: () => void;
   onOpenOwnerModal: () => void;
   onLockOwnerMode: () => void;
@@ -19,6 +20,7 @@ export function ExperienceAndContactSection({
   profile,
   lang,
   isOwnerMode,
+  hideFooter = false,
   onOpenOwnerModal,
   onLockOwnerMode,
 }: ExperienceAndContactSectionProps) {
@@ -302,28 +304,30 @@ export function ExperienceAndContactSection({
       </section>
 
       {/* Quiet Footer with Discreet Owner Workspace Entry */}
-      <footer className="bg-navy-950 text-slate-400 border-t border-white/10 pt-5 pb-24 lg:pb-5 no-print">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          <p className="text-slate-400 select-none" onClick={handleFooterSecretTap}>
-            <EditableText
-              id="footer.profile.copyright"
-              defaultValue="Tech Flow · โสภณวิชญ์ สุขสวัสดิ์ · โทร. 080-384-8064 · Line: @techflow.official"
-            />
-          </p>
+      {!hideFooter && (
+        <footer className="bg-navy-950 text-slate-400 border-t border-white/10 pt-5 pb-24 lg:pb-5 no-print">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <p className="text-slate-400 select-none" onClick={handleFooterSecretTap}>
+              <EditableText
+                id="footer.profile.copyright"
+                defaultValue="Tech Flow · โสภณวิชญ์ สุขสวัสดิ์ · โทร. 080-384-8064 · Line: @techflow.official"
+              />
+            </p>
 
-          {isOwnerMode && (
-            <button
-              type="button"
-              data-testid="footer-owner-entry"
-              onClick={onLockOwnerMode}
-              className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-200 transition-colors py-1 px-1.5 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
-            >
-              <Unlock className="w-3 h-3 text-blue-300" aria-hidden="true" />
-              <span>ออกจากระบบเจ้าของ</span>
-            </button>
-          )}
-        </div>
-      </footer>
+            {isOwnerMode && (
+              <button
+                type="button"
+                data-testid="footer-owner-entry"
+                onClick={onLockOwnerMode}
+                className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-200 transition-colors py-1 px-1.5 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+              >
+                <Unlock className="w-3 h-3 text-blue-300" aria-hidden="true" />
+                <span>ออกจากระบบเจ้าของ</span>
+              </button>
+            )}
+          </div>
+        </footer>
+      )}
     </>
   );
 }

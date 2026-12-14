@@ -404,6 +404,18 @@ interface OwnerSaasControlSectionProps {
   onExportStandaloneHtml: () => Promise<void> | void;
   onLockOwnerMode: () => void;
   onResetSystemData: () => void;
+  embeddedInAppShell?: boolean;
+  externalNavTarget?: {
+    tab: OwnerWorkspaceTabId;
+    cmsSection?: 'billing' | 'clients' | 'settings';
+    settingsSection?:
+      | 'sheets_codegs'
+      | 'storefront'
+      | 'staff_control'
+      | 'backup_security'
+      | 'profile_tools';
+    nonce?: number;
+  } | null;
 }
 
 function makeEmptyDraft(dealType: DealType = 'ONE_TIME'): SaasAppDraft {
@@ -561,6 +573,8 @@ export function OwnerSaasControlSection({
   onExportStandaloneHtml,
   onLockOwnerMode,
   onResetSystemData,
+  embeddedInAppShell = false,
+  externalNavTarget = null,
 }: OwnerSaasControlSectionProps) {
   const [activeTab, setActiveTab] = useState<OwnerWorkspaceTabId>(() => {
     try {
@@ -608,6 +622,17 @@ export function OwnerSaasControlSection({
     }
     return 'sheets_codegs';
   });
+  useEffect(() => {
+    if (!externalNavTarget) return;
+    setActiveTab(externalNavTarget.tab);
+    if (externalNavTarget.cmsSection) {
+      setCmsSection(externalNavTarget.cmsSection);
+    }
+    if (externalNavTarget.settingsSection) {
+      setSettingsSection(externalNavTarget.settingsSection);
+    }
+  }, [externalNavTarget]);
+
   const [dealFilter, setDealFilter] = useState<'ALL' | DealType>('ALL');
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -979,100 +1004,207 @@ export function OwnerSaasControlSection({
       id="owner-saas-control"
       data-testid="owner-saas-control"
       aria-label="ศูนย์จัดการหลังบ้าน"
-      className="min-h-screen bg-slate-50 no-print"
+      className={embeddedInAppShell ? 'no-print' : 'min-h-screen bg-slate-50 no-print'}
     >
       {/* Minimalist Top Bar for Dedicated Owner Workspace */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="font-display text-base font-bold text-navy-900 truncate">
-              ระบบจัดการหลังบ้าน
-            </span>
-            <span className="hidden sm:inline text-slate-300" aria-hidden="true">
-              ·
-            </span>
-            <span className="hidden sm:inline text-xs text-slate-500 truncate">
-              {profile.fullName}
-            </span>
-          </div>
+      {!embeddedInAppShell ? (
+        <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="font-display text-base font-bold text-navy-900 truncate">
+                ระบบจัดการหลังบ้าน
+              </span>
+              <span className="hidden sm:inline text-slate-300" aria-hidden="true">
+                ·
+              </span>
+              <span className="hidden sm:inline text-xs text-slate-500 truncate">
+                {profile.fullName}
+              </span>
+            </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              data-testid="owner-open-codegs-modal-btn"
-              onClick={() => {
-                setCodeGsDefaultTab('unified');
-                setCodeGsModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap"
-            >
-              <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">คัดลอกโค้ด Code.gs</span>
-              <span className="sm:hidden">Code.gs</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="owner-switch-portfolio-btn"
-              onClick={onViewPortfolioEdit}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
-            >
-              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">แก้ไขหน้า Portfolio</span>
-              <span className="sm:hidden">หน้าเว็บ</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="owner-header-lock-btn"
-              onClick={onLockOwnerMode}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
-            >
-              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">ออกจากระบบ</span>
-              <span className="sm:hidden">ออก</span>
-            </button>
-          </div>
-          {activeTab === 'sales' && (
-            <div className="flex gap-2 text-xs">
-              <button type="button" onClick={() => setSalesSection('surplus')}
-                className={salesSection === 'surplus' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                รอตรวจสลิป / คลังสินค้า
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid="owner-open-codegs-modal-btn"
+                onClick={() => {
+                  setCodeGsDefaultTab('unified');
+                  setCodeGsModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap"
+              >
+                <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">คัดลอกโค้ด Code.gs</span>
+                <span className="sm:hidden">Code.gs</span>
               </button>
-              <button type="button" onClick={() => setSalesSection('consignment')}
-                className={salesSection === 'consignment' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                รับฝากขาย
+
+              <button
+                type="button"
+                data-testid="owner-switch-portfolio-btn"
+                onClick={onViewPortfolioEdit}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
+              >
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">แก้ไขหน้า Portfolio</span>
+                <span className="sm:hidden">หน้าเว็บ</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="owner-header-lock-btn"
+                onClick={onLockOwnerMode}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
+              >
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">ออกจากระบบ</span>
+                <span className="sm:hidden">ออก</span>
               </button>
             </div>
-          )}
-          {activeTab === 'vehicles' && (
-            <div className="flex gap-2 text-xs">
-              <button type="button" onClick={() => setVehicleSection('motorcycles')}
-                className={vehicleSection === 'motorcycles' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                รถ & ผ่อน
-              </button>
-              <button type="button" onClick={() => setVehicleSection('subscriptions')}
-                className={vehicleSection === 'subscriptions' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                เช่าโค้ด & สมาชิก
-              </button>
-            </div>
-          )}
-          {activeTab === 'cms' && (
-            <div className="flex flex-wrap gap-2 text-xs">
-              {([
-                ['billing', 'ออกบิล & เอกสาร'],
-                ['clients', 'ลูกค้า & ระบบ'],
-                ['settings', 'ตั้งค่า & Code.gs'],
-              ] as const).map(([id, label]) => (
-                <button key={id} type="button" onClick={() => setCmsSection(id)}
-                  className={cmsSection === id ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                  {label}
+            {activeTab === 'sales' && (
+              <div className="flex gap-2 text-xs">
+                <button type="button" onClick={() => setSalesSection('surplus')}
+                  className={salesSection === 'surplus' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
+                  รอตรวจสลิป / คลังสินค้า
                 </button>
-              ))}
+                <button type="button" onClick={() => setSalesSection('consignment')}
+                  className={salesSection === 'consignment' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
+                  รับฝากขาย
+                </button>
+              </div>
+            )}
+            {activeTab === 'vehicles' && (
+              <div className="flex gap-2 text-xs">
+                <button type="button" onClick={() => setVehicleSection('motorcycles')}
+                  className={vehicleSection === 'motorcycles' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
+                  รถ & ผ่อน
+                </button>
+                <button type="button" onClick={() => setVehicleSection('subscriptions')}
+                  className={vehicleSection === 'subscriptions' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
+                  เช่าโค้ด & สมาชิก
+                </button>
+              </div>
+            )}
+            {activeTab === 'cms' && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {([
+                  ['billing', 'ออกบิล & เอกสาร'],
+                  ['clients', 'ลูกค้า & ระบบ'],
+                  ['settings', 'ตั้งค่า & Code.gs'],
+                ] as const).map(([id, label]) => (
+                  <button key={id} type="button" onClick={() => setCmsSection(id)}
+                    className={cmsSection === id ? 'font-semibold text-navy-900' : 'text-slate-500'}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </header>
+      ) : (
+        <div className="border-b border-slate-200 bg-white/90">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {activeTab === 'sales' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSalesSection('surplus')}
+                    className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                      salesSection === 'surplus'
+                        ? 'bg-blue-700 text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    รอตรวจสลิป / คลังสินค้า
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSalesSection('consignment')}
+                    className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                      salesSection === 'consignment'
+                        ? 'bg-blue-700 text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    รับฝากขาย
+                  </button>
+                </>
+              )}
+              {activeTab === 'vehicles' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setVehicleSection('motorcycles')}
+                    className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                      vehicleSection === 'motorcycles'
+                        ? 'bg-blue-700 text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    รถ & ผ่อน
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVehicleSection('subscriptions')}
+                    className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                      vehicleSection === 'subscriptions'
+                        ? 'bg-blue-700 text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    เช่าโค้ด & สมาชิก
+                  </button>
+                </>
+              )}
+              {activeTab === 'cms' && (
+                <>
+                  {([
+                    ['billing', 'ออกบิล & เอกสาร'],
+                    ['clients', 'ลูกค้า & ระบบ'],
+                    ['settings', 'ตั้งค่า & Code.gs'],
+                  ] as const).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setCmsSection(id)}
+                      className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                        cmsSection === id
+                          ? 'bg-blue-700 text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </>
+              )}
             </div>
-          )}
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-testid="owner-open-codegs-modal-btn"
+                onClick={() => {
+                  setCodeGsDefaultTab('unified');
+                  setCodeGsModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap"
+              >
+                <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Code.gs</span>
+              </button>
+              <button
+                type="button"
+                data-testid="owner-switch-portfolio-btn"
+                onClick={onViewPortfolioEdit}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
+              >
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>ดูหน้าร้าน</span>
+              </button>
+            </div>
+          </div>
         </div>
-      </header>
+      )}
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {/* Compact Single-Line Summary & Primary 3-Tab Navigation */}
