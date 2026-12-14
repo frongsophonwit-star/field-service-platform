@@ -24,6 +24,8 @@ import {
 interface MailInRepairModalProps {
   lang: PortfolioLang;
   repairShopAddress: string;
+  initialDeviceName?: string;
+  initialFaultDescription?: string;
   onClose: () => void;
   onSubmitRepairRequest: (
     draft: CustomerRepairRequestDraft
@@ -56,6 +58,8 @@ async function copyTextSafe(text: string): Promise<void> {
 export function MailInRepairModal({
   lang,
   repairShopAddress,
+  initialDeviceName = '',
+  initialFaultDescription = '',
   onClose,
   onSubmitRepairRequest,
   onOpenCustomerTracking,
@@ -63,8 +67,8 @@ export function MailInRepairModal({
   const isEn = lang === 'en';
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
-  const [deviceName, setDeviceName] = useState('');
-  const [faultDescription, setFaultDescription] = useState('');
+  const [deviceName, setDeviceName] = useState(initialDeviceName);
+  const [faultDescription, setFaultDescription] = useState(initialFaultDescription);
   const [faultPhotos, setFaultPhotos] = useState<string[]>([]);
   const [compressing, setCompressing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -145,6 +149,7 @@ export function MailInRepairModal({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setErrorMsg(null);
 
     if (customerName.trim().length < 2) {

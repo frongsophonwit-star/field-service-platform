@@ -2161,15 +2161,37 @@ function formatThaiTimestampForStaffSheet(date = new Date()): string {
   }
 }
 
+export const STAFF_OS_PROD_BASE_URL = 'https://main.staff-os-prod.pages.dev';
+
+export function buildStaffRepairDeepLink(workOrderCode: string): string {
+  const code = String(workOrderCode || '').trim().toUpperCase();
+  return `${STAFF_OS_PROD_BASE_URL}/#view=staff&ticket=${encodeURIComponent(code)}`;
+}
+
+export function buildRepairIdempotencyKey(job: Pick<RepairJob, 'id' | 'jobNo' | 'createdAt'>): string {
+  const code = /^REP-/i.test(job.jobNo) ? job.jobNo.toUpperCase() : `REP-${job.jobNo}`.toUpperCase();
+  return `web-rep-${code}-${job.id || job.createdAt || Date.now()}`;
+}
+
 export async function submitRepairToStaffMainBridge(
   job: RepairJob,
-  staffGasUrl: string = DEFAULT_STAFF_PROD_GAS_URL
-): Promise<{ ok: boolean; rowIndex?: number; ticketId?: string; error?: string }> {
+  staffGasUrl: string = DEFAULT_STAFF_PROD_GAS_URL,
+  explicitIdempotencyKey?: string
+): Promise<{
+  ok: boolean;
+  rowIndex?: number;
+  ticketId?: string;
+  idempotencyKey?: string;
+  deepLinkUrl?: string;
+  error?: string;
+}> {
   const valid = validateMotoApiUrl(staffGasUrl);
   if (!valid.ok || !valid.value) {
     return { ok: false, error: 'URL ระบบหลังบ้าน (staff-main) ไม่ถูกต้อง' };
   }
-  const ticketId = /^REP-/i.test(job.jobNo) ? job.jobNo : `REP-${job.jobNo}`;
+  const ticketId = /^REP-/i.test(job.jobNo) ? job.jobNo.toUpperCase() : `REP-${job.jobNo}`.toUpperCase();
+  const idempotencyKey = explicitIdempotencyKey || buildRepairIdempotencyKey(job);
+  const deepLinkUrl = buildStaffRepairDeepLink(ticketId);
   const timestamp = formatThaiTimestampForStaffSheet();
   const firstPhoto =
     Array.isArray(job.faultPhotos) && typeof job.faultPhotos[0] === 'string'
@@ -2180,7 +2202,12 @@ export async function submitRepairToStaffMainBridge(
 
   const payload = {
     action: 'append_repair',
+    workOrderCode: ticketId,
     ticketId,
+    source: 'web--main' as const,
+    status: 'OPEN' as const,
+    idempotencyKey,
+    deepLinkUrl,
     priority: 'ปกติ',
     row: [
       timestamp,
@@ -2191,7 +2218,7 @@ export async function submitRepairToStaffMainBridge(
       'ซ่อมบอร์ดอิเล็กทรอนิกส์ / เครื่องใช้ไฟฟ้า',
       'รอดำเนินการ',
       '',
-      `รหัสใบงาน: ${ticketId} | โทร: ${job.customerPhone} | แนบรูป ${(job.faultPhotos || []).length} รูป`,
+      `รหัสใบงาน: ${ticketId} | source: web--main | โทร: ${job.customerPhone} | แนบรูป ${(job.faultPhotos || []).length} รูป`,
       '',
       compressedPhotoForSheet,
     ],
@@ -2212,10 +2239,12 @@ export async function submitRepairToStaffMainBridge(
   if (!res.ok || !res.data?.ok) {
     return {
       ok: false,
+      idempotencyKey,
+      deepLinkUrl,
       error: res.data?.error || res.error || 'เชื่อมต่อคิวใบแจ้งซ่อม staff-main ไม่สำเร็จ',
     };
   }
-  return { ok: true, rowIndex: res.data.rowIndex, ticketId };
+  return { ok: true, rowIndex: res.data.rowIndex, ticketId, idempotencyKey, deepLinkUrl };
 }
 
 export async function submitRepairRequestRemote(

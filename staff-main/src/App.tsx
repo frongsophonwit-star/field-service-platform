@@ -105,7 +105,17 @@ import {
   MobileNotificationBanner,
   MobileNotificationDrawer,
 } from './components/MobileNotificationBanner';
-import { formatThaiDateTime } from './utils/repairLogic';
+import { formatThaiDateTime, isWebStorefrontRepairTicket } from './utils/repairLogic';
+import {
+  DEFAULT_STAFF_PROD_GAS_URL,
+  fetchWebRepairTicketsFromGas,
+  parseStaffDeepLink,
+  readSeenWebTicketIds,
+  saveSeenWebTicketIds,
+  STAFF_WEB_POLL_INTERVAL_MS,
+  syncRepairStatusToGas,
+  toCanonicalRepairStatus,
+} from './utils/webRepairSync';
 import {
   parseAddonPayloadFromQuery,
   stripAddonQueryParamsFromUrl,
@@ -168,6 +178,7 @@ import { MeterOcrScanner } from './components/MeterOcrScanner';
 import { QuickGuideDrawer } from './components/QuickGuideDrawer';
 import type { QuickGuideTopicId } from './utils/quickGuides';
 import { DEFAULT_IMPACT_BASELINE } from './utils/impactAnalytics';
+import { getEffectiveGasUrl } from './utils/gasModeClient';
 import {
   DEFAULT_INDUSTRY_PROFILE_CONFIG,
   normalizeIndustryProfileConfig,
@@ -433,6 +444,11 @@ export default function App() {
   const [showOfflineQueueDetail, setShowOfflineQueueDetail] = useState(false);
   const isFlushingQueueRef = useRef(false);
   const [selectedHistoryTicket, setSelectedHistoryTicket] = useState<RepairTicket | null>(null);
+  const [pendingDeepLinkTicketId, setPendingDeepLinkTicketId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return parseStaffDeepLink(window.location.hash, window.location.search).ticketId;
+  });
+  const isPollingWebRepairsRef = useRef(false);
 
   const offlineSyncState = useMemo<OutboxSyncItem['state']>(
     () =>
@@ -445,8 +461,8 @@ export default function App() {
   );
 
   // Google Apps Script Web App Cloud Sync State
-  const [backupConfig, setBackupConfig] = useState<CloudBackupConfig>({
-    gasWebAppUrl: null,
+  const [backupConfig, setBackupConfig] = useState<CloudBackupConfig>(() => ({
+    gasWebAppUrl: getEffectiveGasUrl('PROD'),
     spreadsheetId: null,
     spreadsheetName: 'ระบบงานช่าง',
     folderPath: 'Google Apps Script Web App → ระบบงานช่าง',
@@ -455,7 +471,7 @@ export default function App() {
     lastBackupCount: 0,
     lastPullAt: null,
     spreadsheetUrl: null,
-  });
+  }));
   const [isSyncing, setIsSyncing] = useState(false);
   const [branding, setBranding] = useState<CompanyBranding>(DEFAULT_COMPANY_BRANDING);
   const [impactBaseline, setImpactBaseline] = useState<ImpactBaselineConfig>(DEFAULT_IMPACT_BASELINE);
@@ -1065,7 +1081,12 @@ export default function App() {
             setAppUsers(data.users);
           }
           setRepairs(data.repairs || []);
-          if (data.backupConfig) setBackupConfig(data.backupConfig);
+          if (data.backupConfig) {
+          setBackupConfig({
+            ...data.backupConfig,
+            gasWebAppUrl: data.backupConfig.gasWebAppUrl || getEffectiveGasUrl('PROD'),
+          });
+        }
           setProducts(data.products || []);
           setTransactions(data.transactions || []);
           if (Array.isArray(data.pmSchedules)) {
@@ -1156,7 +1177,9 @@ export default function App() {
           }
           const isLocalStorageEmpty =
             !hadLocalHydrationMarker || (cachedRepairs.length === 0 && cachedEmp.employees.length <= 1);
-          const hasGasConfigured = Boolean(data.backupConfig?.gasWebAppUrl);
+          const hasGasConfigured = Boolean(
+            data.backupConfig?.gasWebAppUrl || getEffectiveGasUrl('PROD')
+          );
           const isBootstrapZeroState = loadedEmps.length <= 1 || loadedRepairs.length === 0;
           const mustPullFromCloudFirst =
             hasGasConfigured && (isLocalStorageEmpty || !data.backupConfig?.lastPullAt || isBootstrapZeroState);
@@ -2110,7 +2133,20 @@ export default function App() {
         }
       }
       setNotificationDrawerOpen(false);
-      const target: AppView = item.targetView || 'home';
+      if (item.relatedTicket) {
+        const related = item.relatedTicket;
+        setRepairs((prev) => {
+          const exists = prev.some((r) => r.id.toUpperCase() === related.id.toUpperCase());
+          return exists ? prev : [related, ...prev];
+        });
+        setPendingDeepLinkTicketId(related.id);
+      } else if (item.ticketId) {
+        setPendingDeepLinkTicketId(item.ticketId);
+      }
+      const target: AppView =
+        item.relatedTicket || (item.ticketId && /^REP-/i.test(item.ticketId))
+          ? 'staff'
+          : item.targetView || 'home';
       if (currentUser && canAccessView(currentUser, target)) {
         navigateTo(target);
       } else if (currentUser && canAccessView(currentUser, 'home')) {
@@ -2119,6 +2155,127 @@ export default function App() {
     },
     [authToken, currentUser]
   );
+
+  // Deep-Link Handler (#view=staff&ticket=REP-XXXX)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const applyDeepLink = () => {
+      const parsed = parseStaffDeepLink(window.location.hash, window.location.search);
+      if (parsed.ticketId) {
+        setPendingDeepLinkTicketId(parsed.ticketId);
+        if (currentUser && canAccessView(currentUser, 'staff')) {
+          navigateTo('staff');
+        }
+      }
+    };
+    applyDeepLink();
+    window.addEventListener('hashchange', applyDeepLink);
+    return () => window.removeEventListener('hashchange', applyDeepLink);
+  }, [currentUser]);
+
+  // Visibility-Aware Polling & Live Alert for Web Storefront Repair Tickets (30s only while visible)
+  useEffect(() => {
+    if (!currentUser || typeof window === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+    let cancelled = false;
+
+    const pollWebTickets = async () => {
+      if (cancelled || document.visibilityState !== 'visible') return;
+      if (isPollingWebRepairsRef.current) return;
+      isPollingWebRepairsRef.current = true;
+      try {
+        const gasUrl = backupConfig.gasWebAppUrl || DEFAULT_STAFF_PROD_GAS_URL;
+        const result = await fetchWebRepairTicketsFromGas(gasUrl);
+        if (cancelled || !result.ok || result.tickets.length === 0) return;
+
+        const seenIds = readSeenWebTicketIds();
+        const newlySeenTickets: RepairTicket[] = [];
+        const existingIdSet = new Set(repairsRef.current.map((r) => r.id.toUpperCase()));
+
+        setRepairs((prev) => {
+          const map = new Map<string, RepairTicket>();
+          for (const t of prev) {
+            map.set(t.id.toUpperCase(), t);
+          }
+          let changed = false;
+          for (const webTicket of result.tickets) {
+            const key = webTicket.id.toUpperCase();
+            if (!map.has(key)) {
+              map.set(key, { ...webTicket, source: 'web--main' });
+              changed = true;
+            }
+          }
+          if (!changed) return prev;
+          return Array.from(map.values());
+        });
+
+        for (const ticket of result.tickets) {
+          const key = ticket.id.toUpperCase();
+          if (!seenIds.has(key)) {
+            seenIds.add(key);
+            if (!existingIdSet.has(key) || ticket.status === 'รอดำเนินการ') {
+              newlySeenTickets.push({ ...ticket, source: 'web--main' });
+            }
+          }
+        }
+
+        if (newlySeenTickets.length > 0) {
+          saveSeenWebTicketIds(seenIds);
+          const createdNotis: MobileNotificationItem[] = newlySeenTickets.map((ticket) => ({
+            id: `web-rep-${ticket.id}-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            eventType: 'new_repair',
+            ticketId: ticket.id,
+            title: `ใบแจ้งซ่อมใหม่จากหน้าร้าน Web (${ticket.id})`,
+            message: `${ticket.name} — ${ticket.description}`.slice(0, 180),
+            imageUrl: ticket.imageUrls?.[0],
+            targetView: 'staff',
+            priority: 'urgent',
+            readBy: [],
+            relatedTicket: ticket,
+          }));
+          setMobileNotifications((prev) => {
+            const existingTicketNotis = new Set(
+              prev.filter((n) => n.ticketId).map((n) => `${n.eventType}:${n.ticketId?.toUpperCase()}`)
+            );
+            const deduped = createdNotis.filter(
+              (n) => !existingTicketNotis.has(`${n.eventType}:${n.ticketId?.toUpperCase()}`)
+            );
+            if (deduped.length === 0) return prev;
+            setActiveBannerNotification(deduped[0]);
+            return [...deduped, ...prev].slice(0, 120);
+          });
+        }
+      } finally {
+        isPollingWebRepairsRef.current = false;
+      }
+    };
+
+    void pollWebTickets();
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void pollWebTickets();
+      }
+    }, STAFF_WEB_POLL_INTERVAL_MS);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void pollWebTickets();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+    };
+  }, [currentUser, backupConfig.gasWebAppUrl]);
 
   // Server automatically syncs all saves to Google Apps Script Web App URL in the background
   const maybeAutoBackup = (
@@ -2320,6 +2477,29 @@ export default function App() {
       await cacheRepairsOffline(nextRepairs);
       if (data.lineLog) {
         setLineLogs((prev) => [data.lineLog!, ...prev]);
+      }
+      if (isWebStorefrontRepairTicket(data.ticket) || updates.publishToWeb === true) {
+        const gasUrl = backupConfig.gasWebAppUrl || DEFAULT_STAFF_PROD_GAS_URL;
+        void syncRepairStatusToGas(
+          {
+            ticketId: data.ticket.id,
+            status: updates.status,
+            canonicalStatus: toCanonicalRepairStatus(updates.status, updates.canonicalStatus),
+            technician: updates.technician,
+            note: updates.note,
+            completedAt: data.ticket.completedAt,
+            afterPhotoUrls: data.ticket.afterPhotoUrls,
+            publishToWeb: updates.publishToWeb === true,
+            publicSummary: updates.publishToWeb === true ? updates.publicSummary : '',
+            publicImages:
+              updates.publishToWeb === true
+                ? updates.publicImages || data.ticket.afterPhotoUrls || data.ticket.imageUrls
+                : [],
+            category: data.ticket.issueGroup,
+            title: data.ticket.description,
+          },
+          gasUrl
+        );
       }
       maybeAutoBackup(nextRepairs, products, transactions, employees, quotations);
     } catch (err) {
@@ -4231,6 +4411,26 @@ export default function App() {
         setLineLogs((prev) => [data.lineLog!, ...prev]);
       }
       await cacheRepairsOffline(nextRepairs);
+      if (isWebStorefrontRepairTicket(data.ticket)) {
+        const gasUrl = backupConfig.gasWebAppUrl || DEFAULT_STAFF_PROD_GAS_URL;
+        void syncRepairStatusToGas(
+          {
+            ticketId: data.ticket.id,
+            status: data.ticket.status,
+            canonicalStatus: 'IN_PROGRESS',
+            technician: data.ticket.technician,
+            note: data.ticket.note || `ช่าง ${data.ticket.technician} รับงานแล้ว`,
+            completedAt: data.ticket.completedAt,
+            afterPhotoUrls: data.ticket.afterPhotoUrls,
+            publishToWeb: data.ticket.publishToWeb === true,
+            publicSummary: data.ticket.publishToWeb === true ? data.ticket.publicSummary : '',
+            publicImages: data.ticket.publishToWeb === true ? data.ticket.publicImages : [],
+            category: data.ticket.issueGroup,
+            title: data.ticket.description,
+          },
+          gasUrl
+        );
+      }
       showToast(`รับงาน ${id} และผูกสิทธิ์กับรหัสของคุณเรียบร้อยแล้ว พร้อมแจ้งเตือน LINE`);
     } catch (err) {
       if (err instanceof TypeError || !navigator.onLine) {
@@ -6714,6 +6914,8 @@ export default function App() {
                           currentUserGranular={currentUser?.granular}
                           incomingAddonPayload={incomingAddonPayload}
                           onConsumeIncomingAddonPayload={() => setIncomingAddonPayload(null)}
+                          externalOpenTicketId={pendingDeepLinkTicketId}
+                          onExternalOpenTicketHandled={() => setPendingDeepLinkTicketId(null)}
                         />
                       </div>
                     );

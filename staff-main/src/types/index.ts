@@ -84,6 +84,10 @@ export interface RepairTicket {
   templateId?: string;
   customFields?: Record<string, string>;
   status: RepairStatus;
+  canonicalStatus?: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CLOSED';
+  publishToWeb?: boolean;
+  publicSummary?: string;
+  publicImages?: string[];
   technician: string;
   claimedByUserId?: string;
   claimedByEmployeeId?: string;
@@ -1290,6 +1294,7 @@ export interface MobileNotificationItem {
   targetView?: AppView;
   priority?: 'normal' | 'urgent';
   readBy?: string[];
+  relatedTicket?: RepairTicket;
 }
 
 export interface AuditLogEntry {

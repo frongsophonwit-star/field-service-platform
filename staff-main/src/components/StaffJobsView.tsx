@@ -106,6 +106,10 @@ export interface RepairJobUpdatePayload {
   scheduledTime?: string;
   warrantyDays?: number;
   maContractId?: string;
+  canonicalStatus?: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CLOSED';
+  publishToWeb?: boolean;
+  publicSummary?: string;
+  publicImages?: string[];
   // Admin-only full edit fields
   name?: string;
   customerPhone?: string;
@@ -310,6 +314,8 @@ interface StaffJobsViewProps {
   currentUserGranular?: GranularPermissions;
   incomingAddonPayload?: AddonDiagnosticPayload | null;
   onConsumeIncomingAddonPayload?: () => void;
+  externalOpenTicketId?: string | null;
+  onExternalOpenTicketHandled?: () => void;
 }
 
 const FILTER_OPTIONS: Array<{ value: RepairStatus | 'ALL'; label: string }> = [
@@ -379,6 +385,8 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
   currentUserGranular,
   incomingAddonPayload = null,
   onConsumeIncomingAddonPayload,
+  externalOpenTicketId = null,
+  onExternalOpenTicketHandled,
 }) => {
   const [workspaceTab, setWorkspaceTab] = useState<'jobs' | 'route' | 'calendar' | 'pm' | 'meters' | 'assets' | 'contracts'>('jobs');
   const [slaTickNow, setSlaTickNow] = useState<number>(() => Date.now());
@@ -918,6 +926,20 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     setDetailModalOpen(true);
   };
 
+  useEffect(() => {
+    if (!externalOpenTicketId) return;
+    const targetNorm = externalOpenTicketId.trim().toUpperCase();
+    if (!targetNorm) return;
+    const matched = repairs.find((r) => r.id.trim().toUpperCase() === targetNorm);
+    if (!matched) return;
+    setWorkspaceTab('jobs');
+    setFilter('ALL');
+    setMyJobsOnly(false);
+    setSelectedJobId(matched.id);
+    setDetailModalOpen(true);
+    onExternalOpenTicketHandled?.();
+  }, [externalOpenTicketId, repairs, onExternalOpenTicketHandled]);
+
   const closeDetailModal = () => {
     if (typeof window !== 'undefined' && readGalaxyHistoryState()?.subPanel === 'staff-detail') {
       window.history.back();
@@ -948,6 +970,9 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         scheduledTime: job.scheduledTime || '',
         warrantyDays: job.warrantyDays ?? 0,
         maContractId: job.maContractId || '',
+        publishToWeb: job.publishToWeb === true,
+        publicSummary: job.publicSummary || '',
+        publicImages: job.publicImages || job.afterPhotoUrls || [],
         name: job.name,
         customerPhone: job.customerPhone || '',
         department: job.department,
@@ -1038,8 +1063,21 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     setSavingId(job.id);
     setFeedback(null);
     try {
+      const publishOptIn = draft.publishToWeb === true;
+      const safePublicImages = publishOptIn
+        ? (draft.publicImages && draft.publicImages.length > 0
+            ? draft.publicImages
+            : job.afterPhotoUrls && job.afterPhotoUrls.length > 0
+              ? job.afterPhotoUrls
+              : job.imageUrls || [])
+        : [];
       const payload: RepairJobUpdatePayload = isAdmin
-        ? draft
+        ? {
+            ...draft,
+            publishToWeb: publishOptIn,
+            publicSummary: publishOptIn ? (draft.publicSummary || '').trim() : '',
+            publicImages: safePublicImages,
+          }
         : {
             status: draft.status,
             technician: draft.technician,
@@ -1048,6 +1086,9 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
             scheduledTime: draft.scheduledTime,
             warrantyDays: draft.warrantyDays,
             maContractId: draft.maContractId,
+            publishToWeb: publishOptIn,
+            publicSummary: publishOptIn ? (draft.publicSummary || '').trim() : '',
+            publicImages: safePublicImages,
           };
       await onUpdateJob(job.id, payload);
       setDrafts((prev) => {
@@ -2549,6 +2590,61 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               placeholder="ระบุรายละเอียดการซ่อมหรือสาเหตุ..."
               className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
+          </div>
+
+          {/* Fail-Closed Explicit Opt-in Showcase Switch */}
+          <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2.5">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                data-testid={`publish-to-web-${job.id}`}
+                disabled={!canEditJob}
+                checked={draft.publishToWeb === true}
+                onChange={(e) =>
+                  updateDraft(job.id, job, {
+                    publishToWeb: e.target.checked === true,
+                    publicSummary: e.target.checked ? draft.publicSummary || '' : '',
+                    publicImages: e.target.checked
+                      ? job.afterPhotoUrls && job.afterPhotoUrls.length > 0
+                        ? job.afterPhotoUrls
+                        : job.imageUrls || []
+                      : [],
+                  })
+                }
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0B3D91] focus:ring-[#1565C0] disabled:cursor-not-allowed"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-slate-800">
+                  อนุญาตโชว์เป็นผลงานหน้าเว็บ (Publish to Web)
+                </div>
+                <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                  ค่าเริ่มต้นปิดไว้เสมอ (Fail-Closed) เพื่อคุ้มครองความเป็นส่วนตัว PDPA — เปิดเฉพาะเมื่อได้รับอนุญาตจากลูกค้าและงานปิดเรียบร้อยแล้ว
+                </p>
+              </div>
+            </label>
+
+            {draft.publishToWeb === true && (
+              <div className="space-y-1.5 pt-1 border-t border-slate-200">
+                <label
+                  htmlFor={`public-summary-${job.id}`}
+                  className="block text-[11px] font-bold text-[#0B3D91]"
+                >
+                  สรุปผลงานสาธารณะ (ห้ามระบุชื่อ/เบอร์/ทะเบียนลูกค้า)
+                </label>
+                <textarea
+                  id={`public-summary-${job.id}`}
+                  rows={2}
+                  disabled={!canEditJob}
+                  value={draft.publicSummary || ''}
+                  onChange={(e) => updateDraft(job.id, job, { publicSummary: e.target.value })}
+                  placeholder="เช่น ซ่อมบอร์ดอินเวอร์เตอร์แอร์ อาการไฟไม่เข้า เปลี่ยน IC Switching และทดสอบโหลดผ่าน 100%"
+                  className="w-full rounded-xl border border-blue-200 bg-white p-2.5 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100"
+                />
+                <p className="text-[10px] text-slate-500">
+                  รูปผลงานที่จะเผยแพร่: {(job.afterPhotoUrls?.length || job.imageUrls?.length || 0)} รูป (ระบบหน้าเว็บจะกรองเบอร์โทร/อีเมล/LINE ID ซ้ำอีกชั้นก่อนแสดงผล)
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Repair Warranty Period Selector */}

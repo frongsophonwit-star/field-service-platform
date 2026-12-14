@@ -181,6 +181,7 @@ import { ToastProvider, emitAppToast } from './contexts/ToastContext';
 import { FloatingOwnerBar } from './components/FloatingOwnerBar';
 import { EditableText } from './components/EditableText';
 import { ElectronicsRepairSection } from './components/ElectronicsRepairSection';
+import { RepairShowcaseSection, SimilarRepairPrefill } from './components/RepairShowcaseSection';
 import { MailInRepairModal } from './components/MailInRepairModal';
 import { SurplusStoreSection } from './components/SurplusStoreSection';
 import { MotorcycleShowroomSection } from './components/MotorcycleShowroomSection';
@@ -496,6 +497,8 @@ export default function App() {
 
   const [pmSampleOpen, setPmSampleOpen] = useState(false);
   const [repairRequestOpen, setRepairRequestOpen] = useState(false);
+  const [repairPrefill, setRepairPrefill] = useState<SimilarRepairPrefill | null>(null);
+  const repairSubmittingRef = useRef(false);
   const [appDemoOpen, setAppDemoOpen] = useState(false);
   const [activeDemoDomain, setActiveDemoDomain] = useState<DemoSystemSlug | null>(
     () => initialCampaignRoute.autoOpenDemoSlug
@@ -1120,61 +1123,76 @@ export default function App() {
   const handleSubmitCustomerRepairRequest = async (
     draft: CustomerRepairRequestDraft
   ): Promise<{ ok: boolean; createdJob?: RepairJob; error?: string }> => {
-    const res = createCustomerRepairRequest(commerceHub.repairJobs, draft);
-    if (!res.ok || !res.value || !res.created) {
-      return { ok: false, error: res.error || 'ไม่สามารถส่งใบแจ้งซ่อมได้' };
+    if (repairSubmittingRef.current) {
+      return { ok: false, error: 'กำลังส่งใบแจ้งซ่อมอยู่ กรุณารอสักครู่' };
     }
-    let createdJob = res.created;
-    let nextJobs = res.value;
+    repairSubmittingRef.current = true;
+    try {
+      const res = createCustomerRepairRequest(commerceHub.repairJobs, draft);
+      if (!res.ok || !res.value || !res.created) {
+        return { ok: false, error: res.error || 'ไม่สามารถส่งใบแจ้งซ่อมได้' };
+      }
+      let createdJob = res.created;
+      let nextJobs = res.value;
 
-    const bridgeTasks: [
-      Promise<{ ok: boolean; rowIndex?: number; ticketId?: string; error?: string }>,
-      Promise<{ ok: boolean; jobNo?: string; error?: string }> | null,
-    ] = [
-      submitRepairToStaffMainBridge(createdJob),
-      commerceHub.commerceApiUrl
-        ? submitRepairRequestRemote(commerceHub.commerceApiUrl, createdJob)
-        : null,
-    ];
+      const bridgeTasks: [
+        Promise<{
+          ok: boolean;
+          rowIndex?: number;
+          ticketId?: string;
+          idempotencyKey?: string;
+          deepLinkUrl?: string;
+          error?: string;
+        }>,
+        Promise<{ ok: boolean; jobNo?: string; error?: string }> | null,
+      ] = [
+        submitRepairToStaffMainBridge(createdJob),
+        commerceHub.commerceApiUrl
+          ? submitRepairRequestRemote(commerceHub.commerceApiUrl, createdJob)
+          : null,
+      ];
 
-    const [staffResult, commerceResult] = await Promise.allSettled([
-      bridgeTasks[0],
-      bridgeTasks[1] ??
-        Promise.resolve<{ ok: boolean; jobNo?: string; error?: string }>({ ok: false }),
-    ]);
+      const [staffResult, commerceResult] = await Promise.allSettled([
+        bridgeTasks[0],
+        bridgeTasks[1] ??
+          Promise.resolve<{ ok: boolean; jobNo?: string; error?: string }>({ ok: false }),
+      ]);
 
-    if (
-      commerceResult.status === 'fulfilled' &&
-      commerceResult.value.ok &&
-      typeof commerceResult.value.jobNo === 'string' &&
-      commerceResult.value.jobNo.trim()
-    ) {
-      createdJob = { ...createdJob, jobNo: commerceResult.value.jobNo };
-      nextJobs = [createdJob, ...nextJobs.slice(1)];
+      if (
+        commerceResult.status === 'fulfilled' &&
+        commerceResult.value.ok &&
+        typeof commerceResult.value.jobNo === 'string' &&
+        commerceResult.value.jobNo.trim()
+      ) {
+        createdJob = { ...createdJob, jobNo: commerceResult.value.jobNo };
+        nextJobs = [createdJob, ...nextJobs.slice(1)];
+      }
+
+      const staffBridgeOk =
+        staffResult.status === 'fulfilled' && Boolean(staffResult.value?.ok);
+
+      setCommerceHub((prev) => ({
+        ...prev,
+        repairJobs: nextJobs,
+      }));
+      bumpUnsavedChanges();
+
+      if (staffBridgeOk) {
+        emitAppToast(
+          `ส่งใบแจ้งซ่อม ${createdJob.jobNo} เข้าคิวระบบหลังบ้าน (staff-main) สำเร็จแล้ว`,
+          'success'
+        );
+      } else {
+        emitAppToast(
+          `บันทึกใบแจ้งซ่อม ${createdJob.jobNo} ในเครื่องแล้ว (เชื่อมต่อคิวหลังบ้านไม่สำเร็จ — กรุณาแจ้งรหัสทาง LINE)`,
+          'info'
+        );
+      }
+
+      return { ok: true, createdJob };
+    } finally {
+      repairSubmittingRef.current = false;
     }
-
-    const staffBridgeOk =
-      staffResult.status === 'fulfilled' && Boolean(staffResult.value?.ok);
-
-    setCommerceHub((prev) => ({
-      ...prev,
-      repairJobs: nextJobs,
-    }));
-    bumpUnsavedChanges();
-
-    if (staffBridgeOk) {
-      emitAppToast(
-        `ส่งใบแจ้งซ่อม ${createdJob.jobNo} เข้าคิวระบบหลังบ้าน (staff-main) สำเร็จแล้ว`,
-        'success'
-      );
-    } else {
-      emitAppToast(
-        `บันทึกใบแจ้งซ่อม ${createdJob.jobNo} ในเครื่องแล้ว (เชื่อมต่อคิวหลังบ้านไม่สำเร็จ — กรุณาแจ้งรหัสทาง LINE)`,
-        'info'
-      );
-    }
-
-    return { ok: true, createdJob };
   };
 
   const handleSubmitRepairInbound = async (
@@ -3413,10 +3431,24 @@ export default function App() {
                   lang={lang}
                   repairShopAddress={siteConfig.repairShopAddress}
                   requestModalOpen={false}
-                  onRequestModalOpenChange={setRepairRequestOpen}
+                  onRequestModalOpenChange={(open) => {
+                    if (open) {
+                      setRepairPrefill(null);
+                      setRepairRequestOpen(true);
+                    }
+                  }}
                   onOpenCustomerTracking={handleOpenCustomerTracking}
                   onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
                   content={siteContent}
+                />
+
+                <RepairShowcaseSection
+                  lang={lang}
+                  isOwnerMode={isOwnerMode}
+                  onRequestSimilarRepair={(prefill) => {
+                    setRepairPrefill(prefill);
+                    setRepairRequestOpen(true);
+                  }}
                 />
 
                 <CertificationsSection
@@ -3891,7 +3923,12 @@ export default function App() {
         <MailInRepairModal
           lang={lang}
           repairShopAddress={siteConfig.repairShopAddress}
-          onClose={() => setRepairRequestOpen(false)}
+          initialDeviceName={repairPrefill?.deviceName}
+          initialFaultDescription={repairPrefill?.faultDescription}
+          onClose={() => {
+            setRepairRequestOpen(false);
+            setRepairPrefill(null);
+          }}
           onSubmitRepairRequest={handleSubmitCustomerRepairRequest}
           onOpenCustomerTracking={(phone) => {
             setRepairRequestOpen(false);

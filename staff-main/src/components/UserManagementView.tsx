@@ -192,12 +192,12 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     }
 
     if (!editingUser) {
-      if (!/^\d{4}$/.test(cleanedPin)) {
-        setFormError('กรุณากำหนดรหัส PIN เป็นตัวเลข 4 หลักเท่านั้น (เช่น 1234)');
+      if (!/^\d{4,6}$/.test(cleanedPin)) {
+        setFormError('กรุณากำหนดรหัส PIN เป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 1234 หรือ 110826)');
         return;
       }
-    } else if (cleanedPin && !/^\d{4}$/.test(cleanedPin)) {
-      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4 หลักเท่านั้น (หรือเว้นว่างไว้หากไม่เปลี่ยน)');
+    } else if (cleanedPin && !/^\d{4,6}$/.test(cleanedPin)) {
+      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (หรือเว้นว่างไว้หากไม่เปลี่ยน)');
       return;
     }
 
@@ -468,10 +468,10 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                     id="user-pin-input"
                     type={showPin ? 'text' : 'password'}
                     inputMode="numeric"
-                    maxLength={4}
+                    maxLength={6}
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder={editingUser ? 'เว้นว่างหากใช้ PIN เดิม' : 'ตัวเลข 4 หลัก เช่น 1234'}
+                    placeholder={editingUser ? 'เว้นว่างหากใช้ PIN เดิม' : 'ตัวเลข 4–6 หลัก เช่น 1234 หรือ 110826'}
                     className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
                   />
                   <button

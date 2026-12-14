@@ -47,6 +47,11 @@ import {
   SUBSCRIPTION_STATUS_LABELS,
 } from '../utils/subscriptionLogic';
 import { QrCodeSvg } from './QrCodeSvg';
+import {
+  CustomerStaffStatusRecord,
+  fetchCustomerRepairStatusFromStaffGas,
+  getCustomerParityStatusLabel,
+} from '../utils/repairShowcaseBridge';
 
 interface CustomerTrackingPortalProps {
   initialPhone?: string;
@@ -140,6 +145,7 @@ export function CustomerTrackingPortal({
     orders: Array<Omit<SurplusOrder, 'shippingAddress'> & { maskedAddress: string }>;
     repairJobs: Array<Omit<RepairJob, 'customerAddress'>>;
   } | null>(null);
+  const [staffStatusRecords, setStaffStatusRecords] = useState<CustomerStaffStatusRecord[]>([]);
 
   // Repair QR payment modal
   const [payingRepairJob, setPayingRepairJob] = useState<Omit<RepairJob, 'customerAddress'> | null>(
@@ -161,31 +167,50 @@ export function CustomerTrackingPortal({
   const [previewPhotoUrl, setPreviewPhotoUrl] = useState<string | null>(null);
 
   const runSearch = async (rawPhone: string) => {
-    const digits = normalizePhoneDigitsHub(rawPhone);
-    if (digits.length < 9) {
-      setErrorMsg('กรุณากรอกเบอร์โทรศัพท์ 9–10 หลักที่ใช้สั่งซื้อหรือส่งซ่อม');
+    const trimmed = rawPhone.trim();
+    const digits = normalizePhoneDigitsHub(trimmed);
+    const isRepCode = /^REP-[A-Z0-9-]+$/i.test(trimmed);
+    if (!isRepCode && digits.length < 9) {
+      setErrorMsg('กรุณากรอกเบอร์โทรศัพท์ 9–10 หลัก หรือรหัสใบงาน REP-XXXX');
       return;
     }
     setErrorMsg(null);
     setLoading(true);
-    setSearchedPhone(rawPhone.trim());
+    setSearchedPhone(trimmed);
 
     try {
-      if (commerceApiUrl) {
-        const remote = await lookupCustomerTrackingRemote(commerceApiUrl, rawPhone);
-        if (remote.ok) {
-          setRemoteResults({
-            orders: Array.isArray(remote.orders) ? remote.orders.filter(Boolean) : [],
-            repairJobs: Array.isArray(remote.repairJobs) ? remote.repairJobs.filter(Boolean) : [],
-          });
-        } else {
-          setRemoteResults(null);
-        }
+      const [commerceRes, staffRes] = await Promise.allSettled([
+        commerceApiUrl && !isRepCode
+          ? lookupCustomerTrackingRemote(commerceApiUrl, trimmed)
+          : Promise.resolve(null),
+        fetchCustomerRepairStatusFromStaffGas(trimmed),
+      ]);
+
+      if (
+        commerceRes.status === 'fulfilled' &&
+        commerceRes.value &&
+        commerceRes.value.ok
+      ) {
+        setRemoteResults({
+          orders: Array.isArray(commerceRes.value.orders)
+            ? commerceRes.value.orders.filter(Boolean)
+            : [],
+          repairJobs: Array.isArray(commerceRes.value.repairJobs)
+            ? commerceRes.value.repairJobs.filter(Boolean)
+            : [],
+        });
       } else {
         setRemoteResults(null);
       }
+
+      if (staffRes.status === 'fulfilled' && staffRes.value.ok) {
+        setStaffStatusRecords(staffRes.value.records);
+      } else {
+        setStaffStatusRecords([]);
+      }
     } catch {
       setRemoteResults(null);
+      setStaffStatusRecords([]);
     } finally {
       setLoading(false);
     }
@@ -205,7 +230,16 @@ export function CustomerTrackingPortal({
   };
 
   const localResults = searchedPhone
-    ? lookupCustomerTrackingByPhone(orders, repairJobs, searchedPhone)
+    ? /^REP-[A-Z0-9-]+$/i.test(searchedPhone.trim())
+      ? {
+          orders: [],
+          repairJobs: repairJobs
+            .filter(
+              (r) => r.jobNo.trim().toUpperCase() === searchedPhone.trim().toUpperCase()
+            )
+            .map(({ customerAddress: _omit, ...rest }) => rest),
+        }
+      : lookupCustomerTrackingByPhone(orders, repairJobs, searchedPhone)
     : { orders: [], repairJobs: [] };
 
   // Merge remote + local deduplicated by id (null/undefined-safe)
@@ -257,7 +291,7 @@ export function CustomerTrackingPortal({
     ) {
       setActivePortalTab('ORDERS');
     } else if (
-      displayedRepairs.length > 0 &&
+      (displayedRepairs.length > 0 || staffStatusRecords.length > 0) &&
       displayedOrders.length === 0 &&
       displayedMotoBookings.length === 0 &&
       displayedSubscriptions.length === 0
@@ -273,6 +307,7 @@ export function CustomerTrackingPortal({
   }, [
     displayedOrders.length,
     displayedRepairs.length,
+    staffStatusRecords.length,
     displayedMotoBookings.length,
     displayedSubscriptions.length,
   ]);
@@ -400,6 +435,7 @@ export function CustomerTrackingPortal({
   const totalFound =
     displayedOrders.length +
     displayedRepairs.length +
+    staffStatusRecords.length +
     displayedMotoBookings.length +
     displayedSubscriptions.length;
 
@@ -450,11 +486,11 @@ export function CustomerTrackingPortal({
             className="flex flex-col sm:flex-row gap-2.5"
           >
             <input
-              type="tel"
+              type="text"
               data-testid="tracking-phone-input"
               value={phoneInput}
               onChange={(e) => setPhoneInput(e.target.value)}
-              placeholder="กรอกเบอร์โทรศัพท์ เช่น 08x-xxx-xxxx"
+              placeholder="กรอกเบอร์โทร 08x-xxx-xxxx หรือรหัสใบงาน REP-XXXX"
               className="flex-1 px-4 py-3 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-700"
             />
             <button
@@ -808,6 +844,80 @@ export function CustomerTrackingPortal({
                                   {copiedId === order.id ? 'คัดลอกเลขพัสดุแล้ว' : 'คัดลอกเลขพัสดุ'}
                                 </span>
                               </button>
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </section>
+                )}
+
+                {/* 2A. Live Staff-OS Two-Way Status Parity Cards */}
+                {staffStatusRecords.length > 0 && (
+                  <section data-testid="tracking-staff-parity-list" className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Wrench className="w-4 h-4 text-[#0B3D91]" aria-hidden="true" />
+                      <h2 className="font-display text-base font-bold text-navy-900">
+                        สถานะงานซ่อมล่าสุดจากระบบช่าง (Staff-OS Live Sync · {staffStatusRecords.length})
+                      </h2>
+                    </div>
+
+                    {staffStatusRecords.map((rec) => {
+                      const badgeCls =
+                        rec.status === 'CLOSED' || rec.status === 'COMPLETED'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : rec.status === 'IN_PROGRESS'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-blue-50 text-[#0B3D91] border-blue-200';
+                      return (
+                        <article
+                          key={rec.workOrderCode}
+                          data-testid={`staff-parity-card-${rec.workOrderCode}`}
+                          className="bg-white border border-blue-200/80 rounded-xl p-4 sm:p-5 space-y-2.5 shadow-xs"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-mono text-xs font-bold text-[#0B3D91]">
+                                {rec.workOrderCode} · {rec.category}
+                              </p>
+                              <h3 className="font-display text-sm sm:text-base font-bold text-navy-900 mt-0.5">
+                                {rec.title}
+                              </h3>
+                            </div>
+                            <span
+                              data-testid={`staff-parity-status-${rec.workOrderCode}`}
+                              className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${badgeCls}`}
+                            >
+                              {getCustomerParityStatusLabel(rec.status)} ({rec.status})
+                            </span>
+                          </div>
+
+                          {rec.technician && (
+                            <p className="text-xs text-slate-600">
+                              ช่างผู้รับผิดชอบ: <span className="font-semibold text-slate-800">{rec.technician}</span>
+                            </p>
+                          )}
+                          {rec.summary && (
+                            <p className="text-xs text-slate-700 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
+                              {rec.summary}
+                            </p>
+                          )}
+                          {rec.afterImages.length > 0 && (
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {rec.afterImages.map((imgUrl, idx) => (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => setPreviewPhotoUrl(imgUrl)}
+                                  className="w-16 h-16 rounded-lg overflow-hidden border border-slate-200 cursor-pointer"
+                                >
+                                  <img
+                                    src={imgUrl}
+                                    alt={`รูปหลังซ่อม ${rec.workOrderCode}`}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </button>
+                              ))}
                             </div>
                           )}
                         </article>

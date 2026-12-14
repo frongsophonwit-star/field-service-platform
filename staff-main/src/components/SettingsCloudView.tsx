@@ -424,12 +424,12 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
     const cleanedCurrent = currentPin.replace(/\D/g, '').trim();
     const cleanedNew = newPin.replace(/\D/g, '').trim();
 
-    if (!/^\d{4}$/.test(cleanedCurrent)) {
-      setSecMsg({ text: 'กรุณากรอกรหัส PIN เดิม 4 หลัก', isError: true });
+    if (!/^\d{4,6}$/.test(cleanedCurrent)) {
+      setSecMsg({ text: 'กรุณากรอกรหัส PIN เดิม 4–6 หลัก', isError: true });
       return;
     }
-    if (!/^\d{4}$/.test(cleanedNew)) {
-      setSecMsg({ text: 'รหัส PIN ใหม่ต้องเป็นตัวเลข 4 หลักเท่านั้น', isError: true });
+    if (!/^\d{4,6}$/.test(cleanedNew)) {
+      setSecMsg({ text: 'รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น', isError: true });
       return;
     }
     setBusySec(true);
@@ -1743,31 +1743,31 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
             <form onSubmit={handlePinSubmit} className="mt-3 space-y-3">
               <div>
                 <label htmlFor="cur-pin-input" className="block text-xs font-semibold text-slate-600">
-                  รหัส PIN เดิม (4 หลัก)
+                  รหัส PIN เดิม (4–6 หลัก)
                 </label>
                 <input
                   id="cur-pin-input"
                   type={showPinText ? 'text' : 'password'}
                   inputMode="numeric"
-                  maxLength={4}
+                  maxLength={6}
                   value={currentPin}
                   onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="กรอก PIN ปัจจุบัน 4 หลัก"
+                  placeholder="กรอก PIN ปัจจุบัน 4–6 หลัก"
                   className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm tracking-widest placeholder:font-sans placeholder:tracking-normal"
                 />
               </div>
               <div>
                 <label htmlFor="new-pin-input" className="block text-xs font-semibold text-slate-600">
-                  รหัส PIN ใหม่ (ตัวเลข 4 หลัก และต้องไม่ซ้ำกับพนักงานคนอื่น)
+                  รหัส PIN ใหม่ (ตัวเลข 4–6 หลัก และต้องไม่ซ้ำกับพนักงานคนอื่น)
                 </label>
                 <input
                   id="new-pin-input"
                   type={showPinText ? 'text' : 'password'}
                   inputMode="numeric"
-                  maxLength={4}
+                  maxLength={6}
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="กรอก PIN ใหม่ 4 หลัก"
+                  placeholder="กรอก PIN ใหม่ 4–6 หลัก"
                   className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm tracking-widest placeholder:font-sans placeholder:tracking-normal"
                 />
               </div>

@@ -913,12 +913,12 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
 
     const cleanedPin = empPasscode.replace(/\D/g, '').trim();
     if (!editingEmployee) {
-      if (!/^\d{4}$/.test(cleanedPin)) {
-        setFormError('กรุณากำหนดรหัส PIN เข้าสู่ระบบเป็นตัวเลข 4 หลัก (เช่น 1234)');
+      if (!/^\d{4,6}$/.test(cleanedPin)) {
+        setFormError('กรุณากำหนดรหัส PIN เข้าสู่ระบบเป็นตัวเลข 4–6 หลัก (เช่น 1234 หรือ 110826)');
         return;
       }
-    } else if (cleanedPin && !/^\d{4}$/.test(cleanedPin)) {
-      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4 หลักเท่านั้น (หรือเว้นว่างหากไม่เปลี่ยน)');
+    } else if (cleanedPin && !/^\d{4,6}$/.test(cleanedPin)) {
+      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (หรือเว้นว่างหากไม่เปลี่ยน)');
       return;
     }
 
@@ -978,8 +978,8 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     if (!passTarget) return;
     setPassError('');
     const cleaned = passDraft.replace(/\D/g, '').trim();
-    if (!/^\d{4}$/.test(cleaned)) {
-      setPassError('รหัส PIN เข้าสู่ระบบต้องเป็นตัวเลข 4 หลักเท่านั้น (เช่น 1234)');
+    if (!/^\d{4,6}$/.test(cleaned)) {
+      setPassError('รหัส PIN เข้าสู่ระบบต้องเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 1234 หรือ 110826)');
       return;
     }
 
@@ -1600,10 +1600,10 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       data-testid="emp-individual-passcode-input"
                       type={showPassDraft ? 'text' : 'password'}
                       inputMode="numeric"
-                      maxLength={4}
+                      maxLength={6}
                       value={passDraft}
                       onChange={(e) => setPassDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="กรอกตัวเลข 4 หลัก"
+                      placeholder="กรอกตัวเลข 4–6 หลัก"
                       className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
                     />
                     <button
@@ -1858,10 +1858,10 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           id="emp-passcode-field"
                           type={showPin ? 'text' : 'password'}
                           inputMode="numeric"
-                          maxLength={4}
+                          maxLength={6}
                           value={empPasscode}
                           onChange={(e) => setEmpPasscode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          placeholder="ตัวเลข 4 หลัก เช่น 1234"
+                          placeholder="ตัวเลข 4–6 หลัก เช่น 1234 หรือ 110826"
                           autoComplete="new-password"
                           className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
                         />

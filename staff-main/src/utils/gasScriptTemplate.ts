@@ -2034,8 +2034,8 @@ function upsertUserInSheet_(ss, userPayload) {
   }
 
   var finalPin = pin || existingPin;
-  if (!/^\\d{4}$/.test(finalPin)) {
-    throw new Error('รหัส PIN ต้องเป็นตัวเลข 4 หลักเท่านั้น');
+  if (!/^\\d{4,6}$/.test(finalPin)) {
+    throw new Error('รหัส PIN ต้องเป็นตัวเลข 4–6 หลักเท่านั้น');
   }
 
   var nextNum = rows.length + 1;
@@ -2946,7 +2946,7 @@ function resetStartFresh_(ss, payload) {
       : 'เริ่มนับ 1 ใหม่ทั้งระบบ: ล้างข้อมูลเก่าทั้งหมด คงโครงสร้าง 14 แท็บหลัก และเหลือ Admin (USR-ADMIN, PIN 9999) เพียงบัญชีเดียว'
   );
   var adminPin = String(opts.adminPin || '9999').trim();
-  if (!/^\\d{4}$/.test(adminPin)) adminPin = '9999';
+  if (!/^\\d{4,6}$/.test(adminPin)) adminPin = '9999';
 
   var clearedTabs = [];
 

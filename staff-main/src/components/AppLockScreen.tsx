@@ -52,6 +52,11 @@ import {
 } from './AssetMaintenanceTimeline';
 import { compressImageFilesBatch, formatFileSizeLabel } from '../utils/imageCompressor';
 import { requestEmergencyPinReset } from '../utils/remotePolicy';
+import {
+  getEffectiveGasUrl,
+  isValidStaffPin,
+  verifyPinAgainstGasRbac,
+} from '../utils/gasModeClient';
 
 export interface LoginAttendanceNotice {
   activeLog?: AttendanceLog | null;
@@ -103,6 +108,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const [biometricLoading, setBiometricLoading] = useState(false);
   const [recoveryLoading, setRecoveryLoading] = useState(false);
   const [platformBioReady, setPlatformBioReady] = useState(false);
+  const [showAdminHint, setShowAdminHint] = useState(false);
+  const adminHintTapTimestampsRef = useRef<number[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   // Customer Repair & Status Tracking state
@@ -152,6 +159,29 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   }, [initialMode]);
 
   useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        setShowAdminHint((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const handleAdminHintFooterTap = () => {
+    const now = Date.now();
+    const recent = adminHintTapTimestampsRef.current.filter((ts) => now - ts <= 3000);
+    recent.push(now);
+    if (recent.length >= 5) {
+      adminHintTapTimestampsRef.current = [];
+      setShowAdminHint((prev) => !prev);
+    } else {
+      adminHintTapTimestampsRef.current = recent;
+    }
+  };
+
+  useEffect(() => {
     if (typeof window === 'undefined') return;
     const rawAssetId = (new URLSearchParams(window.location.search).get('asset') || '').trim();
     if (!rawAssetId) return;
@@ -196,8 +226,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const submitPin = async (pinValue: string) => {
     setError('');
     const trimmed = pinValue.replace(/\D/g, '').slice(0, 6);
-    if (trimmed.length !== 6) {
-      setError('กรุณากรอกรหัส PIN ตัวเลข 4 หลัก');
+    if (!isValidStaffPin(trimmed)) {
+      setError('กรุณากรอกรหัส PIN ตัวเลข 4–6 หลัก');
       return;
     }
 
@@ -207,49 +237,68 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     }
 
     setLoading(true);
+    let serverErrorMessage = '';
     try {
-      const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 18000);
-      const res = await fetch('/api/auth/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode: trimmed }),
-        signal: controller.signal,
-      }).finally(() => window.clearTimeout(timeoutId));
+      try {
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 18000);
+        const res = await fetch('/api/auth/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            passcode: trimmed,
+            gasWebAppUrl: getEffectiveGasUrl('PROD'),
+          }),
+          signal: controller.signal,
+        }).finally(() => window.clearTimeout(timeoutId));
 
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        suspended?: boolean;
-        token?: string;
-        user?: AppUser;
-        sheetUsersSynced?: boolean;
-        attendance?: LoginAttendanceNotice;
-        error?: string;
-      };
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          suspended?: boolean;
+          token?: string;
+          user?: AppUser;
+          sheetUsersSynced?: boolean;
+          attendance?: LoginAttendanceNotice;
+          error?: string;
+        };
 
-      if (res.status === 503 && data.suspended) {
-        onSuspended?.(
-          data.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์'
-        );
-        setError(data.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์');
-        setPin('');
-        return;
+        if (res.status === 503 && data.suspended) {
+          onSuspended?.(
+            data.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์'
+          );
+          setError(data.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์');
+          setPin('');
+          return;
+        }
+
+        if (res.ok && data.token) {
+          onUnlocked(data.token, data.user, data.sheetUsersSynced, data.attendance);
+          return;
+        }
+
+        serverErrorMessage = data.error || 'รหัสผ่านไม่ถูกต้อง';
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          serverErrorMessage = 'หมดเวลาการเชื่อมต่อเซิร์ฟเวอร์ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
+        } else {
+          serverErrorMessage = 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อตรวจสอบรหัส PIN ได้';
+        }
       }
 
-      if (!res.ok || !data.token) {
-        setError(data.error || 'รหัสผ่านไม่ถูกต้อง');
-        setPin('');
-        window.setTimeout(() => inputRef.current?.focus(), 0);
-        return;
+      // Fallback: verify 4–6 digit PIN directly against Default PROD Apps Script (01_staff_rbac)
+      try {
+        const gasResult = await verifyPinAgainstGasRbac(trimmed, getEffectiveGasUrl('PROD'));
+        if (gasResult.ok) {
+          onUnlocked('offline-verified', gasResult.user, true);
+          return;
+        }
+        setError(gasResult.error || serverErrorMessage || 'รหัสผ่านไม่ถูกต้อง');
+      } catch {
+        setError(serverErrorMessage || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อตรวจสอบรหัส PIN ได้');
       }
 
-      onUnlocked(data.token, data.user, data.sheetUsersSynced, data.attendance);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        setError('หมดเวลาการเชื่อมต่อเซิร์ฟเวอร์ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
-      } else {
-        setError('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อตรวจสอบรหัส PIN ได้');
-      }
+      setPin('');
+      window.setTimeout(() => inputRef.current?.focus(), 0);
     } finally {
       setLoading(false);
     }
@@ -288,7 +337,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
         return;
       }
       setPin(result.temporaryPin);
-      setError('ได้รับ PIN ชั่วคราว 4 หลักแล้ว กรุณากดเข้าสู่ระบบ');
+      setError('ได้รับ PIN ชั่วคราวแล้ว กรุณากดเข้าสู่ระบบ');
       window.setTimeout(() => inputRef.current?.focus(), 0);
     } finally {
       setRecoveryLoading(false);
@@ -1106,7 +1155,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                                       คะแนนความพึงพอใจของคุณ
                                     </span>
                                     <div className="flex items-center gap-0.5">
-                                      {[1, 2, 3, 6, 5].map((n) => (
+                                      {[1, 2, 3, 4, 5].map((n) => (
                                         <Star
                                           key={n}
                                           className={`h-3.5 w-3.5 ${
@@ -1134,7 +1183,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                                       ประเมินความพึงพอใจงานซ่อม
                                     </span>
                                     <div className="flex items-center gap-0.5">
-                                      {[1, 2, 3, 6, 5].map((n) => {
+                                      {[1, 2, 3, 4, 5].map((n) => {
                                         const active = n <= (ratingDrafts[item.id] || 0);
                                         return (
                                           <button
@@ -1228,13 +1277,13 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 </button>
               </div>
 
-              {/* 4-Digit Visual PIN Slots */}
+              {/* 6-Digit Visual PIN Slots */}
               <div
                 onClick={() => inputRef.current?.focus()}
-                className="mt-2.5 grid cursor-text grid-cols-4 gap-3"
+                className="mt-2.5 grid cursor-text grid-cols-6 gap-2"
                 aria-hidden="true"
               >
-                {[0, 1, 2, 3, 6, 5].map((idx) => {
+                {[0, 1, 2, 3, 4, 5].map((idx) => {
                   const digit = pin[idx] || '';
                   const isActive = idx === pin.length && !loading;
                   return (
@@ -1329,21 +1378,23 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
 
             <button
               type="submit"
-              disabled={loading || pin.length !== 6}
+              disabled={loading || pin.length < 4}
               className="min-h-[48px] w-full rounded-xl bg-[#0B3D91] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60"
             >
               {loading ? 'กำลังตรวจสอบสิทธิ์ผู้ใช้งาน...' : 'เข้าสู่ระบบ'}
             </button>
 
-            <button
-              type="button"
-              onClick={() => void handleEmergencyPinRecovery()}
-              disabled={loading || recoveryLoading}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
-            >
-              <KeyRound className="h-4 w-4" />
-              {recoveryLoading ? 'กำลังขอ PIN ชั่วคราว...' : 'กู้คืน PIN สำหรับ Admin'}
-            </button>
+            {showAdminHint && (
+              <button
+                type="button"
+                onClick={() => void handleEmergencyPinRecovery()}
+                disabled={loading || recoveryLoading}
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+              >
+                <KeyRound className="h-4 w-4" />
+                {recoveryLoading ? 'กำลังขอ PIN ชั่วคราว...' : 'กู้คืน PIN สำหรับ Admin'}
+              </button>
+            )}
 
             {authStatus.hasBiometric && isOnline && (
               <button
@@ -1402,11 +1453,13 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               <p className="font-medium text-emerald-800">
                 ● เข้าสู่ระบบสำเร็จจะบันทึกเวลาเข้างาน (Check-in) อัตโนมัติ และกด &ldquo;ออกจากระบบ&rdquo; เมื่อเลิกงานเพื่อบันทึกเวลาออกงาน
               </p>
-              <p>
-                บัญชีผู้ดูแลระบบเริ่มต้น: <strong className="font-semibold text-slate-700">Admin</strong>{' '}
-                (PIN เริ่มต้น <span className="font-mono font-bold text-slate-800">9999</span> — สามารถเปลี่ยนได้หลังเข้าสู่ระบบ)
-              </p>
-              <p>
+              {showAdminHint && (
+                <p>
+                  บัญชีผู้ดูแลระบบเริ่มต้น: <strong className="font-semibold text-slate-700">Admin</strong>{' '}
+                  (PIN เริ่มต้น <span className="font-mono font-bold text-slate-800">9999</span> — สามารถเปลี่ยนได้หลังเข้าสู่ระบบ)
+                </p>
+              )}
+              <p onClick={handleAdminHintFooterTap} className="select-none">
                 {authStatus.hasBiometric
                   ? 'รองรับทั้งรหัส PIN (4–6 หลัก)ประจำตัวและลายนิ้วมือ / Face ID ที่ลงทะเบียนไว้'
                   : platformBioReady
