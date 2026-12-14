@@ -392,7 +392,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
         {/* Header Bar */}
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0B3D91] text-white">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
               <Wrench className="h-5 w-5" />
             </div>
             <div>
@@ -420,7 +420,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
           <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                <Link2 className="h-3.5 w-3.5 text-[#1565C0]" />
+                <Link2 className="h-3.5 w-3.5 text-blue-600" />
                 ลิงก์สำหรับส่งให้ลูกค้าแจ้งซ่อมโดยตรง (ไม่ต้องใช้รหัสผ่านเจ้าหน้าที่)
               </p>
               <p className="mt-0.5 truncate font-mono text-xs text-slate-500">{shareUrl}</p>
@@ -458,7 +458,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
             onClick={() => setActiveTab('form')}
             className={`min-h-[44px] rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
               activeTab === 'form'
-                ? 'bg-[#0B3D91] text-white'
+                ? 'bg-blue-600 text-white'
                 : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
@@ -471,7 +471,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
             onClick={() => setActiveTab('track')}
             className={`min-h-[44px] rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
               activeTab === 'track'
-                ? 'bg-[#0B3D91] text-white'
+                ? 'bg-blue-600 text-white'
                 : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
@@ -499,7 +499,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                   <div className="mt-1 flex items-center justify-center gap-2">
                     <span
                       data-testid="customer-ticket-id"
-                      className="font-mono text-2xl font-extrabold text-[#0B3D91] tabular-nums"
+                      className="font-mono text-2xl font-extrabold text-[#0F244A] tabular-nums"
                     >
                       {submittedTicket.id}
                     </span>
@@ -533,7 +533,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                       setActiveTab('track');
                       runTrackSearch(submittedTicket.id);
                     }}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-5 py-2 text-xs font-bold text-white hover:bg-[#1565C0]"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700"
                   >
                     <Search className="h-4 w-4" />
                     ติดตามสถานะใบงานนี้
@@ -550,7 +550,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
                 {assetLoading && (
-                  <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs font-medium text-[#0B3D91]">
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs font-medium text-[#0F244A]">
                     กำลังดึงข้อมูลอุปกรณ์จาก QR Code...
                   </div>
                 )}
@@ -563,12 +563,12 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                   <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="flex items-start gap-2.5">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0B3D91] text-white">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
                           <QrCode className="h-4.5 w-4.5" />
                         </div>
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-mono text-xs font-bold text-[#0B3D91]">
+                            <span className="font-mono text-xs font-bold text-[#0F244A]">
                               {scannedAsset.code || scannedAsset.id}
                             </span>
                             <span className="text-xs font-bold text-slate-900">
@@ -582,7 +582,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                           </p>
                         </div>
                       </div>
-                      <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-[#0B3D91] ring-1 ring-blue-200">
+                      <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-[#0F244A] ring-1 ring-blue-200">
                         ผูกอุปกรณ์อัตโนมัติ
                       </span>
                     </div>
@@ -608,7 +608,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="เช่น คุณสมชาย ใจดี"
-                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     />
                   </div>
 
@@ -622,7 +622,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       placeholder="เช่น 081-234-5678"
-                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm text-slate-900 placeholder:font-sans focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm text-slate-900 placeholder:font-sans focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     />
                   </div>
                 </div>
@@ -638,7 +638,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                       value={company}
                       onChange={(e) => setCompany(e.target.value)}
                       placeholder="เช่น บจก. เอสที เซอร์วิส"
-                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     />
                   </div>
 
@@ -650,7 +650,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                       id="cust-issue"
                       value={issueGroup}
                       onChange={(e) => setIssueGroup(e.target.value)}
-                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     >
                       <option value="">-- เลือกประเภทปัญหา --</option>
                       {ISSUE_GROUPS.map((grp) => (
@@ -672,7 +672,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
                     placeholder="ระบุอาคาร ชั้น ห้อง หรือที่อยู่หน้างาน"
-                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {LOCATION_PRESETS.map((preset) => (
@@ -682,7 +682,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                         onClick={() => setDepartment(preset)}
                         className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                           department === preset
-                            ? 'border-[#0B3D91] bg-blue-50 text-[#0B3D91]'
+                            ? 'border-blue-600 bg-blue-50 text-[#0F244A]'
                             : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
                         }`}
                       >
@@ -706,7 +706,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                               ? 'border-red-600 bg-red-600 text-white'
                               : p === 'ด่วน'
                                 ? 'border-amber-600 bg-amber-600 text-white'
-                                : 'border-[#0B3D91] bg-[#0B3D91] text-white'
+                                : 'border-blue-600 bg-blue-600 text-white'
                             : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                         }`}
                       >
@@ -726,7 +726,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="กรุณาอธิบายอาการที่พบ รุ่นอุปกรณ์ หรือช่วงเวลาที่สะดวกให้ช่างเข้าตรวจสอบ..."
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 p-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 p-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
 
@@ -735,7 +735,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                     htmlFor="cust-images"
                     className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
                   >
-                    <ImagePlus className="h-4 w-4 text-[#1565C0]" />
+                    <ImagePlus className="h-4 w-4 text-blue-600" />
                     แนบรูปภาพอาการเสีย (สูงสุด 4 รูป)
                       <input
                         id="cust-images"
@@ -793,7 +793,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                 <button
                   type="submit"
                   disabled={submitting || compressing}
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60"
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-60"
                 >
                   <Send className="h-4 w-4" />
                   {compressing
@@ -827,12 +827,12 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                   value={trackQuery}
                   onChange={(e) => setTrackQuery(e.target.value)}
                   placeholder="ระบุรหัสงานซ่อม ชื่อ หรือเบอร์โทร..."
-                  className="min-h-[44px] flex-1 rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                  className="min-h-[44px] flex-1 rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 />
                 <button
                   type="submit"
                   disabled={trackLoading}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-5 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
                 >
                   <Search className="h-4 w-4" />
                   {trackLoading ? 'กำลังค้นหา...' : 'ตรวจสอบสถานะ'}
@@ -896,7 +896,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                                 type="button"
                                 onClick={() => setPreviewImg(imgMeta.previewUrl)}
                                 aria-label={`ดูรูปประกอบ ${item.id} ภาพที่ ${idx + 1}`}
-                                className="shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 hover:border-[#1565C0]"
+                                className="shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 hover:border-blue-500"
                               >
                                 <img
                                   src={imgMeta.previewUrl}
@@ -912,7 +912,7 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
 
                       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
                         {item.assetName && (
-                          <span className="inline-flex items-center gap-1 font-medium text-[#0B3D91]">
+                          <span className="inline-flex items-center gap-1 font-medium text-[#0F244A]">
                             <Cpu className="h-3.5 w-3.5" />
                             {item.assetName}
                           </span>
@@ -1023,13 +1023,13 @@ export const CustomerRepairView: React.FC<CustomerRepairViewProps> = ({
                                   }
                                   placeholder="ข้อเสนอแนะเพิ่มเติม (ไม่บังคับ)..."
                                   maxLength={300}
-                                  className="min-h-[38px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                                  className="min-h-[38px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                                 />
                                 <button
                                   type="button"
                                   disabled={ratingSubmittingId === item.id}
                                   onClick={() => void handleSubmitPublicRating(item.id)}
-                                  className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-[#0B3D91] px-3.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap"
+                                  className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-blue-600 px-3.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
                                 >
                                   {ratingSubmittingId === item.id ? 'กำลังส่ง...' : 'ส่งคะแนน'}
                                 </button>

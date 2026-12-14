@@ -502,7 +502,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-lg">
-              <Gauge className="h-5 w-5 text-[#0B3D91]" />
+              <Gauge className="h-5 w-5 text-[#0F244A]" />
               ระบบจดมิเตอร์น้ำ-ไฟดิจิทัล
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -514,7 +514,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
               <button
                 type="button"
                 onClick={onOpenExecutiveReport}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-[#0B3D91] hover:bg-blue-100 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-[#0F244A] hover:bg-blue-100 transition cursor-pointer"
               >
                 <BarChart3 className="h-3.5 w-3.5" />
                 รายงานส่งผู้บริหาร
@@ -523,7 +523,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
             <button
               type="button"
               onClick={openCreateForm}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1565C0] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               เพิ่มจุดมิเตอร์
@@ -599,7 +599,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
           className="rounded-2xl border border-blue-200 bg-white p-4 sm:p-5 shadow-xs space-y-3"
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#0B3D91]">
+            <h3 className="text-sm font-bold text-[#0F244A]">
               {editingMeter ? `แก้ไขข้อมูลมิเตอร์ ${editingMeter.code}` : 'เพิ่มจุดจดมิเตอร์น้ำ-ไฟใหม่'}
             </h3>
             <button
@@ -661,7 +661,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                 value={meterName}
                 onChange={(e) => setMeterName(e.target.value)}
                 placeholder={meterType === 'ELECTRIC' ? 'เช่น มิเตอร์ไฟฟ้า ตู้ MDB อาคาร A' : 'เช่น มิเตอร์ประปาหลัก หอพัก'}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -673,7 +673,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                 list="meter-loc-list"
                 value={meterLocation}
                 onChange={(e) => setMeterLocation(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               />
               <datalist id="meter-loc-list">
                 {effectiveDepartments.map((d) => (
@@ -690,7 +690,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                   value={meterCode}
                   onChange={(e) => setMeterCode(e.target.value)}
                   placeholder={meterType === 'ELECTRIC' ? 'เช่น ELC-MDB-01' : 'เช่น WTR-MAIN-01'}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm uppercase focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm uppercase focus:border-blue-500 focus:bg-white focus:outline-none"
                 />
               </div>
             )}
@@ -704,7 +704,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                 required
                 value={meterRate}
                 onChange={(e) => setMeterRate(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-blue-500 focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -718,7 +718,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                   required
                   value={meterInitial}
                   onChange={(e) => setMeterInitial(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-blue-500 focus:bg-white focus:outline-none"
                 />
               </div>
             )}
@@ -734,7 +734,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                 value={meterThreshold}
                 onChange={(e) => setMeterThreshold(e.target.value)}
                 placeholder="เช่น 500 (เว้นว่างเพื่อใช้ค่าเฉลี่ย)"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-blue-500 focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -745,7 +745,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                 value={meterNote}
                 onChange={(e) => setMeterNote(e.target.value)}
                 placeholder="เช่น จดทุกวันเวลา 08:30 น. / ตู้ไฟฝั่งขวาชั้น 1"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -764,7 +764,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
             <button
               type="submit"
               disabled={savingMeter}
-              className="rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 cursor-pointer"
+              className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
             >
               {savingMeter ? 'กำลังบันทึก...' : editingMeter ? 'บันทึกการแก้ไข' : 'บันทึกจุดมิเตอร์'}
             </button>
@@ -780,7 +780,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
             onClick={() => setSubView('meters')}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
               subView === 'meters'
-                ? 'border-[#0B3D91] bg-[#0B3D91] text-white'
+                ? 'border-blue-600 bg-blue-600 text-white'
                 : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
             }`}
           >
@@ -792,7 +792,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
             onClick={() => setSubView('history')}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
               subView === 'history'
-                ? 'border-[#0B3D91] bg-[#0B3D91] text-white'
+                ? 'border-blue-600 bg-blue-600 text-white'
                 : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
             }`}
           >
@@ -938,7 +938,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                           <div className="text-[10px] font-medium text-slate-500">ใช้ไปรอบล่าสุด</div>
                           {latestReading ? (
                             <>
-                              <div className="font-mono text-base font-bold text-[#0B3D91] tabular-nums">
+                              <div className="font-mono text-base font-bold text-[#0F244A] tabular-nums">
                                 +{latestReading.usage.toLocaleString('th-TH')} <span className="text-[11px] font-normal text-slate-500">{m.unit}</span>
                               </div>
                               <div className="text-[10px] text-slate-500 tabular-nums">
@@ -956,7 +956,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => openRecordModal(m)}
-                        className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0B3D91] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1565C0] transition cursor-pointer"
+                        className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 transition cursor-pointer"
                       >
                         <Gauge className="h-3.5 w-3.5" />
                         จดเลขมิเตอร์วันนี้
@@ -1035,7 +1035,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                         <strong className="text-slate-900">{r.currentReading.toLocaleString('th-TH')}</strong>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-bold tabular-nums">
-                        <span className={r.anomalyFlag === 'HIGH_SPIKE' ? 'text-rose-700' : 'text-[#0B3D91]'}>
+                        <span className={r.anomalyFlag === 'HIGH_SPIKE' ? 'text-rose-700' : 'text-[#0F244A]'}>
                           +{r.usage.toLocaleString('th-TH')} {r.unit}
                         </span>
                         {r.anomalyFlag === 'HIGH_SPIKE' && (
@@ -1051,7 +1051,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => setPreviewImageUrl(r.photoUrl!)}
-                            className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-[#1565C0] hover:underline cursor-pointer"
+                            className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:underline cursor-pointer"
                           >
                             <Camera className="h-3 w-3" /> ดูรูปหน้าปัด
                           </button>
@@ -1059,7 +1059,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => openReadingEdit(r)}
-                          className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[#0B3D91] hover:underline cursor-pointer"
+                          className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[#0F244A] hover:underline cursor-pointer"
                         >
                           <Edit3 className="h-3 w-3" /> เปิดภาพ & กรอกย้อนหลัง
                         </button>
@@ -1091,7 +1091,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
           <div className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0B3D91]">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0F244A]">
                   {recordingMeter.type === 'ELECTRIC' ? (
                     <Zap className="h-3.5 w-3.5 text-amber-600" />
                   ) : (
@@ -1133,7 +1133,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                     value={readingValue}
                     onChange={(e) => setReadingValue(e.target.value)}
                     placeholder={`กรอกตัวเลข ≥ ${recordingMeter.lastReading}`}
-                    className="w-full rounded-xl border-2 border-[#0B3D91]/30 bg-white px-4 py-3 font-mono text-xl font-bold text-slate-900 tabular-nums focus:border-[#0B3D91] focus:outline-none"
+                    className="w-full rounded-xl border-2 border-blue-600/30 bg-white px-4 py-3 font-mono text-xl font-bold text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none"
                   />
                   {ocrStatus && (
                     <p className="mt-1 text-[11px] text-slate-600">{ocrStatus}</p>
@@ -1152,14 +1152,14 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                     required
                     value={readingDate}
                     onChange={(e) => setReadingDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold tabular-nums focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold tabular-nums focus:border-blue-500 focus:bg-white focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">แนบรูปหน้าปัด (ไม่บังคับ)</label>
-                  <label className="flex h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-700 hover:border-[#0B3D91] hover:bg-blue-50/40">
-                    <Camera className="h-3.5 w-3.5 text-[#0B3D91]" />
+                  <label className="flex h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-700 hover:border-blue-600 hover:bg-blue-50/40">
+                    <Camera className="h-3.5 w-3.5 text-[#0F244A]" />
                     {readingPhoto ? 'เปลี่ยนรูปถ่าย' : 'ถ่ายรูปหน้าปัด'}
                     <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoAttach} />
                   </label>
@@ -1205,7 +1205,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                       </div>
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-700">ค่าใช้จ่ายประมาณการ</span>
-                        <span className="font-mono text-sm font-bold text-[#0B3D91] tabular-nums">
+                        <span className="font-mono text-sm font-bold text-[#0F244A] tabular-nums">
                           ฿{livePreview.estimatedCost.toLocaleString('th-TH')}
                         </span>
                       </div>
@@ -1229,7 +1229,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                   value={readingNote}
                   onChange={(e) => setReadingNote(e.target.value)}
                   placeholder="เช่น เช็กแล้วเปิดแอร์ห้องประชุมเพิ่ม / ปั๊มทำงานปกติ"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-blue-500 focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -1250,7 +1250,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                 <button
                   type="submit"
                   disabled={savingReading || Boolean(livePreview?.isLower && !allowRollover)}
-                  className="flex-[2] rounded-xl bg-[#0B3D91] py-2.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-50 cursor-pointer"
+                  className="flex-[2] rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
                 >
                   {savingReading
                     ? 'กำลังบันทึก...'
@@ -1308,7 +1308,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                     autoFocus
                     value={editReadingValue}
                     onChange={(e) => setEditReadingValue(e.target.value)}
-                    className="w-full rounded-xl border-2 border-[#0B3D91]/30 px-3 py-3 font-mono text-xl font-bold"
+                    className="w-full rounded-xl border-2 border-blue-600/30 px-3 py-3 font-mono text-xl font-bold"
                   />
                 </div>
                 {editingReading.ocrRawReading && (
@@ -1335,7 +1335,7 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
                 <button
                   type="submit"
                   disabled={savingEditReading || !onUpdateReading}
-                  className="w-full rounded-xl bg-[#0B3D91] py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                  className="w-full rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white disabled:opacity-50"
                 >
                   {savingEditReading ? 'กำลังบันทึก...' : 'ยืนยันและบันทึกประวัติแก้'}
                 </button>

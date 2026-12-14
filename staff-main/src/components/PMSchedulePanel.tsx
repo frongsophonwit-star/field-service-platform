@@ -198,7 +198,7 @@ function renderMatrixCell(state: PmMonthCellState) {
     return (
       <span
         title="มีแผนตามรอบ"
-        className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-blue-50 text-[#1565C0] text-[10px]"
+        className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-blue-50 text-blue-600 text-[10px]"
       >
         •
       </span>
@@ -670,7 +670,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-lg">
-              <CalendarClock className="h-5 w-5 text-[#0B3D91]" />
+              <CalendarClock className="h-5 w-5 text-[#0F244A]" />
               ตารางแผน PM ดิจิทัล (Preventive Maintenance)
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -702,7 +702,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
             <button
               type="button"
               onClick={() => (showCreate ? setShowCreate(false) : openNewForm())}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1565C0] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition-colors cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               {showCreate ? 'ปิดฟอร์ม' : 'เพิ่มแผน PM ใหม่'}
@@ -751,7 +751,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
           className="space-y-3 rounded-2xl border border-blue-200 bg-white p-4 sm:p-5 shadow-xs"
         >
           <div className="flex items-center justify-between">
-            <div className="text-sm font-bold text-[#0B3D91]">
+            <div className="text-sm font-bold text-[#0F244A]">
               {editingPm ? `แก้ไขแผนบำรุงรักษา ${editingPm.id}` : 'เพิ่มแผนบำรุงรักษาตามรอบเวลาใหม่'}
             </div>
             <button
@@ -797,7 +797,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="เช่น ล้างแอร์ห้องประชุมชั้น 3, ตรวจเช็กตู้ MDB ประจำเดือน"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -806,7 +806,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
               <select
                 value={assetId}
                 onChange={(e) => handleSelectAsset(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               >
                 <option value="">-- ไม่ผูกเครื่องจักรเฉพาะ --</option>
                 {assets.map((ast) => (
@@ -825,7 +825,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                 list="pm-dept-list"
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               />
               <datalist id="pm-dept-list">
                 {effectiveDepartments.map((d) => (
@@ -842,7 +842,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                 value={branch}
                 onChange={(e) => setBranch(e.target.value)}
                 placeholder="เช่น สำนักงานใหญ่, สาขาชลบุรี"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               />
               <datalist id="pm-branch-list">
                 {branchOptions.map((b) => (
@@ -856,7 +856,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
               <select
                 value={issueGroup}
                 onChange={(e) => setIssueGroup(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               >
                 {selectedTemplate.issueGroups.map((g) => (
                   <option key={g} value={g}>
@@ -887,7 +887,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
               <select
                 value={assignedTechnician}
                 onChange={(e) => setAssignedTechnician(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               >
                 <option value="">-- ยังไม่ระบุช่างประจำ --</option>
                 {employees.map((emp) => (
@@ -908,14 +908,14 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                   required
                   value={frequencyDays}
                   onChange={(e) => setFrequencyDays(Math.max(1, Number(e.target.value) || 30))}
-                  className="w-28 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                  className="w-28 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-blue-500 focus:bg-white focus:outline-none"
                 />
                 <select
                   value={FREQUENCY_PRESETS.some((p) => p.days === frequencyDays) ? String(frequencyDays) : ''}
                   onChange={(e) => {
                     if (e.target.value) setFrequencyDays(Number(e.target.value));
                   }}
-                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs focus:border-blue-500 focus:bg-white focus:outline-none"
                 >
                   <option value="">เลือกรอบมาตรฐาน</option>
                   {FREQUENCY_PRESETS.map((p) => (
@@ -934,7 +934,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                 required
                 value={nextDueDate}
                 onChange={(e) => setNextDueDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums focus:border-blue-500 focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -947,7 +947,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                 value={checklistNote}
                 onChange={(e) => setChecklistNote(e.target.value)}
                 placeholder={'ล้างฟิลเตอร์แอร์\nตรวจวัดกระแสไฟคอมเพรสเซอร์\nเช็กรอยรั่วน้ำยาและท่อน้ำทิ้ง'}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -966,7 +966,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1565C0] disabled:opacity-60 cursor-pointer"
+              className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
             >
               {submitting ? 'กำลังบันทึก...' : editingPm ? 'บันทึกการแก้ไขแผน PM' : 'บันทึกแผน PM'}
             </button>
@@ -991,7 +991,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
               onClick={() => setFilterMode(key)}
               className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 filterMode === key
-                  ? 'border-[#0B3D91] bg-[#0B3D91] text-white'
+                  ? 'border-blue-600 bg-blue-600 text-white'
                   : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
               }`}
             >
@@ -1021,7 +1021,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
               type="button"
               onClick={() => setViewMode('cards')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
-                viewMode === 'cards' ? 'bg-[#0B3D91] text-white' : 'text-slate-600 hover:bg-slate-50'
+                viewMode === 'cards' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" /> การ์ดงาน
@@ -1030,7 +1030,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
               type="button"
               onClick={() => setViewMode('monthly')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
-                viewMode === 'monthly' ? 'bg-[#0B3D91] text-white' : 'text-slate-600 hover:bg-slate-50'
+                viewMode === 'monthly' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
               <CalendarDays className="h-3.5 w-3.5" /> ตารางรายเดือน (1–31)
@@ -1039,7 +1039,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
               type="button"
               onClick={() => setViewMode('matrix')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
-                viewMode === 'matrix' ? 'bg-[#0B3D91] text-white' : 'text-slate-600 hover:bg-slate-50'
+                viewMode === 'matrix' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
               <CalendarRange className="h-3.5 w-3.5" /> ตาราง 12 เดือน
@@ -1053,7 +1053,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-[#0B3D91]">
+              <h3 className="text-sm font-bold text-[#0F244A]">
                 ตารางแผนบำรุงรักษารายเดือน (วันที่ 1–{daysInMonthlyView}) · {THAI_MONTH_SHORT[monthlyMonth - 1]} พ.ศ. {monthlyYear + 543}
               </h3>
               <p className="text-[11px] text-slate-500">
@@ -1092,8 +1092,8 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-[11px]">
                 <thead>
-                  <tr className="bg-[#0B3D91] text-white">
-                    <th className="sticky left-0 z-10 bg-[#0B3D91] px-2.5 py-2 text-left min-w-[200px] border-r border-blue-800">
+                  <tr className="bg-blue-600 text-white">
+                    <th className="sticky left-0 z-10 bg-blue-600 px-2.5 py-2 text-left min-w-[200px] border-r border-blue-800">
                       แผนงาน / แผนก / สาขา
                     </th>
                     {Array.from({ length: daysInMonthlyView }, (_, idx) => idx + 1).map((day) => {
@@ -1154,7 +1154,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                               ) : isPlanned ? (
                                 <span
                                   title={`แผน PM วันที่ ${iso}`}
-                                  className="inline-flex h-5 w-5 items-center justify-center rounded bg-blue-100 text-[#0B3D91] font-bold"
+                                  className="inline-flex h-5 w-5 items-center justify-center rounded bg-blue-100 text-[#0F244A] font-bold"
                                 >
                                   ●
                                 </span>
@@ -1197,7 +1197,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
               <button
                 type="button"
                 onClick={() => setMatrixYear(currentYear)}
-                className="rounded-lg border border-[#0B3D91] bg-blue-50 px-2.5 py-1 text-xs font-bold text-[#0B3D91] cursor-pointer"
+                className="rounded-lg border border-blue-600 bg-blue-50 px-2.5 py-1 text-xs font-bold text-[#0F244A] cursor-pointer"
               >
                 ปี {matrixYear + 543}
               </button>
@@ -1225,7 +1225,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
               ครบใน 7 วัน
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-blue-50 text-[10px] text-[#1565C0]">•</span>
+              <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-blue-50 text-[10px] text-blue-600">•</span>
               ตามแผน
             </span>
           </div>
@@ -1298,7 +1298,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-[#0B3D91] tabular-nums">
+                            <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-[#0F244A] tabular-nums">
                               {pm.id}
                             </span>
                             <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${due.badgeClass}`}>
@@ -1320,7 +1320,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                         {pm.assetName && (
                           <div>
                             <span className="text-slate-400">เครื่องจักร:</span>{' '}
-                            <span className="font-semibold text-[#1565C0]">
+                            <span className="font-semibold text-blue-600">
                               {pm.assetName} {pm.assetId ? `(${pm.assetId})` : ''}
                             </span>
                           </div>
@@ -1367,7 +1367,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                           type="button"
                           disabled={convertingId === pm.id || pm.status === 'PAUSED'}
                           onClick={() => handleConvert(pm.id)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#0B3D91]/25 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-[#0B3D91] hover:bg-blue-100 disabled:opacity-50 transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-blue-600/25 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-[#0F244A] hover:bg-blue-100 disabled:opacity-50 transition-colors cursor-pointer"
                         >
                           <Wrench className="h-3.5 w-3.5" />
                           {convertingId === pm.id ? 'กำลังเปิด...' : 'เปิดใบงานซ่อม'}
@@ -1494,7 +1494,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                       checkedCount === checklistItems.length ? new Set() : new Set(checklistItems)
                     )
                   }
-                  className="text-[11px] font-bold text-[#1565C0] hover:underline cursor-pointer"
+                  className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
                 >
                   {checkedCount === checklistItems.length ? 'ล้างการติ๊กทั้งหมด' : 'ติ๊กผ่านครบทุกข้อ'}
                 </button>
@@ -1508,7 +1508,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                     required
                     value={checkDate}
                     onChange={(e) => setCheckDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold tabular-nums focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold tabular-nums focus:border-blue-500 focus:bg-white focus:outline-none"
                   />
                 </div>
                 <div>
@@ -1530,7 +1530,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                   value={checkNote}
                   onChange={(e) => setCheckNote(e.target.value)}
                   placeholder="เช่น กระแสไฟ 4.2A ปกติ, น้ำยาแอร์เต็ม, เสียงมอเตอร์เรียบ"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-blue-500 focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -1565,7 +1565,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="w-5 h-5 text-emerald-700" />
                 <div>
-                  <h4 className="text-sm font-bold text-[#0B3D91]">
+                  <h4 className="text-sm font-bold text-[#0F244A]">
                     นำเข้าตารางแผน PM จาก Excel / CSV / Google Sheets
                   </h4>
                   <p className="text-[11px] text-slate-500">
@@ -1587,7 +1587,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                 <div className="border border-dashed border-slate-300 rounded-xl p-4 bg-[#F4F7FB] flex flex-col justify-between gap-2">
                   <div>
                     <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <Upload className="w-4 h-4 text-[#1565C0]" /> อัปโหลดไฟล์ Excel / CSV
+                      <Upload className="w-4 h-4 text-blue-600" /> อัปโหลดไฟล์ Excel / CSV
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1">
                       เลือกไฟล์ .xlsx, .xls หรือ .csv เพื่อดูตัวอย่างรายการก่อนบันทึกจริง
@@ -1604,7 +1604,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                     type="button"
                     disabled={importBusy}
                     onClick={() => importFileRef.current?.click()}
-                    className="mt-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#0B3D91] text-white hover:bg-[#1565C0] disabled:opacity-60"
+                    className="mt-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
                   >
                     {importBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                     เลือกไฟล์ .xlsx / .xls / .csv
@@ -1626,7 +1626,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                       value={googleSheetUrl}
                       onChange={(e) => setGoogleSheetUrl(e.target.value)}
                       placeholder="https://docs.google.com/spreadsheets/d/..."
-                      className="flex-1 min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-[#1565C0] outline-none"
+                      className="flex-1 min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-blue-500 outline-none"
                     />
                     <button
                       type="button"
@@ -1681,7 +1681,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                             </td>
                             <td className="px-2.5 py-1.5 text-center font-mono">{row.frequencyDays}</td>
                             <td className="px-2.5 py-1.5 font-mono text-[11px]">{row.nextDueDate}</td>
-                            <td className="px-2.5 py-1.5 text-[11px] text-[#0B3D91]">
+                            <td className="px-2.5 py-1.5 text-[11px] text-[#0F244A]">
                               {row.scheduledDaysOfMonth?.length
                                 ? row.scheduledDaysOfMonth.join(', ')
                                 : '-'}
@@ -1707,7 +1707,7 @@ export const PMSchedulePanel: React.FC<PMSchedulePanelProps> = ({
                 type="button"
                 disabled={!importPreview || importPreview.rows.length === 0 || importSaving}
                 onClick={() => void handleConfirmBatchImport()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#0B3D91] text-white hover:bg-[#1565C0] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
               >
                 {importSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudUpload className="w-4 h-4" />}
                 ยืนยันนำเข้า {importPreview ? `(${importPreview.rows.length} รายการ)` : ''}

@@ -192,12 +192,24 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
 
   const statusMeta = (status: RepairTicket['status']) => {
     if (status === 'ดำเนินการเสร็จสิ้น') {
-      return { label: 'เสร็จสิ้น', colorClass: 'text-emerald-700', Icon: CheckCircle2 };
+      return {
+        label: 'เสร็จสิ้น',
+        colorClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+        Icon: CheckCircle2,
+      };
     }
     if (status === 'กำลังดำเนินการ') {
-      return { label: 'กำลังทำ', colorClass: 'text-amber-700', Icon: Clock };
+      return {
+        label: 'กำลังทำ',
+        colorClass: 'bg-amber-50 text-amber-700 border-amber-200/80',
+        Icon: Clock,
+      };
     }
-    return { label: 'รอรับงาน', colorClass: 'text-red-700', Icon: AlertCircle };
+    return {
+      label: 'รอรับงาน',
+      colorClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
+      Icon: AlertCircle,
+    };
   };
 
   const chartPath = useMemo(() => {
@@ -232,85 +244,91 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
 
   return (
     <div className="space-y-5">
-      {/* 1. Calm Open Header Row (No heavy card wrapper, clean focus) */}
-      <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            สวัสดี, {activeEmployeeName || 'Admin'}
-          </h2>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-            <span className={isOnline ? 'font-semibold text-emerald-700' : 'font-semibold text-amber-700'}>
-              {isOnline ? 'ออนไลน์' : 'ออฟไลน์'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="truncate">
-              {gasConnected
-                ? backupConfig.spreadsheetName || 'Google Sheets'
-                : 'ยังไม่เชื่อมคลาวด์'}
-            </span>
-            {pendingOfflineCount > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono font-semibold text-amber-700 tabular-nums">
-                  รอซิงก์ {pendingOfflineCount}
-                </span>
-              </>
+      {/* 1. TechFlow Navy Gradient Overview Banner */}
+      <section className="rounded-2xl bg-gradient-to-br from-[#09152B] via-[#0F244A] to-[#173A7A] p-5 text-white shadow-sm sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-blue-200 ring-1 ring-white/15">
+              <span
+                className={`h-2 w-2 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}`}
+              />
+              <span>{isOnline ? 'ออนไลน์' : 'ออฟไลน์'}</span>
+              <span aria-hidden="true">·</span>
+              <span className="truncate">
+                {gasConnected
+                  ? backupConfig.spreadsheetName || 'Google Sheets'
+                  : 'ยังไม่เชื่อมคลาวด์'}
+              </span>
+              {pendingOfflineCount > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono text-amber-200 tabular-nums">
+                    รอซิงก์ {pendingOfflineCount}
+                  </span>
+                </>
+              )}
+            </div>
+            <h2 className="mt-2.5 truncate font-display text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+              สวัสดี, {activeEmployeeName || 'Admin'}
+            </h2>
+            <p className="mt-1 text-xs text-blue-200/90">
+              ภาพรวมงานซ่อมบำรุง คลังอะไหล่ และสถานะคลาวด์เรียลไทม์ ({summary.total} ใบงานทั้งหมด)
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canAccess('form') && (
+              <button
+                type="button"
+                onClick={() => onNavigate('form')}
+                className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-blue-500 active:scale-[0.98] sm:flex-none whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                แจ้งซ่อมใหม่
+              </button>
             )}
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {canAccess('form') && (
-            <button
-              type="button"
-              onClick={() => onNavigate('form')}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#0B3D91] px-4 text-xs font-bold text-white transition hover:bg-[#1565C0] active:scale-[0.98] sm:flex-none whitespace-nowrap cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              แจ้งซ่อมใหม่
-            </button>
-          )}
-
-          {gasConnected ? (
-            <>
+            {gasConnected ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleDashboardPull}
+                  disabled={isSyncing || !isOnline}
+                  aria-label="ดึงข้อมูลล่าสุดจาก Google Sheets"
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 text-xs font-semibold text-white transition hover:bg-white/20 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                >
+                  <RefreshCw className={`h-4 w-4 text-blue-200 ${isSyncing ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">ดึงข้อมูล</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onSyncBackup}
+                  disabled={isSyncing || !isOnline}
+                  aria-label="สำรองข้อมูลขึ้น Google Sheets"
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-bold text-[#0F244A] shadow-sm transition hover:bg-blue-50 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                >
+                  <Cloud className="h-4 w-4 text-blue-600" />
+                  <span>ซิงก์ชีต</span>
+                </button>
+              </>
+            ) : canAccess('settings') ? (
               <button
                 type="button"
-                onClick={handleDashboardPull}
-                disabled={isSyncing || !isOnline}
-                aria-label="ดึงข้อมูลล่าสุดจาก Google Sheets"
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                onClick={() => onNavigate('settings')}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-bold text-[#0F244A] shadow-sm transition hover:bg-blue-50 whitespace-nowrap cursor-pointer"
               >
-                <RefreshCw className={`h-4 w-4 text-[#1565C0] ${isSyncing ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">ดึงข้อมูล</span>
+                <Cloud className="h-4 w-4 text-blue-600" />
+                เชื่อมชีต
               </button>
-              <button
-                type="button"
-                onClick={onSyncBackup}
-                disabled={isSyncing || !isOnline}
-                aria-label="สำรองข้อมูลขึ้น Google Sheets"
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-blue-200 bg-blue-50/80 px-3.5 text-xs font-semibold text-[#0B3D91] transition hover:bg-blue-100/70 disabled:opacity-50 whitespace-nowrap cursor-pointer"
-              >
-                <Cloud className="h-4 w-4" />
-                <span>ซิงก์ชีต</span>
-              </button>
-            </>
-          ) : canAccess('settings') ? (
-            <button
-              type="button"
-              onClick={() => onNavigate('settings')}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 whitespace-nowrap cursor-pointer"
-            >
-              <Cloud className="h-4 w-4 text-[#1565C0]" />
-              เชื่อมชีต
-            </button>
-          ) : null}
+            ) : null}
+          </div>
         </div>
       </section>
 
       {gasActionError && (
         <p
           role="alert"
-          className="rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700"
+          className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
         >
           {gasActionError}
         </p>
@@ -331,20 +349,22 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
         />
       )}
 
-      {/* 2. Flat 4-Card KPI Strip (Single elevation, zero nested boxes) */}
+      {/* 2. 4-Card KPI Strip (grid-cols-2 mobile / grid-cols-4 desktop) */}
       <section aria-label="สรุปสถานะงานซ่อม" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => canAccess('staff') && onNavigate('staff')}
-          className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:border-red-200 active:scale-[0.99] cursor-pointer"
+          className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 active:scale-[0.99] cursor-pointer"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-500">รอดำเนินการ</span>
-            <AlertCircle className="h-4 w-4 text-red-500" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+              <AlertCircle className="h-4 w-4" />
+            </span>
           </div>
           <p
             data-testid="kpi-wait"
-            className="mt-2 font-mono text-3xl font-bold tracking-tight text-slate-900 tabular-nums"
+            className="mt-2 font-mono text-3xl font-extrabold tracking-tight text-[#0F244A] tabular-nums"
           >
             {summary.wait}
           </p>
@@ -353,15 +373,17 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
         <button
           type="button"
           onClick={() => canAccess('staff') && onNavigate('staff')}
-          className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:border-amber-200 active:scale-[0.99] cursor-pointer"
+          className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-sm transition hover:border-amber-300 active:scale-[0.99] cursor-pointer"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-500">กำลังดำเนินการ</span>
-            <Clock className="h-4 w-4 text-amber-500" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+              <Clock className="h-4 w-4" />
+            </span>
           </div>
           <p
             data-testid="kpi-doing"
-            className="mt-2 font-mono text-3xl font-bold tracking-tight text-slate-900 tabular-nums"
+            className="mt-2 font-mono text-3xl font-extrabold tracking-tight text-[#0F244A] tabular-nums"
           >
             {summary.doing}
           </p>
@@ -370,24 +392,30 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
         <button
           type="button"
           onClick={() => canAccess('staff') && onNavigate('staff')}
-          className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition active:scale-[0.99] cursor-pointer ${
+          className={`group flex flex-col justify-between rounded-2xl border p-4 text-left shadow-sm transition active:scale-[0.99] cursor-pointer ${
             overduePending.length > 0
-              ? 'border-red-200 bg-red-50/50 hover:border-red-300'
+              ? 'border-rose-200 bg-rose-50/50 hover:border-rose-300'
               : 'border-slate-200/80 bg-white hover:border-slate-300'
           }`}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-500">
               ค้างเกิน {OVERDUE_PENDING_HOURS} ชม.
             </span>
-            <AlertTriangle
-              className={`h-4 w-4 ${overduePending.length > 0 ? 'text-red-600' : 'text-slate-400'}`}
-            />
+            <span
+              className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+                overduePending.length > 0
+                  ? 'bg-rose-100 text-rose-600'
+                  : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              <AlertTriangle className="h-4 w-4" />
+            </span>
           </div>
           <p
             data-testid="kpi-wait-overdue-badge"
-            className={`mt-2 font-mono text-3xl font-bold tracking-tight tabular-nums ${
-              overduePending.length > 0 ? 'text-red-700' : 'text-slate-900'
+            className={`mt-2 font-mono text-3xl font-extrabold tracking-tight tabular-nums ${
+              overduePending.length > 0 ? 'text-rose-700' : 'text-[#0F244A]'
             }`}
           >
             {overduePending.length}
@@ -397,15 +425,17 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
         <button
           type="button"
           onClick={() => canAccess('staff') && onNavigate('staff')}
-          className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:border-emerald-200 active:scale-[0.99] cursor-pointer"
+          className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-sm transition hover:border-emerald-300 active:scale-[0.99] cursor-pointer"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-500">เสร็จสิ้นแล้ว</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <CheckCircle2 className="h-4 w-4" />
+            </span>
           </div>
           <p
             data-testid="kpi-done"
-            className="mt-2 font-mono text-3xl font-bold tracking-tight text-slate-900 tabular-nums"
+            className="mt-2 font-mono text-3xl font-extrabold tracking-tight text-[#0F244A] tabular-nums"
           >
             {summary.done}
           </p>
@@ -526,9 +556,9 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
       {/* 4. Main Content Grid: Recent Work Orders (Primary) + Compact Analytics & Quick Tools */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: Clean Work Order Queue (Immediately visible on phones & desktops) */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white lg:col-span-7">
+        <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm lg:col-span-7">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3.5 sm:px-5">
-            <h3 className="text-sm font-bold text-slate-900 sm:text-base">
+            <h3 className="font-display text-sm font-bold text-[#0F244A] sm:text-base">
               รายการงานซ่อมล่าสุด
               <span className="ml-2 font-mono text-xs font-medium text-slate-400 tabular-nums">
                 ({summary.total})
@@ -538,7 +568,7 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
               <button
                 type="button"
                 onClick={() => onNavigate('staff')}
-                className="inline-flex min-h-[36px] items-center gap-0.5 text-xs font-semibold text-[#1565C0] hover:underline whitespace-nowrap cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-0.5 text-xs font-semibold text-blue-600 hover:underline whitespace-nowrap cursor-pointer"
               >
                 ทั้งหมด
                 <ChevronRight className="h-4 w-4" />
@@ -548,7 +578,7 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
 
           {activeQueue.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#0B3D91]">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#0F244A]">
                 <Wrench className="h-5 w-5" />
               </span>
               <h4 className="mt-3 text-sm font-bold text-slate-900">ยังไม่มีรายการแจ้งซ่อม</h4>
@@ -559,7 +589,7 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
                 <button
                   type="button"
                   onClick={() => onNavigate('form')}
-                  className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-2xl bg-[#0B3D91] px-4 text-xs font-bold text-white hover:bg-[#1565C0] cursor-pointer"
+                  className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-2xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   สร้างใบแจ้งซ่อมแรก
@@ -622,8 +652,8 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <span className={`inline-flex items-center gap-1 text-xs font-bold ${meta.colorClass} whitespace-nowrap`}>
-                        <StatusIcon className="h-3.5 w-3.5" />
+                      <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${meta.colorClass} whitespace-nowrap`}>
+                        <StatusIcon className="h-3 w-3" />
                         <span className="hidden sm:inline">{meta.label}</span>
                       </span>
                       <ChevronRight className="h-4 w-4 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" />
@@ -639,7 +669,7 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
         <div className="space-y-5 lg:col-span-5">
           <section
             aria-label="สถิติคลังอะไหล่และแนวโน้มงานซ่อม"
-            className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5"
+            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5"
           >
             {/* Clean 2-Metric Stock Row (Calm light surfaces, high contrast) */}
             <div className="grid grid-cols-2 divide-x divide-slate-100 pb-4">
@@ -649,8 +679,8 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
                 className="pr-3 text-left transition hover:opacity-80 cursor-pointer"
               >
                 <p className="text-xs font-medium text-slate-500">อะไหล่พร้อมใช้</p>
-                <p className="mt-1 font-mono text-2xl font-bold text-[#0B3D91] tabular-nums">
-                  {stockStats.totalUnits.toLocaleString('th-TH')}
+                <p className="mt-1 font-mono text-2xl font-extrabold text-blue-600 tabular-nums">
+                  {(Number(stockStats.totalUnits) || 0).toLocaleString('th-TH')}
                 </p>
                 <p className="mt-0.5 font-mono text-[11px] text-slate-400 tabular-nums">
                   {stockStats.skuCount} รายการ (SKU)
@@ -663,8 +693,8 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
                 className="pl-4 text-left transition hover:opacity-80 cursor-pointer"
               >
                 <p className="text-xs font-medium text-slate-500">เบิกใช้สะสม</p>
-                <p className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums">
-                  {stockStats.totalOut.toLocaleString('th-TH')}
+                <p className="mt-1 font-mono text-2xl font-extrabold text-[#0F244A] tabular-nums">
+                  {(Number(stockStats.totalOut) || 0).toLocaleString('th-TH')}
                 </p>
                 <p className="mt-0.5 text-[11px] text-slate-400">ชิ้นที่ตัดสต็อกแล้ว</p>
               </button>
@@ -674,10 +704,10 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
             <div className="border-t border-slate-100 pt-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <TrendingUp className="h-4 w-4 text-[#1565C0]" />
-                  <span className="text-xs font-bold text-slate-800">
+                  <TrendingUp className="h-4 w-4 text-blue-600" />
+                  <span className="text-xs font-bold text-[#0F244A]">
                     งานซ่อม {trendRange} วันล่าสุด:{' '}
-                    <span className="font-mono text-[#0B3D91] tabular-nums">
+                    <span className="font-mono text-blue-600 tabular-nums">
                       {trendSeries.totalInRange}
                     </span>
                   </span>
@@ -690,8 +720,8 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
                       onClick={() => setTrendRange(days)}
                       className={`min-h-[30px] rounded-lg px-2 text-[11px] font-bold transition whitespace-nowrap cursor-pointer ${
                         trendRange === days
-                          ? 'bg-[#0B3D91] text-white'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-[#0F244A]'
                       }`}
                     >
                       {days}ว.
@@ -736,13 +766,13 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
           </section>
 
           {/* Compact Utility Hub (No repetitive Sync or LINE clutter) */}
-          <section className="rounded-2xl border border-slate-200/80 bg-white divide-y divide-slate-100">
+          <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm divide-y divide-slate-100">
             <button
               type="button"
               onClick={() => setShowQrSheet((v) => !v)}
               className="group flex min-h-[58px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-slate-50/80 cursor-pointer"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B3D91]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
                 <QrCode className="h-4.5 w-4.5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -753,7 +783,7 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
               </div>
               <ChevronRight
                 className={`h-4 w-4 shrink-0 text-slate-300 transition-transform ${
-                  showQrSheet ? 'rotate-90 text-[#0B3D91]' : 'group-hover:text-slate-500'
+                  showQrSheet ? 'rotate-90 text-[#0F244A]' : 'group-hover:text-slate-500'
                 }`}
               />
             </button>
@@ -764,7 +794,7 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
                 onClick={onInstallApp}
                 className="group flex min-h-[58px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-slate-50/80 cursor-pointer"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#1565C0]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-blue-600">
                   <Download className="h-4.5 w-4.5" />
                 </span>
                 <div className="min-w-0 flex-1">

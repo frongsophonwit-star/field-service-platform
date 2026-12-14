@@ -371,39 +371,39 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
     <div className="space-y-4">
       {/* AR Aging KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
           <div className="text-[11px] font-semibold text-slate-500">ยังไม่ถึงกำหนดชำระ</div>
-          <div className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-            ฿{aging.current.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          <div className="text-xl font-extrabold text-[#0F244A] font-mono tabular-nums mt-1">
+            ฿{(Number(aging.current) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">อยู่ในเครดิตเทอมปกติ</div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
           <div className="text-[11px] font-semibold text-amber-700">เกินกำหนด 1–7 วัน</div>
-          <div className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-1">
-            ฿{aging.d1to7.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          <div className="text-xl font-extrabold text-amber-700 font-mono tabular-nums mt-1">
+            ฿{(Number(aging.d1to7) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">ควรเริ่มติดตามชำระ</div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
           <div className="text-[11px] font-semibold text-orange-700">เกินกำหนด 8–30 วัน</div>
-          <div className="text-xl font-bold text-orange-700 font-mono tabular-nums mt-1">
-            ฿{aging.d8to30.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          <div className="text-xl font-extrabold text-orange-700 font-mono tabular-nums mt-1">
+            ฿{(Number(aging.d8to30) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">เร่งรัดวางบิล</div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-[11px] font-semibold text-red-700">เกินกำหนด &gt; 30 วัน</div>
-          <div className="text-xl font-bold text-red-700 font-mono tabular-nums mt-1">
-            ฿{aging.dOver30.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+          <div className="text-[11px] font-semibold text-rose-700">เกินกำหนด &gt; 30 วัน</div>
+          <div className="text-xl font-extrabold text-rose-700 font-mono tabular-nums mt-1">
+            ฿{(Number(aging.dOver30) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">ลูกหนี้ค้างนาน ({aging.unpaidCount} ใบค้างรวม)</div>
         </div>
       </div>
 
       {/* Action Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100/80 p-1">
           {([
             ['ALL', 'ทั้งหมด'],
             ['UNPAID', 'ค้างชำระ'],
@@ -414,10 +414,10 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
               key={key}
               type="button"
               onClick={() => setStatusFilter(key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 statusFilter === key
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-white hover:text-[#0F244A]'
               }`}
             >
               {label}
@@ -429,7 +429,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
           href="https://web-staging-del.pages.dev/#solution-pricing"
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 text-[#0B3D91] hover:bg-blue-100 text-xs font-semibold"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 text-[#0F244A] hover:bg-blue-100 text-xs font-semibold"
         >
           <ExternalLink className="w-3.5 h-3.5" />
           อัปเกรดแพ็กเกจ
@@ -442,7 +442,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                 type="button"
                 onClick={() => void handleGenerateMaBills()}
                 disabled={maBillingBusy}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50/70 text-[#0B3D91] hover:bg-blue-100/80 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50/70 text-[#0F244A] hover:bg-blue-100/80 text-xs font-semibold disabled:opacity-50 cursor-pointer"
               >
                 {maBillingBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CalendarClock className="w-3.5 h-3.5" />}
                 ออกบิลรอบสัญญา MA อัตโนมัติ
@@ -773,13 +773,13 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
 
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
                     <div className="text-left sm:text-right font-mono tabular-nums">
-                      <div className="text-sm font-bold text-slate-900">
-                        ฿{inv.grandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                      <div className="text-sm font-bold text-[#0F244A]">
+                        ฿{(Number(inv.grandTotal) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        รับแล้ว ฿{inv.paidAmount.toLocaleString('th-TH')} · ค้าง{' '}
-                        <span className={inv.balanceDue > 0 ? 'text-red-600 font-semibold' : 'text-emerald-700'}>
-                          ฿{inv.balanceDue.toLocaleString('th-TH')}
+                        รับแล้ว ฿{(Number(inv.paidAmount) || 0).toLocaleString('th-TH')} · ค้าง{' '}
+                        <span className={inv.balanceDue > 0 ? 'text-rose-600 font-semibold' : 'text-emerald-700'}>
+                          ฿{(Number(inv.balanceDue) || 0).toLocaleString('th-TH')}
                         </span>
                       </div>
                     </div>
@@ -799,7 +799,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => handleOpenQrModal(inv)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0B3D91] text-white text-xs font-semibold hover:bg-[#1565C0] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 cursor-pointer"
                           >
                             <QrCode className="w-3.5 h-3.5" />
                             PromptPay QR & สลิป AI
@@ -978,10 +978,10 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                         {it.qty} {it.unit}
                       </td>
                       <td className="py-2 px-2.5 text-right font-mono tabular-nums">
-                        {it.unitPrice.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                        {(Number(it.unitPrice) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                       </td>
                       <td className="py-2 px-2.5 text-right font-mono tabular-nums font-semibold">
-                        {(it.qty * it.unitPrice).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                        {(Number(it.qty * it.unitPrice) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
                   ))}
@@ -992,18 +992,18 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                 <div className="w-72 text-xs font-mono tabular-nums space-y-1.5">
                   <div className="flex justify-between">
                     <span className="text-slate-600">รวมเป็นเงิน</span>
-                    <span>฿{previewInvoice.subtotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                    <span>฿{(Number(previewInvoice.subtotal) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                   </div>
                   {previewInvoice.discountAmount > 0 && (
                     <div className="flex justify-between">
                       <span className="text-slate-600">ส่วนลด ({previewInvoice.discountPercent}%)</span>
-                      <span>-฿{previewInvoice.discountAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                      <span>-฿{(Number(previewInvoice.discountAmount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                     </div>
                   )}
                   {previewInvoice.vatEnabled && (
                     <div className="flex justify-between">
                       <span className="text-slate-600">ภาษีมูลค่าเพิ่ม VAT 7%</span>
-                      <span>฿{previewInvoice.vatAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                      <span>฿{(Number(previewInvoice.vatAmount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                     </div>
                   )}
                   <div
@@ -1011,21 +1011,21 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                     style={{ borderColor: brandColor, color: brandColor }}
                   >
                     <span>ยอดสุทธิทั้งสิ้น</span>
-                    <span>฿{previewInvoice.grandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                    <span>฿{(Number(previewInvoice.grandTotal) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                   </div>
                   {(previewInvoice.whtAmount || 0) > 0 && (
                     <div className="flex justify-between text-slate-600">
                       <span>หัก ณ ที่จ่าย ({previewInvoice.whtRate}%)</span>
-                      <span>-฿{(previewInvoice.whtAmount || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                      <span>-฿{(Number(previewInvoice.whtAmount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-emerald-700">
                     <span>รับชำระแล้ว</span>
-                    <span>฿{previewInvoice.paidAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                    <span>฿{(Number(previewInvoice.paidAmount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                   </div>
-                  <div className="flex justify-between font-bold text-red-700">
+                  <div className="flex justify-between font-bold text-rose-700">
                     <span>ยอดคงค้าง</span>
-                    <span>฿{previewInvoice.balanceDue.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+                    <span>฿{(Number(previewInvoice.balanceDue) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                   </div>
                 </div>
               </div>
@@ -1047,7 +1047,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
             <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
-                <div className="text-xs font-bold text-[#1565C0] inline-flex items-center gap-1">
+                <div className="text-xs font-bold text-blue-600 inline-flex items-center gap-1">
                   <QrCode className="w-3.5 h-3.5" /> PromptPay Dynamic QR & ตรวจสอบสลิปด้วย AI
                 </div>
                 <h4 className="text-base font-bold text-slate-900 mt-0.5">
@@ -1066,7 +1066,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Left: Dynamic PromptPay QR */}
               <div className="rounded-2xl border border-blue-100 bg-[#F4F7FB] p-4 flex flex-col items-center text-center space-y-3">
-                <div className="text-xs font-bold text-[#0B3D91]">สแกนจ่ายผ่าน Thai PromptPay (ล็อกยอดอัตโนมัติ)</div>
+                <div className="text-xs font-bold text-[#0F244A]">สแกนจ่ายผ่าน Thai PromptPay (ล็อกยอดอัตโนมัติ)</div>
                 <div className="text-xl font-bold text-slate-900 font-mono tabular-nums">
                   ฿{(qrModalInvoice.balanceDue > 0 ? qrModalInvoice.balanceDue : qrModalInvoice.grandTotal).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                 </div>
@@ -1098,11 +1098,11 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
               {/* Right: AI Slip Verification */}
               <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
                 <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-[#0B3D91]" />
+                  <Sparkles className="w-4 h-4 text-[#0F244A]" />
                   อัปโหลดสลิปโอนเงินให้ AI ตรวจสอบอัตโนมัติ
                 </div>
-                <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 hover:border-[#1565C0]/50 p-4 cursor-pointer bg-slate-50/50 text-xs text-slate-600">
-                  <Upload className="w-5 h-5 text-[#1565C0]" />
+                <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 hover:border-blue-500/50 p-4 cursor-pointer bg-slate-50/50 text-xs text-slate-600">
+                  <Upload className="w-5 h-5 text-blue-600" />
                   <span>{slipDataUrl ? 'เปลี่ยนรูปสลิปโอนเงิน' : 'เลือกรูปสลิปการโอนเงิน (JPG/PNG)'}</span>
                   <input
                     type="file"
@@ -1126,7 +1126,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
                       type="button"
                       disabled={slipBusy}
                       onClick={() => void handleVerifySlipNow(false)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#0B3D91] text-[#0B3D91] hover:bg-blue-50 text-xs font-bold cursor-pointer disabled:opacity-50"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-blue-600 text-[#0F244A] hover:bg-blue-50 text-xs font-bold cursor-pointer disabled:opacity-50"
                     >
                       {slipBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
                       ตรวจสลิปอย่างเดียว

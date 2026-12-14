@@ -118,10 +118,10 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-5 print:border-0 print:p-0 print:shadow-none">
       {/* Printable Official Company Letterhead (visible cleanly in Print / PDF) */}
-      <div className="hidden border-b-2 border-[#0B3D91] pb-3 print:block">
+      <div className="hidden border-b-2 border-blue-600 pb-3 print:block">
         <div className="flex items-start justify-between">
           <div>
-            <div className="text-lg font-extrabold text-[#0B3D91]">
+            <div className="text-lg font-extrabold text-[#0F244A]">
               {branding?.companyName || 'TechFlow Service'}
             </div>
             {branding?.companySubtitle && (
@@ -142,7 +142,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
       {/* Interactive Screen Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between no-print">
         <div className="flex items-start gap-2.5">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0B3D91] text-white">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
             <FileText className="h-5 w-5" />
           </div>
           <div>
@@ -160,7 +160,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
             aria-label="เลือกรอบเดือนรายงานผู้บริหาร"
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#0B3D91] focus:bg-white focus:outline-none"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none"
           >
             {monthOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -198,9 +198,9 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
         <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
           <div className="flex items-center justify-between text-xs font-bold text-slate-600">
             <span className="inline-flex items-center gap-1.5">
-              <Wrench className="h-3.5 w-3.5 text-[#0B3D91]" /> งานซ่อมบำรุง
+              <Wrench className="h-3.5 w-3.5 text-[#0F244A]" /> งานซ่อมบำรุง
             </span>
-            <span className="font-mono text-[#0B3D91]">{summary.repairsCompletionPct}% ปิดงาน</span>
+            <span className="font-mono text-[#0F244A]">{summary.repairsCompletionPct}% ปิดงาน</span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold text-slate-900 tabular-nums">{summary.repairsDone}</span>
@@ -298,7 +298,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
             <h3 className="text-xs font-bold text-slate-900">
               สรุปการใช้น้ำ-ไฟแยกตามจุดมิเตอร์ ({summary.monthLabelThai})
             </h3>
-            <span className="font-mono text-xs font-bold text-[#0B3D91] tabular-nums">
+            <span className="font-mono text-xs font-bold text-[#0F244A] tabular-nums">
               รวมประมาณ ฿{Math.round(summary.totalUtilityCost).toLocaleString('th-TH')}
             </span>
           </div>

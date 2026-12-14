@@ -29,7 +29,7 @@ export const UploadProgressBanner: React.FC<UploadProgressBannerProps> = ({
       className={`rounded-xl border px-3 py-2.5 text-xs ${
         isDone
           ? 'border-emerald-200 bg-emerald-50/80 text-emerald-900'
-          : 'border-blue-200 bg-blue-50/80 text-[#0B3D91]'
+          : 'border-blue-200 bg-blue-50/80 text-[#0F244A]'
       } ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -37,7 +37,7 @@ export const UploadProgressBanner: React.FC<UploadProgressBannerProps> = ({
           {isDone ? (
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
           ) : (
-            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#1565C0]" />
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-600" />
           )}
           <span className="truncate">{progress.label}</span>
         </span>

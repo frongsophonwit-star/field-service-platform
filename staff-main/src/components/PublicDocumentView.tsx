@@ -100,7 +100,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
           <button
             type="button"
             onClick={onExitToApp}
-            className="mt-5 min-h-[42px] rounded-xl bg-[#0B3D91] px-5 text-xs font-bold text-white hover:bg-[#1565C0]"
+            className="mt-5 min-h-[42px] rounded-xl bg-blue-600 px-5 text-xs font-bold text-white hover:bg-blue-700"
           >
             กลับสู่หน้าหลัก
           </button>
@@ -124,7 +124,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
         {/* Top Action Bar (Hidden when printing) */}
         <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B3D91] text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
               <FileText className="h-4.5 w-4.5" />
             </span>
             <div>
@@ -139,7 +139,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
                 href={q.pdfShareUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#0B3D91] bg-blue-50 px-3.5 text-xs font-bold text-[#0B3D91] hover:bg-blue-100"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-blue-600 bg-blue-50 px-3.5 text-xs font-bold text-[#0F244A] hover:bg-blue-100"
               >
                 <Download className="h-4 w-4" />
                 ดาวน์โหลด PDF (Drive)
@@ -148,7 +148,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-4 text-xs font-bold text-white hover:bg-[#1565C0]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-700"
             >
               <Printer className="h-4 w-4" />
               พิมพ์ / บันทึก PDF
@@ -279,7 +279,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
             <div className="space-y-3 sm:col-span-6">
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs">
                 <div className="font-bold text-slate-700">ตัวอักษรยอดสุทธิ</div>
-                <div className="mt-1 font-semibold text-[#0B3D91]">
+                <div className="mt-1 font-semibold text-[#0F244A]">
                   ({formatThaiBahtText(q.grandTotal)})
                 </div>
               </div>
@@ -319,7 +319,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between border-t-2 border-[#0B3D91] pt-2 text-sm font-extrabold text-[#0B3D91]">
+                <div className="flex justify-between border-t-2 border-blue-600 pt-2 text-sm font-extrabold text-[#0F244A]">
                   <span>ยอดสุทธิทั้งสิ้น</span>
                   <span className="font-mono tabular-nums">฿{formatBaht(q.grandTotal)}</span>
                 </div>
@@ -359,7 +359,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
                     <div>
                       <div className="font-bold text-slate-900">
                         {PAYMENT_TYPE_LABEL[p.paymentType]} ·{' '}
-                        <span className="font-mono text-[#0B3D91]">{p.id}</span>
+                        <span className="font-mono text-[#0F244A]">{p.id}</span>
                       </div>
                       <div className="text-slate-500">
                         {p.timestamp} · {PAYMENT_METHOD_LABEL[p.paymentMethod]}
@@ -375,7 +375,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
                           href={p.receiptPdfUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="no-print inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-[#0B3D91] hover:bg-blue-50"
+                          className="no-print inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-[#0F244A] hover:bg-blue-50"
                         >
                           <Download className="h-3 w-3" />
                           ใบเสร็จ PDF
@@ -393,7 +393,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
             <section className="mt-6 grid grid-cols-1 gap-4 border-t border-slate-200 pt-5 sm:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs">
                 <div className="flex items-center gap-1.5 font-bold text-slate-800">
-                  <Wrench className="h-3.5 w-3.5 text-[#0B3D91]" />
+                  <Wrench className="h-3.5 w-3.5 text-[#0F244A]" />
                   สถานะงานซ่อม ({repair.id})
                 </div>
                 <div className="mt-1.5 font-semibold text-slate-900">

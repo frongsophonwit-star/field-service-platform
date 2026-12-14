@@ -158,7 +158,7 @@ export const TrackingHistoryView: React.FC<TrackingHistoryViewProps> = ({
                 ติดตามสถานะและประวัติการซ่อมย้อนหลัง
               </h2>
               {isAdmin && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-[#0B3D91] px-2 py-0.5 text-[10px] font-bold text-white">
+                <span className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
                   <ShieldCheck className="h-3 w-3" />
                   Admin Edit
                 </span>
@@ -178,7 +178,7 @@ export const TrackingHistoryView: React.FC<TrackingHistoryViewProps> = ({
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
                 placeholder="ค้นหาชื่อผู้แจ้ง สถานที่ รหัสงาน..."
-                className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none sm:w-64"
+                className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none sm:w-64"
               />
             </div>
 
@@ -186,7 +186,7 @@ export const TrackingHistoryView: React.FC<TrackingHistoryViewProps> = ({
               aria-label="กรองประวัติตามสถานะ"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as RepairStatus | 'ALL')}
-              className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-[#1565C0] focus:outline-none"
+              className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
             >
               <option value="ALL">ทุกสถานะ ({summary.total})</option>
               <option value="รอดำเนินการ">รอดำเนินการ ({summary.wait})</option>
@@ -316,7 +316,7 @@ export const TrackingHistoryView: React.FC<TrackingHistoryViewProps> = ({
                                 })
                               }
                               aria-label={`ดูรูปประกอบ ${item.id} รูปที่ ${idx + 1}`}
-                              className="overflow-hidden rounded-lg border border-slate-200 bg-slate-100 hover:border-[#1565C0]"
+                              className="overflow-hidden rounded-lg border border-slate-200 bg-slate-100 hover:border-blue-500"
                             >
                               <img
                                 src={imgMeta.previewUrl}
@@ -343,7 +343,7 @@ export const TrackingHistoryView: React.FC<TrackingHistoryViewProps> = ({
                         aria-label={`เปิดไทม์ไลน์ประวัติ ${item.id}`}
                         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                       >
-                        <History className="h-3.5 w-3.5 text-[#1565C0]" />
+                        <History className="h-3.5 w-3.5 text-blue-600" />
                         ประวัติ ({item.history?.length || 1})
                       </button>
                     </div>
@@ -362,7 +362,7 @@ export const TrackingHistoryView: React.FC<TrackingHistoryViewProps> = ({
           >
             <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
-                <p className="font-mono text-xs font-bold text-[#1565C0] tabular-nums">
+                <p className="font-mono text-xs font-bold text-blue-600 tabular-nums">
                   {selectedTicket.id}
                 </p>
                 <h3 className="text-base font-bold text-slate-900">
@@ -397,7 +397,7 @@ export const TrackingHistoryView: React.FC<TrackingHistoryViewProps> = ({
                     }}
                     className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
                       adminEditing
-                        ? 'border-[#0B3D91] bg-blue-50 text-[#0B3D91]'
+                        ? 'border-blue-600 bg-blue-50 text-[#0F244A]'
                         : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
                     }`}
                   >
@@ -433,7 +433,7 @@ export const TrackingHistoryView: React.FC<TrackingHistoryViewProps> = ({
               {isAdmin && adminEditing && editDraft && (
                 <form
                   onSubmit={handleSaveAdminEdit}
-                  className="mt-3 space-y-2.5 rounded-xl border border-[#1565C0]/30 bg-blue-50/40 p-3"
+                  className="mt-3 space-y-2.5 rounded-xl border border-blue-500/30 bg-blue-50/40 p-3"
                 >
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700">
@@ -567,7 +567,7 @@ export const TrackingHistoryView: React.FC<TrackingHistoryViewProps> = ({
                   <button
                     type="submit"
                     disabled={saving}
-                    className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0B3D91] px-3 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                    className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
                     <Save className="h-3.5 w-3.5" />
                     {saving ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข (Admin)'}
@@ -616,7 +616,7 @@ export const TrackingHistoryView: React.FC<TrackingHistoryViewProps> = ({
                               target="_blank"
                               rel="noopener noreferrer"
                               aria-label={`เปิดรูปภาพ ${idx + 1}`}
-                              className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded bg-slate-900/75 text-white hover:bg-[#0B3D91]"
+                              className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded bg-slate-900/75 text-white hover:bg-blue-600"
                             >
                               <ExternalLink className="h-2.5 w-2.5" />
                             </a>

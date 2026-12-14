@@ -282,12 +282,12 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
     <section
       aria-label="ศูนย์ทดสอบความพร้อมและประสิทธิภาพระบบ"
       data-testid="enterprise-diagnostics-section"
-      className="rounded-2xl border border-[#0B3D91]/25 bg-white p-5 sm:p-6"
+      className="rounded-2xl border border-blue-600/25 bg-white p-5 sm:p-6"
     >
       {/* Section Header */}
       <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0B3D91] text-white">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
             <Gauge className="h-5 w-5" />
           </div>
           <div>
@@ -295,7 +295,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
               <h2 className="text-base font-bold text-slate-900">
                 ศูนย์ทดสอบความพร้อมและประสิทธิภาพระบบ (Enterprise Diagnostics &amp; Load Test)
               </h2>
-              <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-[#0B3D91]">
+              <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-[#0F244A]">
                 เฉพาะ Admin
               </span>
             </div>
@@ -310,7 +310,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
           onClick={handleRunFullSuite}
           disabled={anyBusy}
           data-testid="diagnostics-run-all-btn"
-          className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap"
+          className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
         >
           <Sparkles className={`h-4 w-4 ${busyAll ? 'animate-pulse' : ''}`} />
           {busyAll ? 'กำลังรันชุดทดสอบทั้งหมด...' : 'รันทดสอบครบทุกหัวข้อ'}
@@ -332,7 +332,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Activity className="h-4 w-4 text-[#1565C0]" />
+                <Activity className="h-4 w-4 text-blue-600" />
                 1. ทดสอบโหลดและผู้ใช้พร้อมกัน (Concurrency Load Test)
               </h3>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -358,7 +358,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
                     onClick={() => setConcurrency(opt)}
                     className={`min-h-[34px] rounded-lg px-3 font-mono text-xs font-bold transition ${
                       concurrency === opt
-                        ? 'bg-[#0B3D91] text-white'
+                        ? 'bg-blue-600 text-white'
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
@@ -372,7 +372,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
                 onClick={handleLoadTest}
                 disabled={anyBusy}
                 data-testid="diagnostics-load-btn"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1565C0] px-4 py-2 text-xs font-bold text-white hover:bg-[#0B3D91] disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1565C0] px-4 py-2 text-xs font-bold text-white hover:bg-blue-600 disabled:opacity-60 whitespace-nowrap"
               >
                 <Play className="h-3.5 w-3.5" />
                 {busyLoad ? `กำลังยิง ${concurrency} คำขอ...` : 'เริ่มทดสอบโหลด'}
@@ -395,7 +395,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
 
                 <div className="rounded-xl border border-slate-200 bg-white p-3.5">
                   <p className="text-[11px] font-semibold text-slate-500">เวลาตอบสนองเฉลี่ย (Avg)</p>
-                  <p className="mt-1 font-mono text-xl font-extrabold text-[#0B3D91] tabular-nums">
+                  <p className="mt-1 font-mono text-xl font-extrabold text-[#0F244A] tabular-nums">
                     {loadResult.avgMs.toLocaleString()} ms
                   </p>
                   <p className="mt-0.5 font-mono text-[11px] text-slate-500 tabular-nums">
@@ -439,7 +439,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
 
                 <div className="rounded-xl border border-slate-200 bg-white p-3">
                   <p className="flex items-center gap-1.5 font-bold text-slate-800">
-                    <Lock className="h-3.5 w-3.5 text-[#1565C0]" />
+                    <Lock className="h-3.5 w-3.5 text-blue-600" />
                     Google Apps Script (Code.gs + LockService)
                   </p>
                   <p className="mt-1 text-[11px] text-slate-600">
@@ -459,7 +459,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Database className="h-4 w-4 text-[#1565C0]" />
+                <Database className="h-4 w-4 text-blue-600" />
                 2. ตรวจสอบความสมบูรณ์ของข้อมูลและโควตาชีต (Data Integrity &amp; Capacity Audit)
               </h3>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -472,7 +472,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
               onClick={handleDataAudit}
               disabled={anyBusy}
               data-testid="diagnostics-audit-btn"
-              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#0B3D91]/30 bg-white px-4 py-2 text-xs font-bold text-[#0B3D91] hover:bg-blue-50 disabled:opacity-60 whitespace-nowrap"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-blue-600/30 bg-white px-4 py-2 text-xs font-bold text-[#0F244A] hover:bg-blue-50 disabled:opacity-60 whitespace-nowrap"
             >
               <ShieldCheck className="h-4 w-4" />
               {busyAudit ? 'กำลังตรวจสุขภาพข้อมูล...' : 'ตรวจสุขภาพข้อมูลทั้ง 14 แท็บหลัก'}
@@ -624,7 +624,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
                 {/* RBAC Simulation */}
                 <div className={`rounded-xl border p-3.5 ${statusStyle(auditResult.rbacCheck.status).border}`}>
                   <p className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                    <ShieldAlert className="h-3.5 w-3.5 text-[#1565C0]" />
+                    <ShieldAlert className="h-3.5 w-3.5 text-blue-600" />
                     จำลองสิทธิ์ RBAC (Staff → Admin)
                   </p>
                   <p className={`mt-1 font-mono text-sm font-extrabold ${statusStyle(auditResult.rbacCheck.status).text}`}>
@@ -644,7 +644,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <FlaskConical className="h-4 w-4 text-[#1565C0]" />
+                <FlaskConical className="h-4 w-4 text-blue-600" />
                 3. ทดสอบครบวงจรแบบสะอาด (E2E Smoke Test + Auto-Cleanup)
               </h3>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -710,7 +710,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
           <div className="flex flex-col gap-3 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <ClipboardCheck className="h-4 w-4 text-[#0B3D91]" />
+                <ClipboardCheck className="h-4 w-4 text-[#0F244A]" />
                 4. รายงานผลและส่งออก (Test Report Checklist)
               </h3>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -741,7 +741,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
                 onClick={handleSaveReport}
                 disabled={combinedChecklist.length === 0 || busySaveReport}
                 data-testid="diagnostics-save-report-btn"
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
               >
                 <FileCheck2 className="h-3.5 w-3.5" />
                 {busySaveReport ? 'กำลังบันทึกลงชีต...' : 'บันทึกลง System_Version_Log'}

@@ -99,14 +99,14 @@ export const AssetMaintenanceTimeline: React.FC<AssetMaintenanceTimelineProps> =
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <h4 className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
-          <History className="h-3.5 w-3.5 text-[#0B3D91]" />
+          <History className="h-3.5 w-3.5 text-[#0F244A]" />
           ประวัติการซ่อมบำรุงย้อนหลังของเครื่องนี้ ({entries.length} รายการ)
         </h4>
         {compact && entries.length > maxInitialItems && (
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="text-[11px] font-bold text-[#1565C0] hover:underline cursor-pointer"
+            className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
           >
             {expanded ? 'ย่อรายการ' : `ดูทั้งหมด (${entries.length})`}
           </button>
@@ -138,7 +138,7 @@ export const AssetMaintenanceTimeline: React.FC<AssetMaintenanceTimelineProps> =
               <div className="rounded-xl border border-slate-200/90 bg-white p-3 shadow-2xs space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="font-mono font-bold text-[#0B3D91] tabular-nums">
+                    <span className="font-mono font-bold text-[#0F244A] tabular-nums">
                       {item.id}
                     </span>
                     <span className="text-slate-300">·</span>
@@ -165,7 +165,7 @@ export const AssetMaintenanceTimeline: React.FC<AssetMaintenanceTimelineProps> =
 
                 <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">
                   <span className="inline-flex items-center gap-1 font-semibold text-slate-600">
-                    <Wrench className="h-3 w-3 text-[#1565C0]" />
+                    <Wrench className="h-3 w-3 text-blue-600" />
                     วิธีแก้ไข:{' '}
                   </span>
                   <span>
@@ -205,7 +205,7 @@ export const AssetMaintenanceTimeline: React.FC<AssetMaintenanceTimelineProps> =
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="w-full rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-[#0B3D91] hover:bg-slate-50 cursor-pointer"
+          className="w-full rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-[#0F244A] hover:bg-slate-50 cursor-pointer"
         >
           แสดงประวัติการซ่อมเพิ่มเติมอีก {hiddenCount} รายการ
         </button>

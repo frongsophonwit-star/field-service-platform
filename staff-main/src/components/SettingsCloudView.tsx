@@ -20,6 +20,7 @@ import {
   KeyRound,
   Link2,
   LogOut,
+  MessageCircle,
   QrCode,
   RefreshCw,
   Rocket,
@@ -54,6 +55,7 @@ import {
   type WorkShift,
 } from '../types';
 import { DEFAULT_WORK_SHIFTS } from '../utils/shiftOtLogic';
+import { sendStaffLineAlertBestEffort } from '../utils/lineAlertClient';
 import {
   INDUSTRY_TYPES,
   normalizeIndustryProfileConfig,
@@ -844,37 +846,81 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
   };
 
   return (
+    <div className="space-y-5">
+      {/* TechFlow Navy Gradient Settings Header */}
+      <section className="rounded-2xl bg-gradient-to-br from-[#09152B] via-[#0F244A] to-[#173A7A] p-5 text-white shadow-sm">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-blue-200 ring-1 ring-white/15">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              TechFlow Security &amp; Cloud
+            </span>
+            <h2 className="mt-2 font-display text-lg font-extrabold text-white sm:text-xl">
+              ความปลอดภัย คลาวด์ และการแจ้งเตือน
+            </h2>
+            <p className="mt-0.5 text-xs text-blue-200/90">
+              จัดการรหัส PIN 6 หลัก, Google Apps Script, LINE Alert และตั้งค่าองค์กร
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="rounded-xl bg-white/10 px-3 py-1.5 font-semibold text-blue-100 ring-1 ring-white/15">
+              {currentUser.name} · {currentUser.accessRole}
+            </span>
+          </div>
+        </div>
+      </section>
+
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-      {/* Left Grouped Settings Navigation Hub (Image 1 clean grouped list) */}
+      {/* Left Grouped Settings Navigation Hub */}
       <aside
         aria-label="เมนูการตั้งค่า"
         className={`space-y-4 lg:col-span-4 ${mobileDetailOpen ? 'hidden lg:block' : 'block'}`}
       >
         {/* Group 1: General & Account */}
-        <div className="rounded-3xl border border-slate-200/80 bg-white p-2.5">
-          <p className="px-3 pt-2 pb-1.5 text-xs font-semibold text-slate-400">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
+          <p className="px-3 pt-1 pb-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
             ทั่วไปและบัญชี
           </p>
-          <div className="divide-y divide-slate-100">
+          <div className="space-y-1">
             <button
               type="button"
               onClick={() => selectSection('security')}
-              className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
-                activeSection === 'security' ? 'bg-blue-50/80 text-[#0B3D91]' : 'hover:bg-slate-50'
+              className={`flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition cursor-pointer ${
+                activeSection === 'security'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'hover:bg-slate-50 text-slate-800'
               }`}
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+              <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                  activeSection === 'security'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-blue-50 text-blue-600'
+                }`}
+              >
                 <KeyRound className="h-4.5 w-4.5" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-bold text-slate-900">
+                <span
+                  className={`block truncate text-sm font-bold ${
+                    activeSection === 'security' ? 'text-white' : 'text-[#0F244A]'
+                  }`}
+                >
                   ความปลอดภัย &amp; รหัส PIN
                 </span>
-                <span className="block truncate text-[11px] text-slate-500">
+                <span
+                  className={`block truncate text-[11px] ${
+                    activeSection === 'security' ? 'text-blue-100' : 'text-slate-500'
+                  }`}
+                >
                   {currentUser.name} · {authStatus.hasBiometric ? 'PIN + Biometric' : 'รหัส PIN 6 หลัก'}
                 </span>
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+              <ChevronRight
+                className={`h-4 w-4 shrink-0 ${
+                  activeSection === 'security' ? 'text-white/80' : 'text-slate-300'
+                }`}
+              />
             </button>
 
             {isAdmin && onOpenUserManagement && (
@@ -883,7 +929,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 onClick={onOpenUserManagement}
                 className="flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-slate-50"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B3D91]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0F244A]">
                   <UserCog className="h-4.5 w-4.5" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -902,10 +948,10 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               type="button"
               onClick={() => selectSection('branding')}
               className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
-                activeSection === 'branding' ? 'bg-blue-50/80 text-[#0B3D91]' : 'hover:bg-slate-50'
+                activeSection === 'branding' ? 'bg-blue-50/80 text-[#0F244A]' : 'hover:bg-slate-50'
               }`}
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#0B3D91]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#0F244A]">
                 <Building2 className="h-4.5 w-4.5" />
               </span>
               <span className="min-w-0 flex-1">
@@ -924,7 +970,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 type="button"
                 onClick={() => selectSection('industry')}
                 className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
-                  activeSection === 'industry' ? 'bg-blue-50/80 text-[#0B3D91]' : 'hover:bg-slate-50'
+                  activeSection === 'industry' ? 'bg-blue-50/80 text-[#0F244A]' : 'hover:bg-slate-50'
                 }`}
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
@@ -944,10 +990,10 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               type="button"
               onClick={() => selectSection('departments')}
               className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
-                activeSection === 'departments' ? 'bg-blue-50/80 text-[#0B3D91]' : 'hover:bg-slate-50'
+                activeSection === 'departments' ? 'bg-blue-50/80 text-[#0F244A]' : 'hover:bg-slate-50'
               }`}
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#1565C0]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
                 <ShieldCheck className="h-4.5 w-4.5" />
               </span>
               <span className="min-w-0 flex-1">
@@ -966,10 +1012,10 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 type="button"
                 onClick={() => selectSection('audit_logs')}
                 className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
-                  activeSection === 'audit_logs' ? 'bg-blue-50/80 text-[#0B3D91]' : 'hover:bg-slate-50'
+                  activeSection === 'audit_logs' ? 'bg-blue-50/80 text-[#0F244A]' : 'hover:bg-slate-50'
                 }`}
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0B3D91]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F244A]">
                   <Activity className="h-4.5 w-4.5" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -989,7 +1035,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 type="button"
                 onClick={() => selectSection('owner_console')}
                 className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
-                  activeSection === 'owner_console' ? 'bg-blue-50/80 text-[#0B3D91]' : 'hover:bg-slate-50'
+                  activeSection === 'owner_console' ? 'bg-blue-50/80 text-[#0F244A]' : 'hover:bg-slate-50'
                 }`}
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
@@ -1011,7 +1057,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               type="button"
               onClick={() => selectSection('pwa')}
               className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
-                activeSection === 'pwa' ? 'bg-blue-50/80 text-[#0B3D91]' : 'hover:bg-slate-50'
+                activeSection === 'pwa' ? 'bg-blue-50/80 text-[#0F244A]' : 'hover:bg-slate-50'
               }`}
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
@@ -1040,7 +1086,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               type="button"
               onClick={() => selectSection('cloud')}
               className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
-                activeSection === 'cloud' ? 'bg-blue-50/80 text-[#0B3D91]' : 'hover:bg-slate-50'
+                activeSection === 'cloud' ? 'bg-blue-50/80 text-[#0F244A]' : 'hover:bg-slate-50'
               }`}
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
@@ -1061,10 +1107,10 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               type="button"
               onClick={() => selectSection('line')}
               className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
-                activeSection === 'line' ? 'bg-blue-50/80 text-[#0B3D91]' : 'hover:bg-slate-50'
+                activeSection === 'line' ? 'bg-blue-50/80 text-[#0F244A]' : 'hover:bg-slate-50'
               }`}
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B3D91]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0F244A]">
                 <Bell className="h-4.5 w-4.5" />
               </span>
               <span className="min-w-0 flex-1">
@@ -1082,7 +1128,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               type="button"
               onClick={() => selectSection('qr')}
               className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
-                activeSection === 'qr' ? 'bg-blue-50/80 text-[#0B3D91]' : 'hover:bg-slate-50'
+                activeSection === 'qr' ? 'bg-blue-50/80 text-[#0F244A]' : 'hover:bg-slate-50'
               }`}
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700">
@@ -1114,7 +1160,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   onClick={() => selectSection('diagnostics')}
                   className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
                     activeSection === 'diagnostics'
-                      ? 'bg-blue-50/80 text-[#0B3D91]'
+                      ? 'bg-blue-50/80 text-[#0F244A]'
                       : 'hover:bg-slate-50'
                   }`}
                 >
@@ -1139,11 +1185,11 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   onClick={() => selectSection('upgrade')}
                   className={`flex min-h-[54px] w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
                     activeSection === 'upgrade'
-                      ? 'bg-blue-50/80 text-[#0B3D91]'
+                      ? 'bg-blue-50/80 text-[#0F244A]'
                       : 'hover:bg-slate-50'
                   }`}
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0B3D91]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F244A]">
                     <Rocket className="h-4.5 w-4.5" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -1204,7 +1250,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
           <button
             type="button"
             onClick={closeMobileDetail}
-            className="inline-flex min-h-[38px] items-center gap-1.5 text-xs font-bold text-[#0B3D91]"
+            className="inline-flex min-h-[38px] items-center gap-1.5 text-xs font-bold text-[#0F244A]"
           >
             <ArrowLeft className="h-4 w-4" />
             ตั้งค่า
@@ -1316,7 +1362,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 type="button"
                 disabled={industrySaving || industryDraft.enabledPacks.length === 0}
                 onClick={() => void handleSaveIndustryProfile()}
-                className="rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
               >
                 {industrySaving ? 'กำลังบันทึก...' : 'บันทึก Industry Profile'}
               </button>
@@ -1331,7 +1377,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
             className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6"
           >
             <div className="flex items-start gap-2.5 border-b border-slate-100 pb-4">
-              <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-[#0B3D91]" />
+              <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-[#0F244A]" />
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   ข้อมูลแบรนด์และองค์กร (White-Label Settings)
@@ -1355,7 +1401,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                     disabled={!isAdmin || busyBrand}
                     onChange={(e) => setBrandForm((prev) => ({ ...prev, companyName: e.target.value }))}
                     placeholder="เช่น บริษัท เอ.บี.ซี. เซอร์วิส จำกัด"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
                   />
                 </div>
                 <div>
@@ -1371,7 +1417,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                       setBrandForm((prev) => ({ ...prev, companySubtitle: e.target.value }))
                     }
                     placeholder="เช่น ระบบแจ้งซ่อม คลังอะไหล่ และบริหารงานช่างมืออาชีพ"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
                   />
                 </div>
               </div>
@@ -1389,7 +1435,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                     setBrandForm((prev) => ({ ...prev, companyAddress: e.target.value }))
                   }
                   placeholder="เช่น 99/9 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110"
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
                 />
               </div>
 
@@ -1407,7 +1453,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                       setBrandForm((prev) => ({ ...prev, companyPhone: e.target.value }))
                     }
                     placeholder="เช่น 02-123-4567 / 081-234-5678"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
                   />
                 </div>
                 <div>
@@ -1423,7 +1469,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                       setBrandForm((prev) => ({ ...prev, companyTaxId: e.target.value }))
                     }
                     placeholder="เช่น 0105560000000"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-blue-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
                   />
                 </div>
               </div>
@@ -1441,7 +1487,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                     setBrandForm((prev) => ({ ...prev, promptPayId: e.target.value }))
                   }
                   placeholder="เช่น 0812345678 หรือ 0105560000000"
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-blue-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-600"
                 />
               </div>
 
@@ -1547,7 +1593,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                       ควบคุมสิทธิ์ระดับองค์กรสำหรับโมดูลวิเคราะห์ปัญหาหน้างานและ OBD2 (บันทึก Audit Log ทุกครั้งที่เปลี่ยน)
                     </p>
                   </div>
-                  <span className="rounded-lg bg-white border border-blue-200 px-2.5 py-1 text-[11px] font-bold text-[#0B3D91]">
+                  <span className="rounded-lg bg-white border border-blue-200 px-2.5 py-1 text-[11px] font-bold text-[#0F244A]">
                     แพ็กเกจปัจจุบัน: {PACKAGE_TIER_META[brandForm.packageTier || 'enterprise'].label}
                   </span>
                 </div>
@@ -1568,7 +1614,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                         }
                         className={`flex flex-col justify-between rounded-xl border p-3 text-left transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${
                           selected
-                            ? 'border-[#0B3D91] bg-white ring-1 ring-[#0B3D91]/20'
+                            ? 'border-blue-600 bg-white ring-1 ring-[#0B3D91]/20'
                             : 'border-slate-200 bg-white/70 hover:bg-white'
                         }`}
                       >
@@ -1576,7 +1622,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                           <div className="flex items-center justify-between gap-1.5">
                             <span
                               className={`text-xs font-extrabold ${
-                                selected ? 'text-[#0B3D91]' : 'text-slate-800'
+                                selected ? 'text-[#0F244A]' : 'text-slate-800'
                               }`}
                             >
                               {meta.label}
@@ -1701,7 +1747,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
-            <ShieldCheck className="h-5 w-5 text-[#1565C0]" />
+            <ShieldCheck className="h-5 w-5 text-blue-600" />
             <div>
               <h2 className="text-base font-bold text-slate-900">
                 ความปลอดภัยบัญชีผู้ใช้ ({currentUser.name} · {currentUser.accessRole})
@@ -1774,7 +1820,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               <button
                 type="submit"
                 disabled={busySec}
-                className="min-h-[42px] rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                className="min-h-[42px] rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 {busySec ? 'กำลังบันทึกรหัส PIN ใหม่...' : 'บันทึกรหัส PIN ใหม่'}
               </button>
@@ -1784,8 +1830,8 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
           {/* Biometric Fingerprint / Face ID */}
           <div className="border-t border-slate-100 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Fingerprint className="h-4 w-4 text-[#1565C0]" />
-              <ScanFace className="h-4 w-4 text-[#1565C0]" />
+              <Fingerprint className="h-4 w-4 text-blue-600" />
+              <ScanFace className="h-4 w-4 text-blue-600" />
               ปลดล็อกด้วยลายนิ้วมือ หรือสแกนใบหน้า (WebAuthn)
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-slate-600">
@@ -1810,7 +1856,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   disabled={busySec || !bioSupported}
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
                 >
-                  <Fingerprint className="h-4 w-4 text-[#1565C0]" />
+                  <Fingerprint className="h-4 w-4 text-blue-600" />
                   {authStatus.hasBiometric ? 'เพิ่มอุปกรณ์สแกนนิ้ว/ใบหน้า' : 'ลงทะเบียนลายนิ้วมือ / Face ID'}
                 </button>
 
@@ -1849,9 +1895,9 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
 
         {/* Admin-Only Shortcut to Multi-User & Menu Permissions Management */}
         {currentUser.accessRole === 'Admin' && onOpenUserManagement && (
-          <div className="mt-6 flex flex-col gap-3 rounded-xl border border-[#1565C0]/25 bg-blue-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-6 flex flex-col gap-3 rounded-xl border border-blue-500/25 bg-blue-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2.5">
-              <UserCog className="mt-0.5 h-5 w-5 shrink-0 text-[#0B3D91]" />
+              <UserCog className="mt-0.5 h-5 w-5 shrink-0 text-[#0F244A]" />
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
                   จัดการผู้ใช้งาน รหัส PIN พนักงาน และสิทธิ์เมนู (Admin)
@@ -1864,7 +1910,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
             <button
               type="button"
               onClick={onOpenUserManagement}
-              className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap"
+              className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 whitespace-nowrap"
             >
               <UserCog className="h-4 w-4" />
               เปิดหน้าจัดการผู้ใช้งานและสิทธิ์
@@ -1879,7 +1925,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
-            <Cloud className="h-5 w-5 text-[#1565C0]" />
+            <Cloud className="h-5 w-5 text-blue-600" />
             <div>
               <h2 className="text-base font-bold text-slate-900">
                 เชื่อมต่อ Google Sheet &ldquo;{backupConfig.spreadsheetName || 'ระบบงานช่าง'}&rdquo; ผ่าน Google Apps Script Web App URL
@@ -1924,12 +1970,12 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 value={gasUrlInput}
                 onChange={(e) => setGasUrlInput(e.target.value)}
                 placeholder="https://script.google.com/macros/s/AKfycb.../exec"
-                className="min-h-[44px] flex-1 rounded-xl border border-slate-300 bg-white px-3.5 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20 sm:text-sm"
+                className="min-h-[44px] flex-1 rounded-xl border border-slate-300 bg-white px-3.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
               />
               <button
                 type="submit"
                 disabled={busyGas || isSyncing || !gasUrlInput.trim()}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
               >
                 <Link2 className="h-4 w-4" />
                 {busyGas ? 'กำลังเชื่อมต่อ...' : 'บันทึกและทดสอบเชื่อมต่อ'}
@@ -1949,7 +1995,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 </p>
               )}
               {backupConfig.lastPullAt && (
-                <p className="text-[11px] text-[#1565C0] tabular-nums">
+                <p className="text-[11px] text-blue-600 tabular-nums">
                   ดึงข้อมูลล่าสุดจากชีต: {new Date(backupConfig.lastPullAt).toLocaleString('th-TH')}
                 </p>
               )}
@@ -1960,7 +2006,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 type="checkbox"
                 checked={backupConfig.autoBackupEnabled}
                 onChange={(e) => onToggleAutoBackup(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                className="h-4 w-4 rounded border-slate-300 text-[#0F244A]"
               />
               เปิดบันทึกอัตโนมัติลง &ldquo;{backupConfig.spreadsheetName || 'ระบบงานช่าง'}&rdquo; ทุกระบบเมื่อกดบันทึก (แจ้งซ่อม · งานช่าง · ลูกค้า · คลัง · พนักงาน · ใบเสนอราคา)
             </label>
@@ -1982,7 +2028,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 type="button"
                 onClick={onRequestBackupToSheet}
                 disabled={busyGas || isSyncing}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 <Cloud className="h-3.5 w-3.5" />
                 ส่งข้อมูลสำรองทั้งหมดไปยัง &ldquo;{backupConfig.spreadsheetName || 'ระบบงานช่าง'}&rdquo; (Sync)
@@ -2014,7 +2060,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   href={backupConfig.spreadsheetUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-[#1565C0] hover:bg-slate-50"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-blue-600 hover:bg-slate-50"
                 >
                   เปิด Google Sheet
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -2038,7 +2084,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
-                <Code2 className="h-4 w-4 text-[#0B3D91]" />
+                <Code2 className="h-4 w-4 text-[#0F244A]" />
                 <p className="text-xs font-bold text-slate-900">
                   โค้ด Google Apps Script (Code.gs) สำหรับวางในไฟล์ &ldquo;{backupConfig.spreadsheetName || 'ระบบงานช่าง'}&rdquo;
                 </p>
@@ -2047,7 +2093,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyGasCode}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#0B3D91] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1565C0]"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
                 >
                   {copiedGasCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   {copiedGasCode ? 'คัดลอกโค้ดแล้ว' : 'คัดลอกโค้ด Code.gs'}
@@ -2102,11 +2148,11 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
       {activeSection === 'upgrade' && isAdmin && onUpgradeSystemVersion && (
         <section
           aria-label="อัปเวอร์ชันระบบและตรวจสอบโครงสร้างชีตหลัก"
-          className="rounded-3xl border border-[#0B3D91]/25 bg-white p-5 sm:p-6"
+          className="rounded-3xl border border-blue-600/25 bg-white p-5 sm:p-6"
         >
           <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2.5">
-              <Rocket className="mt-0.5 h-5 w-5 shrink-0 text-[#0B3D91]" />
+              <Rocket className="mt-0.5 h-5 w-5 shrink-0 text-[#0F244A]" />
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   อัปเวอร์ชันระบบและตรวจสอบโครงสร้างชีตหลัก (เฉพาะ Admin)
@@ -2119,7 +2165,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               </div>
             </div>
             {systemVersionLogs.length > 0 && (
-              <span className="inline-flex shrink-0 items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold text-[#0B3D91]">
+              <span className="inline-flex shrink-0 items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold text-[#0F244A]">
                 ล่าสุด: {systemVersionLogs[0].version}
               </span>
             )}
@@ -2141,7 +2187,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   setUpgradeError(null);
                 }}
                 placeholder="เช่น v2026.11.23-attendance-stock"
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -2157,7 +2203,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 disabled={busyUpgrade}
                 onChange={(e) => setUpgradeNote(e.target.value)}
                 placeholder="เช่น เพิ่มสรุปรายวัน/รายเดือน และอัปเดตหัวคอลัมน์ชีตหลัก"
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
               />
             </div>
           </div>
@@ -2181,7 +2227,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 }
                 setUpgradeConfirmOpen(true);
               }}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
             >
               <Rocket className="h-4 w-4" />
               {busyUpgrade ? 'กำลังอัปเวอร์ชันระบบ...' : 'อัปเวอร์ชันระบบ'}
@@ -2252,7 +2298,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                     className="flex flex-col gap-1 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div>
-                      <span className="font-mono font-bold text-[#0B3D91]">{item.version}</span>
+                      <span className="font-mono font-bold text-[#0F244A]">{item.version}</span>
                       <span className="mx-1.5 text-slate-300">·</span>
                       <span className="text-slate-700">{item.note}</span>
                     </div>
@@ -2352,7 +2398,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   setFactoryResetMode('new_client');
                   setFactoryResetOpen(true);
                 }}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#0B3D91] bg-[#0B3D91] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-blue-600 bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
               >
                 <Rocket className="h-4 w-4" />
                 ส่งมอบลูกค้าใหม่ (New Client)
@@ -2453,7 +2499,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-2.5">
-            <Bell className="mt-0.5 h-5 w-5 shrink-0 text-[#0B3D91]" />
+            <Bell className="mt-0.5 h-5 w-5 shrink-0 text-[#0F244A]" />
             <div>
               <h2 className="text-base font-bold text-slate-900">
                 ระบบแจ้งเตือนบนมือถือ (แถบหน้าต่างข้อความและรูปภาพ)
@@ -2498,10 +2544,49 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 }
               }}
               disabled={busyLine}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap cursor-pointer"
             >
               <Bell className="h-3.5 w-3.5" />
               {busyLine ? 'กำลังส่ง...' : 'ทดสอบแถบแจ้งเตือน (ข้อความ+รูป)'}
+            </button>
+            <button
+              type="button"
+              data-testid="test-line-worker-alert-btn"
+              onClick={async () => {
+                setBusyLine(true);
+                setLineMsg(null);
+                try {
+                  const result = await sendStaffLineAlertBestEffort({
+                    eventId: `line-test-${Date.now()}`,
+                    eventType: 'TEST',
+                    code: 'LINE-TEST',
+                    title: 'ทดสอบส่งแจ้งเตือน LINE (TechFlow Staff OS)',
+                    detail: `ส่งทดสอบโดย ${currentUser.name} (${currentUser.accessRole}) ผ่าน staff-control-worker`,
+                  });
+                  if (result.ok) {
+                    setLineMsg({
+                      text: `ส่งแจ้งเตือน LINE สำเร็จผ่าน staff-control-worker${result.mode ? ` (${result.mode})` : ''}`,
+                    });
+                  } else {
+                    setLineMsg({
+                      text: result.error || 'ส่งแจ้งเตือน LINE ไม่สำเร็จ กรุณาตรวจสอบการตั้งค่า Worker',
+                      isError: true,
+                    });
+                  }
+                } catch (err) {
+                  setLineMsg({
+                    text: err instanceof Error ? err.message : 'ส่งแจ้งเตือน LINE ไม่สำเร็จ',
+                    isError: true,
+                  });
+                } finally {
+                  setBusyLine(false);
+                }
+              }}
+              disabled={busyLine}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60 whitespace-nowrap cursor-pointer"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              {busyLine ? 'กำลังส่ง...' : 'ทดสอบส่งแจ้งเตือน LINE'}
             </button>
             {onSendOverdueAlert && (
               <button
@@ -2519,7 +2604,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 type="button"
                 onClick={handleSendDailySummary}
                 disabled={busyLine}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#0B3D91]/25 bg-blue-50 px-3.5 py-2 text-xs font-bold text-[#0B3D91] hover:bg-blue-100 disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-blue-600/25 bg-blue-50 px-3.5 py-2 text-xs font-bold text-[#0F244A] hover:bg-blue-100 disabled:opacity-60 whitespace-nowrap cursor-pointer"
               >
                 <BarChart3 className="h-3.5 w-3.5" />
                 ส่งสรุปประจำวันทันที
@@ -2548,7 +2633,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 สถานะแจ้งเตือนบนหน้าจอมือถือ (OS Notification + รูปภาพ):{' '}
                 <strong
                   className={
-                    notifPerm === 'granted' ? 'text-emerald-700' : 'text-[#0B3D91]'
+                    notifPerm === 'granted' ? 'text-emerald-700' : 'text-[#0F244A]'
                   }
                 >
                   {notifPerm === 'granted'
@@ -2572,7 +2657,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                       );
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1565C0] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
                 >
                   <Smartphone className="h-3.5 w-3.5" />
                   เปิดแจ้งเตือนบนเครื่องนี้
@@ -2691,7 +2776,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
       {activeSection === 'pwa' && (
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
         <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
-          <Smartphone className="h-5 w-5 text-[#1565C0]" />
+          <Smartphone className="h-5 w-5 text-blue-600" />
           <div>
             <h2 className="text-base font-bold text-slate-900">
               ดาวน์โหลดเข้ามือถือเป็นแอป (แบบ Play Store / PWA)
@@ -2727,7 +2812,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
             <button
               type="button"
               onClick={onInstallApp}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#1565C0]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-700"
             >
               <Download className="h-4 w-4" />
               ติดตั้งแอปทันที
@@ -2754,13 +2839,13 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                <Bell className="h-4 w-4 text-[#0B3D91]" />
+                <Bell className="h-4 w-4 text-[#0F244A]" />
                 การแจ้งเตือน Native Push & Background Sync (ออฟไลน์อัตโนมัติ)
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Background Sync: {isBackgroundSyncSupported() ? 'รองรับและเปิดใช้งานอัตโนมัติ' : 'ใช้ระบบซิงก์อัตโนมัติเมื่อกลับออนไลน์'} ·
                 สิทธิ์แจ้งเตือนเครื่องนี้:{' '}
-                <strong className="text-[#0B3D91]">
+                <strong className="text-[#0F244A]">
                   {notifPerm === 'granted' ? 'อนุญาตแล้ว' : notifPerm === 'denied' ? 'ถูกปิดกั้นในเบราว์เซอร์' : notifPerm === 'unsupported' ? 'ไม่รองรับ' : 'ยังไม่เปิดใช้งาน'}
                 </strong>
               </p>
@@ -2780,7 +2865,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                       : 'กรุณาอนุญาตการแจ้งเตือนในการตั้งค่าเบราว์เซอร์'
                   );
                 }}
-                className="px-3.5 py-2 rounded-xl bg-[#0B3D91] hover:bg-[#1565C0] text-white text-xs font-bold cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
               >
                 {notifPerm === 'granted' ? 'อัปเดตสิทธิ์ Push' : 'เปิดแจ้งเตือน Push ทันที'}
               </button>
@@ -2828,12 +2913,12 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                     setLocalPushPref(next);
                     if (onSavePushPref) await onSavePushPref(next);
                   }}
-                  className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                  className="h-4 w-4 rounded border-slate-300 text-[#0F244A]"
                 />
                 <span>{label}</span>
               </label>
             ))}
-            <label className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs font-semibold text-[#0B3D91] cursor-pointer">
+            <label className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs font-semibold text-[#0F244A] cursor-pointer">
               <input
                 type="checkbox"
                 checked={localPushPref.sound !== false}
@@ -2842,11 +2927,11 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   setLocalPushPref(next);
                   if (onSavePushPref) await onSavePushPref(next);
                 }}
-                className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                className="h-4 w-4 rounded border-slate-300 text-[#0F244A]"
               />
               <span>เสียงแจ้งเตือนบนมือถือ</span>
             </label>
-            <label className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs font-semibold text-[#0B3D91] cursor-pointer">
+            <label className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs font-semibold text-[#0F244A] cursor-pointer">
               <input
                 type="checkbox"
                 checked={localPushPref.vibrate !== false}
@@ -2855,14 +2940,14 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   setLocalPushPref(next);
                   if (onSavePushPref) await onSavePushPref(next);
                 }}
-                className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                className="h-4 w-4 rounded border-slate-300 text-[#0F244A]"
               />
               <span>สั่นเตือนบนโทรศัพท์</span>
             </label>
           </div>
 
           {pushStatusMsg && (
-            <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-[#0B3D91]">
+            <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-[#0F244A]">
               {pushStatusMsg}
             </div>
           )}
@@ -2875,6 +2960,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
         <CustomerQrPosterCard variant="full" companyName={effectiveBranding.companyName} />
       )}
       </div>
+    </div>
     </div>
   );
 };

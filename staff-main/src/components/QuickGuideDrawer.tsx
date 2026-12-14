@@ -86,7 +86,7 @@ export const QuickGuideDrawer: React.FC<QuickGuideDrawerProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B3D91]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0F244A]">
               <BookOpen className="h-4.5 w-4.5" />
             </span>
             <div className="min-w-0">
@@ -120,8 +120,8 @@ export const QuickGuideDrawer: React.FC<QuickGuideDrawerProps> = ({
                 onClick={() => setSelectedTopicId(topic.id)}
                 className={`min-h-[34px] shrink-0 rounded-xl px-3 text-[11px] font-bold transition whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'bg-[#0B3D91] text-white'
-                    : 'border border-slate-200 bg-white text-slate-600 hover:text-[#0B3D91]'
+                    ? 'bg-blue-600 text-white'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:text-[#0F244A]'
                 }`}
               >
                 {topic.shortLabel}
@@ -135,10 +135,10 @@ export const QuickGuideDrawer: React.FC<QuickGuideDrawerProps> = ({
           {/* Current Account Context Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2 text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#0B3D91]" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[#0F244A]" />
               บทบาทของคุณ: {ROLE_LABELS[userRole]}
             </span>
-            <span className="rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-[#0B3D91]">
+            <span className="rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-[#0F244A]">
               แพ็กเกจ {tierMeta.label}
             </span>
           </div>
@@ -155,7 +155,7 @@ export const QuickGuideDrawer: React.FC<QuickGuideDrawerProps> = ({
                 className="rounded-xl border border-slate-200/80 bg-white p-3"
               >
                 <div className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1565C0]" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-slate-900">{step.title}</p>
                     <p className="mt-1 text-xs leading-relaxed text-slate-600">{step.detail}</p>
@@ -166,9 +166,9 @@ export const QuickGuideDrawer: React.FC<QuickGuideDrawerProps> = ({
           </ol>
 
           <div className="flex items-start gap-2.5 rounded-xl border border-blue-200/80 bg-blue-50/60 p-3 text-xs text-slate-700">
-            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#0B3D91]" />
+            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#0F244A]" />
             <p className="leading-relaxed">
-              <span className="font-bold text-[#0B3D91]">ข้อแนะนำ: </span>
+              <span className="font-bold text-[#0F244A]">ข้อแนะนำ: </span>
               {activeTopic.tip}
             </p>
           </div>
@@ -183,7 +183,7 @@ export const QuickGuideDrawer: React.FC<QuickGuideDrawerProps> = ({
                 onNavigate?.(activeTopic.targetView);
                 onClose();
               }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-4 text-xs font-bold text-white transition hover:bg-[#1565C0] cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white transition hover:bg-blue-700 cursor-pointer"
             >
               <span>{activeTopic.targetButtonLabel}</span>
               <ArrowRight className="h-3.5 w-3.5" />

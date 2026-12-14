@@ -13,6 +13,7 @@ import {
   History,
   Home,
   LogOut,
+  Menu,
   Package,
   Plus,
   RefreshCw,
@@ -254,6 +255,20 @@ const ViewLoadingFallback: React.FC = () => (
 const NAV_ITEMS: Array<{ id: AppPermissionKey; label: string; Icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'home', label: 'หน้าหลัก', Icon: Home },
   { id: 'staff', label: 'งานช่าง', Icon: ClipboardList },
+  { id: 'portal', label: 'ติดตาม', Icon: History },
+  { id: 'strack', label: 'คลัง', Icon: Package },
+  { id: 'summary', label: 'สรุป', Icon: BarChart3 },
+];
+
+const MOBILE_BOTTOM_NAV_CANDIDATES: Array<{
+  id: AppPermissionKey;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'home', label: 'หน้าหลัก', Icon: Home },
+  { id: 'staff', label: 'งานช่าง', Icon: ClipboardList },
+  { id: 'form', label: 'แจ้งซ่อม', Icon: Wrench },
+  { id: 'settings', label: 'ตั้งค่า', Icon: Settings },
   { id: 'portal', label: 'ติดตาม', Icon: History },
   { id: 'strack', label: 'คลัง', Icon: Package },
   { id: 'summary', label: 'สรุป', Icon: BarChart3 },
@@ -504,6 +519,16 @@ export default function App() {
     };
   }, [authToken]);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileDrawerOpen]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [urgentAlertDismissedCount, setUrgentAlertDismissedCount] = useState<number>(0);
@@ -737,6 +762,7 @@ export default function App() {
       setLineLogs([]);
       setSelectedHistoryTicket(null);
       setQuickCreateOpen(false);
+      setMobileDrawerOpen(false);
       setConfirmBackupOpen(false);
       setActiveView('home');
       markHydratedFromCloud(false);
@@ -767,6 +793,7 @@ export default function App() {
       const currentState = readGalaxyHistoryState();
 
       setQuickCreateOpen(false);
+      setMobileDrawerOpen(false);
       setConfirmBackupOpen(false);
       if (view !== 'portal') {
         setSelectedHistoryTicket(null);
@@ -5927,7 +5954,9 @@ export default function App() {
   const isAdmin = currentUser?.accessRole === 'Admin';
   const isDeptHead = currentUser?.accessRole === 'Dept Head';
   const canViewFinancials = isAdmin || Boolean(currentUser?.granular?.canViewFinancials);
-  const visibleBottomNav = NAV_ITEMS.filter((item) => canAccessView(currentUser, item.id));
+  const visibleBottomNav = MOBILE_BOTTOM_NAV_CANDIDATES.filter((item) =>
+    canAccessView(currentUser, item.id)
+  ).slice(0, 4);
   const hasAnyPermission =
     isAdmin || Boolean(currentUser && currentUser.permissions && currentUser.permissions.length > 0);
 
@@ -6112,29 +6141,77 @@ export default function App() {
     );
   }
 
-  return (
-    <div className="app-main-shell min-h-[100dvh] min-w-0 overflow-x-clip bg-[#F4F7FB] text-slate-900">
-      <div className="flex min-h-[100dvh]">
-        {/* Desktop Sidebar */}
-        <aside className="no-print hidden w-64 shrink-0 flex-col justify-between border-r border-slate-200 bg-white p-5 lg:flex">
-          <div>
-            <div className="flex items-center gap-3 px-2 pb-6">
-              <img
-                src={branding.logoUrl || '/icon.svg'}
-                alt={branding.companyName}
-                referrerPolicy="no-referrer"
-                className="h-10 w-10 rounded-xl object-contain bg-white border border-slate-100 p-0.5"
-              />
-              <div className="min-w-0">
-                <div className="truncate text-base font-extrabold leading-tight text-slate-900">
-                  {branding.companyName}
+  const renderSidebarNav = () => (
+    <div className="flex h-full flex-col justify-between bg-white">
+      <div>
+        {/* TechFlow Navy Gradient Brand Header */}
+        <div className="bg-gradient-to-br from-[#09152B] via-[#0F244A] to-[#173A7A] px-4 py-5 text-white">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                if (canAccessView(currentUser, 'home')) navigateTo('home');
+              }}
+              className="flex min-w-0 items-center gap-3 text-left rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 cursor-pointer"
+            >
+              {branding.logoUrl ? (
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1 shadow-md ring-1 ring-white/20">
+                  <img
+                    src={branding.logoUrl}
+                    alt={branding.companyName}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-contain"
+                  />
                 </div>
-                <div className="truncate text-[11px] font-medium text-slate-500">
-                  {branding.companySubtitle || 'Service & Cloud Sync'}
+              ) : (
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md ring-1 ring-white/20">
+                  <Wrench className="h-5 w-5" aria-hidden="true" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="truncate font-display text-base font-extrabold tracking-tight leading-tight text-white">
+                  TechFlow
+                </div>
+                <div className="truncate text-[10px] font-bold tracking-[0.12em] text-blue-200 uppercase mt-0.5">
+                  SMART MAINTENANCE · Staff OS
                 </div>
               </div>
-            </div>
+            </button>
 
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(false)}
+              aria-label="ปิดแถบเมนู"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 lg:hidden cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {currentUser && (
+            <div className="mt-3.5 flex items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    activeAttendanceLog?.status === 'WORKING' ? 'bg-emerald-400' : 'bg-blue-300'
+                  }`}
+                />
+                <span className="truncate text-xs font-bold text-white">{currentUser.name}</span>
+              </div>
+              <span className="shrink-0 rounded-md bg-blue-500/30 px-1.5 py-0.5 text-[10px] font-bold text-blue-100 ring-1 ring-blue-300/30">
+                {currentUser.accessRole}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Navigation Lists */}
+        <div className="p-3.5 space-y-4">
+          <div>
+            <p className="px-3 pb-1.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+              ระบบงานช่าง
+            </p>
             <nav aria-label="เมนูหลัก" className="space-y-1">
               {NAV_ITEMS.filter((item) => canAccessView(currentUser, item.id)).map(
                 ({ id, label, Icon }) => {
@@ -6144,22 +6221,32 @@ export default function App() {
                     <button
                       key={id}
                       type="button"
-                      onClick={() => navigateTo(id)}
-                      style={isActive ? { backgroundColor: branding.primaryColor || '#0B3D91' } : undefined}
-                      className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold transition ${
+                      onClick={() => {
+                        setMobileDrawerOpen(false);
+                        navigateTo(id);
+                      }}
+                      className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                         isActive
-                          ? 'text-white'
-                          : 'text-slate-700 hover:bg-slate-100'
+                          ? 'bg-blue-600 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
-                        <Icon className="h-4 w-4 shrink-0" />
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${
+                            isActive ? 'text-white' : 'text-slate-400'
+                          }`}
+                        />
                         <span className="truncate">{label}</span>
                       </span>
                       {showUrgentBadge && (
                         <span
                           data-testid="staff-nav-urgent-badge"
-                          className="inline-flex min-w-[22px] items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs"
+                          className={`inline-flex min-w-[22px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
+                            isActive
+                              ? 'bg-white/25 text-white'
+                              : 'bg-rose-600 text-white shadow-xs'
+                          }`}
                         >
                           {urgentJobsSummary.urgentJobsCount > 99
                             ? '99+'
@@ -6174,163 +6261,250 @@ export default function App() {
               {canAccessView(currentUser, 'quotations') && (
                 <button
                   type="button"
-                  onClick={() => navigateTo('quotations')}
-                  style={activeView === 'quotations' ? { backgroundColor: branding.primaryColor || '#0B3D91' } : undefined}
-                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition ${
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    navigateTo('quotations');
+                  }}
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'quotations'
-                      ? 'text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
-                  <FileText className="h-4 w-4" />
-                  <span>ใบเสนอราคา &amp; วางบิล</span>
+                  <FileText
+                    className={`h-4 w-4 shrink-0 ${
+                      activeView === 'quotations' ? 'text-white' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="truncate">ใบเสนอราคา &amp; วางบิล</span>
                 </button>
               )}
 
               {canAccessView(currentUser, 'employees') && (
                 <button
                   type="button"
-                  onClick={() => navigateTo('employees')}
-                  style={
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    navigateTo('employees');
+                  }}
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'employees' || activeView === 'users'
-                      ? { backgroundColor: branding.primaryColor || '#0B3D91' }
-                      : undefined
-                  }
-                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition ${
-                    activeView === 'employees' || activeView === 'users'
-                      ? 'text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
-                  <Users className="h-4 w-4" />
-                  <span>พนักงานและสิทธิ์ใช้งาน</span>
+                  <Users
+                    className={`h-4 w-4 shrink-0 ${
+                      activeView === 'employees' || activeView === 'users'
+                        ? 'text-white'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="truncate">พนักงานและสิทธิ์ใช้งาน</span>
                 </button>
               )}
 
               {canAccessView(currentUser, 'form') && (
                 <button
                   type="button"
-                  onClick={() => navigateTo('form')}
-                  style={activeView === 'form' ? { backgroundColor: branding.primaryColor || '#0B3D91' } : undefined}
-                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition ${
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    navigateTo('form');
+                  }}
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'form'
-                      ? 'text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
-                  <Wrench className="h-4 w-4" />
-                  <span>แจ้งซ่อม (เจ้าหน้าที่)</span>
+                  <Wrench
+                    className={`h-4 w-4 shrink-0 ${
+                      activeView === 'form' ? 'text-white' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="truncate">แจ้งซ่อม (เจ้าหน้าที่)</span>
                 </button>
               )}
 
               {canAccessView(currentUser, 'customer') && (
                 <button
                   type="button"
-                  onClick={() => navigateTo('customer')}
-                  style={activeView === 'customer' ? { backgroundColor: branding.primaryColor || '#0B3D91' } : undefined}
-                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition ${
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    navigateTo('customer');
+                  }}
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'customer'
-                      ? 'text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
-                  <UserPlus className="h-4 w-4" />
-                  <span>ฟอร์มแจ้งซ่อมลูกค้า</span>
+                  <UserPlus
+                    className={`h-4 w-4 shrink-0 ${
+                      activeView === 'customer' ? 'text-white' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="truncate">ฟอร์มแจ้งซ่อมลูกค้า</span>
                 </button>
               )}
 
               {canAccessView(currentUser, 'settings') && (
                 <button
                   type="button"
-                  onClick={() => navigateTo('settings')}
-                  style={activeView === 'settings' ? { backgroundColor: branding.primaryColor || '#0B3D91' } : undefined}
-                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition ${
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    navigateTo('settings');
+                  }}
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'settings'
-                      ? 'text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
-                  <Settings className="h-4 w-4" />
-                  <span>ความปลอดภัยและคลาวด์</span>
+                  <Settings
+                    className={`h-4 w-4 shrink-0 ${
+                      activeView === 'settings' ? 'text-white' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="truncate">ความปลอดภัยและคลาวด์</span>
                 </button>
               )}
             </nav>
           </div>
+        </div>
+      </div>
 
-          <div className="space-y-2 border-t border-slate-100 pt-4">
-            {canAccessView(currentUser, 'settings') && (
-              <button
-                type="button"
-                onClick={() => navigateTo('settings')}
-                className={`flex min-h-[42px] w-full flex-col items-start justify-center rounded-xl border px-3 py-1.5 text-left transition ${
-                  backupConfig.gasWebAppUrl
-                    ? 'border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50'
-                    : 'border-slate-200 bg-slate-50/70 hover:bg-slate-100/70'
-                }`}
-              >
-                <span
-                  className={`inline-flex items-center gap-1.5 text-[11px] font-bold ${
-                    backupConfig.gasWebAppUrl ? 'text-emerald-800' : 'text-slate-700'
-                  }`}
-                >
-                  <Cloud className="h-3.5 w-3.5" />
-                  {backupConfig.gasWebAppUrl
-                    ? 'Apps Script เชื่อมต่อแล้ว'
-                    : 'ตั้งค่า Apps Script URL'}
-                </span>
-                <span
-                  className={`w-full truncate text-[11px] ${
-                    backupConfig.gasWebAppUrl ? 'text-emerald-700' : 'text-slate-500'
-                  }`}
-                >
-                  {backupConfig.gasWebAppUrl
-                    ? `${backupConfig.spreadsheetName || 'ระบบงานช่าง'} พร้อมซิงก์อัตโนมัติ`
-                    : 'วาง Web App URL เพื่อเชื่อมชีต'}
-                </span>
-              </button>
-            )}
-            {!isInstalled && isInstallable && (
-              <button
-                type="button"
-                onClick={install}
-                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#1565C0]/30 bg-blue-50/70 px-3 text-xs font-bold text-[#0B3D91] hover:bg-blue-100/60"
-              >
-                <Download className="h-4 w-4" />
-                ติดตั้งแอปลงเครื่อง
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => handleLogout()}
-              className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-red-50 hover:border-red-200 hover:text-red-700"
+      {/* Bottom Sidebar Utilities: Cloud Status, Storefront Bridge, Logout */}
+      <div className="space-y-2 border-t border-slate-200/80 bg-slate-50/70 p-3.5">
+        {canAccessView(currentUser, 'settings') && (
+          <button
+            type="button"
+            onClick={() => {
+              setMobileDrawerOpen(false);
+              navigateTo('settings');
+            }}
+            className={`flex min-h-[42px] w-full flex-col items-start justify-center rounded-xl border px-3 py-1.5 text-left transition cursor-pointer ${
+              backupConfig.gasWebAppUrl
+                ? 'border-emerald-200 bg-emerald-50/80 hover:bg-emerald-50'
+                : 'border-slate-200 bg-white hover:bg-slate-100/70'
+            }`}
+          >
+            <span
+              className={`inline-flex items-center gap-1.5 text-[11px] font-bold ${
+                backupConfig.gasWebAppUrl ? 'text-emerald-800' : 'text-slate-700'
+              }`}
             >
-              <LogOut className="h-3.5 w-3.5" />
-              ออกจากระบบ ({loggedInDisplayName})
-            </button>
-          </div>
+              <Cloud className="h-3.5 w-3.5" />
+              {backupConfig.gasWebAppUrl
+                ? 'Apps Script เชื่อมต่อแล้ว'
+                : 'ตั้งค่า Apps Script URL'}
+            </span>
+            <span
+              className={`w-full truncate text-[11px] ${
+                backupConfig.gasWebAppUrl ? 'text-emerald-700' : 'text-slate-500'
+              }`}
+            >
+              {backupConfig.gasWebAppUrl
+                ? `${backupConfig.spreadsheetName || 'ระบบงานช่าง'} พร้อมซิงก์อัตโนมัติ`
+                : 'วาง Web App URL เพื่อเชื่อมชีต'}
+            </span>
+          </button>
+        )}
+
+        {!isInstalled && isInstallable && (
+          <button
+            type="button"
+            onClick={() => {
+              setMobileDrawerOpen(false);
+              install();
+            }}
+            className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-3 text-xs font-bold text-blue-700 hover:bg-blue-100/70 cursor-pointer"
+          >
+            <Download className="h-4 w-4" />
+            ติดตั้งแอปลงเครื่อง
+          </button>
+        )}
+
+        <a
+          href="https://web-staging-del.pages.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
+        >
+          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+          <span>เปิดหน้าร้าน (web--main)</span>
+        </a>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileDrawerOpen(false);
+            handleLogout();
+          }}
+          className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+        >
+          <LogOut className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">ออกจากระบบ</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="app-main-shell min-h-[100dvh] min-w-0 overflow-x-clip bg-[#F4F7FB] text-slate-900">
+      <div className="flex min-h-[100dvh]">
+        {/* Desktop Left Sidebar (260px, sticky) */}
+        <aside
+          aria-label="แถบนำทางหลัก"
+          className="no-print hidden w-[260px] shrink-0 border-r border-slate-200/80 bg-white lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:flex-col lg:overflow-y-auto"
+        >
+          {renderSidebarNav()}
         </aside>
+
+        {/* Mobile Slide-Over Sidebar Drawer */}
+        {mobileDrawerOpen && (
+          <div
+            className="no-print fixed inset-0 z-50 flex lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="เมนูนำทางมือถือ"
+          >
+            <div
+              className="fixed inset-0 bg-[#09152B]/50 backdrop-blur-xs transition-opacity"
+              onClick={() => setMobileDrawerOpen(false)}
+              aria-hidden="true"
+            />
+            <aside className="relative z-10 flex h-full w-[276px] max-w-[85vw] flex-col overflow-y-auto bg-white shadow-2xl">
+              {renderSidebarNav()}
+            </aside>
+          </div>
+        )}
 
         {/* Main Viewport Column */}
         <div className="flex min-w-0 flex-1 flex-col print:pb-0">
           {/* Clean, Steady Top App Bar (Zero mobile icon clutter, safe-area aware) */}
           <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md pt-safe">
-            <div className="flex h-14 items-center justify-between gap-2 px-3.5 lg:h-16 lg:px-8">
+            <div className="flex h-14 items-center justify-between gap-2 px-3.5 lg:h-16 lg:px-6">
               <div className="flex min-w-0 items-center gap-2.5">
-                <img
-                  src={branding.logoUrl || '/icon.svg'}
-                  alt={branding.companyName}
-                  referrerPolicy="no-referrer"
-                  className="h-8 w-8 shrink-0 rounded-xl border border-slate-100 bg-white object-contain p-0.5 lg:hidden"
-                />
-                <h1 className="truncate text-[15px] font-bold tracking-tight text-slate-900 lg:text-lg">
+                <button
+                  type="button"
+                  data-testid="mobile-menu-trigger"
+                  onClick={() => setMobileDrawerOpen(true)}
+                  aria-label="เปิดเมนูหลัก"
+                  aria-expanded={mobileDrawerOpen}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 lg:hidden cursor-pointer"
+                >
+                  <Menu className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <h1 className="truncate font-display text-[15px] font-bold tracking-tight text-[#0F244A] lg:text-lg">
                   {VIEW_TITLES[activeView]}
                 </h1>
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 {!isOnline && (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
-                    <WifiOff className="h-4 w-4" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
+                    <WifiOff className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">ออฟไลน์</span>
                   </span>
                 )}
@@ -6342,7 +6516,7 @@ export default function App() {
                   rel="noopener noreferrer"
                   data-testid="staff-header-storefront-link"
                   title="เปิดหน้าร้าน (web--main) ในแท็บใหม่"
-                  className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/90 px-2.5 text-xs font-bold text-indigo-800 transition hover:bg-indigo-100 lg:h-10 whitespace-nowrap"
+                  className="hidden sm:inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-2.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100 whitespace-nowrap"
                 >
                   <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                   <span>หน้าร้าน</span>
@@ -6359,19 +6533,19 @@ export default function App() {
                     }}
                     aria-label="เปิดคู่มือการใช้งานย่อ"
                     title="คู่มือการใช้งานย่อ (Quick Guide)"
-                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-slate-600 transition hover:bg-[#F4F7FB] hover:text-[#0B3D91] lg:h-10 lg:w-10 cursor-pointer"
+                    className="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-slate-600 transition hover:bg-[#F4F7FB] hover:text-blue-600 cursor-pointer"
                   >
                     <HelpCircle className="h-[18px] w-[18px]" />
                   </button>
                 )}
 
-                {/* Notification Bell (44x44 touch target on phones) */}
+                {/* Notification Bell */}
                 {currentUser && (
                   <button
                     type="button"
                     onClick={() => setNotificationDrawerOpen(true)}
                     aria-label="ศูนย์แจ้งเตือนข้อความและรูปภาพ"
-                    className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-slate-700 transition hover:bg-[#F4F7FB] hover:text-[#0B3D91] lg:h-10 lg:w-10 cursor-pointer"
+                    className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-slate-700 transition hover:bg-[#F4F7FB] hover:text-blue-600 cursor-pointer"
                   >
                     <Bell className="h-[18px] w-[18px]" />
                     {unreadMobileNotificationCount > 0 && (
@@ -6382,20 +6556,20 @@ export default function App() {
                   </button>
                 )}
 
-                {/* Logged-in User Identity Chip (Tappable on mobile to open Quick Menu & Attendance) */}
+                {/* Logged-in User Identity Chip (Desktop & Tablet) */}
                 {currentUser && (
                   <button
                     type="button"
                     data-testid="logged-in-user-badge"
                     onClick={openQuickCreateSheet}
-                    className="inline-flex min-h-[44px] max-w-[140px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 px-2.5 text-xs transition hover:bg-slate-100 sm:max-w-none lg:min-h-[40px] lg:cursor-default lg:hover:bg-slate-50/80"
+                    className="hidden md:inline-flex min-h-[40px] max-w-[160px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 px-2.5 text-xs transition hover:bg-slate-100 sm:max-w-none lg:cursor-default lg:hover:bg-slate-50/80"
                   >
                     <ShieldCheck
                       className={`h-3.5 w-3.5 shrink-0 ${
-                        isAdmin ? 'text-[#0B3D91]' : 'text-emerald-700'
+                        isAdmin ? 'text-blue-600' : 'text-emerald-600'
                       }`}
                     />
-                    <span className="truncate font-bold text-slate-900">{currentUser.name}</span>
+                    <span className="truncate font-bold text-[#0F244A]">{currentUser.name}</span>
                     {activeAttendanceLog?.status === 'WORKING' && (
                       <span
                         className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
@@ -6403,8 +6577,8 @@ export default function App() {
                       />
                     )}
                     <span
-                      className={`hidden rounded px-1.5 py-0.5 text-[10px] font-bold sm:inline ${
-                        isAdmin ? 'bg-[#0B3D91] text-white' : 'bg-slate-200 text-slate-700'
+                      className={`hidden rounded-md px-1.5 py-0.5 text-[10px] font-bold sm:inline ${
+                        isAdmin ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'
                       }`}
                     >
                       {currentUser.accessRole}
@@ -6416,23 +6590,23 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => navigateTo('form')}
-                    className="hidden min-h-[40px] items-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1565C0] lg:inline-flex whitespace-nowrap cursor-pointer"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-3 lg:px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 whitespace-nowrap cursor-pointer"
                   >
-                    <Plus className="h-4 w-4" />
-                    แจ้งซ่อมใหม่
+                    <Plus className="h-4 w-4 shrink-0" />
+                    <span>แจ้งซ่อม</span>
                   </button>
                 )}
 
-                {/* Explicit Logout Button (Clean 44px icon button on phones, labeled on desktop) */}
+                {/* Explicit Logout Button (Desktop) */}
                 <button
                   type="button"
                   data-testid="logout-btn"
                   onClick={() => handleLogout()}
                   aria-label="ออกจากระบบ"
-                  className="inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200/90 bg-white text-xs font-bold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:w-auto sm:px-3.5 lg:h-10 whitespace-nowrap cursor-pointer"
+                  className="hidden lg:inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3 text-xs font-bold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 whitespace-nowrap cursor-pointer"
                 >
                   <LogOut className="h-4 w-4 shrink-0" />
-                  <span className="hidden sm:inline">ออกจากระบบ</span>
+                  <span>ออกจากระบบ</span>
                 </button>
               </div>
             </div>
@@ -6483,7 +6657,7 @@ export default function App() {
           {pwaUpdateAvailable && (
             <div
               role="status"
-              className="no-print border-b border-blue-200 bg-[#0B3D91] px-3.5 py-2 text-white lg:px-8"
+              className="no-print border-b border-blue-900/40 bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] px-3.5 py-2 text-white lg:px-8"
             >
               <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-xs">
                 <span className="font-semibold">
@@ -6706,7 +6880,7 @@ export default function App() {
           )}
 
           {/* Main Content Container (Generous mobile safe-area clearance above bottom bar) */}
-          <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:px-8 lg:py-6 lg:pb-8 print:max-w-none print:p-0">
+          <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 pb-28 lg:px-8 lg:py-6 lg:pb-10 print:max-w-none print:p-0">
             {!hasAnyPermission ? (
               <div className="mx-auto mt-10 max-w-md rounded-2xl border border-amber-200 bg-white p-6 text-center shadow-xs">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
@@ -7498,74 +7672,50 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile Fixed Bottom Thumb-Zone Navigation (Safe-area ready for iPhone & Android gesture bars) */}
+      {/* Mobile Fixed Bottom Navigation Bar (4 Primary RBAC-Aware Buttons matching web--main) */}
       {visibleBottomNav.length > 0 && (
         <nav
           aria-label="แถบนำทางมือถือ"
-          className="no-print fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-md pb-safe lg:hidden"
+          data-testid="mobile-bottom-nav"
+          className="mobile-bottom-nav-safe no-print fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/80 bg-white/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(15,36,74,0.06)] pb-safe lg:hidden"
         >
-          <div className="flex h-[60px] items-center justify-around px-1.5">
-            {visibleBottomNav.slice(0, 2).map(({ id, label, Icon }) => {
+          <div
+            className="grid h-16 max-w-lg mx-auto"
+            style={{ gridTemplateColumns: `repeat(${visibleBottomNav.length}, minmax(0, 1fr))` }}
+          >
+            {visibleBottomNav.map(({ id, label, Icon }) => {
               const isActive = activeView === id;
               const showUrgentBadge = id === 'staff' && urgentJobsSummary.urgentJobsCount > 0;
               return (
                 <button
                   key={id}
                   type="button"
+                  data-testid={`mobile-nav-${id}`}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => navigateTo(id)}
-                  className={`relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] transition active:scale-95 ${
-                    isActive ? 'font-bold text-[#0B3D91]' : 'font-medium text-slate-500'
+                  className={`flex flex-col items-center justify-center gap-1 text-[11px] transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-blue-600 font-bold'
+                      : 'text-slate-500 font-medium hover:text-[#0F244A]'
                   }`}
                 >
-                  {isActive && (
-                    <span className="absolute top-0.5 h-0.5 w-6 rounded-full bg-[#0B3D91]" />
-                  )}
-                  <span className="relative inline-flex">
-                    <Icon className="h-[21px] w-[21px]" />
+                  <span
+                    className={`relative inline-flex items-center justify-center w-10 h-7 rounded-full transition-colors ${
+                      isActive ? 'bg-blue-50 text-blue-600' : 'text-slate-500'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
                     {showUrgentBadge && (
-                      <span className="absolute -right-2.5 -top-1.5 inline-flex min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 font-mono text-[9px] font-extrabold text-white tabular-nums">
-                        {urgentJobsSummary.urgentJobsCount > 99 ? '99+' : urgentJobsSummary.urgentJobsCount}
+                      <span className="absolute -right-1.5 -top-1 inline-flex min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 font-mono text-[9px] font-extrabold text-white tabular-nums">
+                        {urgentJobsSummary.urgentJobsCount > 99
+                          ? '99+'
+                          : urgentJobsSummary.urgentJobsCount}
                       </span>
                     )}
                   </span>
-                  <span className="truncate leading-tight">{label}</span>
-                </button>
-              );
-            })}
-
-            <button
-              type="button"
-              aria-label="เปิดเมนูด่วน"
-              onClick={openQuickCreateSheet}
-              className="mx-1 flex h-11 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0B3D91] text-white shadow-sm transition active:scale-95"
-            >
-              <Plus className="h-5 w-5" />
-            </button>
-
-            {visibleBottomNav.slice(2, 4).map(({ id, label, Icon }) => {
-              const isActive = activeView === id;
-              const showUrgentBadge = id === 'staff' && urgentJobsSummary.urgentJobsCount > 0;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => navigateTo(id)}
-                  className={`relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] transition active:scale-95 ${
-                    isActive ? 'font-bold text-[#0B3D91]' : 'font-medium text-slate-500'
-                  }`}
-                >
-                  {isActive && (
-                    <span className="absolute top-0.5 h-0.5 w-6 rounded-full bg-[#0B3D91]" />
-                  )}
-                  <span className="relative inline-flex">
-                    <Icon className="h-[21px] w-[21px]" />
-                    {showUrgentBadge && (
-                      <span className="absolute -right-2.5 -top-1.5 inline-flex min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 font-mono text-[9px] font-extrabold text-white tabular-nums">
-                        {urgentJobsSummary.urgentJobsCount > 99 ? '99+' : urgentJobsSummary.urgentJobsCount}
-                      </span>
-                    )}
+                  <span className="w-full px-0.5 text-center leading-none truncate">
+                    {label}
                   </span>
-                  <span className="truncate leading-tight">{label}</span>
                 </button>
               );
             })}

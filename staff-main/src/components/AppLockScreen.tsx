@@ -588,76 +588,75 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const isCustomerMode = screenMode === 'customer';
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[#F4F7FB] px-3 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-4">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[#F4F7FB] px-3 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6">
       <div
-        className={`w-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 ${
+        className={`w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm ${
           isCustomerMode ? 'max-w-xl' : 'max-w-md'
         }`}
       >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {branding?.logoUrl || authStatus.branding?.logoUrl ? (
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-1">
-                <img
-                  src={branding?.logoUrl || authStatus.branding?.logoUrl}
-                  alt={
-                    branding?.companyName ||
-                    authStatus.branding?.companyName ||
-                    DEFAULT_COMPANY_BRANDING.companyName
-                  }
-                  className="h-full w-full object-contain"
-                />
+        {/* TechFlow Navy Gradient Header */}
+        <div className="bg-gradient-to-br from-[#09152B] via-[#0F244A] to-[#173A7A] px-5 py-5 text-white sm:px-6">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3.5">
+              {branding?.logoUrl || authStatus.branding?.logoUrl ? (
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1 shadow-md ring-1 ring-white/20">
+                  <img
+                    src={branding?.logoUrl || authStatus.branding?.logoUrl}
+                    alt={
+                      branding?.companyName ||
+                      authStatus.branding?.companyName ||
+                      DEFAULT_COMPANY_BRANDING.companyName
+                    }
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              ) : (
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md ring-1 ring-white/20">
+                  {isCustomerMode ? <Wrench className="h-5 w-5" /> : <KeyRound className="h-5 w-5" />}
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="truncate font-display text-lg font-extrabold tracking-tight text-white">
+                    {isCustomerMode
+                      ? branding?.companyName ||
+                        authStatus.branding?.companyName ||
+                        'TechFlow'
+                      : 'TechFlow Staff OS'}
+                  </h1>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] font-medium text-blue-200">
+                  {isCustomerMode
+                    ? 'SMART MAINTENANCE · แจ้งซ่อม / ติดตามงาน 24 ชม.'
+                    : 'SMART MAINTENANCE · เข้าสู่ระบบด้วย PIN 6 หลัก'}
+                </p>
               </div>
-            ) : (
-              <div
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white"
-                style={{
-                  backgroundColor:
-                    branding?.primaryColor ||
-                    authStatus.branding?.primaryColor ||
-                    DEFAULT_COMPANY_BRANDING.primaryColor ||
-                    '#0B3D91',
-                }}
-              >
-                {isCustomerMode ? <Wrench className="h-6 w-6" /> : <KeyRound className="h-6 w-6" />}
-              </div>
-            )}
-            <div>
-              <h1 className="text-lg font-bold text-slate-900">
-                {branding?.companyName ||
-                  authStatus.branding?.companyName ||
-                  DEFAULT_COMPANY_BRANDING.companyName}
-              </h1>
-              <p className="text-xs text-slate-500">
-                {isCustomerMode
-                  ? 'สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะงานซ่อม 24 ชม.'
-                  : 'เข้าสู่ระบบด้วยรหัส PIN 6 หลักประจำตัวพนักงาน'}
-              </p>
             </div>
-          </div>
 
-          {!isOnline && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
-              <WifiOff className="h-3.5 w-3.5" />
-              ออฟไลน์
-            </span>
-          )}
+            {!isOnline && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-1 text-[11px] font-bold text-amber-200 ring-1 ring-amber-400/30">
+                <WifiOff className="h-3.5 w-3.5" />
+                ออฟไลน์
+              </span>
+            )}
+          </div>
         </div>
 
+        <div className="p-5 sm:p-6">
         {logoutNotice && !error && (
           <p
             role="alert"
-            className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900"
+            className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900"
           >
             {logoutNotice}
           </p>
         )}
 
         {isCustomerMode ? (
-          <form onSubmit={handleCustomerFormSubmit} className="mt-5 space-y-4">
+          <form onSubmit={handleCustomerFormSubmit} className="space-y-4">
             {/* Customer Mode Tabs */}
             <div
-              className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1"
+              className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200/80 bg-slate-100/80 p-1"
               role="tablist"
               aria-label="โหมดบริการลูกค้า"
             >
@@ -666,10 +665,10 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 role="tab"
                 aria-selected={customerTab === 'form'}
                 onClick={() => setCustomerTab('form')}
-                className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-bold transition sm:text-sm ${
+                className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-bold transition sm:text-sm cursor-pointer ${
                   customerTab === 'form'
-                    ? 'bg-[#0B3D91] text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-white hover:text-[#0F244A]'
                 }`}
               >
                 ฟอร์มแจ้งซ่อม
@@ -679,10 +678,10 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 role="tab"
                 aria-selected={customerTab === 'track'}
                 onClick={() => setCustomerTab('track')}
-                className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-bold transition sm:text-sm ${
+                className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-bold transition sm:text-sm cursor-pointer ${
                   customerTab === 'track'
-                    ? 'bg-[#0B3D91] text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-white hover:text-[#0F244A]'
                 }`}
               >
                 ติดตามสถานะ
@@ -709,7 +708,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                     <div className="mt-1 flex items-center justify-center gap-2">
                       <span
                         data-testid="customer-ticket-id"
-                        className="font-mono text-2xl font-extrabold text-[#0B3D91] tabular-nums"
+                        className="font-mono text-2xl font-extrabold text-[#0F244A] tabular-nums"
                       >
                         {submittedTicket.id}
                       </span>
@@ -747,7 +746,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                         setCustomerTab('track');
                         void runTrackSearch(submittedTicket.id);
                       }}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0]"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
                     >
                       <Search className="h-4 w-4" />
                       ติดตามสถานะใบงานนี้
@@ -764,7 +763,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               ) : (
                 <div className="space-y-3.5">
                   {assetLoading && (
-                    <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs font-medium text-[#0B3D91]">
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs font-medium text-[#0F244A]">
                       กำลังดึงข้อมูลอุปกรณ์จาก QR Code...
                     </div>
                   )}
@@ -777,12 +776,12 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                     <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="flex items-start gap-2">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0B3D91] text-white">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
                             <QrCode className="h-4 w-4" />
                           </div>
                           <div>
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-mono text-xs font-bold text-[#0B3D91]">
+                              <span className="font-mono text-xs font-bold text-[#0F244A]">
                                 {scannedAsset.code || scannedAsset.id}
                               </span>
                               <span className="text-xs font-bold text-slate-900">
@@ -795,7 +794,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                             </p>
                           </div>
                         </div>
-                        <span className="rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-[#0B3D91] ring-1 ring-blue-200">
+                        <span className="rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-[#0F244A] ring-1 ring-blue-200">
                           QR อุปกรณ์
                         </span>
                       </div>
@@ -821,7 +820,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="เช่น คุณสมชาย ใจดี"
-                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       />
                     </div>
 
@@ -835,7 +834,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                         value={customerPhone}
                         onChange={(e) => setCustomerPhone(e.target.value)}
                         placeholder="เช่น 081-234-5678"
-                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm text-slate-900 placeholder:font-sans focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm text-slate-900 placeholder:font-sans focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       />
                     </div>
                   </div>
@@ -851,7 +850,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                         value={company}
                         onChange={(e) => setCompany(e.target.value)}
                         placeholder="เช่น บจก. เอสที เซอร์วิส"
-                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       />
                     </div>
 
@@ -863,7 +862,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                         id="landing-cust-issue"
                         value={issueGroup}
                         onChange={(e) => setIssueGroup(e.target.value)}
-                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                        className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       >
                         <option value="">-- เลือกประเภทปัญหา --</option>
                         {REPAIR_ISSUE_GROUPS.map((grp) => (
@@ -885,7 +884,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
                       placeholder="ระบุอาคาร ชั้น ห้อง หรือที่อยู่หน้างาน"
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     />
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {LOCATION_PRESETS.map((preset) => (
@@ -895,7 +894,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                           onClick={() => setDepartment(preset)}
                           className={`min-h-[30px] rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                             department === preset
-                              ? 'border-[#0B3D91] bg-blue-50 text-[#0B3D91]'
+                              ? 'border-blue-600 bg-blue-50 text-[#0F244A]'
                               : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
                           }`}
                         >
@@ -921,7 +920,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                                 ? 'border-red-600 bg-red-600 text-white'
                                 : p === 'ด่วน'
                                   ? 'border-amber-600 bg-amber-600 text-white'
-                                  : 'border-[#0B3D91] bg-[#0B3D91] text-white'
+                                  : 'border-blue-600 bg-blue-600 text-white'
                               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                           }`}
                         >
@@ -941,7 +940,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="กรุณาอธิบายอาการที่พบ รุ่นอุปกรณ์ หรือช่วงเวลาที่สะดวกให้ช่างเข้าตรวจสอบ..."
-                      className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                      className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     />
                   </div>
 
@@ -950,7 +949,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                       htmlFor="landing-cust-images"
                       className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:text-sm"
                     >
-                      <ImagePlus className="h-4 w-4 text-[#1565C0]" />
+                      <ImagePlus className="h-4 w-4 text-blue-600" />
                       แนบรูปภาพอาการเสีย (สูงสุด 4 รูป)
                       <input
                         id="landing-cust-images"
@@ -1008,7 +1007,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60"
+                    className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-60"
                   >
                     <Send className="h-4 w-4" />
                     {submitting ? 'กำลังส่งคำขอแจ้งซ่อม...' : 'ส่งคำขอแจ้งซ่อม'}
@@ -1031,12 +1030,12 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                       value={trackQuery}
                       onChange={(e) => setTrackQuery(e.target.value)}
                       placeholder="ระบุรหัสงานซ่อม ชื่อ หรือเบอร์โทร..."
-                      className="min-h-[44px] flex-1 rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                      className="min-h-[44px] flex-1 rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     />
                     <button
                       type="submit"
                       disabled={trackLoading}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-5 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
                     >
                       <Search className="h-4 w-4" />
                       {trackLoading ? 'กำลังค้นหา...' : 'ตรวจสอบสถานะ'}
@@ -1102,7 +1101,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                                     type="button"
                                     onClick={() => setPreviewImg(imgMeta.previewUrl)}
                                     aria-label={`ดูรูปประกอบ ${item.id} ภาพที่ ${idx + 1}`}
-                                    className="shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white hover:border-[#1565C0]"
+                                    className="shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white hover:border-blue-500"
                                   >
                                     <img
                                       src={imgMeta.previewUrl}
@@ -1118,7 +1117,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
 
                           <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200/80 pt-2 text-xs text-slate-600">
                             {item.assetName && (
-                              <span className="inline-flex items-center gap-1 font-medium text-[#0B3D91]">
+                              <span className="inline-flex items-center gap-1 font-medium text-[#0F244A]">
                                 <Cpu className="h-3.5 w-3.5" />
                                 {item.assetName}
                               </span>
@@ -1235,13 +1234,13 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                                       }
                                       placeholder="ข้อเสนอแนะเพิ่มเติม (ไม่บังคับ)..."
                                       maxLength={300}
-                                      className="min-h-[36px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                                      className="min-h-[36px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                                     />
                                     <button
                                       type="button"
                                       disabled={ratingSubmittingId === item.id}
                                       onClick={() => void handleSubmitPublicRating(item.id)}
-                                      className="inline-flex min-h-[36px] items-center justify-center rounded-lg bg-[#0B3D91] px-3 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap"
+                                      className="inline-flex min-h-[36px] items-center justify-center rounded-lg bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
                                     >
                                       {ratingSubmittingId === item.id ? 'กำลังส่ง...' : 'ส่งคะแนน'}
                                     </button>
@@ -1269,17 +1268,17 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
             )}
           </form>
         ) : (
-          <form onSubmit={handleStaffSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleStaffSubmit} className="space-y-4">
             <div>
               <div className="flex items-center justify-between">
-                <label htmlFor="app-passcode-input" className="block text-sm font-semibold text-slate-700">
-                  รหัส PIN (6 หลัก)
+                <label htmlFor="app-passcode-input" className="block text-sm font-bold text-[#0F244A]">
+                  รหัส PIN 6 หลัก
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowText((v) => !v)}
                   aria-label={showText ? 'ซ่อนรหัส PIN' : 'แสดงรหัส PIN'}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-[#0F244A] cursor-pointer"
                 >
                   {showText ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   {showText ? 'ซ่อนตัวเลข' : 'แสดงตัวเลข'}
@@ -1298,11 +1297,11 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                   return (
                     <div
                       key={idx}
-                      className={`flex h-14 items-center justify-center rounded-xl border-2 font-mono text-2xl font-bold transition ${
+                      className={`flex h-13 items-center justify-center rounded-xl border-2 font-mono text-2xl font-bold transition ${
                         digit
-                          ? 'border-[#0B3D91] bg-blue-50/40 text-slate-900'
+                          ? 'border-blue-600 bg-blue-50/60 text-[#0F244A]'
                           : isActive
-                            ? 'border-[#1565C0]/60 bg-white text-slate-400'
+                            ? 'border-blue-400 bg-white text-slate-400 ring-2 ring-blue-500/15'
                             : 'border-slate-200 bg-slate-50/70 text-slate-300'
                       }`}
                     >
@@ -1329,7 +1328,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 }}
                 placeholder="พิมพ์รหัส PIN 6 หลัก"
                 autoComplete="one-time-code"
-                className="mt-2.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-4 text-center font-mono text-base tracking-[0.5em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                className="mt-2.5 min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-center font-mono text-base tracking-[0.5em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
             </div>
 
@@ -1340,7 +1339,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                   type="button"
                   disabled={loading}
                   onClick={() => handleDigitClick(digit)}
-                  className="min-h-[48px] touch-manipulation rounded-xl border border-slate-200 bg-slate-50 font-mono text-lg font-semibold text-slate-800 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-50"
+                  className="min-h-[48px] touch-manipulation rounded-xl border border-slate-200/90 bg-slate-50/80 font-mono text-lg font-bold text-[#0F244A] transition hover:border-blue-200 hover:bg-blue-50/60 active:scale-[0.97] disabled:opacity-50 cursor-pointer"
                 >
                   {digit}
                 </button>
@@ -1352,7 +1351,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                   setError('');
                   setPin('');
                 }}
-                className="min-h-[48px] touch-manipulation rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                className="min-h-[48px] touch-manipulation rounded-xl border border-slate-200/90 bg-white text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
               >
                 ล้างค่า
               </button>
@@ -1360,7 +1359,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 type="button"
                 disabled={loading}
                 onClick={() => handleDigitClick('0')}
-                className="min-h-[48px] touch-manipulation rounded-xl border border-slate-200 bg-slate-50 font-mono text-lg font-semibold text-slate-800 hover:bg-slate-100 active:scale-[0.98] disabled:opacity-50"
+                className="min-h-[48px] touch-manipulation rounded-xl border border-slate-200/90 bg-slate-50/80 font-mono text-lg font-bold text-[#0F244A] transition hover:border-blue-200 hover:bg-blue-50/60 active:scale-[0.97] disabled:opacity-50 cursor-pointer"
               >
                 0
               </button>
@@ -1369,7 +1368,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 disabled={loading}
                 onClick={handleBackspace}
                 aria-label="ลบตัวเลขล่าสุด"
-                className="flex min-h-[48px] touch-manipulation items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="flex min-h-[48px] touch-manipulation items-center justify-center rounded-xl border border-slate-200/90 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
               >
                 <Delete className="h-5 w-5" />
               </button>
@@ -1379,7 +1378,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               <p
                 role="alert"
                 data-testid="login-error-alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-semibold text-rose-700"
               >
                 {error}
               </p>
@@ -1388,7 +1387,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
             <button
               type="submit"
               disabled={loading || pin.length < 6}
-              className="min-h-[48px] w-full rounded-xl bg-[#0B3D91] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60"
+              className="min-h-[48px] w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
             >
               {loading ? 'กำลังตรวจสอบสิทธิ์ผู้ใช้งาน...' : 'เข้าสู่ระบบ'}
             </button>
@@ -1398,7 +1397,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 type="button"
                 onClick={() => void handleEmergencyPinRecovery()}
                 disabled={loading || recoveryLoading}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
               >
                 <KeyRound className="h-4 w-4" />
                 {recoveryLoading ? 'กำลังขอ PIN ชั่วคราว...' : 'กู้คืน PIN สำหรับ Admin'}
@@ -1410,10 +1409,10 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 type="button"
                 onClick={handleBiometricUnlock}
                 disabled={biometricLoading || loading}
-                className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#0F244A] transition hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
               >
-                <Fingerprint className="h-5 w-5 text-[#1565C0]" />
-                <ScanFace className="h-5 w-5 text-[#1565C0]" />
+                <Fingerprint className="h-5 w-5 text-blue-600" />
+                <ScanFace className="h-5 w-5 text-blue-600" />
                 <span>
                   {biometricLoading
                     ? 'กำลังสแกนยืนยันตัวตน...'
@@ -1424,7 +1423,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
           </form>
         )}
 
-        <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
+        <div className="mt-5 space-y-3 border-t border-slate-200/80 pt-4">
           <button
             type="button"
             onClick={() => {
@@ -1434,12 +1433,12 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }
             }}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#1565C0]/30 bg-blue-50/70 px-4 py-2 text-xs font-bold text-[#0B3D91] hover:bg-blue-100/70"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-100/80 cursor-pointer"
           >
             {isCustomerMode ? (
               <>
                 <KeyRound className="h-4 w-4" />
-                เข้าสู่ระบบ
+                เข้าสู่ระบบเจ้าหน้าที่ (Staff OS)
               </>
             ) : (
               <>
@@ -1453,13 +1452,13 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
             <div className="space-y-1 text-xs leading-relaxed text-slate-500">
               <p>
                 สำหรับเจ้าหน้าที่และช่างเทคนิค: กดปุ่ม{' '}
-                <strong className="font-semibold text-slate-700">เข้าสู่ระบบ</strong>{' '}
+                <strong className="font-semibold text-slate-700">เข้าสู่ระบบเจ้าหน้าที่</strong>{' '}
                 ด้านบนเพื่อล็อกอินด้วยรหัส PIN 6 หลักและบันทึกเวลาเข้างานอัตโนมัติ
               </p>
             </div>
           ) : (
             <div className="space-y-1 text-xs leading-relaxed text-slate-500">
-              <p className="font-medium text-emerald-800">
+              <p className="font-medium text-emerald-700">
                 ● เข้าสู่ระบบสำเร็จจะบันทึกเวลาเข้างาน (Check-in) อัตโนมัติ และกด &ldquo;ออกจากระบบ&rdquo; เมื่อเลิกงานเพื่อบันทึกเวลาออกงาน
               </p>
               {showAdminHint && (
@@ -1477,6 +1476,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               </p>
             </div>
           )}
+        </div>
         </div>
       </div>
 

@@ -33,7 +33,7 @@ interface MobileNotificationBannerProps {
 }
 
 const EVENT_BADGE_MAP: Record<string, { label: string; cls: string }> = {
-  new_repair: { label: 'แจ้งซ่อมใหม่', cls: 'bg-blue-100 text-[#0B3D91]' },
+  new_repair: { label: 'แจ้งซ่อมใหม่', cls: 'bg-blue-100 text-[#0F244A]' },
   status_change: { label: 'อัปเดตงานซ่อม', cls: 'bg-sky-100 text-sky-800' },
   gps_checkin: { label: 'GPS หน้างาน', cls: 'bg-cyan-100 text-cyan-800' },
   backup: { label: 'กำลังเสริมงานซ่อม', cls: 'bg-violet-100 text-violet-800' },
@@ -47,8 +47,8 @@ const EVENT_BADGE_MAP: Record<string, { label: string; cls: string }> = {
   attendance: { label: 'ลงเวลา / OT', cls: 'bg-teal-100 text-teal-800' },
   shift: { label: 'กะการทำงาน', cls: 'bg-teal-100 text-teal-800' },
   payment: { label: 'การชำระเงิน / สลิป', cls: 'bg-emerald-100 text-emerald-800' },
-  quotation: { label: 'ใบเสนอราคา', cls: 'bg-blue-100 text-[#0B3D91]' },
-  billing: { label: 'ใบวางบิล / แจ้งหนี้', cls: 'bg-blue-100 text-[#0B3D91]' },
+  quotation: { label: 'ใบเสนอราคา', cls: 'bg-blue-100 text-[#0F244A]' },
+  billing: { label: 'ใบวางบิล / แจ้งหนี้', cls: 'bg-blue-100 text-[#0F244A]' },
   expense: { label: 'ค่าใช้จ่าย / ต้นทุน', cls: 'bg-orange-100 text-orange-800' },
   contract: { label: 'สัญญาบำรุงรักษา MA', cls: 'bg-sky-100 text-sky-800' },
   pm_alert: { label: 'แผนบำรุงรักษา PM', cls: 'bg-rose-100 text-rose-700' },
@@ -57,9 +57,9 @@ const EVENT_BADGE_MAP: Record<string, { label: string; cls: string }> = {
   employee_update: { label: 'พนักงาน / HR', cls: 'bg-slate-100 text-slate-700' },
   department: { label: 'แผนกและสิทธิ์', cls: 'bg-slate-100 text-slate-700' },
   user_access: { label: 'บัญชีผู้ใช้งาน', cls: 'bg-slate-100 text-slate-700' },
-  daily_summary: { label: 'สรุปผู้บริหาร', cls: 'bg-blue-100 text-[#0B3D91]' },
+  daily_summary: { label: 'สรุปผู้บริหาร', cls: 'bg-blue-100 text-[#0F244A]' },
   system: { label: 'ระบบ / คลาวด์', cls: 'bg-slate-100 text-slate-700' },
-  test: { label: 'ทดสอบแจ้งเตือน', cls: 'bg-blue-100 text-[#0B3D91]' },
+  test: { label: 'ทดสอบแจ้งเตือน', cls: 'bg-blue-100 text-[#0F244A]' },
 };
 
 const MODULE_FILTER_TABS: Array<{ key: 'all' | NotificationModuleKey; label: string }> = [
@@ -107,14 +107,14 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
 
   const meta = EVENT_BADGE_MAP[activeItem.eventType] || {
     label: 'แจ้งเตือนระบบ',
-    cls: 'bg-blue-100 text-[#0B3D91]',
+    cls: 'bg-blue-100 text-[#0F244A]',
   };
   const isUrgent = activeItem.priority === 'urgent';
   const hasImage = Boolean(activeItem.imageUrl && activeItem.imageUrl.trim());
 
   return (
     <div
-      className="fixed top-3 left-1/2 -translate-x-1/2 z-[120] w-[calc(100vw-1.25rem)] max-w-md pointer-events-auto"
+      className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] w-[calc(100vw-1.25rem)] max-w-md pointer-events-auto"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       role="alert"
@@ -124,17 +124,17 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
         className={`rounded-2xl bg-white/95 backdrop-blur-md shadow-2xl border overflow-hidden transition-all ${
           isUrgent
             ? 'border-rose-300 ring-2 ring-rose-200/70'
-            : 'border-[#1565C0]/30 ring-2 ring-[#1565C0]/15'
+            : 'border-blue-500/30 ring-2 ring-[#1565C0]/15'
         }`}
       >
-        <div className={`h-1 w-full ${isUrgent ? 'bg-rose-500' : 'bg-[#0B3D91]'}`} />
+        <div className={`h-1 w-full ${isUrgent ? 'bg-rose-500' : 'bg-blue-600'}`} />
 
         <div className="p-3.5 space-y-2.5">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <div
                 className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
-                  isUrgent ? 'bg-rose-100 text-rose-600' : 'bg-[#F4F7FB] text-[#0B3D91]'
+                  isUrgent ? 'bg-rose-100 text-rose-600' : 'bg-[#F4F7FB] text-[#0F244A]'
                 }`}
               >
                 {isUrgent ? <AlertTriangle className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
@@ -212,7 +212,7 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
             <button
               type="button"
               onClick={() => setExpandedImage((v) => !v)}
-              className="text-[11px] font-semibold text-slate-500 hover:text-[#0B3D91] cursor-pointer"
+              className="text-[11px] font-semibold text-slate-500 hover:text-[#0F244A] cursor-pointer"
             >
               {expandedImage ? 'ย่อรูปภาพ' : 'ดูรูปภาพเต็ม'}
             </button>
@@ -222,7 +222,7 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
                 onOpen(activeItem);
                 onDismiss();
               }}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#0B3D91] hover:bg-[#1565C0] text-white text-[11px] font-bold cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shadow-sm cursor-pointer transition-colors"
             >
               เปิดดูรายละเอียด
               <ChevronRight className="w-3.5 h-3.5" />
@@ -301,21 +301,21 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
 
   return (
     <div
-      className="fixed inset-0 z-[115] flex justify-end bg-slate-900/35 backdrop-blur-[1px]"
+      className="fixed inset-0 z-[65] flex justify-end bg-[#09152B]/45 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col border-l border-slate-200">
+      <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col border-l border-slate-200/80">
         {/* Header */}
-        <div className="px-4 py-3.5 border-b border-slate-200 bg-[#F4F7FB] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-[#0B3D91] text-white flex items-center justify-center">
+        <div className="px-4 py-4 bg-gradient-to-br from-[#09152B] via-[#0F244A] to-[#173A7A] text-white flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm ring-1 ring-white/20">
               <Bell className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900">แจ้งเตือนทุกระบบบนมือถือ</h3>
-              <p className="text-[11px] text-slate-500">
+              <h3 className="font-display text-sm font-bold text-white">แจ้งเตือนทุกระบบบนมือถือ</h3>
+              <p className="text-[11px] text-blue-200">
                 ข้อความ + รูปภาพ + เสียง/สั่น เรียลไทม์ ({notifications.length})
               </p>
             </div>
@@ -328,8 +328,8 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
                 aria-label="ตั้งค่าการแจ้งเตือนแต่ละระบบ"
                 className={`p-1.5 rounded-lg cursor-pointer transition ${
                   showPrefs
-                    ? 'bg-[#0B3D91] text-white'
-                    : 'text-slate-600 hover:bg-white hover:text-[#0B3D91]'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-blue-100 hover:bg-white/15 hover:text-white'
                 }`}
               >
                 <SlidersHorizontal className="w-4 h-4" />
@@ -338,7 +338,7 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-500 hover:bg-white hover:text-slate-900 cursor-pointer"
+              className="p-1.5 rounded-lg text-blue-100 hover:bg-white/15 hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -349,7 +349,7 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
         {notifPerm !== 'granted' && notifPerm !== 'unsupported' && (
           <div className="px-4 py-2.5 bg-blue-50 border-b border-blue-200/70 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-xs font-bold text-[#0B3D91] flex items-center gap-1.5">
+              <div className="text-xs font-bold text-[#0F244A] flex items-center gap-1.5">
                 <Smartphone className="w-3.5 h-3.5 shrink-0" />
                 เปิดรับแจ้งเตือนบนหน้าจอโทรศัพท์
               </div>
@@ -372,7 +372,7 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
                   );
                 }
               }}
-              className="shrink-0 px-3 py-1.5 rounded-xl bg-[#0B3D91] hover:bg-[#1565C0] text-white text-[11px] font-bold cursor-pointer"
+              className="shrink-0 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer"
             >
               เปิดแจ้งเตือน
             </button>
@@ -394,7 +394,7 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
                   }}
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
                     effectivePref.sound
-                      ? 'bg-[#0B3D91] text-white border-[#0B3D91]'
+                      ? 'bg-blue-600 text-white border-blue-600'
                       : 'bg-white text-slate-600 border-slate-200'
                   }`}
                 >
@@ -410,7 +410,7 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
                   }}
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
                     effectivePref.vibrate
-                      ? 'bg-[#0B3D91] text-white border-[#0B3D91]'
+                      ? 'bg-blue-600 text-white border-blue-600'
                       : 'bg-white text-slate-600 border-slate-200'
                   }`}
                 >
@@ -449,7 +449,7 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
                           },
                         })
                       }
-                      className="rounded border-slate-300 text-[#0B3D91] focus:ring-[#1565C0]"
+                      className="rounded border-slate-300 text-[#0F244A] focus:ring-[#1565C0]"
                     />
                     <span className="truncate font-medium text-slate-700">{row.label}</span>
                   </label>
@@ -471,8 +471,8 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
                 onClick={() => setSelectedModule(tab.key)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
                   active
-                    ? 'bg-[#0B3D91] text-white'
-                    : 'bg-[#F4F7FB] text-slate-600 hover:bg-blue-50 hover:text-[#0B3D91]'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-[#F4F7FB] text-slate-600 hover:bg-blue-50 hover:text-[#0F244A]'
                 }`}
               >
                 {tab.label}
@@ -495,7 +495,7 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
           <button
             type="button"
             onClick={() => void onMarkAllRead()}
-            className="inline-flex items-center gap-1 font-semibold text-[#0B3D91] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-1 font-semibold text-[#0F244A] hover:underline cursor-pointer"
           >
             <CheckCheck className="w-3.5 h-3.5" />
             ทำเครื่องหมายว่าอ่านแล้วทั้งหมด
@@ -556,7 +556,7 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
                     {isUnread && (
                       <span
                         className={`absolute top-1 left-1 w-2.5 h-2.5 rounded-full ring-2 ring-white ${
-                          isUrgent ? 'bg-rose-500' : 'bg-[#0B3D91]'
+                          isUrgent ? 'bg-rose-500' : 'bg-blue-600'
                         }`}
                       />
                     )}

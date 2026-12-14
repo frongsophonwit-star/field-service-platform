@@ -1,8 +1,20 @@
 @import "tailwindcss";
 
+@theme {
+  --font-display: "Prompt", system-ui, -apple-system, sans-serif;
+  --font-sans: "IBM Plex Sans Thai", "Prompt", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-navy-950: #09152b;
+  --color-navy-900: #0f244a;
+  --color-navy-800: #173a7a;
+  --color-navy-700: #1e4b9b;
+  --color-surface: #f4f7fb;
+  --color-electric: #1d4ed8;
+}
+
 :root {
-  --brand-primary: #0B3D91;
-  --brand-accent: #1565C0;
+  --brand-primary: #0F244A;
+  --brand-accent: #2563EB;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -15,16 +27,22 @@
     overflow-x: clip;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   html,
   body {
-    font-family: 'Prompt', 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: var(--font-sans);
     background-color: #F4F7FB;
     color: #0F172A;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
     min-height: 100dvh;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
   }
 
   button,
@@ -64,6 +82,13 @@
 }
 .pb-safe {
   padding-bottom: var(--safe-bottom);
+}
+
+@media (max-width: 639px) {
+  .mobile-bottom-nav-safe {
+    padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
+    padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

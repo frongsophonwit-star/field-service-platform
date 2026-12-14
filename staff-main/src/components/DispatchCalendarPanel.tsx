@@ -139,7 +139,7 @@ export const DispatchCalendarPanel: React.FC<DispatchCalendarPanelProps> = ({
   const statusBadge = (status: RepairStatus) => {
     if (status === 'ดำเนินการเสร็จสิ้น') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
     if (status === 'กำลังดำเนินการ') return 'bg-amber-50 text-amber-800 border-amber-200';
-    return 'bg-blue-50 text-[#0B3D91] border-blue-200';
+    return 'bg-blue-50 text-[#0F244A] border-blue-200';
   };
 
   return (
@@ -149,7 +149,7 @@ export const DispatchCalendarPanel: React.FC<DispatchCalendarPanelProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-[#0B3D91]" />
+              <CalendarDays className="w-5 h-5 text-[#0F244A]" />
               ปฏิทินตารางนัดหมายช่าง (Technician Dispatch Calendar)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -163,7 +163,7 @@ export const DispatchCalendarPanel: React.FC<DispatchCalendarPanelProps> = ({
                 type="button"
                 onClick={() => setViewMode('day')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                  viewMode === 'day' ? 'bg-white text-[#0B3D91] shadow-xs' : 'text-slate-600'
+                  viewMode === 'day' ? 'bg-white text-[#0F244A] shadow-xs' : 'text-slate-600'
                 }`}
               >
                 รายวัน
@@ -172,7 +172,7 @@ export const DispatchCalendarPanel: React.FC<DispatchCalendarPanelProps> = ({
                 type="button"
                 onClick={() => setViewMode('week')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                  viewMode === 'week' ? 'bg-white text-[#0B3D91] shadow-xs' : 'text-slate-600'
+                  viewMode === 'week' ? 'bg-white text-[#0F244A] shadow-xs' : 'text-slate-600'
                 }`}
               >
                 7 วัน
@@ -239,12 +239,12 @@ export const DispatchCalendarPanel: React.FC<DispatchCalendarPanelProps> = ({
             <div
               key={dateKey}
               className={`bg-white rounded-2xl border p-3 flex flex-col gap-2.5 min-h-[160px] ${
-                isToday ? 'border-[#1565C0] ring-1 ring-blue-100' : 'border-slate-200'
+                isToday ? 'border-blue-500 ring-1 ring-blue-100' : 'border-slate-200'
               }`}
             >
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
-                  <div className={`text-xs font-bold ${isToday ? 'text-[#0B3D91]' : 'text-slate-800'}`}>
+                  <div className={`text-xs font-bold ${isToday ? 'text-[#0F244A]' : 'text-slate-800'}`}>
                     {formatThaiShortDate(dateKey)}
                   </div>
                   <div className="text-[10px] text-slate-400 tabular-nums">{dateKey}</div>
@@ -272,7 +272,7 @@ export const DispatchCalendarPanel: React.FC<DispatchCalendarPanelProps> = ({
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-[11px] font-bold text-[#0B3D91] inline-flex items-center gap-1 tabular-nums">
+                          <span className="text-[11px] font-bold text-[#0F244A] inline-flex items-center gap-1 tabular-nums">
                             <Clock className="w-3 h-3" />
                             {job.scheduledTime ? `${job.scheduledTime} น.` : 'ไม่ระบุเวลา'}
                           </span>
@@ -288,7 +288,7 @@ export const DispatchCalendarPanel: React.FC<DispatchCalendarPanelProps> = ({
                           {cleanSiteLabel(job.department)}
                         </div>
                         <div className="text-[11px] font-medium text-slate-700 flex items-center gap-1">
-                          <UserCheck className="w-3 h-3 text-[#1565C0] shrink-0" />
+                          <UserCheck className="w-3 h-3 text-blue-600 shrink-0" />
                           <span className="truncate">{job.technician || 'ยังไม่ระบุช่าง'}</span>
                         </div>
                         {(job.gpsCheckIn || job.gpsCheckOut) && (
@@ -343,7 +343,7 @@ export const DispatchCalendarPanel: React.FC<DispatchCalendarPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectJob(job.id)}
-                        className="text-xs font-bold text-[#0B3D91] hover:underline cursor-pointer tabular-nums"
+                        className="text-xs font-bold text-[#0F244A] hover:underline cursor-pointer tabular-nums"
                       >
                         {job.id}
                       </button>
@@ -398,7 +398,7 @@ export const DispatchCalendarPanel: React.FC<DispatchCalendarPanelProps> = ({
                       type="button"
                       disabled={savingId === job.id || !draft.date}
                       onClick={() => handleSaveQuickSchedule(job)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0B3D91] text-white hover:bg-[#1565C0] disabled:opacity-50 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
                     >
                       {savingId === job.id ? 'กำลังลงคิว...' : 'ลงตารางนัด'}
                     </button>

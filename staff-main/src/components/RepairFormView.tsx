@@ -322,7 +322,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
               id="repair-dept"
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
+              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
             >
               <option value="">-- เลือกสถานที่ / ชั้น / จุดติดตั้ง --</option>
               {effectiveDepartments.map((dept) => (
@@ -337,7 +337,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
                 value={customDepartment}
                 onChange={(e) => setCustomDepartment(e.target.value)}
                 placeholder="ระบุสถานที่หรือจุดติดตั้งเพิ่มเติม..."
-                className="mt-2 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                className="mt-2 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
               />
             )}
           </div>
@@ -351,7 +351,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
               id="repair-issue"
               value={issueGroup}
               onChange={(e) => setIssueGroup(e.target.value)}
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
+              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
             >
               <option value="">-- เลือกหมวดระบบงานซ่อม --</option>
               {selectedTemplate.issueGroups.map((grp) => (
@@ -390,7 +390,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="อธิบายอาการเสียสั้นๆ ตำแหน่งห้อง หรือจุดที่พบปัญหา..."
-              className="mt-1.5 w-full rounded-xl border border-slate-300 p-3.5 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 p-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
             />
           </div>
 
@@ -401,9 +401,9 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
             </span>
             <label
               htmlFor="repair-images"
-              className="mt-1.5 flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 px-4 py-2.5 text-xs font-bold text-[#0B3D91] transition hover:border-[#1565C0] hover:bg-blue-50/50"
+              className="mt-1.5 flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 px-4 py-2.5 text-xs font-bold text-[#0F244A] transition hover:border-blue-500 hover:bg-blue-50/50"
             >
-              <ImagePlus className="h-4 w-4 text-[#1565C0]" />
+              <ImagePlus className="h-4 w-4 text-blue-600" />
               {images.length > 0 ? `เพิ่มรูปถ่ายหน้างาน (${images.length}/4)` : 'แตะเพื่อถ่ายรูป / แนบรูปถ่ายหน้างาน'}
               <input
                 id="repair-images"
@@ -458,13 +458,13 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
               type="button"
               onClick={() => setShowMore((prev) => !prev)}
               aria-expanded={showMore}
-              className="flex min-h-[42px] w-full items-center justify-between px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:text-[#0B3D91] cursor-pointer"
+              className="flex min-h-[42px] w-full items-center justify-between px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:text-[#0F244A] cursor-pointer"
             >
               <span className="inline-flex items-center gap-1.5">
-                <Plus className="h-3.5 w-3.5 text-[#1565C0]" />
+                <Plus className="h-3.5 w-3.5 text-blue-600" />
                 รายละเอียดเพิ่มเติม
                 {optionalFilledCount > 0 && (
-                  <span className="rounded-full bg-[#0B3D91] px-1.5 py-0.5 font-mono text-[10px] text-white tabular-nums">
+                  <span className="rounded-full bg-blue-600 px-1.5 py-0.5 font-mono text-[10px] text-white tabular-nums">
                     {optionalFilledCount}
                   </span>
                 )}
@@ -489,7 +489,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
                     placeholder="เช่น สำนักงานใหญ่, สาขาพระราม 9, โรงงานชลบุรี"
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                   {branchOptions.length > 0 && (
                     <datalist id="repair-branches-list">
@@ -511,7 +511,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
                     value={assetId}
                     onChange={(e) => setAssetId(e.target.value)}
                     placeholder="เช่น AST-001 หรือเลือกจากรายการ"
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 placeholder:font-sans focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 placeholder:font-sans focus:border-blue-500 focus:outline-none"
                   />
                   {assets.length > 0 && (
                     <datalist id="repair-assets-list">
@@ -532,7 +532,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
                     id="repair-priority"
                     value={priority}
                     onChange={(e) => setPriority(e.target.value as RepairPriority)}
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
                   >
                     <option value="ปกติ">ปกติ</option>
                     <option value="ด่วน">ด่วน</option>
@@ -549,7 +549,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
                     type="date"
                     value={scheduledDate}
                     onChange={(e) => setScheduledDate(e.target.value)}
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
 
@@ -562,7 +562,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
                     type="time"
                     value={scheduledTime}
                     onChange={(e) => setScheduledTime(e.target.value)}
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
 
@@ -577,7 +577,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
                     value={quotationRef}
                     onChange={(e) => setQuotationRef(e.target.value)}
                     placeholder="พิมพ์เลขที่ใบเสนอราคา หรือเลือกจากรายการ"
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 placeholder:font-sans focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 placeholder:font-sans focus:border-blue-500 focus:outline-none"
                   />
                   {quotations.length > 0 && (
                     <datalist id="repair-quotations-list">
@@ -600,7 +600,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="เช่น ติดต่อ รปภ. เพื่อขอรับกุญแจห้องเครื่อง..."
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
 
@@ -614,7 +614,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="ชื่อผู้แจ้ง"
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
 
@@ -628,7 +628,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
                     value={company}
                     onChange={(e) => setCompany(e.target.value)}
                     placeholder="ชื่อหน่วยงาน / บริษัท"
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
               </div>
@@ -651,7 +651,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
           <button
             type="submit"
             disabled={submitting || compressing}
-            className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60 cursor-pointer"
+            className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
           >
             <Send className="h-4 w-4" />
             {compressing

@@ -145,7 +145,7 @@ export const SignaturePadModal: React.FC<SignaturePadModalProps> = ({
       <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#0B3D91]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#0F244A]">
               <PenTool className="h-4.5 w-4.5" />
             </span>
             <div>
@@ -176,7 +176,7 @@ export const SignaturePadModal: React.FC<SignaturePadModalProps> = ({
               value={signerName}
               onChange={(e) => setSignerName(e.target.value)}
               placeholder="เช่น คุณสมชาย ใจดี (ผู้รับงาน)"
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#0B3D91] focus:outline-none"
+              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
             />
           </div>
 
@@ -241,7 +241,7 @@ export const SignaturePadModal: React.FC<SignaturePadModalProps> = ({
               onChange={(e) => setFeedback(e.target.value)}
               maxLength={500}
               placeholder="ข้อเสนอแนะเพิ่มเติมจากลูกค้า (ไม่บังคับ)..."
-              className="min-h-[38px] w-full rounded-xl border border-amber-200 bg-white px-3 text-xs text-slate-900 focus:border-[#0B3D91] focus:outline-none"
+              className="min-h-[38px] w-full rounded-xl border border-amber-200 bg-white px-3 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
             />
           </div>
 
@@ -264,7 +264,7 @@ export const SignaturePadModal: React.FC<SignaturePadModalProps> = ({
               type="button"
               onClick={handleSave}
               disabled={busy}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-5 text-xs font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-xs font-bold text-white transition hover:bg-blue-700 disabled:opacity-60"
             >
               <Check className="h-4 w-4" />
               {busy ? 'กำลังบันทึกขึ้น Google Drive...' : 'ยืนยันและบันทึกลายเซ็น'}

@@ -297,9 +297,9 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
   const permLabelMap = new Map(PERMISSION_OPTIONS.map((p) => [p.key, p.label]));
 
   const roleBadgeClass = (role: UserAccessRole) => {
-    if (role === 'Admin') return 'bg-[#0B3D91] text-white';
+    if (role === 'Admin') return 'bg-blue-600 text-white';
     if (role === 'Dept Head') return 'border border-indigo-200 bg-indigo-50 text-indigo-800';
-    return 'bg-[#F4F7FB] text-[#0B3D91]';
+    return 'bg-[#F4F7FB] text-[#0F244A]';
   };
 
   return (
@@ -307,7 +307,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <Building2 className="h-5 w-5 text-[#1565C0]" />
+            <Building2 className="h-5 w-5 text-blue-600" />
             แผนกและสิทธิ์เริ่มต้นอัตโนมัติ (Auto Department &amp; Granular RBAC)
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -322,7 +322,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
                 type="button"
                 disabled={resettingStd}
                 onClick={() => void handleResetStandard()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2 text-xs font-bold text-[#0B3D91] hover:bg-blue-100/80 whitespace-nowrap cursor-pointer disabled:opacity-60"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2 text-xs font-bold text-[#0F244A] hover:bg-blue-100/80 whitespace-nowrap cursor-pointer disabled:opacity-60"
               >
                 <Building2 className="h-4 w-4" />
                 {resettingStd ? 'กำลังโหลด...' : 'โหลดแผนกมาตรฐานบริษัท 8 แผนก'}
@@ -331,7 +331,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
             <button
               type="button"
               onClick={openNewForm}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 whitespace-nowrap cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               เพิ่มแผนกใหม่ (ซิงก์ทันที)
@@ -340,8 +340,8 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200/80 bg-[#F4F7FB] px-3.5 py-2.5 text-xs text-[#0B3D91]">
-        <RefreshCw className="h-4 w-4 shrink-0 text-[#1565C0]" />
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200/80 bg-[#F4F7FB] px-3.5 py-2.5 text-xs text-[#0F244A]">
+        <RefreshCw className="h-4 w-4 shrink-0 text-blue-600" />
         <span>
           เชื่อมต่อ Auto-Sync อยู่ทั้งหมด <strong className="font-mono">{repairedDepartments.length}</strong> แผนก ·
           เมื่อเลือกแผนกในหน้าพนักงาน ระบบจะดึงสิทธิ์และกะเริ่มต้นไปกรอกให้อัตโนมัติ (ยกเว้น EMP-ADMIN)
@@ -369,10 +369,10 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
       {isAdmin && formOpen && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-[#1565C0]/30 bg-[#F4F7FB] p-4 space-y-4"
+          className="rounded-2xl border border-blue-500/30 bg-[#F4F7FB] p-4 space-y-4"
         >
           <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
-            <h3 className="text-sm font-bold text-[#0B3D91]">
+            <h3 className="text-sm font-bold text-[#0F244A]">
               {editingDept ? `แก้ไขแผนก & สิทธิ์: ${editingDept.name}` : 'เพิ่มแผนกใหม่พร้อมกำหนดสิทธิ์เริ่มต้น'}
             </h3>
             <button
@@ -392,10 +392,10 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
                 placeholder="เช่น ฝ่ายซ่อมบำรุง / คลังอะไหล่ / บัญชี / หัวหน้าแผนก"
-                className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
               />
               {autoMatchedLabel && (
-                <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#1565C0]">
+                <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-blue-600">
                   <Sparkles className="h-3 w-3" />
                   เลือกชุดสิทธิ์อัตโนมัติ: {autoMatchedLabel}
                 </p>
@@ -418,7 +418,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
                     setDefaultGranular(normalizeGranularPermissions(undefined, next));
                   }
                 }}
-                className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
               >
                 {ROLE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -433,7 +433,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
               <select
                 value={defaultShiftId}
                 onChange={(e) => setDefaultShiftId(e.target.value)}
-                className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
               >
                 {workShifts.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -455,7 +455,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
                   key={preset.id}
                   type="button"
                   onClick={() => handleApplyCareerPreset(preset.id)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0B3D91] hover:bg-blue-50 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0F244A] hover:bg-blue-50 transition cursor-pointer"
                 >
                   <span>{preset.label}</span>
                   <span className="rounded bg-[#F4F7FB] px-1 text-[10px] font-mono text-slate-500">
@@ -471,7 +471,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                    <Shield className="h-3.5 w-3.5 text-[#1565C0]" />
+                    <Shield className="h-3.5 w-3.5 text-blue-600" />
                     สิทธิ์เมนูเริ่มต้นสำหรับพนักงานในแผนกนี้ ({defaultPermissions.length}/{PERMISSION_OPTIONS.length})
                   </span>
                   <button
@@ -480,7 +480,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
                       setUserEditedPerms(true);
                       setDefaultPermissions([...ALL_APP_PERMISSIONS]);
                     }}
-                    className="text-[11px] font-bold text-[#0B3D91] hover:underline cursor-pointer"
+                    className="text-[11px] font-bold text-[#0F244A] hover:underline cursor-pointer"
                   >
                     เลือกทั้งหมด
                   </button>
@@ -493,7 +493,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
                         key={opt.key}
                         className={`flex min-h-[36px] cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                           checked
-                            ? 'border-[#0B3D91] bg-white text-[#0B3D91]'
+                            ? 'border-blue-600 bg-white text-[#0F244A]'
                             : 'border-slate-200 bg-white/70 text-slate-600'
                         }`}
                       >
@@ -501,7 +501,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
                           type="checkbox"
                           checked={checked}
                           onChange={() => togglePerm(opt.key)}
-                          className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                          className="h-4 w-4 rounded border-slate-300 text-[#0F244A]"
                         />
                         <span className="truncate">{opt.label}</span>
                       </label>
@@ -535,7 +535,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
                           setUserEditedGranular(true);
                           setDefaultGranular((prev) => ({ ...prev, [gKey]: e.target.checked }));
                         }}
-                        className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                        className="h-4 w-4 rounded border-slate-300 text-[#0F244A]"
                       />
                       <span>{gLabel}</span>
                     </label>
@@ -546,22 +546,22 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
           )}
 
           {defaultAccessRole === 'Admin' && (
-            <p className="rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0B3D91]">
+            <p className="rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0F244A]">
               ระดับสิทธิ์ Admin สามารถเข้าถึงได้ครบทุกเมนูและสิทธิ์เชิงลึกทั้งหมดโดยอัตโนมัติ
             </p>
           )}
 
           {editingDept && (
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0B3D91]">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0F244A]">
               <input
                 type="checkbox"
                 checked={applyToMembers}
                 onChange={(e) => setApplyToMembers(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F244A]"
               />
               <span>
                 อัปเดตสิทธิ์เมนู สิทธิ์เชิงลึก และกะเริ่มต้นนี้ให้พนักงานทุกคนในแผนกทันที{' '}
-                <strong className="font-mono text-[#1565C0]">(พบ {editingAffectedCount} คน)</strong>
+                <strong className="font-mono text-blue-600">(พบ {editingAffectedCount} คน)</strong>
                 <span className="block text-[11px] font-normal text-slate-500">
                   ระบบจะถามยืนยันอีกครั้งก่อนบันทึก และจะไม่เปลี่ยนแปลงสิทธิ์ของบัญชีหลัก EMP-ADMIN
                 </span>
@@ -586,7 +586,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[38px] rounded-xl bg-[#0B3D91] px-5 py-1.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 cursor-pointer"
+              className="min-h-[38px] rounded-xl bg-blue-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
             >
               {saving ? 'กำลังบันทึก & ซิงก์...' : editingDept ? 'บันทึก & ซิงก์ Settings' : 'เพิ่มแผนก & ซิงก์ทันที'}
             </button>
@@ -613,7 +613,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
                         {dept.defaultAccessRole}
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
-                        <Users className="h-3 w-3 text-[#1565C0]" />
+                        <Users className="h-3 w-3 text-blue-600" />
                         {deptMemberCount} คน
                       </span>
                       {shift && (
@@ -639,7 +639,7 @@ export const DepartmentSyncPanel: React.FC<DepartmentSyncPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditForm(dept)}
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0B3D91] hover:bg-blue-50 cursor-pointer"
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F244A] hover:bg-blue-50 cursor-pointer"
                   >
                     <Edit3 className="h-3 w-3" />
                     แก้ไขสิทธิ์ / ชื่อ

@@ -271,7 +271,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
 
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-xs font-semibold text-slate-500">เวลาปิดงานเฉลี่ย</p>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-[#0B3D91] tabular-nums">
+          <p className="mt-1.5 font-mono text-2xl font-bold text-[#0F244A] tabular-nums">
             {totals.avgTurnaround === '-' ? '-' : `${totals.avgTurnaround} ชม.`}
           </p>
           <p className="mt-0.5 text-[11px] text-slate-500">นับจากรับแจ้งถึงปิดงาน</p>
@@ -293,7 +293,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <Award className="h-5 w-5 text-[#1565C0]" />
+              <Award className="h-5 w-5 text-blue-600" />
               รายงานผลงานและประสิทธิภาพพนักงาน (Technician KPI)
             </h2>
             <p className="text-xs text-slate-500">
@@ -309,7 +309,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
                 aria-selected={periodMode === 'all'}
                 onClick={() => setPeriodMode('all')}
                 className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-bold transition ${
-                  periodMode === 'all' ? 'bg-[#0B3D91] text-white' : 'text-slate-600 hover:text-slate-900'
+                  periodMode === 'all' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 สะสมทั้งหมด
@@ -320,7 +320,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
                 aria-selected={periodMode === 'month'}
                 onClick={() => setPeriodMode('month')}
                 className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-bold transition ${
-                  periodMode === 'month' ? 'bg-[#0B3D91] text-white' : 'text-slate-600 hover:text-slate-900'
+                  periodMode === 'month' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 รายเดือน
@@ -333,7 +333,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
                 aria-label="เลือกเดือนรายงานผลงาน"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="min-h-[38px] rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                className="min-h-[38px] rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
               />
             )}
 
@@ -341,7 +341,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
               aria-label="กรองตามแผนก"
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
-              className="min-h-[38px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-[#1565C0] focus:outline-none"
+              className="min-h-[38px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
             >
               <option value="ALL">ทุกแผนก</option>
               {departments.map((d) => (
@@ -356,7 +356,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
               onClick={handleExportCsv}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
             >
-              <Download className="h-3.5 w-3.5 text-[#1565C0]" />
+              <Download className="h-3.5 w-3.5 text-blue-600" />
               ส่งออก CSV
             </button>
           </div>
@@ -399,7 +399,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
                   <span className="font-bold text-slate-900">{row.completionRatePct}%</span>
                   <div className="mt-1 h-1.5 w-20 ml-auto overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className="h-full bg-[#0B3D91]"
+                      className="h-full bg-blue-600"
                       style={{ width: `${Math.min(100, row.completionRatePct)}%` }}
                     />
                   </div>
@@ -429,7 +429,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
                   <button
                     type="button"
                     onClick={() => onInspectEmployee(row.employee)}
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#0B3D91] hover:bg-blue-50"
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#0F244A] hover:bg-blue-50"
                   >
                     <Briefcase className="h-3.5 w-3.5" />
                     ดูงาน ({row.totalJobs})
@@ -448,7 +448,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                  <span className="font-mono font-bold text-[#0B3D91]">#{idx + 1}</span>
+                  <span className="font-mono font-bold text-[#0F244A]">#{idx + 1}</span>
                   <span>·</span>
                   <span className="font-mono">{row.employee.code}</span>
                   <span>·</span>
@@ -460,7 +460,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
               <button
                 type="button"
                 onClick={() => onInspectEmployee(row.employee)}
-                className="min-h-[34px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-[#0B3D91]"
+                className="min-h-[34px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-[#0F244A]"
               >
                 ดูงาน ({row.totalJobs})
               </button>
@@ -472,7 +472,7 @@ export const EmployeePerformancePanel: React.FC<EmployeePerformancePanelProps> =
                 <span>เสร็จ {row.doneJobs} · ค้าง {row.activeJobs}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <TrendingUp className="h-3.5 w-3.5 text-[#0B3D91] shrink-0" />
+                <TrendingUp className="h-3.5 w-3.5 text-[#0F244A] shrink-0" />
                 <span>ปิดงาน {row.completionRatePct}%</span>
               </div>
               <div className="flex items-center gap-1.5">

@@ -155,7 +155,7 @@ export const FinanceProfitSection: React.FC<FinanceProfitSectionProps> = ({
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0B3D91] text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-600 text-white">
               <TrendingUp className="h-5 w-5" />
             </span>
             <div>
@@ -194,7 +194,7 @@ export const FinanceProfitSection: React.FC<FinanceProfitSectionProps> = ({
               type="button"
               onClick={() => void handleApplyFilter()}
               disabled={loading}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               อัปเดตตัวเลข
@@ -299,7 +299,7 @@ export const FinanceProfitSection: React.FC<FinanceProfitSectionProps> = ({
           <button
             type="button"
             onClick={() => setFormOpen((v) => !v)}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3.5 text-xs font-bold text-white hover:bg-[#1565C0]"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-bold text-white hover:bg-blue-700"
           >
             <Plus className="h-4 w-4" />
             {formOpen ? 'ซ่อนฟอร์ม' : 'บันทึกค่าใช้จ่าย'}
@@ -388,7 +388,7 @@ export const FinanceProfitSection: React.FC<FinanceProfitSectionProps> = ({
                 className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
               >
                 <div>
-                  <span className="font-mono font-bold text-[#0B3D91]">{ex.jobId}</span> ·{' '}
+                  <span className="font-mono font-bold text-[#0F244A]">{ex.jobId}</span> ·{' '}
                   <span className="font-semibold text-slate-900">{ex.description}</span>
                   <div className="text-[11px] text-slate-500">
                     {CATEGORY_LABELS[ex.category]} · {ex.timestamp} · {ex.recordedBy}
@@ -450,7 +450,7 @@ export const FinanceProfitSection: React.FC<FinanceProfitSectionProps> = ({
                         {row.customerName} · {row.department}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-[#0B3D91] tabular-nums">
+                    <td className="px-4 py-3 text-right font-mono font-bold text-[#0F244A] tabular-nums">
                       ฿{formatBaht(row.revenue)}
                     </td>
                     <td className="px-4 py-3 text-right font-mono text-amber-700 tabular-nums">

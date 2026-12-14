@@ -207,7 +207,7 @@ const ATTENDANCE_STATUS_META: Record<
   },
   COMPLETED: {
     label: 'ออกงานปกติ',
-    badgeClass: 'border-blue-200 bg-blue-50 text-[#0B3D91]',
+    badgeClass: 'border-blue-200 bg-blue-50 text-[#0F244A]',
     dotClass: 'bg-[#1565C0]',
   },
   AUTO_CLOSED: {
@@ -1315,7 +1315,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             onClick={() => setActiveTab('roster')}
             className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap sm:text-sm ${
               activeTab === 'roster'
-                ? 'bg-[#0B3D91] text-white'
+                ? 'bg-blue-600 text-white'
                 : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
@@ -1330,7 +1330,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             onClick={() => setActiveTab('shift_roster')}
             className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap sm:text-sm cursor-pointer ${
               activeTab === 'shift_roster'
-                ? 'bg-[#0B3D91] text-white'
+                ? 'bg-blue-600 text-white'
                 : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
@@ -1345,7 +1345,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             onClick={() => setActiveTab('attendance')}
             className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap sm:text-sm cursor-pointer ${
               activeTab === 'attendance'
-                ? 'bg-[#0B3D91] text-white'
+                ? 'bg-blue-600 text-white'
                 : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
@@ -1377,7 +1377,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             onClick={() => setActiveTab('performance')}
             className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap sm:text-sm cursor-pointer ${
               activeTab === 'performance'
-                ? 'bg-[#0B3D91] text-white'
+                ? 'bg-blue-600 text-white'
                 : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
@@ -1459,7 +1459,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-semibold text-slate-500">กำลังเข้างานวันนี้</p>
-              <p className="mt-1.5 font-mono text-2xl font-bold text-[#0B3D91] tabular-nums">
+              <p className="mt-1.5 font-mono text-2xl font-bold text-[#0F244A] tabular-nums">
                 {attCounts.working}
               </p>
             </div>
@@ -1470,7 +1470,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-                  <Users className="h-5 w-5 text-[#1565C0]" />
+                  <Users className="h-5 w-5 text-blue-600" />
                   ระบบจัดการพนักงานและสิทธิ์ผู้ใช้งาน (รวมศูนย์ในหน้าเดียว)
                 </h2>
                 <p className="text-xs text-slate-500">
@@ -1484,14 +1484,14 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   onClick={handleExportEmployeesCsv}
                   className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                 >
-                  <Download className="h-4 w-4 text-[#1565C0]" />
+                  <Download className="h-4 w-4 text-blue-600" />
                   ส่งออก CSV
                 </button>
                 {isAdmin && (
                   <button
                     type="button"
                     onClick={openCreateForm}
-                    className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap"
+                    className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 whitespace-nowrap"
                   >
                     <Plus className="h-4 w-4" />
                     เพิ่มพนักงานใหม่
@@ -1508,7 +1508,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
                   placeholder="ค้นหาชื่อ รหัสพนักงาน ตำแหน่ง แผนก หรือทักษะ..."
-                  className="min-h-[42px] w-full rounded-xl border border-slate-300 pl-10 pr-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-300 pl-10 pr-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
                 />
               </div>
 
@@ -1516,7 +1516,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 aria-label="กรองตามแผนกพนักงาน"
                 value={departmentFilter}
                 onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-[#1565C0] focus:outline-none"
+                className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
               >
                 <option value="ALL">ทุกแผนก ({uniqueDepartments.length})</option>
                 {uniqueDepartments.map((dept) => (
@@ -1531,7 +1531,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   aria-label="กรองตามสาขา"
                   value={branchFilter}
                   onChange={(e) => setBranchFilter(e.target.value)}
-                  className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-[#1565C0] focus:outline-none"
+                  className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
                 >
                   <option value="ALL">ทุกสาขา ({uniqueBranches.length})</option>
                   {uniqueBranches.map((br) => (
@@ -1565,11 +1565,11 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
 
           {/* Set/Update Individual Employee 4-Digit Login PIN Modal Panel (Admin only) */}
           {isAdmin && passTarget && (
-            <section className="rounded-2xl border border-[#1565C0]/30 bg-blue-50/40 p-5">
+            <section className="rounded-2xl border border-blue-500/30 bg-blue-50/40 p-5">
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <div>
                   <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                    <KeyRound className="h-4 w-4 text-[#0B3D91]" />
+                    <KeyRound className="h-4 w-4 text-[#0F244A]" />
                     เปลี่ยนรหัส PIN 6 หลักเข้าสู่ระบบ: {passTarget.name} ({passTarget.code})
                   </h3>
                   <p className="text-xs text-slate-600">
@@ -1604,7 +1604,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       value={passDraft}
                       onChange={(e) => setPassDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="กรอกตัวเลข 6 หลัก"
-                      className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
+                      className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-blue-500 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1621,7 +1621,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     type="submit"
                     disabled={passSaving}
                     data-testid="emp-individual-passcode-save"
-                    className="min-h-[42px] rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap"
+                    className="min-h-[42px] rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
                   >
                     {passSaving ? 'กำลังบันทึก...' : 'บันทึกรหัส PIN ใหม่'}
                   </button>
@@ -1664,7 +1664,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="เช่น ช่างสมชาย / เจ้าหน้าที่อาคาร"
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                     />
                   </div>
 
@@ -1673,7 +1673,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       <label htmlFor="emp-custom-role" className="block text-xs font-semibold text-slate-700">
                         ตำแหน่ง / บทบาท * (เลือกหรือเพิ่มได้มากกว่า 1 ตำแหน่ง)
                       </label>
-                      <span className="text-[11px] font-semibold text-[#0B3D91] tabular-nums">
+                      <span className="text-[11px] font-semibold text-[#0F244A] tabular-nums">
                         เลือกแล้ว {roles.length} ตำแหน่ง
                       </span>
                     </div>
@@ -1689,7 +1689,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                             aria-pressed={selected}
                             className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                               selected
-                                ? 'border-[#0B3D91] bg-[#0B3D91] text-white'
+                                ? 'border-blue-600 bg-blue-600 text-white'
                                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                             }`}
                           >
@@ -1713,7 +1713,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           }
                         }}
                         placeholder="พิมพ์เพิ่มตำแหน่ง/บทบาทอื่น เช่น ผู้จัดการ, ช่างแอร์, จัดซื้อ"
-                        className="min-h-[40px] flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                        className="min-h-[40px] flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
                       />
                       <button
                         type="button"
@@ -1738,7 +1738,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       value={department}
                       onChange={(e) => handleDepartmentInputChange(e.target.value)}
                       placeholder="เลือกหรือพิมพ์ชื่อแผนกใหม่ (เช่น ฝ่ายอาคาร)"
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                     />
                     <datalist id="synced-departments-datalist">
                       {uniqueDepartments.map((d) => (
@@ -1761,7 +1761,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       value={branch}
                       onChange={(e) => setBranch(e.target.value)}
                       placeholder="เช่น สำนักงานใหญ่ / สาขาบางนา"
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                     />
                     <datalist id="synced-branches-datalist">
                       {uniqueBranches.map((br) => (
@@ -1778,7 +1778,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       id="emp-shift"
                       value={empShiftId}
                       onChange={(e) => setEmpShiftId(e.target.value)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
                     >
                       {workShifts.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -1798,7 +1798,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="เช่น 089-111-2233"
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm text-slate-900 placeholder:font-sans focus:border-[#1565C0] focus:outline-none"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm text-slate-900 placeholder:font-sans focus:border-blue-500 focus:outline-none"
                     />
                   </div>
 
@@ -1812,7 +1812,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       value={specialty}
                       onChange={(e) => setSpecialty(e.target.value)}
                       placeholder="เช่น HVAC, ไฟฟ้า, โครงสร้าง"
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                     />
                   </div>
 
@@ -1824,7 +1824,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       id="emp-status"
                       value={dutyStatus}
                       onChange={(e) => setDutyStatus(e.target.value as EmployeeDutyStatus)}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                     >
                       {DUTY_STATUSES.map((st) => (
                         <option key={st} value={st}>
@@ -1839,7 +1839,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 <div className="space-y-4 rounded-xl border border-blue-200/80 bg-blue-50/40 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-200/60 pb-2.5">
                     <div className="flex items-center gap-2">
-                      <Shield className="h-4 w-4 text-[#0B3D91]" />
+                      <Shield className="h-4 w-4 text-[#0F244A]" />
                       <h4 className="text-xs font-bold text-slate-900 sm:text-sm">
                         บัญชีเข้าสู่ระบบและสิทธิ์เมนู (กรอกครั้งเดียวจบ ไม่ต้องไปเพิ่มซ้ำอีก)
                       </h4>
@@ -1863,7 +1863,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           onChange={(e) => setEmpPasscode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                           placeholder="ตัวเลข 6 หลัก เช่น 110826"
                           autoComplete="new-password"
-                          className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
+                          className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-blue-500 focus:outline-none"
                         />
                         <button
                           type="button"
@@ -1886,7 +1886,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                             onClick={() => handleAccessRoleChange(r)}
                             className={`min-h-[42px] rounded-xl border px-1.5 text-[11px] font-bold transition cursor-pointer ${
                               accessRole === r
-                                ? 'border-[#0B3D91] bg-[#0B3D91] text-white'
+                                ? 'border-blue-600 bg-blue-600 text-white'
                                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                             }`}
                           >
@@ -1926,7 +1926,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   </div>
 
                   {accessRole === 'Admin' ? (
-                    <p className="rounded-lg bg-white/80 px-3 py-2 text-xs font-medium text-[#0B3D91]">
+                    <p className="rounded-lg bg-white/80 px-3 py-2 text-xs font-medium text-[#0F244A]">
                       บัญชีระดับ <strong>Admin</strong> สามารถเข้าถึงได้ทุกเมนูและจัดการพนักงาน/คลัง/คลาวด์ได้ทั้งหมดโดยอัตโนมัติ
                     </p>
                   ) : (
@@ -1939,7 +1939,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setPermissions([...ALL_APP_PERMISSIONS])}
-                            className="text-[11px] font-semibold text-[#0B3D91] hover:underline"
+                            className="text-[11px] font-semibold text-[#0F244A] hover:underline"
                           >
                             เลือกทั้งหมด
                           </button>
@@ -1960,7 +1960,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                               key={opt.key}
                               className={`flex min-h-[38px] cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                                 checked
-                                  ? 'border-[#0B3D91] bg-white text-[#0B3D91]'
+                                  ? 'border-blue-600 bg-white text-[#0F244A]'
                                   : 'border-slate-200 bg-white/60 text-slate-600 hover:bg-white'
                               }`}
                             >
@@ -1968,7 +1968,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                                 type="checkbox"
                                 checked={checked}
                                 onChange={() => togglePermissionKey(opt.key)}
-                                className="h-4 w-4 rounded border-slate-300 text-[#0B3D91] focus:ring-[#1565C0]"
+                                className="h-4 w-4 rounded border-slate-300 text-[#0F244A] focus:ring-[#1565C0]"
                               />
                               <span className="truncate">{opt.label}</span>
                             </label>
@@ -1992,7 +1992,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                                   setPermissions([...preset.permissions]);
                                   setGranular({ ...preset.granular });
                                 }}
-                                className="rounded-lg border border-blue-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0B3D91] hover:bg-blue-50 cursor-pointer"
+                                className="rounded-lg border border-blue-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0F244A] hover:bg-blue-50 cursor-pointer"
                               >
                                 {preset.label}
                               </button>
@@ -2020,7 +2020,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                                 onChange={(e) =>
                                   setGranular((prev) => ({ ...prev, [gKey]: e.target.checked }))
                                 }
-                                className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                                className="h-4 w-4 rounded border-slate-300 text-[#0F244A]"
                               />
                               <span>{gLabel}</span>
                             </label>
@@ -2051,7 +2051,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="min-h-[42px] rounded-xl bg-[#0B3D91] px-5 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                    className="min-h-[42px] rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
                     {submitting
                       ? 'กำลังบันทึก...'
@@ -2091,7 +2091,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                               {emp.code}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span className="font-semibold text-[#0B3D91]">{formatEmployeeRoles(emp)}</span>
+                            <span className="font-semibold text-[#0F244A]">{formatEmployeeRoles(emp)}</span>
                             {isActiveUser && (
                               <>
                                 <span aria-hidden="true">·</span>
@@ -2135,7 +2135,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                                 className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${
                                   empShift.isOvernight
                                     ? 'border border-indigo-200 bg-indigo-50 text-indigo-800'
-                                    : 'border border-blue-200 bg-[#F4F7FB] text-[#0B3D91]'
+                                    : 'border border-blue-200 bg-[#F4F7FB] text-[#0F244A]'
                                 }`}
                               >
                                 {empShift.isOvernight && <Moon className="h-3 w-3" />}
@@ -2148,16 +2148,16 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           {emp.phone && (
                             <a
                               href={`tel:${emp.phone.replace(/[^0-9+]/g, '')}`}
-                              className="flex items-center gap-1.5 font-mono tabular-nums text-[#0B3D91] hover:underline"
+                              className="flex items-center gap-1.5 font-mono tabular-nums text-[#0F244A] hover:underline"
                             >
-                              <Phone className="h-3.5 w-3.5 text-[#1565C0]" />
+                              <Phone className="h-3.5 w-3.5 text-blue-600" />
                               {emp.phone}
                             </a>
                           )}
                           <span
                             className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
                               emp.accessRole === 'Admin'
-                                ? 'bg-[#0B3D91] text-white'
+                                ? 'bg-blue-600 text-white'
                                 : emp.accessRole === 'Dept Head'
                                   ? 'border border-indigo-200 bg-indigo-50 text-indigo-800'
                                   : 'bg-slate-100 text-slate-700'
@@ -2187,7 +2187,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           </span>
                         </div>
                         {emp.accessRole === 'Admin' ? (
-                          <p className="text-[11px] text-[#0B3D91]">
+                          <p className="text-[11px] text-[#0F244A]">
                             สิทธิ์เมนู: เข้าถึงได้ครบทุกเมนู (ผู้ดูแลระบบ)
                           </p>
                         ) : emp.permissions && emp.permissions.length > 0 ? (
@@ -2226,7 +2226,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setInspectEmployee(emp)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-[#0B3D91] hover:bg-blue-50 whitespace-nowrap"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-[#0F244A] hover:bg-blue-50 whitespace-nowrap"
                         >
                           <Briefcase className="h-3 w-3" />
                           ดูงาน &amp; โปรไฟล์
@@ -2248,7 +2248,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                               setActionError(err instanceof Error ? err.message : 'เปลี่ยนสถานะพนักงานไม่สำเร็จ');
                             }
                           }}
-                          className="min-h-[38px] flex-1 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-[#1565C0] focus:outline-none"
+                          className="min-h-[38px] flex-1 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
                         >
                           {DUTY_STATUSES.map((st) => (
                             <option key={st} value={st}>
@@ -2270,7 +2270,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                             }}
                             className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap"
                           >
-                            <UserCheck className="h-3.5 w-3.5 text-[#1565C0]" />
+                            <UserCheck className="h-3.5 w-3.5 text-blue-600" />
                             ใช้งานบัญชีนี้
                           </button>
                         )}
@@ -2309,7 +2309,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                             setPassError('');
                           }}
                           aria-label={`เปลี่ยนรหัส PIN ${emp.name}`}
-                          className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B3D91] hover:bg-blue-50 whitespace-nowrap"
+                          className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F244A] hover:bg-blue-50 whitespace-nowrap"
                         >
                           <KeyRound className="h-3.5 w-3.5" />
                           {emp.hasPasscode ? 'เปลี่ยน PIN' : 'ตั้ง PIN'}
@@ -2442,7 +2442,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     data-testid="attendance-checkin-btn"
                     disabled={attBusy}
                     onClick={handleQuickCheckIn}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
                   >
                     <LogIn className="h-4 w-4" />
                     {attBusy ? 'กำลังบันทึก...' : 'ลงเวลาเข้างาน (Check-in)'}
@@ -2503,7 +2503,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-semibold text-slate-500">ชั่วโมงปกติ / OT สะสม</p>
-              <p className="mt-1.5 font-mono text-lg font-bold text-[#0B3D91] tabular-nums">
+              <p className="mt-1.5 font-mono text-lg font-bold text-[#0F244A] tabular-nums">
                 {formatDecimalHoursThai(attCounts.totalRegularMins)}
                 <span className="ml-1.5 text-sm font-bold text-indigo-700">
                   + OT {formatDecimalHoursThai(attCounts.totalOtMins)}
@@ -2518,7 +2518,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                  <Clock className="h-5 w-5 text-[#1565C0]" />
+                  <Clock className="h-5 w-5 text-blue-600" />
                   {attViewMode === 'daily'
                     ? 'ตารางสรุปรายวัน & ชั่วโมงปกติ/OT (Daily Attendance Log)'
                     : attViewMode === 'monthly'
@@ -2546,7 +2546,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     onClick={() => setAttViewMode('daily')}
                     className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${
                       attViewMode === 'daily'
-                        ? 'bg-[#0B3D91] text-white shadow-xs'
+                        ? 'bg-blue-600 text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -2561,7 +2561,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     onClick={() => setAttViewMode('monthly')}
                     className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${
                       attViewMode === 'monthly'
-                        ? 'bg-[#0B3D91] text-white shadow-xs'
+                        ? 'bg-blue-600 text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -2576,7 +2576,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     onClick={() => setAttViewMode('shifts')}
                     className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${
                       attViewMode === 'shifts'
-                        ? 'bg-[#0B3D91] text-white shadow-xs'
+                        ? 'bg-blue-600 text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -2590,7 +2590,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     onClick={handleExportAttendanceCsv}
                     className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                   >
-                    <Download className="h-3.5 w-3.5 text-[#1565C0]" />
+                    <Download className="h-3.5 w-3.5 text-blue-600" />
                     ส่งออก CSV
                   </button>
                 )}
@@ -2603,7 +2603,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
-                      <Settings2 className="h-4 w-4 text-[#0B3D91] shrink-0" />
+                      <Settings2 className="h-4 w-4 text-[#0F244A] shrink-0" />
                       <span>
                         กติกาเวลาเข้างาน (Shift_Start):{' '}
                         <strong className="font-mono text-slate-900">{effectivePolicy.shiftStart} น.</strong>
@@ -2622,7 +2622,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setPolicyEditing((v) => !v)}
-                        className="inline-flex min-h-[32px] items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0B3D91] hover:bg-blue-50 whitespace-nowrap"
+                        className="inline-flex min-h-[32px] items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F244A] hover:bg-blue-50 whitespace-nowrap"
                       >
                         {policyEditing ? 'ปิดการตั้งค่า' : 'ตั้งเวลาเริ่มงาน / ผ่อนผัน'}
                       </button>
@@ -2663,7 +2663,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       <button
                         type="submit"
                         disabled={policySaving}
-                        className="min-h-[38px] rounded-lg bg-[#0B3D91] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                        className="min-h-[38px] rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
                       >
                         {policySaving ? 'กำลังบันทึก...' : 'บันทึกกติกาเข้างาน'}
                       </button>
@@ -2681,7 +2681,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                         value={attKeyword}
                         onChange={(e) => setAttKeyword(e.target.value)}
                         placeholder="ค้นหา Log_ID ชื่อ หรือหมายเหตุ..."
-                        className="min-h-[40px] w-full rounded-xl border border-slate-300 pl-9 pr-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                        className="min-h-[40px] w-full rounded-xl border border-slate-300 pl-9 pr-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                       />
                     </div>
 
@@ -2692,7 +2692,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                         title="ตั้งแต่วันที่"
                         value={attDateFrom}
                         onChange={(e) => setAttDateFrom(e.target.value)}
-                        className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-800 focus:border-[#1565C0] focus:outline-none"
+                        className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
                       />
                     </div>
 
@@ -2703,7 +2703,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                         title="ถึงวันที่"
                         value={attDateTo}
                         onChange={(e) => setAttDateTo(e.target.value)}
-                        className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-800 focus:border-[#1565C0] focus:outline-none"
+                        className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
                       />
                     </div>
 
@@ -2711,7 +2711,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       aria-label="กรองตามสถานะเข้าออกงาน"
                       value={attStatusFilter}
                       onChange={(e) => setAttStatusFilter(e.target.value as AttendanceStatus | 'ALL')}
-                      className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-[#1565C0] focus:outline-none"
+                      className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
                     >
                       <option value="ALL">สถานะรอบทั้งหมด</option>
                       <option value="WORKING">กำลังทำงาน (WORKING)</option>
@@ -2725,7 +2725,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                         aria-label="กรองตามรายชื่อพนักงาน"
                         value={attEmployeeFilter}
                         onChange={(e) => setAttEmployeeFilter(e.target.value)}
-                        className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-[#1565C0] focus:outline-none"
+                        className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
                       >
                         <option value="ALL">พนักงานทุกคน</option>
                         {uniqueAttendanceEmployees.map((empName) => (
@@ -2745,7 +2745,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                         aria-label="เลือกเดือนและปีสรุปรายเดือน"
                         value={attMonthFilter}
                         onChange={(e) => setAttMonthFilter(e.target.value)}
-                        className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 font-mono text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                        className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
                       />
                     </div>
 
@@ -2756,7 +2756,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                         value={attKeyword}
                         onChange={(e) => setAttKeyword(e.target.value)}
                         placeholder="ค้นหาชื่อหรือรหัสพนักงาน..."
-                        className="min-h-[40px] w-full rounded-xl border border-slate-300 pl-9 pr-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                        className="min-h-[40px] w-full rounded-xl border border-slate-300 pl-9 pr-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                       />
                     </div>
 
@@ -2765,7 +2765,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                         aria-label="กรองตามรายชื่อพนักงานรายเดือน"
                         value={attEmployeeFilter}
                         onChange={(e) => setAttEmployeeFilter(e.target.value)}
-                        className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-[#1565C0] focus:outline-none"
+                        className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
                       >
                         <option value="ALL">พนักงานทุกคน</option>
                         {uniqueAttendanceEmployees.map((empName) => (
@@ -2868,7 +2868,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     type="datetime-local"
                     value={reqLogoutLocal}
                     onChange={(e) => setReqLogoutLocal(e.target.value)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -2881,7 +2881,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     value={reqNote}
                     onChange={(e) => setReqNote(e.target.value)}
                     placeholder="เช่น ออกงาน 17:30 น. แต่ลืมกดล็อกเอาต์"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
                 {reqError && (
@@ -2900,7 +2900,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   <button
                     type="submit"
                     disabled={reqSaving}
-                    className="min-h-[40px] rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                    className="min-h-[40px] rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
                     {reqSaving ? 'กำลังส่งคำขอ...' : 'ส่งคำขอให้ Admin ตรวจสอบ'}
                   </button>
@@ -2911,7 +2911,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
 
           {/* Admin Edit / Force-Close Attendance Panel */}
           {isAdmin && editAttTarget && (
-            <section className="rounded-2xl border border-[#1565C0]/30 bg-blue-50/50 p-5">
+            <section className="rounded-2xl border border-blue-500/30 bg-blue-50/50 p-5">
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
@@ -2948,7 +2948,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     type="datetime-local"
                     value={editLoginLocal}
                     onChange={(e) => setEditLoginLocal(e.target.value)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
 
@@ -2962,7 +2962,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     disabled={editAttStatus === 'WORKING' || editAttStatus === 'AUTO_CLOSED'}
                     value={editLogoutLocal}
                     onChange={(e) => setEditLogoutLocal(e.target.value)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 disabled:bg-slate-100 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 disabled:bg-slate-100 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
 
@@ -2974,7 +2974,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     id="admin-edit-status"
                     value={editAttStatus}
                     onChange={(e) => setEditAttStatus(e.target.value as AttendanceStatus)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
                   >
                     <option value="MANUAL_ADJUSTED">Admin ปรับเวลา (MANUAL_ADJUSTED)</option>
                     <option value="COMPLETED">ออกงานปกติ (COMPLETED)</option>
@@ -2991,7 +2991,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     id="admin-edit-shift"
                     value={editAttShiftId}
                     onChange={(e) => setEditAttShiftId(e.target.value)}
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
                   >
                     {workShifts.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -3011,7 +3011,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     value={editAttNote}
                     onChange={(e) => setEditAttNote(e.target.value)}
                     placeholder="ระบุเหตุผลในการปรับเวลาหรือปิดรอบการทำงาน"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
 
@@ -3032,7 +3032,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   <button
                     type="submit"
                     disabled={editAttSaving}
-                    className="min-h-[40px] rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                    className="min-h-[40px] rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
                     {editAttSaving ? 'กำลังบันทึก...' : 'บันทึกการปรับเวลา'}
                   </button>
@@ -3085,7 +3085,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                             setAttDateTo(`${attMonthFilter}-31`);
                             if (isAdmin) setAttEmployeeFilter(row.employeeName);
                           }}
-                          className="min-h-[34px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-[#0B3D91]"
+                          className="min-h-[34px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-[#0F244A]"
                         >
                           ดูรายวัน
                         </button>
@@ -3100,7 +3100,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                         </div>
                         <div>
                           <span className="block text-[10px] font-semibold text-slate-500">ชั่วโมงปกติ / OT</span>
-                          <span className="font-mono text-xs font-bold text-[#0B3D91] tabular-nums">
+                          <span className="font-mono text-xs font-bold text-[#0F244A] tabular-nums">
                             ปกติ {formatWorkDurationThai(row.totalRegularMinutes)}
                           </span>
                           <span className="block font-mono text-[11px] font-bold text-indigo-700 tabular-nums">
@@ -3163,7 +3163,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           </td>
                           <td className="px-4 py-3 align-top">
                             <div className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums">
-                              <span className="inline-flex items-center rounded-md border border-blue-200 bg-[#F4F7FB] px-2 py-0.5 text-[11px] font-bold text-[#0B3D91]">
+                              <span className="inline-flex items-center rounded-md border border-blue-200 bg-[#F4F7FB] px-2 py-0.5 text-[11px] font-bold text-[#0F244A]">
                                 ปกติ {formatWorkDurationThai(row.totalRegularMinutes)}
                               </span>
                               <span
@@ -3222,7 +3222,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                                 setAttDateTo(`${attMonthFilter}-31`);
                                 if (isAdmin) setAttEmployeeFilter(row.employeeName);
                               }}
-                              className="inline-flex min-h-[34px] items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#0B3D91] hover:bg-blue-50"
+                              className="inline-flex min-h-[34px] items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#0F244A] hover:bg-blue-50"
                             >
                               ดูรายการรายวัน
                             </button>
@@ -3264,7 +3264,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                               className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                 bd.isOvernight
                                   ? 'bg-indigo-50 text-indigo-800'
-                                  : 'bg-[#F4F7FB] text-[#0B3D91]'
+                                  : 'bg-[#F4F7FB] text-[#0F244A]'
                               }`}
                             >
                               {bd.isOvernight && <Moon className="h-2.5 w-2.5" />}
@@ -3323,7 +3323,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                             <span className="font-mono text-slate-400">-</span>
                           ) : (
                             <div className="flex flex-wrap items-center gap-1.5 font-mono">
-                              <span className="rounded bg-white px-1.5 py-0.5 text-[11px] font-bold text-[#0B3D91]">
+                              <span className="rounded bg-white px-1.5 py-0.5 text-[11px] font-bold text-[#0F244A]">
                                 ปกติ {formatWorkDurationThai(bd.regularMinutes)}
                               </span>
                               {bd.otMinutes > 0 && (
@@ -3419,7 +3419,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                                 className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                   bd.isOvernight
                                     ? 'border border-indigo-200 bg-indigo-50 text-indigo-800'
-                                    : 'border border-blue-200 bg-[#F4F7FB] text-[#0B3D91]'
+                                    : 'border border-blue-200 bg-[#F4F7FB] text-[#0F244A]'
                                 }`}
                               >
                                 {bd.isOvernight && <Moon className="h-2.5 w-2.5" />}
@@ -3469,7 +3469,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                             ) : (
                               <div className="space-y-1">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="rounded border border-blue-200 bg-[#F4F7FB] px-1.5 py-0.5 text-[11px] font-bold text-[#0B3D91]">
+                                  <span className="rounded border border-blue-200 bg-[#F4F7FB] px-1.5 py-0.5 text-[11px] font-bold text-[#0F244A]">
                                     ปกติ {formatWorkDurationThai(bd.regularMinutes)}
                                   </span>
                                   {bd.otMinutes > 0 && (
@@ -3550,7 +3550,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <span className="font-mono font-bold text-[#0B3D91]">{inspectEmployee.code}</span>
+                  <span className="font-mono font-bold text-[#0F244A]">{inspectEmployee.code}</span>
                   <span>·</span>
                   <span>{formatEmployeeRoles(inspectEmployee)}</span>
                   <span>·</span>
@@ -3662,7 +3662,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                         <div className="font-mono text-slate-700">
                           <span className="font-bold text-slate-900">{log.workDate}</span> · เข้า {log.loginAt.slice(11, 16) || '-'} · ออก {log.logoutAt ? log.logoutAt.slice(11, 16) : '-'}
                         </div>
-                        <span className="font-mono font-semibold text-[#0B3D91]">
+                        <span className="font-mono font-semibold text-[#0F244A]">
                           {log.status === 'WORKING'
                             ? 'กำลังทำงาน'
                             : log.workDuration || formatWorkDurationThai(log.workMinutes)}
@@ -3678,7 +3678,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setInspectEmployee(null)}
-                className="min-h-[38px] rounded-xl bg-[#0B3D91] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#1565C0]"
+                className="min-h-[38px] rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
               >
                 ปิดหน้าต่าง
               </button>

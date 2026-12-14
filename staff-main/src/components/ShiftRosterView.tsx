@@ -113,7 +113,7 @@ function getShiftStyle(code: string): ShiftBadgeSpec {
     return { code: upper, label: upper, bg: 'bg-indigo-50', text: 'text-indigo-800', border: 'border-indigo-200' };
   }
   if (upper.startsWith('D') || upper.includes('DAY')) {
-    return { code: upper, label: upper, bg: 'bg-blue-50', text: 'text-[#0B3D91]', border: 'border-blue-200' };
+    return { code: upper, label: upper, bg: 'bg-blue-50', text: 'text-[#0F244A]', border: 'border-blue-200' };
   }
   return { code: upper, label: upper, bg: 'bg-teal-50', text: 'text-teal-800', border: 'border-teal-200' };
 }
@@ -187,7 +187,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
           code,
           label: `${s.name} (${code})`,
           bg: s.isOvernight ? 'bg-indigo-50' : 'bg-blue-50',
-          text: s.isOvernight ? 'text-indigo-800' : 'text-[#0B3D91]',
+          text: s.isOvernight ? 'text-indigo-800' : 'text-[#0F244A]',
           border: s.isOvernight ? 'border-indigo-200' : 'border-blue-200',
         });
       }
@@ -532,8 +532,8 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3 no-print">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-[#0B3D91] flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-[#1565C0]" />
+            <h3 className="text-base font-bold text-[#0F244A] flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-blue-600" />
               ตารางกะพนักงานรายเดือน (Shift Rosters)
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -564,7 +564,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                 <button
                   type="button"
                   onClick={handleFillDefaultForMonth}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 text-[#0B3D91] border border-blue-200 hover:bg-blue-100 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 text-[#0F244A] border border-blue-200 hover:bg-blue-100 transition-colors"
                 >
                   <Sparkles className="w-4 h-4" />
                   เติมกะเริ่มต้นทั้งเดือน
@@ -573,7 +573,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                   type="button"
                   disabled={saving}
                   onClick={() => void handleSaveToCloud()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0B3D91] text-white hover:bg-[#1565C0] disabled:opacity-60 shadow-sm transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 shadow-sm transition-colors"
                 >
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                   บันทึกตารางกะ {dirtyKeys.size > 0 ? `(${dirtyKeys.size})` : ''}
@@ -609,7 +609,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                 type="button"
                 onClick={() => setCycleMode('16-15')}
                 className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-colors ${
-                  cycleMode === '16-15' ? 'bg-white text-[#0B3D91] shadow-xs' : 'text-slate-600'
+                  cycleMode === '16-15' ? 'bg-white text-[#0F244A] shadow-xs' : 'text-slate-600'
                 }`}
               >
                 16 – 15
@@ -618,7 +618,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                 type="button"
                 onClick={() => setCycleMode('1-end')}
                 className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-colors ${
-                  cycleMode === '1-end' ? 'bg-white text-[#0B3D91] shadow-xs' : 'text-slate-600'
+                  cycleMode === '1-end' ? 'bg-white text-[#0F244A] shadow-xs' : 'text-slate-600'
                 }`}
               >
                 1 – สิ้นเดือน
@@ -631,7 +631,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
             <select
               value={month}
               onChange={(e) => setMonth(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-200 bg-[#F4F7FB] px-3 py-2 text-xs font-semibold text-slate-800 focus:bg-white focus:border-[#1565C0] outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-[#F4F7FB] px-3 py-2 text-xs font-semibold text-slate-800 focus:bg-white focus:border-blue-500 outline-none"
             >
               {THAI_MONTHS.map((mName, idx) => (
                 <option key={mName} value={idx}>
@@ -646,7 +646,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
             <select
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-200 bg-[#F4F7FB] px-3 py-2 text-xs font-semibold text-slate-800 focus:bg-white focus:border-[#1565C0] outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-[#F4F7FB] px-3 py-2 text-xs font-semibold text-slate-800 focus:bg-white focus:border-blue-500 outline-none"
             >
               {[today.getFullYear() - 1, today.getFullYear(), today.getFullYear() + 1].map((y) => (
                 <option key={y} value={y}>
@@ -663,7 +663,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
             <select
               value={selectedDept}
               onChange={(e) => setSelectedDept(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-[#F4F7FB] px-3 py-2 text-xs font-semibold text-slate-800 focus:bg-white focus:border-[#1565C0] outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-[#F4F7FB] px-3 py-2 text-xs font-semibold text-slate-800 focus:bg-white focus:border-blue-500 outline-none"
             >
               <option value="ALL">ทุกแผนก ({employees.length} คน)</option>
               {deptOptions.map((d) => (
@@ -679,7 +679,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
             <select
               value={selectedBranch}
               onChange={(e) => setSelectedBranch(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-[#F4F7FB] px-3 py-2 text-xs font-semibold text-slate-800 focus:bg-white focus:border-[#1565C0] outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-[#F4F7FB] px-3 py-2 text-xs font-semibold text-slate-800 focus:bg-white focus:border-blue-500 outline-none"
             >
               <option value="ALL">ทุกสาขา</option>
               {branchOptions.map((b) => (
@@ -703,7 +703,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                   type="button"
                   onClick={() => setActiveBrush(spec.code)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all ${spec.bg} ${spec.text} ${
-                    active ? 'ring-2 ring-[#0B3D91] border-[#0B3D91] scale-[1.03]' : spec.border
+                    active ? 'ring-2 ring-[#0B3D91] border-blue-600 scale-[1.03]' : spec.border
                   }`}
                 >
                   {spec.label}
@@ -737,9 +737,9 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
 
       {/* Print Header (visible on print only) */}
       <div className="hidden print:block mb-2">
-        <div className="flex items-center justify-between border-b-2 border-[#0B3D91] pb-1.5">
+        <div className="flex items-center justify-between border-b-2 border-blue-600 pb-1.5">
           <div>
-            <div className="text-sm font-bold text-[#0B3D91]">{branding?.companyName || 'TechFlow Service'}</div>
+            <div className="text-sm font-bold text-[#0F244A]">{branding?.companyName || 'TechFlow Service'}</div>
             <div className="text-[10px] text-slate-600">
               ตารางกะพนักงานรายเดือน · รอบ {cycleLabel}
               {selectedDept !== 'ALL' ? ` · แผนก: ${selectedDept}` : ''}
@@ -757,8 +757,8 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-xs print-roster-table">
             <thead>
-              <tr className="bg-[#0B3D91] text-white">
-                <th className="sticky left-0 z-20 bg-[#0B3D91] text-left px-3 py-2.5 min-w-[180px] border-r border-blue-800">
+              <tr className="bg-blue-600 text-white">
+                <th className="sticky left-0 z-20 bg-blue-600 text-left px-3 py-2.5 min-w-[180px] border-r border-blue-800">
                   พนักงาน / แผนก
                 </th>
                 {dates.map((iso) => {
@@ -842,7 +842,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                           </td>
                         );
                       })}
-                      <td className="px-2 py-2 text-center font-bold text-[#0B3D91] bg-[#F4F7FB]">
+                      <td className="px-2 py-2 text-center font-bold text-[#0F244A] bg-[#F4F7FB]">
                         {workDayCount}
                       </td>
                     </tr>
@@ -862,7 +862,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="w-5 h-5 text-emerald-700" />
                 <div>
-                  <h4 className="text-sm font-bold text-[#0B3D91]">
+                  <h4 className="text-sm font-bold text-[#0F244A]">
                     นำเข้าตารางกะจาก Excel / CSV / Google Sheets
                   </h4>
                   <p className="text-[11px] text-slate-500">
@@ -885,7 +885,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                 <div className="border border-dashed border-slate-300 rounded-xl p-4 bg-[#F4F7FB] flex flex-col justify-between gap-2">
                   <div>
                     <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <Upload className="w-4 h-4 text-[#1565C0]" /> อัปโหลดไฟล์ Excel / CSV
+                      <Upload className="w-4 h-4 text-blue-600" /> อัปโหลดไฟล์ Excel / CSV
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1">
                       รองรับทั้งตารางแนวนอน (คอลัมน์วันที่ 1–31 หรือ YYYY-MM-DD) และตารางแนวตั้ง (รหัสพนักงาน, วันที่, รหัสกะ)
@@ -902,7 +902,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                     type="button"
                     disabled={importingBusy}
                     onClick={() => fileInputRef.current?.click()}
-                    className="mt-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#0B3D91] text-white hover:bg-[#1565C0] disabled:opacity-60"
+                    className="mt-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
                   >
                     {importingBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                     เลือกไฟล์ .xlsx / .xls / .csv
@@ -925,7 +925,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                       value={googleSheetUrl}
                       onChange={(e) => setGoogleSheetUrl(e.target.value)}
                       placeholder="https://docs.google.com/spreadsheets/d/..."
-                      className="flex-1 min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-[#1565C0] outline-none"
+                      className="flex-1 min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-blue-500 outline-none"
                     />
                     <button
                       type="button"
@@ -1011,7 +1011,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                 type="button"
                 disabled={!importPreview || importPreview.rows.length === 0 || saving}
                 onClick={() => importPreview && void handleSaveToCloud(importPreview.rows)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#0B3D91] text-white hover:bg-[#1565C0] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudUpload className="w-4 h-4" />}
                 ยืนยันบันทึก {importPreview ? `(${importPreview.rows.length} ช่อง)` : ''}

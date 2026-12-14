@@ -99,7 +99,7 @@ export const SmartRoutePanel: React.FC<SmartRoutePanelProps> = ({
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1565C0]">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600">
               <Route className="w-3.5 h-3.5" />
               Smart Route & Job Dispatch Optimization
             </div>
@@ -117,14 +117,14 @@ export const SmartRoutePanel: React.FC<SmartRoutePanelProps> = ({
               disabled={locating}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
             >
-              {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Compass className="w-3.5 h-3.5 text-[#1565C0]" />}
+              {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Compass className="w-3.5 h-3.5 text-blue-600" />}
               ใช้พิกัดฉันตอนนี้
             </button>
             <button
               type="button"
               onClick={handleOptimize}
               disabled={optimizing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B3D91] hover:bg-[#1565C0] text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
             >
               {optimizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
               คำนวณเส้นทางที่ดีที่สุด
@@ -190,7 +190,7 @@ export const SmartRoutePanel: React.FC<SmartRoutePanelProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div className="rounded-xl bg-[#F4F7FB] border border-blue-100 p-3">
             <div className="text-[11px] text-slate-500">จุดหมายที่มี GPS</div>
-            <div className="text-lg font-bold text-[#0B3D91] tabular-nums">{activeResult.stops.length} งาน</div>
+            <div className="text-lg font-bold text-[#0F244A] tabular-nums">{activeResult.stops.length} งาน</div>
           </div>
           <div className="rounded-xl bg-[#F4F7FB] border border-blue-100 p-3">
             <div className="text-[11px] text-slate-500">ระยะทางรวมประมาณ</div>
@@ -228,10 +228,10 @@ export const SmartRoutePanel: React.FC<SmartRoutePanelProps> = ({
                 <div
                   key={stop.ticketId}
                   onClick={() => ticket && onSelectTicket?.(ticket)}
-                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 hover:border-[#1565C0]/50 hover:bg-[#F4F7FB]/60 transition-colors cursor-pointer"
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 hover:border-blue-500/50 hover:bg-[#F4F7FB]/60 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-7 h-7 rounded-full bg-[#0B3D91] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    <div className="w-7 h-7 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
                       {stop.order}
                     </div>
                     <div className="min-w-0">
@@ -246,7 +246,7 @@ export const SmartRoutePanel: React.FC<SmartRoutePanelProps> = ({
                       </div>
                       <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
                         <span className="inline-flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-[#1565C0]" />
+                          <MapPin className="w-3 h-3 text-blue-600" />
                           {stop.department}
                         </span>
                         <span className="tabular-nums">
@@ -256,7 +256,7 @@ export const SmartRoutePanel: React.FC<SmartRoutePanelProps> = ({
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-xs font-bold text-[#0B3D91] tabular-nums">
+                    <div className="text-xs font-bold text-[#0F244A] tabular-nums">
                       +{stop.distanceFromPrevKm} กม.
                     </div>
                     <div className="text-[11px] text-slate-500 tabular-nums">

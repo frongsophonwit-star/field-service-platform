@@ -213,7 +213,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <Clock className="h-5 w-5 text-[#1565C0]" />
+              <Clock className="h-5 w-5 text-blue-600" />
               กะทำงาน &amp; กติกาคำนวณ OT อัตโนมัติ (Work Shifts &amp; OT)
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -224,7 +224,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
             <button
               type="button"
               onClick={openNewForm}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
               เพิ่มกะทำงานใหม่
@@ -244,10 +244,10 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
         {isAdmin && formOpen && (
           <form
             onSubmit={handleSubmit}
-            className="rounded-2xl border border-[#1565C0]/30 bg-[#F4F7FB] p-4 space-y-4"
+            className="rounded-2xl border border-blue-500/30 bg-[#F4F7FB] p-4 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
-              <h4 className="text-sm font-bold text-[#0B3D91]">
+              <h4 className="text-sm font-bold text-[#0F244A]">
                 {editingShift ? `แก้ไขกะทำงาน: ${editingShift.name}` : 'เพิ่มกะทำงานใหม่ (Work Shift)'}
               </h4>
               <button
@@ -267,7 +267,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 12))}
                   placeholder="เช่น DAY, NIGHT"
-                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div className="sm:col-span-2 lg:col-span-3">
@@ -277,7 +277,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="เช่น กะดึก (ข้ามคืน) / กะเช้าอาคาร"
-                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
 
@@ -287,7 +287,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                   type="time"
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div>
@@ -296,7 +296,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                   type="time"
                   value={endTime}
                   onChange={(e) => setEndTime(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div>
@@ -307,7 +307,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                   max={240}
                   value={breakMinutes}
                   onChange={(e) => setBreakMinutes(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div>
@@ -318,7 +318,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                   max={120}
                   value={graceMinutes}
                   onChange={(e) => setGraceMinutes(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div>
@@ -329,7 +329,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                   max={120}
                   value={otGraceMinutes}
                   onChange={(e) => setOtGraceMinutes(e.target.value)}
-                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-4 pt-2">
@@ -338,9 +338,9 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                     type="checkbox"
                     checked={isOvernight}
                     onChange={(e) => setIsOvernight(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                    className="h-4 w-4 rounded border-slate-300 text-[#0F244A]"
                   />
-                  <Moon className="h-3.5 w-3.5 text-[#1565C0]" />
+                  <Moon className="h-3.5 w-3.5 text-blue-600" />
                   กะข้ามคืน (Is_Overnight: true)
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800">
@@ -348,11 +348,11 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                     type="checkbox"
                     checked={isDefault}
                     onChange={(e) => setIsDefault(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                    className="h-4 w-4 rounded border-slate-300 text-[#0F244A]"
                   />
                   ตั้งเป็นกะมาตรฐานหลัก (Default)
                 </label>
-                <span className="text-xs font-semibold text-[#0B3D91]">
+                <span className="text-xs font-semibold text-[#0F244A]">
                   ชั่วโมงปกติต่อกะ: <strong className="font-mono">{formatWorkDurationThai(previewStandardMins)}</strong>
                 </span>
               </div>
@@ -375,7 +375,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
               <button
                 type="submit"
                 disabled={saving}
-                className="min-h-[38px] rounded-xl bg-[#0B3D91] px-5 py-1.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                className="min-h-[38px] rounded-xl bg-blue-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 {saving ? 'กำลังบันทึก...' : editingShift ? 'บันทึกการแก้ไขกะ' : 'บันทึกกะทำงานใหม่'}
               </button>
@@ -394,7 +394,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-md bg-[#0B3D91] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                      <span className="rounded-md bg-blue-600 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                         {shift.code}
                       </span>
                       {shift.isOvernight ? (
@@ -403,7 +403,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                           ข้ามคืน (Is_Overnight)
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-white px-2 py-0.5 text-[10px] font-bold text-[#1565C0]">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-white px-2 py-0.5 text-[10px] font-bold text-blue-600">
                           <Sun className="h-3 w-3" />
                           กะกลางวัน
                         </span>
@@ -422,7 +422,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                 <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 space-y-1.5 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500">เวลาทำงาน</span>
-                    <span className="font-mono font-bold text-[#0B3D91]">
+                    <span className="font-mono font-bold text-[#0F244A]">
                       {shift.startTime} – {shift.endTime} น.
                       {shift.isOvernight ? ' (+1 วัน)' : ''}
                     </span>
@@ -447,7 +447,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditForm(shift)}
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0B3D91] hover:bg-blue-50"
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F244A] hover:bg-blue-50"
                   >
                     <Edit3 className="h-3 w-3" />
                     แก้ไข
@@ -474,7 +474,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <Archive className="h-5 w-5 text-[#1565C0]" />
+              <Archive className="h-5 w-5 text-blue-600" />
               ระบบย้ายประวัติลงเวลาอัตโนมัติ (Auto-Archive &gt; {archiveStats.threshold} แถว)
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -488,7 +488,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
               onClick={() => void handleToggleArchivePreview()}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
-              <Eye className="h-3.5 w-3.5 text-[#1565C0]" />
+              <Eye className="h-3.5 w-3.5 text-blue-600" />
               {archivePreviewOpen ? 'ซ่อนประวัติใน Archive' : `ดูประวัติใน Archive (${archiveStats.archivedCount})`}
             </button>
             {isAdmin && (
@@ -496,7 +496,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                 type="button"
                 disabled={archiving}
                 onClick={() => void handleTriggerArchive()}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${archiving ? 'animate-spin' : ''}`} />
                 {archiving ? 'กำลังตรวจสอบ & ย้าย Archive...' : 'ตรวจสอบ & ย้ายลง Archive ทันที'}
@@ -510,7 +510,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-slate-700">
               แถวใช้งานปัจจุบัน (Attendance_Logs):{' '}
-              <strong className="font-mono text-[#0B3D91]">
+              <strong className="font-mono text-[#0F244A]">
                 {archiveStats.activeCount} / {archiveStats.threshold} แถว ({pctUsed}%)
               </strong>
             </span>
@@ -535,7 +535,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
         </div>
 
         {archiveMsg && (
-          <div className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-semibold text-[#0B3D91]">
+          <div className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-semibold text-[#0F244A]">
             {archiveMsg}
           </div>
         )}
@@ -569,7 +569,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
                         <td className="px-3 py-2 font-mono text-[11px] text-slate-600">
                           {log.loginAt} → {log.logoutAt || '-'}
                         </td>
-                        <td className="px-3 py-2 font-mono text-[11px] text-[#0B3D91]">
+                        <td className="px-3 py-2 font-mono text-[11px] text-[#0F244A]">
                           ปกติ {formatWorkDurationThai(log.regularMinutes ?? log.workMinutes)}
                           {(log.otMinutes || 0) > 0 && (
                             <span className="ml-1.5 font-bold text-indigo-700">

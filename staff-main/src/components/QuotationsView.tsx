@@ -367,7 +367,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
       return { label: 'อนุมัติแล้ว', color: 'text-emerald-700', Icon: CheckCircle2 };
     }
     if (status === 'ส่งเสนอแล้ว') {
-      return { label: 'ส่งเสนอแล้ว', color: 'text-[#0B3D91]', Icon: Send };
+      return { label: 'ส่งเสนอแล้ว', color: 'text-[#0F244A]', Icon: Send };
     }
     if (status === 'ไม่อนุมัติ / ยกเลิก') {
       return { label: 'ไม่อนุมัติ / ยกเลิก', color: 'text-red-700', Icon: XCircle };
@@ -651,7 +651,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
       <section className="no-print rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
-            <FileText className="h-5 w-5 text-[#1565C0]" />
+            <FileText className="h-5 w-5 text-blue-600" />
             <div>
               <h2 className="text-base font-bold text-slate-900 sm:text-lg">
                 ใบเสนอราคาและประวัติเอกสาร (Quotation)
@@ -665,7 +665,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 whitespace-nowrap"
           >
             <Plus className="h-4 w-4" />
             สร้างใบเสนอราคาใหม่
@@ -682,7 +682,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
           </div>
           <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 sm:p-3.5">
             <div className="text-[11px] font-semibold text-slate-500">รอผล / ส่งเสนอ</div>
-            <div className="mt-1 font-mono text-lg font-bold text-[#0B3D91] tabular-nums sm:text-2xl">
+            <div className="mt-1 font-mono text-lg font-bold text-[#0F244A] tabular-nums sm:text-2xl">
               {stats.sent}
             </div>
           </div>
@@ -727,7 +727,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="ค้นหาเลข QT, ลูกค้า, รหัสงาน..."
-              className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+              className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
             />
           </div>
         </div>
@@ -763,7 +763,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                   onClick={() => setSelectedId(q.id)}
                   className={`cursor-pointer rounded-2xl border p-4 transition ${
                     isActive
-                      ? 'border-[#0B3D91] bg-blue-50/40'
+                      ? 'border-blue-600 bg-blue-50/40'
                       : 'border-slate-200 bg-white hover:border-slate-300'
                   }`}
                 >
@@ -776,7 +776,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                         {q.repairId && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-mono text-[#1565C0] tabular-nums">
+                            <span className="font-mono text-blue-600 tabular-nums">
                               อ้างอิง {q.repairId}
                             </span>
                           </>
@@ -853,7 +853,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap"
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 whitespace-nowrap"
                     >
                       <Printer className="h-4 w-4" />
                       พิมพ์ / บันทึก PDF (A4)
@@ -888,7 +888,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                       type="checkbox"
                       checked={notifyLineOnStatus}
                       onChange={(e) => setNotifyLineOnStatus(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                      className="h-4 w-4 rounded border-slate-300 text-[#0F244A]"
                     />
                     <Bell className="h-3.5 w-3.5 text-emerald-600" />
                     แจ้งเตือน LINE เมื่อเปลี่ยนสถานะ
@@ -906,7 +906,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                         onClick={() => handleStatusChange(activeQuotation, st)}
                         className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-semibold transition whitespace-nowrap ${
                           activeQuotation.status === st
-                            ? 'border-[#0B3D91] bg-[#0B3D91] text-white'
+                            ? 'border-blue-600 bg-blue-600 text-white'
                             : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                         } disabled:opacity-60`}
                       >
@@ -920,7 +920,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                 {(activeQuotation.publicViewToken || activeQuotation.pdfShareUrl) && (
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/60 px-3.5 py-2.5 text-xs">
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-[#0B3D91]">
+                      <div className="font-bold text-[#0F244A]">
                         ลิงก์เอกสารสำหรับส่งลูกค้า (เปิดดูยอดและใบเสร็จได้โดยไม่ต้องล็อกอิน)
                       </div>
                       {activeQuotation.publicViewToken && (
@@ -940,7 +940,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                               setCopiedShareLink(true);
                               setTimeout(() => setCopiedShareLink(false), 2500);
                             }}
-                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#0B3D91] bg-white px-2.5 text-[11px] font-bold text-[#0B3D91] hover:bg-blue-50"
+                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-blue-600 bg-white px-2.5 text-[11px] font-bold text-[#0F244A] hover:bg-blue-50"
                           >
                             <Copy className="h-3.5 w-3.5" />
                             คัดลอกลิงก์
@@ -949,7 +949,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                             href={buildPublicShareUrl(activeQuotation.publicViewToken)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[#0B3D91] px-2.5 text-[11px] font-bold text-white hover:bg-[#1565C0]"
+                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-blue-600 px-2.5 text-[11px] font-bold text-white hover:bg-blue-700"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                             เปิดดูหน้าลูกค้า
@@ -977,7 +977,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                 <section className="no-print rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                     <div className="flex items-center gap-2">
-                      <CreditCard className="h-4.5 w-4.5 text-[#0B3D91]" />
+                      <CreditCard className="h-4.5 w-4.5 text-[#0F244A]" />
                       <div>
                         <h4 className="text-sm font-bold text-slate-900">
                           การชำระเงิน (มัดจำ / แบ่งจ่าย / ยอดคงค้าง)
@@ -1113,7 +1113,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                           }`}
                         >
                           <div>
-                            <span className="font-mono font-bold text-[#0B3D91]">{p.id}</span> ·{' '}
+                            <span className="font-mono font-bold text-[#0F244A]">{p.id}</span> ·{' '}
                             <span className="font-semibold text-slate-800">{p.paymentType}</span> ({p.paymentMethod})
                             <div className="text-[11px] text-slate-500">
                               {p.timestamp}
@@ -1141,7 +1141,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                                     setBusyPayment(false);
                                   }
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold text-[#0B3D91] hover:bg-blue-50"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold text-[#0F244A] hover:bg-blue-50"
                               >
                                 <Download className="h-3 w-3" />
                                 ใบเสร็จ
@@ -1152,7 +1152,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                                 href={p.receiptPdfUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-bold text-[#0B3D91]"
+                                className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-bold text-[#0F244A]"
                               >
                                 <ExternalLink className="h-3 w-3" />
                                 เปิด PDF
@@ -1241,7 +1241,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                       ยืนยันราคาถึง: {activeQuotation.validUntil}
                     </div>
                     {activeQuotation.repairId && (
-                      <div className="font-mono text-[#1565C0] tabular-nums">
+                      <div className="font-mono text-blue-600 tabular-nums">
                         อ้างอิงใบแจ้งซ่อม: {activeQuotation.repairId}
                       </div>
                     )}
@@ -1386,7 +1386,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                     )}
                     <div className="flex justify-between border-t border-slate-300 pt-1.5 text-sm font-extrabold text-slate-900">
                       <span>ยอดรวมสุทธิ (Grand Total)</span>
-                      <span className="font-mono text-[#0B3D91] tabular-nums">
+                      <span className="font-mono text-[#0F244A] tabular-nums">
                         ฿{formatCurrency(activeTotals.grandTotal)}
                       </span>
                     </div>
@@ -1438,7 +1438,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
               {/* Audit History Timeline (no-print) */}
               <section className="no-print rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                  <History className="h-4 w-4 text-[#1565C0]" />
+                  <History className="h-4 w-4 text-blue-600" />
                   <h4 className="text-sm font-bold text-slate-900">
                     ประวัติการดำเนินการใบเสนอราคา ({activeQuotation.history?.length || 0})
                   </h4>
@@ -1515,7 +1515,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                     id="qt-repair"
                     value={repairId}
                     onChange={(e) => handleLinkRepairChange(e.target.value)}
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   >
                     <option value="">-- ไม่เชื่อมโยงใบแจ้งซ่อม --</option>
                     {repairs.map((r) => (
@@ -1536,7 +1536,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                     value={projectTitle}
                     onChange={(e) => setProjectTitle(e.target.value)}
                     placeholder="เช่น ซ่อมระบบไฟฟ้าและเปลี่ยนเบรกเกอร์"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
                   />
                 </div>
               </div>
@@ -1553,7 +1553,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="เช่น คุณสมชาย ใจดี"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1566,7 +1566,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                     value={customerCompany}
                     onChange={(e) => setCustomerCompany(e.target.value)}
                     placeholder="เช่น Galaxy Head Office"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1579,7 +1579,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="08x-xxx-xxxx"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -1592,7 +1592,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                     value={taxId}
                     onChange={(e) => setTaxId(e.target.value)}
                     placeholder="13 หลัก"
-                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
                   />
                 </div>
               </div>
@@ -1607,7 +1607,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                   value={customerAddress}
                   onChange={(e) => setCustomerAddress(e.target.value)}
                   placeholder="ระบุอาคาร ชั้น หรือที่อยู่ลูกค้า"
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
                 />
               </div>
 
@@ -1635,7 +1635,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                           type="button"
                           onClick={handleAddFromStock}
                           disabled={!selectedSkuToAdd}
-                          className="min-h-[36px] rounded-lg border border-[#1565C0]/40 bg-blue-50 px-2.5 text-xs font-semibold text-[#0B3D91] disabled:opacity-50"
+                          className="min-h-[36px] rounded-lg border border-blue-500/40 bg-blue-50 px-2.5 text-xs font-semibold text-[#0F244A] disabled:opacity-50"
                         >
                           เพิ่มจากคลัง
                         </button>
@@ -1772,7 +1772,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                       type="checkbox"
                       checked={vatEnabled}
                       onChange={(e) => setVatEnabled(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 text-[#0B3D91]"
+                      className="h-4 w-4 rounded border-slate-300 text-[#0F244A]"
                     />
                     คิด VAT 7%
                   </label>
@@ -1783,7 +1783,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
               <div className="flex flex-col justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs sm:flex-row sm:items-center">
                 <div>
                   <span className="font-semibold text-slate-600">ยอดรวมสุทธิ: </span>
-                  <strong className="font-mono text-base text-[#0B3D91] tabular-nums">
+                  <strong className="font-mono text-base text-[#0F244A] tabular-nums">
                     ฿{formatCurrency(liveFormTotals.grandTotal)}
                   </strong>
                   <span className="ml-2 text-slate-600">
@@ -1859,7 +1859,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                         onClick={() => setInitialStatus(st)}
                         className={`min-h-[38px] rounded-xl border px-3.5 text-xs font-semibold ${
                           initialStatus === st
-                            ? 'border-[#0B3D91] bg-[#0B3D91] text-white'
+                            ? 'border-blue-600 bg-blue-600 text-white'
                             : 'border-slate-200 bg-white text-slate-700'
                         }`}
                       >
@@ -1888,7 +1888,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="min-h-[44px] rounded-xl bg-[#0B3D91] px-5 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                  className="min-h-[44px] rounded-xl bg-blue-600 px-5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
                 >
                   {saving ? 'กำลังบันทึก...' : editingId ? 'บันทึกการแก้ไข' : 'บันทึกใบเสนอราคา'}
                 </button>

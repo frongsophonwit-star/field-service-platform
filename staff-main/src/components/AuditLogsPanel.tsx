@@ -77,7 +77,7 @@ export const AuditLogsPanel: React.FC<AuditLogsPanelProps> = ({ logs, onRefresh 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <div className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#0B3D91]" />
+              <ShieldCheck className="w-4 h-4 text-[#0F244A]" />
               ประวัติการตรวจสอบและเปลี่ยนแปลงระบบ (Detailed Audit Logs)
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -99,7 +99,7 @@ export const AuditLogsPanel: React.FC<AuditLogsPanelProps> = ({ logs, onRefresh 
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0B3D91] hover:bg-[#1565C0] text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" /> ส่งออก CSV
             </button>
@@ -160,7 +160,7 @@ export const AuditLogsPanel: React.FC<AuditLogsPanelProps> = ({ logs, onRefresh 
                       <div className="text-[10px] text-slate-500">{log.actorRole}</div>
                     </td>
                     <td className="px-4 py-2.5 whitespace-nowrap">
-                      <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#0B3D91] font-bold text-[10px]">
+                      <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#0F244A] font-bold text-[10px]">
                         {log.entityType}
                       </span>
                       <div className="font-mono text-[11px] text-slate-600 mt-0.5">{log.entityId}</div>

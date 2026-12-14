@@ -90,7 +90,7 @@ export const PredictiveInsightsPanel: React.FC<PredictiveInsightsPanelProps> = (
       {/* Header Banner */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1565C0] mb-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 mb-1">
             <Sparkles className="w-3.5 h-3.5" />
             Predictive Maintenance & AI Insights
           </div>
@@ -105,7 +105,7 @@ export const PredictiveInsightsPanel: React.FC<PredictiveInsightsPanelProps> = (
           type="button"
           onClick={handleAnalyzeWithAi}
           disabled={loadingAi}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B3D91] hover:bg-[#1565C0] text-white text-sm font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer shrink-0"
         >
           {loadingAi ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -134,8 +134,8 @@ export const PredictiveInsightsPanel: React.FC<PredictiveInsightsPanelProps> = (
           <div className="text-[11px] text-amber-700/80 mt-1">ตรวจจับด้วย Z-Score & Trend</div>
         </div>
         <div className="bg-white rounded-xl border border-blue-200/80 p-4">
-          <div className="text-xs text-[#0B3D91] font-medium">มิเตอร์ที่พยากรณ์</div>
-          <div className="text-2xl font-bold text-[#0B3D91] mt-1 tabular-nums">{localForecasts.length}</div>
+          <div className="text-xs text-[#0F244A] font-medium">มิเตอร์ที่พยากรณ์</div>
+          <div className="text-2xl font-bold text-[#0F244A] mt-1 tabular-nums">{localForecasts.length}</div>
           <div className="text-[11px] text-slate-500 mt-1">
             {lastUpdated ? `อัปเดต ${new Date(lastUpdated).toLocaleTimeString('th-TH')}` : 'คำนวณแบบเรียลไทม์'}
           </div>
@@ -154,16 +154,16 @@ export const PredictiveInsightsPanel: React.FC<PredictiveInsightsPanelProps> = (
       )}
 
       {aiSummary && (
-        <div className="bg-gradient-to-br from-[#F4F7FB] to-white rounded-2xl border border-[#1565C0]/25 p-5 space-y-4">
+        <div className="bg-gradient-to-br from-[#F4F7FB] to-white rounded-2xl border border-blue-500/25 p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[#0B3D91] font-bold text-sm">
+            <div className="flex items-center gap-2 text-[#0F244A] font-bold text-sm">
               <Sparkles className="w-4 h-4" />
               บทสรุปพยากรณ์และข้อเสนอแนะเชิงรุก (AI Executive Insights)
             </div>
             <button
               type="button"
               onClick={handleAnalyzeWithAi}
-              className="text-xs text-[#1565C0] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" /> วิเคราะห์ใหม่
             </button>
@@ -185,7 +185,7 @@ export const PredictiveInsightsPanel: React.FC<PredictiveInsightsPanelProps> = (
                       <span className="text-rose-500 font-bold">•</span>
                       <span>
                         <strong className="text-slate-900">{item.assetName}</strong> ({item.riskLevel}):{' '}
-                        {item.prediction} — <span className="text-[#0B3D91]">{item.action}</span>
+                        {item.prediction} — <span className="text-[#0F244A]">{item.action}</span>
                       </span>
                     </li>
                   ))
@@ -240,7 +240,7 @@ export const PredictiveInsightsPanel: React.FC<PredictiveInsightsPanelProps> = (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Wrench className="w-4 h-4 text-[#0B3D91]" />
+              <Wrench className="w-4 h-4 text-[#0F244A]" />
               อันดับความเสี่ยงเครื่องจักร (Failure Prediction)
             </h4>
             <span className="text-[11px] text-slate-500">Top {Math.min(8, localRisks.length)} รายการ</span>
@@ -289,7 +289,7 @@ export const PredictiveInsightsPanel: React.FC<PredictiveInsightsPanelProps> = (
                     <div className="text-[11px] text-slate-600">
                       {risk.reasons.join(' · ')}
                     </div>
-                    <div className="text-[11px] font-medium text-[#0B3D91]">
+                    <div className="text-[11px] font-medium text-[#0F244A]">
                       แนะนำ: {risk.recommendedAction}
                     </div>
                   </div>
@@ -303,7 +303,7 @@ export const PredictiveInsightsPanel: React.FC<PredictiveInsightsPanelProps> = (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#0B3D91]" />
+              <Activity className="w-4 h-4 text-[#0F244A]" />
               พยากรณ์ค่าน้ำ-ค่าไฟรอบถัดไป & ตรวจจับความผิดปกติ
             </h4>
             <span className="text-[11px] text-slate-500">{localForecasts.length} มิเตอร์</span>
@@ -366,8 +366,8 @@ export const PredictiveInsightsPanel: React.FC<PredictiveInsightsPanelProps> = (
                       </div>
                     </div>
                     <div className="bg-white rounded-lg border border-blue-200/70 px-2 py-1.5">
-                      <div className="text-[#0B3D91]">พยากรณ์รอบหน้า</div>
-                      <div className="font-bold text-[#0B3D91] tabular-nums">
+                      <div className="text-[#0F244A]">พยากรณ์รอบหน้า</div>
+                      <div className="font-bold text-[#0F244A] tabular-nums">
                         {f.predictedNextUsage.toLocaleString()} {f.unit}
                       </div>
                     </div>

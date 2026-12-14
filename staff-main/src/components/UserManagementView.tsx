@@ -320,7 +320,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-xs font-semibold text-slate-500">ผู้ดูแลระบบ (Admin)</p>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-[#0B3D91] tabular-nums">
+          <p className="mt-1.5 font-mono text-2xl font-bold text-[#0F244A] tabular-nums">
             {stats.adminCount}
           </p>
         </div>
@@ -331,7 +331,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-              <ShieldCheck className="h-5 w-5 text-[#1565C0]" />
+              <ShieldCheck className="h-5 w-5 text-blue-600" />
               จัดการผู้ใช้งานและสิทธิ์การเข้าถึงเมนู (Admin)
             </h2>
             <p className="text-xs text-slate-500">
@@ -364,7 +364,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               type="button"
               onClick={openCreateForm}
               data-testid="add-user-btn"
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
               เพิ่มผู้ใช้งานใหม่
@@ -396,7 +396,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
 
         {!sheetUsersSynced && (
           <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-slate-700">
-            <Shield className="mt-0.5 h-4 w-4 shrink-0 text-[#0B3D91]" />
+            <Shield className="mt-0.5 h-4 w-4 shrink-0 text-[#0F244A]" />
             <p>
               ข้อมูลผู้ใช้งานและสิทธิ์ถูกบันทึกไว้บนเซิร์ฟเวอร์เรียบร้อยแล้ว — หากต้องการซิงก์แท็บ{' '}
               <strong className="font-bold text-slate-900">Users</strong> ลง Google Sheets ด้วย ให้คัดลอกโค้ด{' '}
@@ -422,7 +422,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         {formOpen && (
           <form
             onSubmit={handleSubmitForm}
-            className="mt-5 space-y-5 rounded-2xl border border-[#1565C0]/30 bg-blue-50/30 p-4 sm:p-5"
+            className="mt-5 space-y-5 rounded-2xl border border-blue-500/30 bg-blue-50/30 p-4 sm:p-5"
           >
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="text-sm font-bold text-slate-900">
@@ -455,7 +455,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="เช่น ช่างสมชาย, พนักงานคลังเอ"
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
 
@@ -472,7 +472,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder={editingUser ? 'เว้นว่างหากใช้ PIN เดิม' : 'ตัวเลข 6 หลัก เช่น 110826'}
-                    className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
+                    className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                   <button
                     type="button"
@@ -493,7 +493,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   id="user-role-select"
                   value={accessRole}
                   onChange={(e) => handleRoleChange(e.target.value as UserAccessRole)}
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
                 >
                   <option value="Staff">Staff (พนักงานทั่วไป — จำกัดสิทธิ์ตามเมนู)</option>
                   <option value="Dept Head">Dept Head (หัวหน้าแผนก — จัดตารางกะและคุมงานแผนก)</option>
@@ -550,7 +550,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
                       placeholder="เช่น ฝ่ายอาคาร"
-                      className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                      className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                     />
                   </div>
                   <div>
@@ -563,7 +563,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="เช่น 089-111-2233"
-                      className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 placeholder:font-sans focus:border-[#1565C0] focus:outline-none"
+                      className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 placeholder:font-sans focus:border-blue-500 focus:outline-none"
                     />
                   </div>
                   <div>
@@ -576,7 +576,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                       value={specialty}
                       onChange={(e) => setSpecialty(e.target.value)}
                       placeholder="เช่น งานซ่อมบำรุงทั่วไป / ระบบไฟฟ้า"
-                      className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                      className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -616,7 +616,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setPermissions([...ALL_APP_PERMISSIONS])}
-                      className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[#0B3D91] hover:bg-blue-100"
+                      className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[#0F244A] hover:bg-blue-100"
                     >
                       เลือกทั้งหมด
                     </button>
@@ -640,7 +640,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                       key={opt.key}
                       className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
                         checked
-                          ? 'border-[#1565C0]/40 bg-blue-50/40'
+                          ? 'border-blue-500/40 bg-blue-50/40'
                           : 'border-slate-200 bg-white hover:bg-slate-50'
                       } ${accessRole === 'Admin' ? 'cursor-not-allowed opacity-80' : ''}`}
                     >
@@ -649,7 +649,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                         checked={checked}
                         disabled={accessRole === 'Admin'}
                         onChange={() => togglePermission(opt.key)}
-                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0B3D91] focus:ring-[#1565C0]"
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F244A] focus:ring-[#1565C0]"
                       />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-slate-900">{opt.label}</div>
@@ -684,7 +684,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               <button
                 type="submit"
                 disabled={saving}
-                className="min-h-[42px] rounded-xl bg-[#0B3D91] px-5 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                className="min-h-[42px] rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 {saving
                   ? 'กำลังบันทึก...'
@@ -705,7 +705,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="ค้นหาชื่อผู้ใช้งานหรือระดับสิทธิ์..."
-              className="min-h-[42px] w-full rounded-xl border border-slate-300 pl-10 pr-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+              className="min-h-[42px] w-full rounded-xl border border-slate-300 pl-10 pr-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
             />
           </div>
 
@@ -730,7 +730,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                 onClick={() => setFilterTab(tab.id)}
                 className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition ${
                   filterTab === tab.id
-                    ? 'bg-white text-[#0B3D91] shadow-xs'
+                    ? 'bg-white text-[#0F244A] shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -774,7 +774,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                         <span
                           className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
                             u.accessRole === 'Admin'
-                              ? 'bg-[#0B3D91] text-white'
+                              ? 'bg-blue-600 text-white'
                               : u.accessRole === 'Dept Head'
                                 ? 'border border-indigo-200 bg-indigo-50 text-indigo-800'
                                 : 'bg-slate-100 text-slate-700'
@@ -858,7 +858,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                       สิทธิ์การเข้าถึงเมนู:
                     </p>
                     {u.accessRole === 'Admin' ? (
-                      <p className="mt-1 text-xs font-semibold text-[#0B3D91]">
+                      <p className="mt-1 text-xs font-semibold text-[#0F244A]">
                         เข้าถึงได้ครบทุกเมนู + จัดการผู้ใช้งานและสิทธิ์ทั้งหมด
                       </p>
                     ) : u.permissions.length === 0 ? (

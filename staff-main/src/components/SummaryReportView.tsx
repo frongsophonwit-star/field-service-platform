@@ -202,7 +202,7 @@ export const SummaryReportView: React.FC<SummaryReportViewProps> = ({
       <section className="rounded-2xl border border-slate-200 bg-white p-5 no-print">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
-            <BarChart3 className="h-5 w-5 text-[#1565C0]" />
+            <BarChart3 className="h-5 w-5 text-blue-600" />
             <div>
               <h2 className="text-lg font-bold text-slate-900">
                 สรุปกราฟวิเคราะห์และรายงาน Pivot
@@ -261,7 +261,7 @@ export const SummaryReportView: React.FC<SummaryReportViewProps> = ({
               <button
                 type="button"
                 onClick={onNavigateStock}
-                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3.5 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap"
+                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-bold text-white hover:bg-blue-700 whitespace-nowrap"
               >
                 <Package className="h-3.5 w-3.5" />
                 เปิดคลังอะไหล่
@@ -334,7 +334,7 @@ export const SummaryReportView: React.FC<SummaryReportViewProps> = ({
                     className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-[#0B3D91]">{r.id}</span>
+                      <span className="font-mono font-bold text-[#0F244A]">{r.id}</span>
                       <span className="font-bold text-amber-600 tabular-nums">
                         {'★'.repeat(r.customerRating || 0)} ({r.customerRating}/5)
                       </span>
@@ -359,7 +359,7 @@ export const SummaryReportView: React.FC<SummaryReportViewProps> = ({
           className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-5"
         >
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <PieChart className="h-4 w-4 text-[#1565C0]" />
+            <PieChart className="h-4 w-4 text-blue-600" />
             <h3 className="text-sm font-bold text-slate-900">สัดส่วนสถานะงานซ่อม</h3>
           </div>
 
@@ -580,7 +580,7 @@ export const SummaryReportView: React.FC<SummaryReportViewProps> = ({
                       </div>
                       <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                         <div
-                          className="h-full rounded-full bg-[#0B3D91]"
+                          className="h-full rounded-full bg-blue-600"
                           style={{ width: `${w}%` }}
                         />
                       </div>
@@ -632,7 +632,7 @@ export const SummaryReportView: React.FC<SummaryReportViewProps> = ({
                     <span className="font-semibold text-slate-600">
                       มูลค่าใบเสนอราคาทั้งหมด ({quotations.length} ฉบับ)
                     </span>
-                    <span className="font-mono text-sm font-extrabold text-[#0B3D91] tabular-nums">
+                    <span className="font-mono text-sm font-extrabold text-[#0F244A] tabular-nums">
                       ฿{quotationSummary.totalAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                     </span>
                   </div>

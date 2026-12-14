@@ -77,7 +77,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className="min-h-[44px] rounded-xl bg-[#0B3D91] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1565C0] disabled:opacity-50 whitespace-nowrap"
+            className="min-h-[44px] rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
           >
             {busy ? 'กำลังดำเนินการ...' : confirmLabel}
           </button>

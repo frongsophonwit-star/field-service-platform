@@ -660,13 +660,36 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
       return <span className="font-bold text-amber-700">เบิกออก (OUT)</span>;
     }
     if (tx.type === 'RETURN') {
-      return <span className="font-bold text-[#1565C0]">คืนสต็อก (RETURN)</span>;
+      return <span className="font-bold text-blue-600">คืนสต็อก (RETURN)</span>;
     }
     return <span className="font-bold text-purple-700">ปรับยอด (ADJUST)</span>;
   };
 
   return (
     <div className="space-y-4">
+      {/* TechFlow Navy Gradient Stock Center Banner */}
+      <section className="rounded-2xl bg-gradient-to-br from-[#09152B] via-[#0F244A] to-[#173A7A] p-5 text-white shadow-sm">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-blue-200 ring-1 ring-white/15">
+              <Package className="h-3.5 w-3.5" />
+              TechFlow Inventory &amp; Procurement
+            </span>
+            <h2 className="mt-2 font-display text-lg font-extrabold text-white sm:text-xl">
+              คลังอะไหล่ &amp; บัญชีเบิก-รับสต็อก
+            </h2>
+            <p className="mt-0.5 text-xs text-blue-200/90">
+              คุมยอดคงคลังเรียลไทม์ แจ้งเตือนจุดสั่งซื้อ (Reorder) และตัดยอดเชื่อมใบงานช่างอัตโนมัติ
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="rounded-xl bg-white/10 px-3 py-1.5 font-mono font-bold text-blue-100 ring-1 ring-white/15 tabular-nums">
+              {stats.skuCount} SKU · {(Number(stats.totalUnits) || 0).toLocaleString('th-TH')} ชิ้น
+            </span>
+          </div>
+        </div>
+      </section>
+
       {/* Scroll-Collapsible Stock Summary Strip (Pricing/Valuation visible ONLY to Admin) */}
       <div
         className={`grid transition-all duration-300 ease-out ${
@@ -685,16 +708,16 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
             <button
               type="button"
               onClick={() => setStatusFilter('ALL')}
-              className={`rounded-2xl border bg-white p-3.5 text-left transition hover:bg-slate-50 cursor-pointer ${
-                statusFilter === 'ALL' ? 'border-[#0B3D91] ring-1 ring-[#0B3D91]/20' : 'border-slate-200'
+              className={`rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:bg-slate-50 cursor-pointer ${
+                statusFilter === 'ALL' ? 'border-blue-500 ring-2 ring-blue-500/15' : 'border-slate-200/80'
               }`}
             >
               <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
                 <span>รายการอะไหล่</span>
-                <Package className="h-3.5 w-3.5 text-[#0B3D91]" />
+                <Package className="h-4 w-4 text-blue-600" />
               </div>
               <p
-                className="mt-1 font-mono text-xl font-bold text-slate-900 tabular-nums sm:text-2xl"
+                className="mt-1.5 font-mono text-2xl font-extrabold text-[#0F244A] tabular-nums"
                 data-testid="stock-sku-count"
               >
                 {stats.skuCount}
@@ -704,16 +727,16 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
             <button
               type="button"
               onClick={() => setStatusFilter('NORMAL')}
-              className={`rounded-2xl border bg-white p-3.5 text-left transition hover:bg-slate-50 cursor-pointer ${
-                statusFilter === 'NORMAL' ? 'border-[#1565C0] ring-1 ring-[#1565C0]/20' : 'border-slate-200'
+              className={`rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:bg-slate-50 cursor-pointer ${
+                statusFilter === 'NORMAL' ? 'border-blue-500 ring-2 ring-blue-500/15' : 'border-slate-200/80'
               }`}
             >
               <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
                 <span>ยอดคงเหลือรวม</span>
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
               </div>
-              <p className="mt-1 font-mono text-xl font-bold text-slate-900 tabular-nums sm:text-2xl">
-                {stats.totalUnits.toLocaleString('th-TH')}
+              <p className="mt-1.5 font-mono text-2xl font-extrabold text-[#0F244A] tabular-nums">
+                {(Number(stats.totalUnits) || 0).toLocaleString('th-TH')}
               </p>
             </button>
 
@@ -730,21 +753,21 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                         : 'LOW_STOCK'
                 )
               }
-              className={`rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+              className={`rounded-2xl border p-4 text-left shadow-sm transition cursor-pointer ${
                 statusFilter === 'OUT_OF_STOCK' || statusFilter === 'LOW_STOCK'
-                  ? 'border-red-400 bg-red-50'
+                  ? 'border-rose-400 bg-rose-50'
                   : stats.outCount + stats.lowCount > 0
-                    ? 'border-red-200 bg-red-50/40 hover:bg-red-50/70'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                    ? 'border-rose-200 bg-rose-50/40 hover:bg-rose-50/70'
+                    : 'border-slate-200/80 bg-white hover:bg-slate-50'
               }`}
             >
-              <div className="flex items-center justify-between text-[11px] font-semibold text-red-700">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-rose-700">
                 <span>ต่ำกว่าเกณฑ์ / หมด</span>
-                <AlertTriangle className="h-3.5 w-3.5 text-red-600" />
+                <AlertTriangle className="h-4 w-4 text-rose-600" />
               </div>
               <p
-                className={`mt-1 font-mono text-xl font-bold tabular-nums sm:text-2xl ${
-                  stats.outCount + stats.lowCount > 0 ? 'text-red-700' : 'text-slate-900'
+                className={`mt-1.5 font-mono text-2xl font-extrabold tabular-nums ${
+                  stats.outCount + stats.lowCount > 0 ? 'text-rose-700' : 'text-[#0F244A]'
                 }`}
               >
                 {stats.outCount + stats.lowCount}
@@ -752,13 +775,13 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
             </button>
 
             {showFinancials && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
                   <span>มูลค่าคงคลัง (ทุน)</span>
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#0B3D91]" />
+                  <ShieldCheck className="h-4 w-4 text-blue-600" />
                 </div>
-                <p className="mt-1 font-mono text-xl font-bold text-[#0B3D91] tabular-nums sm:text-2xl">
-                  ฿{stats.totalValue.toLocaleString('th-TH')}
+                <p className="mt-1.5 font-mono text-2xl font-extrabold text-blue-600 tabular-nums">
+                  ฿{(Number(stats.totalValue) || 0).toLocaleString('th-TH')}
                 </p>
               </div>
             )}
@@ -768,30 +791,30 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
 
       {/* Mode Switcher: Master Inventory vs Multi-Warehouse & PR/PO */}
       {onCreateWarehouse && onDeleteWarehouse && onTransferStock && onAutoCreatePr && onUpdatePrStatus && (
-        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
+        <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl border border-slate-200/80 bg-slate-100/80 p-1.5">
           <button
             type="button"
             onClick={() => setStockTab('inventory')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
               stockTab === 'inventory'
-                ? 'bg-[#0B3D91] text-white'
-                : 'text-slate-600 hover:bg-slate-50'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-white/80 hover:text-[#0F244A]'
             }`}
           >
             <Package className="h-4 w-4" />
-            สต็อกอะไหล่ & บัญชีรับ-จ่าย ({products.length})
+            สต็อกอะไหล่ &amp; บัญชีรับ-จ่าย ({products.length})
           </button>
           <button
             type="button"
             onClick={() => setStockTab('warehouse_pr')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
               stockTab === 'warehouse_pr'
-                ? 'bg-[#0B3D91] text-white'
-                : 'text-slate-600 hover:bg-slate-50'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-white/80 hover:text-[#0F244A]'
             }`}
           >
             <ClipboardCheck className="h-4 w-4" />
-            คลังย่อย / รถช่าง & ขอซื้ออัตโนมัติ PR/PO ({purchaseRequests.length})
+            คลังย่อย / รถช่าง &amp; ขอซื้ออัตโนมัติ PR/PO ({purchaseRequests.length})
           </button>
         </div>
       )}
@@ -858,7 +881,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                 value={searchKeyword}
                 onChange={(e) => setSearchKeyword(e.target.value)}
                 placeholder="ค้นหา SKU, ชื่ออะไหล่..."
-                className="min-h-[36px] w-full rounded-full border border-slate-200 bg-slate-50/80 pl-8 pr-3 text-xs text-slate-900 focus:border-[#1565C0] focus:bg-white focus:outline-none sm:w-48"
+                className="min-h-[36px] w-full rounded-full border border-slate-200 bg-slate-50/80 pl-8 pr-3 text-xs text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none sm:w-48"
               />
             </div>
 
@@ -897,7 +920,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
               onClick={() => setMovementFormOpen((prev) => !prev)}
               className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 movementFormOpen
-                  ? 'border-[#0B3D91] bg-blue-50 text-[#0B3D91]'
+                  ? 'border-blue-600 bg-blue-50 text-[#0F244A]'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
@@ -923,7 +946,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                   type="button"
                   onClick={openCreateProduct}
                   data-testid="stock-add-product-btn"
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-[#0B3D91] px-3.5 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap cursor-pointer"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-blue-600 px-3.5 text-xs font-bold text-white hover:bg-blue-700 whitespace-nowrap cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   เพิ่มอะไหล่
@@ -955,7 +978,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                 >
                   {/* Left: SKU + Name (+ Admin-only cost/price inline) */}
                   <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-                    <span className="shrink-0 font-mono text-xs font-bold text-[#0B3D91] tabular-nums">
+                    <span className="shrink-0 font-mono text-xs font-bold text-[#0F244A] tabular-nums">
                       {p.sku}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -1007,7 +1030,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                       onClick={() => void handleQuickDeductOne(p)}
                       aria-label={`เบิกด่วน 1 ${unit} ${p.sku}`}
                       title="เบิกใช้งานด่วน 1 ชิ้น (บันทึกลง Stock_Transactions ทันที)"
-                      className="inline-flex min-h-[34px] min-w-[46px] items-center justify-center gap-0.5 rounded-xl bg-[#0B3D91] px-2.5 text-xs font-bold text-white transition hover:bg-[#1565C0] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer"
+                      className="inline-flex min-h-[34px] min-w-[46px] items-center justify-center gap-0.5 rounded-xl bg-blue-600 px-2.5 text-xs font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer"
                     >
                       <Minus className="h-3 w-3" />
                       <span className="font-mono tabular-nums">{isBusy ? '...' : '1'}</span>
@@ -1058,7 +1081,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
         {isAdmin && productFormOpen && (
           <form
             onSubmit={handleSaveProductForm}
-            className="mt-4 space-y-4 rounded-2xl border border-[#1565C0]/30 bg-blue-50/40 p-4 sm:p-5"
+            className="mt-4 space-y-4 rounded-2xl border border-blue-500/30 bg-blue-50/40 p-4 sm:p-5"
           >
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="text-sm font-bold text-slate-900">
@@ -1284,7 +1307,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                 type="submit"
                 disabled={prodSaving}
                 data-testid="stock-save-product-btn"
-                className="min-h-[44px] rounded-xl bg-[#0B3D91] px-5 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                className="min-h-[44px] rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 {prodSaving
                   ? 'กำลังบันทึก...'
@@ -1329,7 +1352,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                         : id === 'IN'
                           ? 'border-emerald-600 bg-emerald-600 text-white'
                           : id === 'RETURN'
-                            ? 'border-[#1565C0] bg-[#1565C0] text-white'
+                            ? 'border-blue-500 bg-[#1565C0] text-white'
                             : 'border-purple-700 bg-purple-700 text-white'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                   }`}
@@ -1350,7 +1373,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                 id="stock-sku"
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
               >
                 <option value="">-- เลือกรหัสอะไหล่ --</option>
                 {products.map((p) => (
@@ -1397,7 +1420,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                   const parsed = parseInt(raw, 10);
                   setQty(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
                 }}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm text-slate-900 tabular-nums focus:border-[#1565C0] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none"
               />
             </div>
 
@@ -1412,7 +1435,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                 value={user}
                 onChange={(e) => setUser(e.target.value)}
                 placeholder={activeUserName || 'ชื่อช่าง / เจ้าหน้าที่คลัง'}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
               />
               <datalist id="stock-employee-names">
                 {employees.map((e) => (
@@ -1429,7 +1452,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                 id="stock-ref-type"
                 value={refType}
                 onChange={(e) => setRefType(e.target.value as StockRefType)}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
               >
                 <option value="JOB">ใบแจ้งซ่อม (JOB)</option>
                 <option value="PO">ใบสั่งซื้อ (PO)</option>
@@ -1448,7 +1471,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                 value={ref}
                 onChange={(e) => setRef(e.target.value)}
                 placeholder={refType === 'JOB' ? 'เช่น REP-1005' : suggestedPO}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm text-slate-900 placeholder:font-sans focus:border-[#1565C0] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 px-3 font-mono text-sm text-slate-900 placeholder:font-sans focus:border-blue-500 focus:outline-none"
               />
               <datalist id="stock-active-jobs">
                 {activeRepairs.map((r) => (
@@ -1472,7 +1495,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                 className={`mt-1 min-h-[44px] w-full rounded-xl border px-3 text-sm text-slate-900 focus:outline-none ${
                   type === 'ADJUST'
                     ? 'border-purple-300 focus:border-purple-600'
-                    : 'border-slate-300 focus:border-[#1565C0]'
+                    : 'border-slate-300 focus:border-blue-500'
                 }`}
               />
             </div>
@@ -1486,7 +1509,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                   <span className="font-semibold text-slate-600">ยอดคงเหลือหลังบันทึก:</span>
                   <span className="font-mono font-bold text-slate-900 tabular-nums">
                     {txPreview.before} →{' '}
-                    <span className={txPreview.overdraft ? 'text-red-700' : 'text-[#0B3D91]'}>
+                    <span className={txPreview.overdraft ? 'text-red-700' : 'text-[#0F244A]'}>
                       {txPreview.after} {txPreview.unit}
                     </span>{' '}
                     ({txPreview.signed >= 0 ? `+${txPreview.signed}` : txPreview.signed})
@@ -1509,7 +1532,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
             <button
               type="submit"
               disabled={submitting || !sku || Boolean(txPreview?.overdraft)}
-              className="flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#1565C0] disabled:opacity-50"
+              className="flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50"
             >
               {type === 'IN' ? (
                 <ArrowDownToLine className="h-4 w-4" />
@@ -1767,7 +1790,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                           {tx.sku} · {tx.productName}
                         </div>
                         {tx.reversalOfId && (
-                          <div className="text-[11px] text-[#1565C0]">
+                          <div className="text-[11px] text-blue-600">
                             คืนยอดจาก {tx.reversalOfId}
                           </div>
                         )}
@@ -2031,7 +2054,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
               <button
                 type="submit"
                 disabled={editTxBusy}
-                className="min-h-[42px] rounded-xl bg-[#0B3D91] px-4 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60"
+                className="min-h-[42px] rounded-xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 {editTxBusy ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}
               </button>

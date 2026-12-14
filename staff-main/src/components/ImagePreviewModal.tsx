@@ -31,7 +31,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={caption || 'ดูรูปภาพประกอบ'}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#09152B]/75 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
@@ -48,7 +48,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                 href={openUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[11px] font-semibold text-[#1565C0] hover:bg-slate-50"
+                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[11px] font-semibold text-blue-600 hover:bg-slate-50"
               >
                 <ExternalLink className="h-3 w-3" />
                 เปิดเต็ม

@@ -1,11 +1,17 @@
-﻿export interface EmergencyAlertPayload {
+export interface EmergencyAlertPayload {
   eventId: string; tenantId: string; siteCode: string;
   severity: "HIGH" | "CRITICAL"; category: "SAFETY" | "EQUIPMENT" | "SECURITY" | "SLA_BREACH";
   title: string; reportedBy: string; role: string;
 }
 const SENT_KEY = "tf_sent_alerts_v1";
 export async function dispatchEmergencyAlert(payload: EmergencyAlertPayload, webhookUrl?: string) {
-  const sent: string[] = JSON.parse(localStorage.getItem(SENT_KEY) || "[]");
+  let sent: string[] = [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SENT_KEY) || "[]");
+    if (Array.isArray(parsed)) sent = parsed.filter((v): v is string => typeof v === "string");
+  } catch {
+    sent = [];
+  }
   if (sent.includes(payload.eventId)) return { ok: true, deduplicated: true };
   const url = (webhookUrl || localStorage.getItem("tf_alert_webhook_url") || "").trim();
   if (!url) {

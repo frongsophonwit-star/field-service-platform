@@ -56,7 +56,7 @@ const WH_TYPE_LABELS: Record<WarehouseType, string> = {
 
 const PR_STATUS_META: Record<PurchaseRequestStatus, { label: string; cls: string }> = {
   PENDING_APPROVAL: { label: 'รออนุมัติ', cls: 'bg-amber-100 text-amber-800' },
-  APPROVED: { label: 'อนุมัติแล้ว', cls: 'bg-blue-100 text-[#0B3D91]' },
+  APPROVED: { label: 'อนุมัติแล้ว', cls: 'bg-blue-100 text-[#0F244A]' },
   PO_ISSUED: { label: 'ออก PO แล้ว', cls: 'bg-indigo-100 text-indigo-800' },
   RECEIVED: { label: 'รับเข้าคลังแล้ว', cls: 'bg-emerald-100 text-emerald-700' },
   REJECTED: { label: 'ไม่อนุมัติ', cls: 'bg-rose-100 text-rose-700' },
@@ -192,7 +192,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
             onClick={() => setSubTab('warehouses')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
               subTab === 'warehouses'
-                ? 'bg-[#0B3D91] text-white'
+                ? 'bg-blue-600 text-white'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
@@ -204,7 +204,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
             onClick={() => setSubTab('procurement')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
               subTab === 'procurement'
-                ? 'bg-[#0B3D91] text-white'
+                ? 'bg-blue-600 text-white'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
@@ -236,7 +236,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
           {/* Warehouse Directory + Add Form */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-4">
             <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-[#0B3D91]" />
+              <Building2 className="w-4 h-4 text-[#0F244A]" />
               รายชื่อคลังอะไหล่ทั้งหมด (Multi-Warehouse)
             </h4>
 
@@ -258,7 +258,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-slate-900">{wh.name}</span>
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-[#0B3D91]">
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-[#0F244A]">
                           {WH_TYPE_LABELS[wh.type]}
                         </span>
                       </div>
@@ -268,7 +268,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs font-bold text-[#0B3D91] tabular-nums">
+                      <span className="text-xs font-bold text-[#0F244A] tabular-nums">
                         {totalUnitsInWh.toLocaleString()} ชิ้น
                       </span>
                       {isAdmin && wh.id !== 'WH-MAIN' && (
@@ -328,7 +328,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
                 <button
                   type="submit"
                   disabled={whBusy}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B3D91] hover:bg-[#1565C0] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
                 >
                   {whBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
                   บันทึกคลังใหม่
@@ -340,7 +340,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
           {/* Inter-Warehouse Stock Transfer */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-4">
             <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <ArrowLeftRight className="w-4 h-4 text-[#0B3D91]" />
+              <ArrowLeftRight className="w-4 h-4 text-[#0F244A]" />
               โอนย้ายอะไหล่ระหว่างคลัง (Stock Transfer)
             </h4>
             <form onSubmit={handleTransfer} className="space-y-3">
@@ -413,7 +413,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
               <button
                 type="submit"
                 disabled={trBusy || !trSku}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B3D91] hover:bg-[#1565C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 {trBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Truck className="w-4 h-4" />}
                 ยืนยันโอนย้ายอะไหล่
@@ -429,7 +429,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
           <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <div className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-[#0B3D91]" />
+                <ClipboardList className="w-4 h-4 text-[#0F244A]" />
                 จุดสั่งซื้ออัตโนมัติ (Reorder Point → Auto PR/PO)
               </div>
               <div className="text-xs text-slate-500 mt-0.5">
@@ -453,7 +453,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
                 type="button"
                 disabled={prBusy || lowStockProducts.length === 0}
                 onClick={handleAutoPr}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B3D91] hover:bg-[#1565C0] text-white text-xs font-bold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 {prBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShoppingCart className="w-3.5 h-3.5" />}
                 สร้างใบขอซื้ออัตโนมัติ (Auto PR)
@@ -491,7 +491,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
                             ขอโดย {pr.requestedBy} · {pr.items.length} รายการ
                           </span>
                         </div>
-                        <div className="text-xs font-bold text-[#0B3D91] tabular-nums">
+                        <div className="text-xs font-bold text-[#0F244A] tabular-nums">
                           ประมาณการ ฿{pr.totalAmount.toLocaleString()}
                         </div>
                       </div>
@@ -518,7 +518,7 @@ export const WarehouseProcurementPanel: React.FC<WarehouseProcurementPanelProps>
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void handlePrAction(pr.id, 'APPROVED')}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0B3D91] hover:bg-[#1565C0] text-white text-xs font-semibold cursor-pointer"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" /> อนุมัติ PR
                               </button>

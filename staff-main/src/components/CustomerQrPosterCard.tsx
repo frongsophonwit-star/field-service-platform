@@ -153,15 +153,15 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
           </div>
 
           {/* Printable Poster Sheet */}
-          <div className="qr-print-sheet rounded-2xl border-2 border-[#0B3D91] bg-white p-6 text-center sm:p-8">
-            <div className="text-xs font-bold tracking-widest text-[#0B3D91] uppercase">
+          <div className="qr-print-sheet rounded-2xl border-2 border-blue-600 bg-white p-6 text-center sm:p-8">
+            <div className="text-xs font-bold tracking-widest text-[#0F244A] uppercase">
               {companyName}
             </div>
             <h2 className="mt-1.5 text-2xl font-extrabold text-slate-900 sm:text-3xl">
               {posterTitle || 'สแกนเพื่อแจ้งซ่อมออนไลน์'}
             </h2>
             {effectiveDept && (
-              <p className="mt-1.5 text-sm font-bold text-[#1565C0]">
+              <p className="mt-1.5 text-sm font-bold text-blue-600">
                 จุดบริการ / สถานที่: {effectiveDept}
               </p>
             )}
@@ -179,7 +179,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
                 </div>
               )}
               <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <Smartphone className="h-3.5 w-3.5 text-[#0B3D91]" />
+                <Smartphone className="h-3.5 w-3.5 text-[#0F244A]" />
                 เปิดกล้องมือถือหรือ LINE แล้วสแกนได้ทันที
               </div>
             </div>
@@ -203,14 +203,14 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
               disabled={!qrDataUrl}
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
             >
-              <Download className="h-4 w-4 text-[#1565C0]" />
+              <Download className="h-4 w-4 text-blue-600" />
               ดาวน์โหลด PNG
             </button>
             <button
               type="button"
               onClick={handlePrintPoster}
               disabled={!qrDataUrl}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-5 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-50"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
             >
               <Printer className="h-4 w-4" />
               พิมพ์ป้าย QR Code (A4)
@@ -231,14 +231,14 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <QrCode className="h-4 w-4 text-[#0B3D91]" />
+              <QrCode className="h-4 w-4 text-[#0F244A]" />
               <h3 className="text-sm font-bold text-slate-900">QR Code ฟอร์มแจ้งซ่อมลูกค้า</h3>
             </div>
             {onOpenSettings && (
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="text-xs font-semibold text-[#1565C0] hover:underline whitespace-nowrap"
+                className="text-xs font-semibold text-blue-600 hover:underline whitespace-nowrap"
               >
                 ปรับแต่งป้าย
               </button>
@@ -269,7 +269,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
                 <button
                   type="button"
                   onClick={() => setPrintPreviewOpen(true)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#0B3D91] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 whitespace-nowrap"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   พิมพ์ป้าย QR
@@ -280,7 +280,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
                   disabled={!qrDataUrl}
                   className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                 >
-                  <Download className="h-3.5 w-3.5 text-[#1565C0]" />
+                  <Download className="h-3.5 w-3.5 text-blue-600" />
                   PNG
                 </button>
                 <button
@@ -319,7 +319,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
       >
         <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
-            <QrCode className="h-5 w-5 text-[#0B3D91]" />
+            <QrCode className="h-5 w-5 text-[#0F244A]" />
             <div>
               <h2 className="text-base font-bold text-slate-900">
                 สร้างและพิมพ์ QR Code สำหรับหน้าฟอร์มแจ้งซ่อมลูกค้า
@@ -334,7 +334,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
             type="button"
             onClick={() => setPrintPreviewOpen(true)}
             disabled={!qrDataUrl}
-            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
           >
             <Printer className="h-4 w-4" />
             ดูตัวอย่างและพิมพ์ป้าย (A4)
@@ -356,7 +356,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
                     setSelectedDept(e.target.value);
                     setCustomDept('');
                   }}
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 >
                   {LOCATION_OPTIONS.map((opt) => (
                     <option key={opt.value || 'all'} value={opt.value}>
@@ -376,7 +376,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
                   value={customDept}
                   onChange={(e) => setCustomDept(e.target.value)}
                   placeholder="เช่น อาคาร A ชั้น 3 ห้องประชุม"
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -390,7 +390,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
                 type="text"
                 value={posterTitle}
                 onChange={(e) => setPosterTitle(e.target.value)}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -403,7 +403,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
                 type="text"
                 value={contactNote}
                 onChange={(e) => setContactNote(e.target.value)}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none sm:text-sm"
+                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -431,7 +431,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
             </div>
 
             {effectiveDept && (
-              <p className="mt-2 text-xs font-bold text-[#0B3D91]">จุดบริการ: {effectiveDept}</p>
+              <p className="mt-2 text-xs font-bold text-[#0F244A]">จุดบริการ: {effectiveDept}</p>
             )}
 
             <div className="mt-3 flex w-full flex-wrap justify-center gap-2">
@@ -441,7 +441,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
                 disabled={!qrDataUrl}
                 className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
               >
-                <Download className="h-3.5 w-3.5 text-[#1565C0]" />
+                <Download className="h-3.5 w-3.5 text-blue-600" />
                 บันทึก PNG
               </button>
               <button

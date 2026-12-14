@@ -245,7 +245,7 @@ export const FactoryResetDialog: React.FC<FactoryResetDialogProps> = ({
                     setLocalError('');
                   }}
                   placeholder="เว้นว่าง = ใช้ค่าเริ่มต้น"
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-blue-500 focus:outline-none"
                 />
               </div>
 
@@ -267,7 +267,7 @@ export const FactoryResetDialog: React.FC<FactoryResetDialogProps> = ({
                     setLocalError('');
                   }}
                   placeholder="กรอกเฉพาะกรณีเปิดล็อก Owner Key"
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 placeholder:font-sans focus:border-[#1565C0] focus:outline-none"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 placeholder:font-sans focus:border-blue-500 focus:outline-none"
                 />
               </div>
             </div>

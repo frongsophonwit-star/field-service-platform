@@ -1413,7 +1413,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                 ? 'border-amber-300 bg-amber-50 text-amber-800'
                 : modalSla.state === 'COMPLETED'
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                  : 'border-blue-200 bg-[#F4F7FB] text-[#0B3D91]';
+                  : 'border-blue-200 bg-[#F4F7FB] text-[#0F244A]';
           return (
             <div className="mt-3 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1426,7 +1426,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                     type="button"
                     disabled={triageBusyId === job.id}
                     onClick={() => void handleRunAiTriage(job)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B3D91] hover:bg-[#1565C0] px-3 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer"
                   >
                     {triageBusyId === job.id ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1445,9 +1445,9 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               )}
 
               {triage && (
-                <div className="rounded-2xl border border-[#1565C0]/25 bg-[#F4F7FB]/80 p-3.5 space-y-2 text-xs">
+                <div className="rounded-2xl border border-blue-500/25 bg-[#F4F7FB]/80 p-3.5 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#0B3D91] inline-flex items-center gap-1.5">
+                    <span className="font-bold text-[#0F244A] inline-flex items-center gap-1.5">
                       <Sparkles className="h-3.5 w-3.5" />
                       {triage.headline}
                     </span>
@@ -1518,7 +1518,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                           target="_blank"
                           rel="noopener noreferrer"
                           data-testid="addon-btn-enghelper"
-                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0B3D91] transition hover:bg-blue-50 whitespace-nowrap"
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F244A] transition hover:bg-blue-50 whitespace-nowrap"
                         >
                           <Wrench className="h-3.5 w-3.5 shrink-0" />
                           <span>เปิดวิเคราะห์หน้างาน</span>
@@ -1531,7 +1531,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                           target="_blank"
                           rel="noopener noreferrer"
                           data-testid="addon-btn-obd2"
-                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#1565C0] transition hover:bg-sky-50 whitespace-nowrap"
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-2.5 py-1 text-[11px] font-bold text-blue-600 transition hover:bg-sky-50 whitespace-nowrap"
                         >
                           <Gauge className="h-3.5 w-3.5 shrink-0" />
                           <span>
@@ -1564,7 +1564,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                           value={addonJsonInput}
                           onChange={(e) => setAddonJsonInput(e.target.value)}
                           placeholder='วาง JSON ผลลัพธ์จากแอปเสริม เช่น {"sourceApp":"obd2","summary":"พบโค้ดไฟเครื่อง","dtcCodes":["P0300"],"recommendedParts":["หัวเทียน"]}'
-                          className="w-full rounded-xl border border-slate-300 bg-white p-2.5 font-mono text-[11px] text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                          className="w-full rounded-xl border border-slate-300 bg-white p-2.5 font-mono text-[11px] text-slate-900 focus:border-blue-500 focus:outline-none"
                         />
                         {addonJsonError && (
                           <p role="alert" className="text-[11px] font-semibold text-red-700">
@@ -1585,7 +1585,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleParseAddonJson(job)}
-                            className="min-h-[34px] rounded-xl bg-[#0B3D91] px-3 text-[11px] font-bold text-white hover:bg-[#1565C0] cursor-pointer"
+                            className="min-h-[34px] rounded-xl bg-blue-600 px-3 text-[11px] font-bold text-white hover:bg-blue-700 cursor-pointer"
                           >
                             ตรวจสอบผลลัพธ์
                           </button>
@@ -1599,7 +1599,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                         className="space-y-1.5 rounded-xl border border-blue-200 bg-white p-3 text-xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold text-[#0B3D91]">
+                          <span className="font-bold text-[#0F244A]">
                             ผลลัพธ์จากแอป{getAddonAppLabel(pendingAddon.sourceApp)}
                           </span>
                           <span className="font-mono text-[10px] text-slate-500 tabular-nums">
@@ -1626,7 +1626,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                             href={pendingAddon.reportUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1565C0] hover:underline"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:underline"
                           >
                             <ExternalLink className="h-3 w-3" />
                             เปิดรายงานผลฉบับเต็ม
@@ -1651,7 +1651,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                               type="button"
                               disabled={addonAttachingId === job.id}
                               onClick={() => void handleAttachAddonDiagnostic(job, pendingAddon)}
-                              className="min-h-[34px] rounded-xl bg-[#0B3D91] px-3.5 text-[11px] font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 cursor-pointer"
+                              className="min-h-[34px] rounded-xl bg-blue-600 px-3.5 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
                             >
                               {addonAttachingId === job.id
                                 ? 'กำลังแนบผล...'
@@ -1672,7 +1672,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         {canSelfClaim && (
           <div className="mt-4 flex flex-col gap-2.5 rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-xs">
-              <div className="font-bold text-[#0B3D91]">
+              <div className="font-bold text-[#0F244A]">
                 {!isClaimed
                   ? 'งานนี้ยังไม่มีช่างรับผิดชอบ — กดรับงานเพื่อผูกกับไอดีของคุณได้ทันที'
                   : `ปัจจุบันผูกสิทธิ์กับ "${job.technician || ownerIdTag}" — กดเพื่อรับงานนี้แทน`}
@@ -1686,7 +1686,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               type="button"
               disabled={claimingId === job.id}
               onClick={() => void handleSelfClaim(job)}
-              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap cursor-pointer"
             >
               <UserCheck className="h-4 w-4" />
               {claimingId === job.id ? 'กำลังรับงาน...' : 'รับงานนี้เอง'}
@@ -1713,7 +1713,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                 )}
               </div>
             ) : isBackup ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50/80 px-3.5 py-2.5 text-xs text-[#0B3D91]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50/80 px-3.5 py-2.5 text-xs text-[#0F244A]">
                 <div className="flex items-center gap-2 font-bold">
                   <Users className="h-4 w-4 shrink-0" />
                   <span>
@@ -1739,7 +1739,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-[#0B3D91]" />
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-[#0F244A]" />
                   <span>
                     ผูกสิทธิ์กับ{' '}
                     <span className="font-bold text-slate-900">
@@ -1913,7 +1913,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
           </div>
           <div className="flex items-center justify-between gap-4 py-2.5">
             <dt className="font-medium text-slate-500">ช่างผู้รับผิดชอบ (เจ้าของงาน)</dt>
-            <dd className="text-right font-semibold text-[#0B3D91]">
+            <dd className="text-right font-semibold text-[#0F244A]">
               {job.technician || 'ยังไม่ได้มอบหมาย'}
               {ownerIdTag && (
                 <span className="ml-1.5 font-mono text-[11px] text-slate-500">
@@ -1933,7 +1933,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
           {job.assetName && (
             <div className="flex items-center justify-between gap-4 py-2.5">
               <dt className="font-medium text-slate-500">เครื่องจักร / จุดติดตั้ง (QR)</dt>
-              <dd className="inline-flex items-center gap-1 font-semibold text-[#1565C0]">
+              <dd className="inline-flex items-center gap-1 font-semibold text-blue-600">
                 <Cpu className="h-3.5 w-3.5" />
                 {job.assetName}
                 {job.assetId ? ` (${job.assetId})` : ''}
@@ -2048,7 +2048,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                   value={backupReason}
                   onChange={(e) => setBackupReason(e.target.value)}
                   placeholder="ระบุเหตุผลเรียกกำลังเสริม เช่น งานบนที่สูงต้องใช้ 2 คน / ต้องการช่างไฟช่วยเช็กตู้เมน..."
-                  className="min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                  className="min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                   <select
@@ -2091,7 +2091,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
           <div className="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <Package className="h-4 w-4 text-[#0B3D91]" />
+                <Package className="h-4 w-4 text-[#0F244A]" />
                 เบิกอะไหล่ผูกตรงเข้าใบงาน ({job.id})
               </div>
               <span className="text-[11px] text-slate-500 tabular-nums">
@@ -2124,7 +2124,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                       className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                     >
                       <div className="min-w-0">
-                        <span className="font-mono font-bold text-[#0B3D91]">{tx.sku}</span>{' '}
+                        <span className="font-mono font-bold text-[#0F244A]">{tx.sku}</span>{' '}
                         <span className="font-semibold text-slate-800">{tx.productName}</span>
                         <span className="text-[11px] text-slate-400 ml-1.5">โดย {tx.user}</span>
                       </div>
@@ -2172,7 +2172,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                   type="button"
                   disabled={!partSku || withdrawingPart}
                   onClick={() => void handleWithdrawPart(job)}
-                  className="sm:col-span-4 min-h-[38px] rounded-xl bg-[#0B3D91] px-3 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-50 cursor-pointer"
+                  className="sm:col-span-4 min-h-[38px] rounded-xl bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
                 >
                   {withdrawingPart ? 'กำลังตัดสต็อก...' : 'เบิกอะไหล่เข้าใบงาน'}
                 </button>
@@ -2193,7 +2193,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                   {onUploadMedia && (
                     <>
                       <label className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-[11px] font-bold text-slate-700 hover:bg-slate-100">
-                        <Camera className="h-3.5 w-3.5 text-[#0B3D91]" />
+                        <Camera className="h-3.5 w-3.5 text-[#0F244A]" />
                         {uploadingMediaKey === `${job.id}-before` ? 'กำลังอัปโหลด...' : '+ รูปก่อนซ่อม'}
                         <input
                           type="file"
@@ -2222,7 +2222,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setSignatureTarget(job)}
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3 text-[11px] font-bold text-white hover:bg-[#1565C0]"
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-[11px] font-bold text-white hover:bg-blue-700"
                     >
                       <PenTool className="h-3.5 w-3.5" />
                       {job.customerSignatureUrl ? 'เซ็นรับงานใหม่' : 'ลูกค้าเซ็นรับงาน'}
@@ -2345,7 +2345,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               onClick={() => setAdminEditOpenId((prev) => (prev === job.id ? null : job.id))}
               className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
                 isAdminPanelOpen
-                  ? 'border-[#0B3D91] bg-blue-50 text-[#0B3D91]'
+                  ? 'border-blue-600 bg-blue-50 text-[#0F244A]'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
@@ -2366,7 +2366,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         )}
 
         {isAdminPanelOpen && (
-          <div className="mt-3 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#1565C0]/30 bg-blue-50/40 p-4 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-2.5 rounded-2xl border border-blue-500/30 bg-blue-50/40 p-4 sm:grid-cols-2">
             <div>
               <label className="block text-[11px] font-semibold text-slate-700">ชื่อผู้แจ้ง</label>
               <input
@@ -2443,7 +2443,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-semibold text-[#0B3D91]">
+              <label className="block text-[11px] font-semibold text-[#0F244A]">
                 เหตุผลการแก้ไขโดย Admin (บันทึกในไทม์ไลน์ประวัติ)
               </label>
               <input
@@ -2473,7 +2473,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               onChange={(e) =>
                 updateDraft(job.id, job, { status: e.target.value as RepairStatus })
               }
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             >
               <option value="รอดำเนินการ">รอดำเนินการ</option>
               <option value="กำลังดำเนินการ">กำลังดำเนินการ</option>
@@ -2495,7 +2495,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               value={draft.technician}
               onChange={(e) => updateDraft(job.id, job, { technician: e.target.value })}
               placeholder="พิมพ์ชื่อช่างหรือเลือกด้านล่าง"
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-600"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-600"
             />
             {canEditJob && !canReassignTech && (
               <p className="mt-1 text-[11px] text-slate-500">
@@ -2528,7 +2528,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                         onClick={() => toggleEmployeeForJob(job, emp.name)}
                         className={`min-h-[34px] rounded-xl border px-3 py-1 text-xs font-semibold transition ${
                           selected
-                            ? 'border-[#0B3D91] bg-[#0B3D91] text-white'
+                            ? 'border-blue-600 bg-blue-600 text-white'
                             : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                         }`}
                       >
@@ -2553,7 +2553,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               disabled={!canEditJob}
               value={draft.scheduledDate || ''}
               onChange={(e) => updateDraft(job.id, job, { scheduledDate: e.target.value })}
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-mono tabular-nums text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
 
@@ -2570,7 +2570,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               disabled={!canEditJob}
               value={draft.scheduledTime || ''}
               onChange={(e) => updateDraft(job.id, job, { scheduledTime: e.target.value })}
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-mono tabular-nums text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
 
@@ -2588,7 +2588,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               value={draft.note}
               onChange={(e) => updateDraft(job.id, job, { note: e.target.value })}
               placeholder="ระบุรายละเอียดการซ่อมหรือสาเหตุ..."
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
 
@@ -2611,7 +2611,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                       : [],
                   })
                 }
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0B3D91] focus:ring-[#1565C0] disabled:cursor-not-allowed"
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F244A] focus:ring-[#1565C0] disabled:cursor-not-allowed"
               />
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-bold text-slate-800">
@@ -2627,7 +2627,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               <div className="space-y-1.5 pt-1 border-t border-slate-200">
                 <label
                   htmlFor={`public-summary-${job.id}`}
-                  className="block text-[11px] font-bold text-[#0B3D91]"
+                  className="block text-[11px] font-bold text-[#0F244A]"
                 >
                   สรุปผลงานสาธารณะ (ห้ามระบุชื่อ/เบอร์/ทะเบียนลูกค้า)
                 </label>
@@ -2638,7 +2638,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                   value={draft.publicSummary || ''}
                   onChange={(e) => updateDraft(job.id, job, { publicSummary: e.target.value })}
                   placeholder="เช่น ซ่อมบอร์ดอินเวอร์เตอร์แอร์ อาการไฟไม่เข้า เปลี่ยน IC Switching และทดสอบโหลดผ่าน 100%"
-                  className="w-full rounded-xl border border-blue-200 bg-white p-2.5 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100"
+                  className="w-full rounded-xl border border-blue-200 bg-white p-2.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100"
                 />
                 <p className="text-[10px] text-slate-500">
                   รูปผลงานที่จะเผยแพร่: {(job.afterPhotoUrls?.length || job.imageUrls?.length || 0)} รูป (ระบบหน้าเว็บจะกรองเบอร์โทร/อีเมล/LINE ID ซ้ำอีกชั้นก่อนแสดงผล)
@@ -2660,7 +2660,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               disabled={!canEditJob}
               value={String(draft.warrantyDays ?? 0)}
               onChange={(e) => updateDraft(job.id, job, { warrantyDays: Number(e.target.value) || 0 })}
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-[#1565C0] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             >
               <option value="0">ไม่มีระยะรับประกัน</option>
               <option value="30">รับประกัน 30 วัน</option>
@@ -2754,7 +2754,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
             onClick={() => handleSave(job)}
             disabled={isSaving}
             aria-label={`บันทึกการอัปเดต ${job.id}`}
-            className="mt-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#0B3D91] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60 cursor-pointer"
+            className="mt-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
           >
             <Save className="h-4 w-4" />
             {isSaving ? 'กำลังบันทึก...' : 'บันทึกการอัปเดตงาน'}
@@ -2776,8 +2776,8 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Clean Scrollable Technician Operations Switcher */}
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/90 bg-white p-1.5">
+      {/* Single-Row Segmented Pill Bar for Technician Operations */}
+      <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl border border-slate-200/80 bg-slate-100/80 p-1.5 shadow-xs">
         {(
           [
             { id: 'jobs', label: `งานซ่อม (${summary.total})`, Icon: Wrench },
@@ -2795,10 +2795,10 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               key={id}
               type="button"
               onClick={() => setWorkspaceTab(id)}
-              className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'bg-[#0B3D91] text-white'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-white/80 hover:text-[#0F244A]'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -2920,11 +2920,11 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
 
       {workspaceTab === 'jobs' && (
         <div className="space-y-3">
-          {/* Clean, Non-Intrusive Filter & Search Toolbar (Zero duplicate summary noise) */}
-          <section className="rounded-2xl border border-slate-200/90 bg-white px-3 py-3 sm:px-4">
+          {/* Clean, Non-Intrusive Filter & Search Toolbar (Single-row Segmented Pills) */}
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm sm:px-4">
             <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
               <div
-                className="no-scrollbar flex items-center gap-1.5 overflow-x-auto"
+                className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1"
                 role="tablist"
                 aria-label="กรองตามสถานะงาน"
               >
@@ -2937,10 +2937,10 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                       role="tab"
                       aria-selected={active}
                       onClick={() => setFilter(opt.value)}
-                      className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                      className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                         active
-                          ? 'bg-[#0B3D91] text-white'
-                          : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:bg-white hover:text-[#0F244A]'
                       }`}
                     >
                       <span>{opt.label}</span>
@@ -2958,17 +2958,17 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setMyJobsOnly((v) => !v)}
-                  className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                     myJobsOnly
-                      ? 'bg-[#1565C0] text-white'
-                      : 'border border-blue-200 bg-[#F4F7FB] text-[#0B3D91] hover:bg-blue-100/70'
+                      ? 'bg-[#0F244A] text-white shadow-xs'
+                      : 'text-blue-700 hover:bg-white'
                   }`}
                 >
                   <UserCheck className="h-3.5 w-3.5" />
                   <span>งานของฉัน</span>
                   <span
                     className={`font-mono text-[11px] tabular-nums ${
-                      myJobsOnly ? 'text-blue-100' : 'text-[#1565C0]'
+                      myJobsOnly ? 'text-blue-200' : 'text-blue-600'
                     }`}
                   >
                     {myJobsCount}
@@ -2982,7 +2982,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                     aria-label="กรองตามสาขา"
                     value={branchFilter}
                     onChange={(e) => setBranchFilter(e.target.value)}
-                    className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50/80 px-3 text-xs font-semibold text-slate-700 focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                    className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none"
                   >
                     <option value="ALL">ทุกสาขา ({branchOptions.length})</option>
                     {branchOptions.map((br) => (
@@ -3000,7 +3000,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="ค้นหารหัส, อาการ, สถานที่..."
-                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#1565C0] focus:bg-white focus:outline-none"
+                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -3041,11 +3041,13 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
               </p>
             </div>
           ) : (
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100">
+            <section className="space-y-3">
               {visibleJobs.map((job) => {
                 const cardAccess = getJobAccess(job);
                 const isDone = job.status === 'ดำเนินการเสร็จสิ้น';
-                const isUnassignedOpen = Boolean(onClaimJob) && !cardAccess.isClaimed && !isDone;
+                const isLotoJob = String(job.id || '').trim().toUpperCase().startsWith('WO-H-');
+                const isUnassignedOpen =
+                  Boolean(onClaimJob) && cardAccess.canSelfClaim && !cardAccess.isClaimed && !isDone;
                 const canQuickClose = !isDone && cardAccess.isClaimed && cardAccess.canEditJob;
                 const ownerCode = job.claimedByEmployeeId || job.claimedByUserId;
                 const shortTime = job.timestamp
@@ -3066,7 +3068,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                 return (
                   <div
                     key={job.id}
-                    className="flex flex-col gap-2 px-4 py-3 transition hover:bg-slate-50/90 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                    className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:border-blue-200 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                   >
                     {/* Clickable 2-Line Summary Area + Compact 2-3 Photo Thumbnails */}
                     <div className="min-w-0 flex-1">
@@ -3075,38 +3077,45 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                         onClick={() => openJobDetail(job.id)}
                         className="w-full min-w-0 text-left cursor-pointer"
                       >
-                        {/* Line 1: [รหัสใบงาน · สาขา · ชั้น/สถานที่ · หมวดระบบ · เวลาแจ้ง] */}
-                        <div className="flex items-center gap-1.5 overflow-hidden text-[11px] text-slate-500">
-                          <span
-                            className={`h-2 w-2 shrink-0 rounded-full ${
-                              isDone
-                                ? 'bg-emerald-500'
-                                : job.status === 'กำลังดำเนินการ'
-                                  ? 'bg-amber-500'
-                                  : 'bg-red-500'
-                            }`}
-                          />
-                          <span className="shrink-0 font-mono font-bold text-[#0B3D91] tabular-nums">
+                        {/* Line 1: [รหัสใบงาน · ป้ายหน้าร้าน Web / LOTO · สถานะ · สาขา · สถานที่] */}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                          <span className="shrink-0 font-mono text-xs font-extrabold text-[#0F244A] tabular-nums">
                             {job.id}
                           </span>
                           {isWebStorefrontRepairTicket(job) && (
                             <span
                               data-testid="card-web-storefront-badge"
-                              className="inline-flex shrink-0 items-center gap-0.5 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700"
+                              className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700"
                             >
                               <Globe className="h-2.5 w-2.5" />
                               หน้าร้าน Web
                             </span>
                           )}
-                          {job.branch && (
-                            <>
-                              <span aria-hidden="true" className="shrink-0 text-slate-300">·</span>
-                              <span className="shrink-0 rounded bg-[#F4F7FB] px-1.5 py-0.5 text-[10px] font-bold text-[#0B3D91]">
-                                {job.branch}
-                              </span>
-                            </>
+                          {isLotoJob && (
+                            <span
+                              data-testid="card-loto-badge"
+                              className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-extrabold text-rose-700"
+                            >
+                              <AlertTriangle className="h-2.5 w-2.5" />
+                              LOTO
+                            </span>
                           )}
-                          <span aria-hidden="true" className="shrink-0 text-slate-300">·</span>
+                          <span
+                            className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                              isDone
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : job.status === 'กำลังดำเนินการ'
+                                  ? 'border-amber-200 bg-amber-50 text-amber-700'
+                                  : 'border-rose-200 bg-rose-50 text-rose-700'
+                            }`}
+                          >
+                            {job.status}
+                          </span>
+                          {job.branch && (
+                            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                              {job.branch}
+                            </span>
+                          )}
                           <span className="truncate font-semibold text-slate-700">
                             {cleanSiteLabel(job.department)}
                           </span>
@@ -3127,10 +3136,10 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                                 ? 'bg-rose-100 text-rose-700'
                                 : cardSla.state === 'WARNING'
                                   ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-blue-50 text-[#0B3D91]';
+                                  : 'bg-blue-50 text-blue-700';
                             return (
                               <span
-                                className={`ml-1 inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${badgeStyle}`}
+                                className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${badgeStyle}`}
                                 title={`SLA ${cardSla.slaHours} ชม.`}
                               >
                                 <Clock className="h-2.5 w-2.5" />
@@ -3139,18 +3148,18 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                             );
                           })()}
                           {cardAccess.hasOpenBackup && (
-                            <span className="ml-1 inline-flex shrink-0 items-center gap-0.5 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
+                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
                               <AlertTriangle className="h-2.5 w-2.5" />
                               ขอกำลังเสริม
                             </span>
                           )}
                           {!cardAccess.hasOpenBackup && cardAccess.isClaimed && !isDone && (
                             <span
-                              className={`ml-1 inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold ${
+                              className={`inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold ${
                                 cardAccess.isOwner
                                   ? 'text-emerald-700'
                                   : cardAccess.isBackup
-                                    ? 'text-[#1565C0]'
+                                    ? 'text-blue-600'
                                     : 'text-slate-500'
                               }`}
                             >
@@ -3217,7 +3226,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                               href={visibleThumbnails[0].openUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="ml-0.5 inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#1565C0] hover:underline"
+                              className="ml-0.5 inline-flex items-center gap-0.5 text-[10px] font-semibold text-blue-600 hover:underline"
                             >
                               <ExternalLink className="h-3 w-3" />
                               ลิงก์รูป
@@ -3227,17 +3236,17 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                       )}
                     </div>
 
-                    {/* Right Side: 1-Click Quick Status Action (รับงาน / กำลังเสริม / ช่วยงาน / ปิดงาน) */}
-                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {/* Right Side: 1-Click Quick Status Action (Full-width Claim button on mobile) */}
+                    <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
                       {isUnassignedOpen && (
                         <button
                           type="button"
                           disabled={claimingId === job.id}
                           onClick={() => void handleSelfClaim(job)}
-                          className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-[#0B3D91] px-3.5 text-xs font-bold text-white transition hover:bg-[#1565C0] active:scale-[0.98] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                          className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.98] disabled:opacity-60 sm:w-auto whitespace-nowrap cursor-pointer"
                         >
-                          <UserCheck className="h-3.5 w-3.5" />
-                          {claimingId === job.id ? '...' : 'รับงาน'}
+                          <UserCheck className="h-4 w-4" />
+                          {claimingId === job.id ? 'กำลังรับงาน...' : 'รับงาน'}
                         </button>
                       )}
 
@@ -3246,7 +3255,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                           type="button"
                           disabled={backupBusy}
                           onClick={() => void handleJoinBackupClick(job)}
-                          className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-rose-600 px-3.5 text-xs font-bold text-white transition hover:bg-rose-700 active:scale-[0.98] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                          className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1 rounded-xl bg-rose-600 px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700 active:scale-[0.98] disabled:opacity-60 sm:flex-none whitespace-nowrap cursor-pointer"
                         >
                           <UserPlus className="h-3.5 w-3.5" />
                           ช่วยงาน
@@ -3303,38 +3312,51 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         </div>
       )}
 
-      {/* Job Detail Modal (Contains Photos, Signature, Notes, Asset ID, Parts, Backup, GPS & Full Edit) */}
+      {/* Job Detail Modal (z-[70] above MobileNotificationBanner, Navy Gradient Header) */}
       {detailModalOpen && activeJob && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={`รายละเอียดใบงาน ${activeJob.id}`}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-[#09152B]/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
           onClick={closeDetailModal}
         >
           <div
-            className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:rounded-3xl"
+            className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-slate-200 sm:hidden" />
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-white px-5 py-3">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="font-mono text-xs font-bold text-[#0B3D91] tabular-nums">
-                  {activeJob.id}
-                </span>
-                <span className="text-slate-300">·</span>
-                <span className="truncate text-xs font-semibold text-slate-600">
-                  {cleanSiteLabel(activeJob.department)}
-                </span>
+            <div className="bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] px-5 py-3.5 text-white">
+              <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/30 sm:hidden" />
+              <div className="flex shrink-0 items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="font-mono text-sm font-extrabold text-white tabular-nums">
+                    {activeJob.id}
+                  </span>
+                  {isWebStorefrontRepairTicket(activeJob) && (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-blue-500/30 px-2 py-0.5 text-[10px] font-bold text-blue-100 ring-1 ring-blue-300/30">
+                      <Globe className="h-2.5 w-2.5" />
+                      หน้าร้าน Web
+                    </span>
+                  )}
+                  {String(activeJob.id || '').trim().toUpperCase().startsWith('WO-H-') && (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-rose-500/30 px-2 py-0.5 text-[10px] font-bold text-rose-100 ring-1 ring-rose-300/40">
+                      LOTO
+                    </span>
+                  )}
+                  <span className="text-blue-300/60">·</span>
+                  <span className="truncate text-xs font-medium text-blue-100">
+                    {cleanSiteLabel(activeJob.department)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeDetailModal}
+                  aria-label="ปิดหน้ารายละเอียดใบงาน"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white transition hover:bg-white/25 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={closeDetailModal}
-                aria-label="ปิดหน้ารายละเอียดใบงาน"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto pb-safe">
               {renderDetailPanel(activeJob)}

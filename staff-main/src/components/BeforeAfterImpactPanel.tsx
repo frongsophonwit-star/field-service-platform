@@ -232,7 +232,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
       {/* Top Header & Tab Switcher */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-2.5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B3D91]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0F244A]">
             <TrendingUp className="h-5 w-5" />
           </span>
           <div>
@@ -264,8 +264,8 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
               onClick={() => setActiveTab('impact')}
               className={`min-h-[36px] rounded-lg px-3 text-xs font-bold transition cursor-pointer ${
                 activeTab === 'impact'
-                  ? 'bg-[#0B3D91] text-white'
-                  : 'text-slate-600 hover:text-[#0B3D91]'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-600 hover:text-[#0F244A]'
               }`}
             >
               สรุปก่อนใช้ vs หลังใช้
@@ -276,8 +276,8 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
               onClick={() => setActiveTab('demo')}
               className={`min-h-[36px] rounded-lg px-3 text-xs font-bold transition cursor-pointer ${
                 activeTab === 'demo'
-                  ? 'bg-[#0B3D91] text-white'
-                  : 'text-slate-600 hover:text-[#0B3D91]'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-600 hover:text-[#0F244A]'
               }`}
             >
               เคสสาธิต 3 สายงาน (Sandbox)
@@ -300,7 +300,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <ShieldCheck
                 className={`h-4 w-4 shrink-0 ${
-                  sandboxMode ? 'text-amber-700' : 'text-[#0B3D91]'
+                  sandboxMode ? 'text-amber-700' : 'text-[#0F244A]'
                 }`}
               />
               {sandboxMode ? (
@@ -333,7 +333,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                   type="button"
                   data-testid="enter-sandbox-btn"
                   onClick={() => setSandboxMode(true)}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 text-[11px] font-bold text-[#0B3D91] hover:bg-blue-50 cursor-pointer"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 text-[11px] font-bold text-[#0F244A] hover:bg-blue-50 cursor-pointer"
                 >
                   <FlaskConical className="h-3.5 w-3.5" />
                   ดูตัวอย่างด้วยชุด Sandbox (3 เคส)
@@ -348,7 +348,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                     setBaselineFeedback(null);
                     setEditingBaseline((v) => !v);
                   }}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:border-blue-200 hover:text-[#0B3D91] cursor-pointer"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:border-blue-200 hover:text-[#0F244A] cursor-pointer"
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
                   ตั้งค่า Baseline
@@ -411,7 +411,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                 <span className="text-xs font-semibold text-slate-500">
                   แนบผลหน้างาน / OBD2
                 </span>
-                <span className="inline-flex items-center gap-0.5 rounded-md bg-blue-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#0B3D91] tabular-nums">
+                <span className="inline-flex items-center gap-0.5 rounded-md bg-blue-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#0F244A] tabular-nums">
                   {metrics.addonAttachGainPct >= 0 ? '+' : ''}
                   {metrics.addonAttachGainPct}%
                 </span>
@@ -512,7 +512,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-xs font-bold text-[#0B3D91]">
+                  <h3 className="text-xs font-bold text-[#0F244A]">
                     ตั้งค่าเกณฑ์มาตรฐาน “ก่อนใช้ระบบ” (Baseline Config)
                   </h3>
                   <p className="text-[11px] text-slate-500">
@@ -532,7 +532,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                     required
                     value={mttrInput}
                     onChange={(e) => setMttrInput(e.target.value)}
-                    className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1 text-xs">
@@ -545,7 +545,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                     required
                     value={addonInput}
                     onChange={(e) => setAddonInput(e.target.value)}
-                    className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1 text-xs">
@@ -558,7 +558,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                     required
                     value={closeInput}
                     onChange={(e) => setCloseInput(e.target.value)}
-                    className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1 text-xs">
@@ -571,7 +571,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                     required
                     value={errInput}
                     onChange={(e) => setErrInput(e.target.value)}
-                    className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1 text-xs">
@@ -582,7 +582,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                     value={industryInput}
                     onChange={(e) => setIndustryInput(e.target.value)}
                     placeholder="เช่น งานอาคารและ MEP"
-                    className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#1565C0] focus:outline-none"
+                    className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </label>
               </div>
@@ -598,7 +598,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                 <button
                   type="submit"
                   disabled={savingBaseline}
-                  className="min-h-[38px] rounded-xl bg-[#0B3D91] px-4 text-xs font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 cursor-pointer"
+                  className="min-h-[38px] rounded-xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
                 >
                   {savingBaseline ? 'กำลังบันทึก...' : 'บันทึกค่า Baseline'}
                 </button>
@@ -649,7 +649,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                     data-testid="copy-anonymized-card-btn"
                     disabled={!piiCheckClean}
                     onClick={() => void handleCopyText('card')}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 text-[11px] font-bold text-[#0B3D91] hover:bg-blue-50 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 text-[11px] font-bold text-[#0F244A] hover:bg-blue-50 disabled:opacity-50 cursor-pointer"
                   >
                     {copiedMode === 'card' ? (
                       <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -663,7 +663,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                     data-testid="download-anonymized-json-btn"
                     disabled={!piiCheckClean}
                     onClick={handleDownloadJson}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#0B3D91] px-3.5 text-[11px] font-bold text-white hover:bg-[#1565C0] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
                   >
                     <Download className="h-3.5 w-3.5" />
                     ดาวน์โหลด JSON (No PII)
@@ -704,7 +704,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleCopyText('json')}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B3D91] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F244A] hover:underline cursor-pointer"
                     >
                       <Copy className="h-3 w-3" />
                       {copiedMode === 'json' ? 'คัดลอก JSON แล้ว' : 'คัดลอก JSON'}
@@ -743,7 +743,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                 setSandboxMode(true);
                 setActiveTab('impact');
               }}
-              className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0B3D91] px-3.5 text-xs font-bold text-white hover:bg-[#1565C0] whitespace-nowrap cursor-pointer"
+              className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-bold text-white hover:bg-blue-700 whitespace-nowrap cursor-pointer"
             >
               <TrendingUp className="h-3.5 w-3.5" />
               ดูผล Before/After จาก 3 เคสนี้
@@ -763,13 +763,13 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                   onClick={() => setSelectedScenarioId(scenario.id)}
                   className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition cursor-pointer ${
                     isSelected
-                      ? 'border-[#0B3D91] bg-blue-50/40 ring-1 ring-[#0B3D91]/20'
+                      ? 'border-blue-600 bg-blue-50/40 ring-1 ring-[#0B3D91]/20'
                       : 'border-slate-200 bg-white hover:bg-slate-50'
                   }`}
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="rounded-md bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-[#0B3D91]">
+                      <span className="rounded-md bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-[#0F244A]">
                         {scenario.badge}
                       </span>
                       <span className="rounded-md bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-800">
@@ -801,7 +801,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-[#0B3D91]">
+                  <span className="font-mono text-xs font-bold text-[#0F244A]">
                     {activeScenario.demoTicket.id}
                   </span>
                   <span className="text-xs font-bold text-slate-900">
@@ -839,7 +839,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                       [activeScenario.id]: activeScenario.steps.length,
                     }))
                   }
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-[#0B3D91] px-3.5 text-[11px] font-bold text-white hover:bg-[#1565C0] cursor-pointer"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-blue-600 px-3.5 text-[11px] font-bold text-white hover:bg-blue-700 cursor-pointer"
                 >
                   <Play className="h-3.5 w-3.5" />
                   จำลองจบทั้ง 4 ขั้นตอน
@@ -883,7 +883,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                               className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                 step.statusBadge === 'ดำเนินการเสร็จสิ้น'
                                   ? 'bg-emerald-50 text-emerald-700'
-                                  : 'bg-blue-50 text-[#0B3D91]'
+                                  : 'bg-blue-50 text-[#0F244A]'
                               }`}
                             >
                               {step.statusBadge}
@@ -910,7 +910,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                               [activeScenario.id]: step.stepNumber,
                             }))
                           }
-                          className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl bg-[#0B3D91] px-3 text-[11px] font-bold text-white hover:bg-[#1565C0] whitespace-nowrap cursor-pointer"
+                          className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl bg-blue-600 px-3 text-[11px] font-bold text-white hover:bg-blue-700 whitespace-nowrap cursor-pointer"
                         >
                           <Play className="h-3 w-3" />
                           จำลองขั้นนี้
