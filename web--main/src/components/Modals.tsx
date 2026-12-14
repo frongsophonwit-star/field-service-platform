@@ -22,12 +22,12 @@ import { QrCodeSvg } from './QrCodeSvg';
 interface OwnerPinModalProps {
   mode: 'unlock' | 'change';
   onClose: () => void;
-  onUnlock: (password: string) => boolean;
+  onUnlock: (password: string) => Promise<boolean> | boolean;
   onChangePassword: (
     currentPassword: string,
     newPassword: string,
     confirmPassword: string
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
 }
 
 export function OwnerPinModal({
@@ -42,6 +42,7 @@ export function OwnerPinModal({
   const [confirmPw, setConfirmPw] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -51,22 +52,33 @@ export function OwnerPinModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (mode === 'unlock') {
-      const ok = onUnlock(passwordInput);
-      if (!ok) {
-        setError('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
-        return;
+    if (submitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      if (mode === 'unlock') {
+        if (!/^\d{6}$/.test(passwordInput)) {
+          setError('กรุณากรอกรหัส PIN ตัวเลข 6 หลัก');
+          return;
+        }
+        const ok = await onUnlock(passwordInput);
+        if (!ok) {
+          setError('รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+          return;
+        }
+        onClose();
+      } else {
+        const result = await onChangePassword(currentPw, newPw, confirmPw);
+        if (!result.ok) {
+          setError(result.error || 'ไม่สามารถเปลี่ยนรหัส PIN ได้');
+          return;
+        }
+        onClose();
       }
-      onClose();
-    } else {
-      const result = onChangePassword(currentPw, newPw, confirmPw);
-      if (!result.ok) {
-        setError(result.error || 'ไม่สามารถเปลี่ยนรหัสผ่านได้');
-        return;
-      }
-      onClose();
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -90,8 +102,8 @@ export function OwnerPinModal({
             </h2>
             <p className="text-xs text-slate-500 mt-1">
               {mode === 'unlock'
-                ? 'สำหรับเจ้าของเว็บใช้จัดการโปรเจค แก้ไขข้อมูลหน้าเว็บ เปลี่ยนรหัสผ่าน และส่งออกไฟล์ HTML'
-                : 'ตั้งรหัสผ่านใหม่ 4–20 ตัวอักษร (ตัวเลขหรือตัวอักษรก็ได้ ไม่มีเว้นวรรค)'}
+                ? 'สำหรับเจ้าของเว็บใช้จัดการโปรเจค แก้ไขข้อมูลหน้าเว็บ เปลี่ยนรหัส PIN และส่งออกไฟล์ HTML'
+                : 'ตั้งรหัส PIN ใหม่เป็นตัวเลข 6 หลักเท่านั้น'}
             </p>
           </div>
           <button
@@ -117,14 +129,17 @@ export function OwnerPinModal({
                 <input
                   id="owner-pin-input"
                   type={showPw ? 'text' : 'password'}
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
                   autoFocus
                   value={passwordInput}
                   onChange={(e) => {
-                    setPasswordInput(e.target.value);
+                    setPasswordInput(e.target.value.replace(/\D/g, '').slice(0, 6));
                     setError(null);
                   }}
-                  placeholder="กรอกรหัสผ่าน"
-                  className="w-full pl-3.5 pr-11 py-2.5 text-sm font-mono tracking-wider text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                  placeholder="กรอกรหัส PIN 6 หลัก"
+                  className="w-full pl-3.5 pr-11 py-2.5 text-sm font-mono tracking-widest text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
                 />
                 <button
                   type="button"
@@ -146,19 +161,22 @@ export function OwnerPinModal({
                   htmlFor="owner-current-pw"
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  รหัสผ่านเดิม *
+                  รหัส PIN เดิม (6 หลัก) *
                 </label>
                 <input
                   id="owner-current-pw"
                   type={showPw ? 'text' : 'password'}
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
                   autoFocus
                   value={currentPw}
                   onChange={(e) => {
-                    setCurrentPw(e.target.value);
+                    setCurrentPw(e.target.value.replace(/\D/g, '').slice(0, 6));
                     setError(null);
                   }}
-                  placeholder="กรอกรหัสผ่านปัจจุบัน"
-                  className="w-full px-3.5 py-2.5 text-sm font-mono text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                  placeholder="กรอกรหัส PIN 6 หลักปัจจุบัน"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono tracking-widest text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
                 />
               </div>
 
@@ -167,18 +185,21 @@ export function OwnerPinModal({
                   htmlFor="owner-new-pw"
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  รหัสผ่านใหม่ (4–20 ตัวอักษร) *
+                  รหัส PIN ใหม่ (ตัวเลข 6 หลัก) *
                 </label>
                 <input
                   id="owner-new-pw"
                   type={showPw ? 'text' : 'password'}
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
                   value={newPw}
                   onChange={(e) => {
-                    setNewPw(e.target.value);
+                    setNewPw(e.target.value.replace(/\D/g, '').slice(0, 6));
                     setError(null);
                   }}
-                  placeholder="เช่น 2569 หรือ mep2569"
-                  className="w-full px-3.5 py-2.5 text-sm font-mono text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                  placeholder="กรอกตัวเลข 6 หลัก"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono tracking-widest text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
                 />
               </div>
 
@@ -187,18 +208,21 @@ export function OwnerPinModal({
                   htmlFor="owner-confirm-pw"
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  ยืนยันรหัสผ่านใหม่ *
+                  ยืนยันรหัส PIN ใหม่ (6 หลัก) *
                 </label>
                 <input
                   id="owner-confirm-pw"
                   type={showPw ? 'text' : 'password'}
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
                   value={confirmPw}
                   onChange={(e) => {
-                    setConfirmPw(e.target.value);
+                    setConfirmPw(e.target.value.replace(/\D/g, '').slice(0, 6));
                     setError(null);
                   }}
-                  placeholder="กรอกรหัสผ่านใหม่อีกครั้ง"
-                  className="w-full px-3.5 py-2.5 text-sm font-mono text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                  placeholder="กรอกรหัส PIN 6 หลักใหม่อีกครั้ง"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono tracking-widest text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
                 />
               </div>
 

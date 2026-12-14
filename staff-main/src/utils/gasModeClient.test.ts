@@ -40,8 +40,9 @@ test('PROD mode falls back to DEFAULT_GAS_URL on a fresh device with empty stora
   assert.equal(getEffectiveGasUrl('PROD', storage), DEFAULT_GAS_URL);
 });
 
-test('isValidStaffPin supports both 4-digit Admin PIN and 6-digit department head PINs (110826-770826)', () => {
-  assert.equal(isValidStaffPin('9999'), true);
+test('isValidStaffPin strictly enforces 6-digit PINs and rejects 4-digit or invalid PINs', () => {
+  assert.equal(isValidStaffPin('1234'), false);
+  assert.equal(isValidStaffPin('12345'), false);
   assert.equal(isValidStaffPin('110826'), true);
   assert.equal(isValidStaffPin('770826'), true);
   assert.equal(isValidStaffPin('123'), false);

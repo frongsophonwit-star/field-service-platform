@@ -813,15 +813,19 @@ export default function App() {
     setRepairRequestOpen(true);
   };
 
-  const handleUnlockOwner = (inputPin: string): boolean => {
-    const valid = verifyOwnerPin(inputPin, state.ownerPin);
+  const handleUnlockOwner = async (inputPin: string): Promise<boolean> => {
+    const valid = await verifyOwnerPin(
+      inputPin,
+      state.ownerPin,
+      state.liveStatsEndpoint
+    );
     if (valid) {
       setIsOwnerMode(true);
       setOwnerSurface('workspace');
       emitAppToast('เข้าสู่โหมดเจ้าของระบบเรียบร้อยแล้ว', 'success', 3000);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-      emitAppToast('รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', 'error');
+      emitAppToast('รหัส PIN 6 หลักไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', 'error');
     }
     return valid;
   };
@@ -840,12 +844,12 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleChangePassword = (
+  const handleChangePassword = async (
     currentPassword: string,
     newPassword: string,
     confirmPassword: string
   ) => {
-    const res = changeOwnerPassword(
+    const res = await changeOwnerPassword(
       currentPassword,
       state.ownerPin,
       newPassword,

@@ -57,6 +57,7 @@ import {
   isValidStaffPin,
   verifyPinAgainstGasRbac,
 } from '../utils/gasModeClient';
+import { createUnifiedAdminUser, verifyUnifiedAdminPin } from '../utils/pinSecurity';
 
 export interface LoginAttendanceNotice {
   activeLog?: AttendanceLog | null;
@@ -227,11 +228,15 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     setError('');
     const trimmed = pinValue.replace(/\D/g, '').slice(0, 6);
     if (!isValidStaffPin(trimmed)) {
-      setError('กรุณากรอกรหัส PIN ตัวเลข 4–6 หลัก');
+      setError('กรุณากรอกรหัส PIN ตัวเลข 6 หลัก');
       return;
     }
 
     if (!isOnline) {
+      if (await verifyUnifiedAdminPin(trimmed)) {
+        onUnlocked('offline-verified', createUnifiedAdminUser(), false);
+        return;
+      }
       setError('ไม่สามารถเข้าสู่ระบบได้ เนื่องจากอุปกรณ์ออฟไลน์ กรุณาเชื่อมต่ออินเทอร์เน็ต');
       return;
     }
@@ -285,7 +290,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
         }
       }
 
-      // Fallback: verify 4–6 digit PIN directly against Default PROD Apps Script (01_staff_rbac)
+      // Fallback: verify 6-digit PIN directly against Default PROD Apps Script (01_staff_rbac) & Unified Admin Hash
       try {
         const gasResult = await verifyPinAgainstGasRbac(trimmed, getEffectiveGasUrl('PROD'));
         if (gasResult.ok) {
@@ -294,6 +299,10 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
         }
         setError(gasResult.error || serverErrorMessage || 'รหัสผ่านไม่ถูกต้อง');
       } catch {
+        if (await verifyUnifiedAdminPin(trimmed)) {
+          onUnlocked('offline-verified', createUnifiedAdminUser(), false);
+          return;
+        }
         setError(serverErrorMessage || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อตรวจสอบรหัส PIN ได้');
       }
 
@@ -622,7 +631,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               <p className="text-xs text-slate-500">
                 {isCustomerMode
                   ? 'สำหรับลูกค้า: ฟอร์มแจ้งซ่อม / ติดตามสถานะงานซ่อม 24 ชม.'
-                  : 'เข้าสู่ระบบด้วยรหัส PIN 4–6 หลักประจำตัวพนักงาน'}
+                  : 'เข้าสู่ระบบด้วยรหัส PIN 6 หลักประจำตัวพนักงาน'}
               </p>
             </div>
           </div>
@@ -1264,7 +1273,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
             <div>
               <div className="flex items-center justify-between">
                 <label htmlFor="app-passcode-input" className="block text-sm font-semibold text-slate-700">
-                  รหัส PIN (4–6 หลัก)
+                  รหัส PIN (6 หลัก)
                 </label>
                 <button
                   type="button"
@@ -1318,7 +1327,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                   const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 6);
                   setPin(digitsOnly);
                 }}
-                placeholder="พิมพ์รหัส PIN (4–6 หลัก)"
+                placeholder="พิมพ์รหัส PIN 6 หลัก"
                 autoComplete="one-time-code"
                 className="mt-2.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-4 text-center font-mono text-base tracking-[0.5em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none focus:ring-2 focus:ring-[#1565C0]/20"
               />
@@ -1378,7 +1387,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
 
             <button
               type="submit"
-              disabled={loading || pin.length < 4}
+              disabled={loading || pin.length < 6}
               className="min-h-[48px] w-full rounded-xl bg-[#0B3D91] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-60"
             >
               {loading ? 'กำลังตรวจสอบสิทธิ์ผู้ใช้งาน...' : 'เข้าสู่ระบบ'}
@@ -1445,7 +1454,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               <p>
                 สำหรับเจ้าหน้าที่และช่างเทคนิค: กดปุ่ม{' '}
                 <strong className="font-semibold text-slate-700">เข้าสู่ระบบ</strong>{' '}
-                ด้านบนเพื่อล็อกอินด้วยรหัส PIN (4–6 หลัก)และบันทึกเวลาเข้างานอัตโนมัติ
+                ด้านบนเพื่อล็อกอินด้วยรหัส PIN 6 หลักและบันทึกเวลาเข้างานอัตโนมัติ
               </p>
             </div>
           ) : (
@@ -1455,13 +1464,13 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               </p>
               {showAdminHint && (
                 <p>
-                  บัญชีผู้ดูแลระบบเริ่มต้น: <strong className="font-semibold text-slate-700">Admin</strong>{' '}
-                  (PIN เริ่มต้น <span className="font-mono font-bold text-slate-800">9999</span> — สามารถเปลี่ยนได้หลังเข้าสู่ระบบ)
+                  บัญชีผู้ดูแลระบบเริ่มต้น: <strong className="font-semibold text-slate-700">Admin (USR-ADMIN)</strong>{' '}
+                  — ใช้รหัส PIN 6 หลักของผู้ดูแลระบบ (สามารถเปลี่ยนได้หลังเข้าสู่ระบบ)
                 </p>
               )}
               <p onClick={handleAdminHintFooterTap} className="select-none">
                 {authStatus.hasBiometric
-                  ? 'รองรับทั้งรหัส PIN (4–6 หลัก)ประจำตัวและลายนิ้วมือ / Face ID ที่ลงทะเบียนไว้'
+                  ? 'รองรับทั้งรหัส PIN 6 หลักประจำตัวและลายนิ้วมือ / Face ID ที่ลงทะเบียนไว้'
                   : platformBioReady
                     ? 'อุปกรณ์นี้รองรับลายนิ้วมือ / Face ID (เปิดใช้งานเพิ่มเติมได้ในเมนูตั้งค่า)'
                     : 'ตรวจสอบรหัส PIN และสิทธิ์การใช้งานผ่านเซิร์ฟเวอร์ทุกครั้ง'}

@@ -63,7 +63,8 @@ export interface ProfileData {
   customResumeFileName?: string;
 }
 
-export const DEFAULT_OWNER_PIN = '040641';
+export const UNIFIED_OWNER_PIN_HASH =
+  '01fd4d10e2dc405cf1909b47689607a412808ecb8b11e98d588c270b3bf9d36a';
 
 export const INITIAL_WORK_STATS = {
   completedRepairs: 240,

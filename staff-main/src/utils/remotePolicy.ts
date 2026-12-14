@@ -217,11 +217,11 @@ export async function requestEmergencyPinReset(): Promise<EmergencyPinResetResul
         error?: string;
       };
       const temporaryPin = data.temporaryPin || data.pin;
-      if (response.ok && data.ok === true && temporaryPin && /^\d{4,6}$/.test(temporaryPin)) {
+      if (response.ok && data.ok === true && temporaryPin && /^\d{6}$/.test(temporaryPin)) {
         return { ok: true, temporaryPin };
       }
       if (response.ok && data.ok === true) {
-        return { ok: false, error: 'เซิร์ฟเวอร์ไม่ได้ส่ง PIN ชั่วคราว 4–6 หลักกลับมา' };
+        return { ok: false, error: 'เซิร์ฟเวอร์ไม่ได้ส่ง PIN ชั่วคราว 6 หลักกลับมา' };
       }
       return { ok: false, error: data.error || 'กู้คืน PIN ไม่สำเร็จ' };
     } catch {

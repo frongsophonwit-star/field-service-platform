@@ -913,12 +913,12 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
 
     const cleanedPin = empPasscode.replace(/\D/g, '').trim();
     if (!editingEmployee) {
-      if (!/^\d{4,6}$/.test(cleanedPin)) {
-        setFormError('กรุณากำหนดรหัส PIN เข้าสู่ระบบเป็นตัวเลข 4–6 หลัก (เช่น 1234 หรือ 110826)');
+      if (!/^\d{6}$/.test(cleanedPin)) {
+        setFormError('กรุณากำหนดรหัส PIN เข้าสู่ระบบเป็นตัวเลข 6 หลัก (เช่น 110826)');
         return;
       }
-    } else if (cleanedPin && !/^\d{4,6}$/.test(cleanedPin)) {
-      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 4–6 หลักเท่านั้น (หรือเว้นว่างหากไม่เปลี่ยน)');
+    } else if (cleanedPin && !/^\d{6}$/.test(cleanedPin)) {
+      setFormError('รหัส PIN ใหม่ต้องเป็นตัวเลข 6 หลักเท่านั้น (หรือเว้นว่างหากไม่เปลี่ยน)');
       return;
     }
 
@@ -961,7 +961,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           permissions: finalPermissions,
           granular: normalizeGranularPermissions(granular, accessRole),
         });
-        setFeedback(`เพิ่มพนักงาน "${name.trim()}" พร้อมตั้งกะทำงาน PIN 4 หลัก และซิงก์แผนก/สิทธิ์เรียบร้อยแล้ว`);
+        setFeedback(`เพิ่มพนักงาน "${name.trim()}" พร้อมตั้งกะทำงาน PIN 6 หลัก และซิงก์แผนก/สิทธิ์เรียบร้อยแล้ว`);
       }
       setFormOpen(false);
       setEditingEmployee(null);
@@ -978,15 +978,15 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     if (!passTarget) return;
     setPassError('');
     const cleaned = passDraft.replace(/\D/g, '').trim();
-    if (!/^\d{4,6}$/.test(cleaned)) {
-      setPassError('รหัส PIN เข้าสู่ระบบต้องเป็นตัวเลข 4–6 หลักเท่านั้น (เช่น 1234 หรือ 110826)');
+    if (!/^\d{6}$/.test(cleaned)) {
+      setPassError('รหัส PIN เข้าสู่ระบบต้องเป็นตัวเลข 6 หลักเท่านั้น (เช่น 110826)');
       return;
     }
 
     setPassSaving(true);
     try {
       await onSetEmployeePasscode(passTarget.id, cleaned);
-      setFeedback(`อัปเดตรหัส PIN (4–6 หลัก)ของ "${passTarget.name}" และซิงก์ Google Sheet เรียบร้อยแล้ว`);
+      setFeedback(`อัปเดตรหัส PIN 6 หลักของ "${passTarget.name}" และซิงก์ Google Sheet เรียบร้อยแล้ว`);
       setPassTarget(null);
       setPassDraft('');
       setShowPassDraft(false);
@@ -1474,7 +1474,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   ระบบจัดการพนักงานและสิทธิ์ผู้ใช้งาน (รวมศูนย์ในหน้าเดียว)
                 </h2>
                 <p className="text-xs text-slate-500">
-                  กรอกเพิ่มพนักงานครั้งเดียวจบ ทั้งข้อมูลทีมช่าง รหัส PIN (4–6 หลัก) และสิทธิ์เมนู ซิงก์ตรงลงแผ่นงานเดียว (Employees) บน Google Sheet
+                  กรอกเพิ่มพนักงานครั้งเดียวจบ ทั้งข้อมูลทีมช่าง รหัส PIN 6 หลัก และสิทธิ์เมนู ซิงก์ตรงลงแผ่นงานเดียว (Employees) บน Google Sheet
                 </p>
               </div>
 
@@ -1570,10 +1570,10 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 <div>
                   <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                     <KeyRound className="h-4 w-4 text-[#0B3D91]" />
-                    เปลี่ยนรหัส PIN (4–6 หลัก)เข้าสู่ระบบ: {passTarget.name} ({passTarget.code})
+                    เปลี่ยนรหัส PIN 6 หลักเข้าสู่ระบบ: {passTarget.name} ({passTarget.code})
                   </h3>
                   <p className="text-xs text-slate-600">
-                    ใช้รหัส PIN (4–6 หลัก)นี้สำหรับเข้าสู่ระบบแอปและลงเวลาเข้า-ออกงานอัตโนมัติ (เข้ารหัส Hash บนเซิร์ฟเวอร์)
+                    ใช้รหัส PIN 6 หลักนี้สำหรับเข้าสู่ระบบแอปและลงเวลาเข้า-ออกงานอัตโนมัติ (เข้ารหัส Hash บนเซิร์ฟเวอร์)
                   </p>
                 </div>
                 <button
@@ -1592,7 +1592,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
               <form onSubmit={handleSaveEmployeePasscode} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="flex-1">
                   <label htmlFor="ind-emp-passcode" className="block text-xs font-semibold text-slate-700">
-                    รหัส PIN (4–6 หลัก)ใหม่ (ตัวเลขเท่านั้น เช่น 1234)
+                    รหัส PIN 6 หลักใหม่ (ตัวเลข 6 หลักเท่านั้น)
                   </label>
                   <div className="relative mt-1">
                     <input
@@ -1603,7 +1603,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                       maxLength={6}
                       value={passDraft}
                       onChange={(e) => setPassDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="กรอกตัวเลข 4–6 หลัก"
+                      placeholder="กรอกตัวเลข 6 หลัก"
                       className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
                     />
                     <button
@@ -1850,8 +1850,8 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     <div>
                       <label htmlFor="emp-passcode-field" className="block text-xs font-semibold text-slate-700">
                         {editingEmployee
-                          ? 'เปลี่ยนรหัส PIN (4–6 หลัก) (เว้นว่างหากไม่เปลี่ยน)'
-                          : 'รหัส PIN (4–6 หลัก)สำหรับเข้าสู่ระบบ *'}
+                          ? 'เปลี่ยนรหัส PIN 6 หลัก (เว้นว่างหากไม่เปลี่ยน)'
+                          : 'รหัส PIN 6 หลักสำหรับเข้าสู่ระบบ *'}
                       </label>
                       <div className="relative mt-1">
                         <input
@@ -1861,7 +1861,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           maxLength={6}
                           value={empPasscode}
                           onChange={(e) => setEmpPasscode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          placeholder="ตัวเลข 4–6 หลัก เช่น 1234 หรือ 110826"
+                          placeholder="ตัวเลข 6 หลัก เช่น 110826"
                           autoComplete="new-password"
                           className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 pr-10 font-mono text-sm tracking-[0.25em] text-slate-900 placeholder:font-sans placeholder:tracking-normal focus:border-[#1565C0] focus:outline-none"
                         />

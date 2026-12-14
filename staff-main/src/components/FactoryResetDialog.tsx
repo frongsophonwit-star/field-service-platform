@@ -45,7 +45,7 @@ export const FactoryResetDialog: React.FC<FactoryResetDialogProps> = ({
   const isFull = mode === 'full' || isNewClient;
   const phraseMatches = phrase.trim().toUpperCase() === 'RESET';
   const cleanedPin = initialPin.replace(/\D/g, '').trim();
-  const pinValid = !cleanedPin || /^\d{4,6}$/.test(cleanedPin);
+  const pinValid = !cleanedPin || /^\d{6}$/.test(cleanedPin);
   const canExecute = phraseMatches && acknowledged && pinValid && !busy;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -55,7 +55,7 @@ export const FactoryResetDialog: React.FC<FactoryResetDialogProps> = ({
       return;
     }
     if (!pinValid) {
-      setLocalError('รหัส PIN เริ่มต้นต้องเป็นตัวเลข 4–6 หลัก (หรือเว้นว่างไว้เพื่อใช้ค่าเริ่มต้น)');
+      setLocalError('รหัส PIN เริ่มต้นต้องเป็นตัวเลข 6 หลัก (หรือเว้นว่างไว้เพื่อใช้ค่าเริ่มต้น)');
       return;
     }
     if (!acknowledged) {
@@ -231,7 +231,7 @@ export const FactoryResetDialog: React.FC<FactoryResetDialogProps> = ({
                   htmlFor="factory-reset-initial-pin"
                   className="block text-xs font-bold text-slate-700"
                 >
-                  กำหนดรหัส PIN เริ่มต้นของ Admin (4–6 หลัก · ไม่บังคับ)
+                  กำหนดรหัส PIN เริ่มต้นของ Admin (6 หลัก · ไม่บังคับ)
                 </label>
                 <input
                   id="factory-reset-initial-pin"

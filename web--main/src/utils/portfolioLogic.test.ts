@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { INITIAL_CASE_STUDIES, INITIAL_CERTIFICATIONS, INITIAL_PROFILE } from '../data/portfolioData';
+import {
+  INITIAL_CASE_STUDIES,
+  INITIAL_CERTIFICATIONS,
+  INITIAL_PROFILE,
+  UNIFIED_OWNER_PIN_HASH,
+} from '../data/portfolioData';
 import {
   addCertification,
   buildProfileWithResume,
@@ -9,6 +14,7 @@ import {
   filterCaseStudies,
   parseStoredState,
   removeCertification,
+  sha256Hex,
   updateCaseStudyImage,
   updateCertification,
   validateNewPin,
@@ -79,22 +85,27 @@ test('certification CRUD enforces validation and preserves immutability', () => 
   assert.equal(removed.length, 3);
 });
 
-test('Owner password verification, alphanumeric password change, and profile overrides work accurately', () => {
-  assert.equal(verifyOwnerPin('2568', '2568'), true);
-  assert.equal(verifyOwnerPin('0000', '2568'), false);
-  assert.equal(verifyOwnerPin('', '2568'), false);
+test('Owner 6-digit PIN SHA-256 verification, PIN change, and profile overrides work accurately', async () => {
+  const samplePinHash = await sha256Hex('123456');
+  const nextPinHash = await sha256Hex('654321');
+  assert.equal(await verifyOwnerPin('123456', samplePinHash), true);
+  assert.equal(await verifyOwnerPin('000000', samplePinHash), false);
+  assert.equal(await verifyOwnerPin('1234', samplePinHash), false);
+  assert.equal(await verifyOwnerPin('', samplePinHash), false);
 
   assert.equal(validateNewPin('123').ok, false);
+  assert.equal(validateNewPin('1234').ok, false);
   assert.equal(validateNewPin('has space').ok, false);
-  assert.equal(validateNewPin('9876').ok, true);
-  assert.equal(validateNewPin('mep2569').ok, true);
+  assert.equal(validateNewPin('mep2569').ok, false);
+  assert.equal(validateNewPin('654321').ok, true);
 
-  // Change password validation
-  assert.equal(changeOwnerPassword('wrong', '2568', 'mep2569', 'mep2569').ok, false);
-  assert.equal(changeOwnerPassword('2568', '2568', 'mep2569', 'mismatch').ok, false);
-  const changed = changeOwnerPassword('2568', '2568', 'mep2569', 'mep2569');
+  // Change PIN validation (returns new SHA-256 hash)
+  assert.equal((await changeOwnerPassword('000000', samplePinHash, '654321', '654321')).ok, false);
+  assert.equal((await changeOwnerPassword('123456', samplePinHash, '654321', '111111')).ok, false);
+  assert.equal((await changeOwnerPassword('123456', samplePinHash, '1234', '1234')).ok, false);
+  const changed = await changeOwnerPassword('123456', samplePinHash, '654321', '654321');
   assert.equal(changed.ok, true);
-  assert.equal(changed.value, 'mep2569');
+  assert.equal(changed.value, nextPinHash);
 
   // Public profile overrides
   const badProfile = validateProfileOverrides({
@@ -128,9 +139,9 @@ test('Owner password verification, alphanumeric password change, and profile ove
 test('parseStoredState handles invalid JSON safely and updates case study photo slots', () => {
   const parsedFallback = parseStoredState('{bad json');
   assert.equal(parsedFallback.certifications.length, 3);
-  assert.equal(parsedFallback.ownerPin, '040641');
+  assert.equal(parsedFallback.ownerPin, UNIFIED_OWNER_PIN_HASH);
   const migratedLegacy = parseStoredState(JSON.stringify({ ownerPin: '2568' }));
-  assert.equal(migratedLegacy.ownerPin, '040641');
+  assert.equal(migratedLegacy.ownerPin, UNIFIED_OWNER_PIN_HASH);
 
   const updatedCases = updateCaseStudyImage(
     INITIAL_CASE_STUDIES,

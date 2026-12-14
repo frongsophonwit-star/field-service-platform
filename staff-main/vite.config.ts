@@ -6,6 +6,7 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const BUILD_VERSION = String(Date.now());
   const vendorContractsPath = path.resolve(__dirname, '.vendor-packages/contracts/src');
   const vendorOfflineSyncPath = path.resolve(__dirname, '.vendor-packages/offline-sync/src');
   const aliases: Record<string, string> = {
@@ -26,6 +27,9 @@ export default defineConfig(() => {
     '@field-service/offline-sync': path.join(vendorOfflineSyncPath, 'index.ts'),
   };
   return {
+    define: {
+      __APP_BUILD_VERSION__: JSON.stringify(BUILD_VERSION),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -98,6 +102,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
           importScripts: ['/sw-extra.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           runtimeCaching: [
@@ -136,6 +143,19 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      {
+        name: 'emit-build-version-json',
+        apply: 'build',
+        writeBundle(options): void {
+          const outDir = options.dir ? path.resolve(options.dir) : path.resolve(__dirname, 'dist');
+          fs.mkdirSync(outDir, {recursive: true});
+          fs.writeFileSync(
+            path.join(outDir, 'version.json'),
+            JSON.stringify({version: BUILD_VERSION, builtAt: new Date().toISOString()}),
+            'utf8',
+          );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

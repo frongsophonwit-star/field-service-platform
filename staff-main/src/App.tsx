@@ -3355,10 +3355,10 @@ export default function App() {
 
     showToast(
       mode === 'new_client'
-        ? 'รีเซ็ตส่งมอบลูกค้าใหม่สำเร็จ (รหัส 4 ตัวเป็น 2569 · เหลือ Admin PIN 9999 · Owner_Billing = ACTIVE)'
+        ? 'รีเซ็ตส่งมอบลูกค้าใหม่สำเร็จ (ตั้งรหัส PIN 6 หลักเริ่มต้น · เหลือ Admin USR-ADMIN · Owner_Billing = ACTIVE)'
         : mode === 'full'
-          ? 'รีเซ็ตเริ่มนับ 1 ใหม่เรียบร้อยแล้ว (เหลือเฉพาะ Admin USR-ADMIN · PIN 9999)'
-          : 'รีเซ็ตผู้ใช้งานเหลือ Admin (USR-ADMIN · PIN 9999) คนเดียวเรียบร้อยแล้ว'
+          ? 'รีเซ็ตเริ่มนับ 1 ใหม่เรียบร้อยแล้ว (เหลือเฉพาะ Admin USR-ADMIN · PIN 6 หลัก)'
+          : 'รีเซ็ตผู้ใช้งานเหลือ Admin (USR-ADMIN · PIN 6 หลัก) คนเดียวเรียบร้อยแล้ว'
     );
     return data;
   };
@@ -3647,7 +3647,7 @@ export default function App() {
       setAppUsers((prev) => prev.map((u) => (u.id === data.user!.id ? data.user! : u)));
     }
     if (data.lineLog) setLineLogs((prev) => [data.lineLog!, ...prev]);
-    return data.message || 'เปลี่ยนรหัส PIN (4–6 หลัก)ส่วนตัวเรียบร้อยแล้ว';
+    return data.message || 'เปลี่ยนรหัส PIN 6 หลักส่วนตัวเรียบร้อยแล้ว';
   };
 
   const handleCreateEmployee = async (input: EmployeeUnifiedCreatePayload) => {

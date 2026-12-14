@@ -19,13 +19,13 @@
  *  - POST { action: 'audit_capacity' }        (14 core tabs row/cell quota capacity audit)
  *  - POST { action: 'cleanup_unused_tabs' }   (safely remove unused empty/default tabs only)
  *  - POST { action: 'upgrade_version', ... }  (verify/add core sheet headers & write System_Version_Log)
- *  - POST { action: 'reset_start_fresh', ... }(wipe old rows keeping headers, leave single Admin USR-ADMIN PIN 9999, log in System_Version_Log)
+ *  - POST { action: 'reset_start_fresh', ... }(wipe old rows keeping headers, leave single Admin USR-ADMIN with 6-digit PIN hash, log in System_Version_Log)
  *  - GET  ?action=get_branding   (read White-Label organization branding from Settings tab)
  *  - GET  ?action=owner_dashboard&key=... (Owner SaaS usage & Owner_Billing telemetry, protected by OWNER_SECRET_KEY)
  *  - POST { action: 'owner_dashboard', ownerKey } (Owner SaaS usage & Owner_Billing telemetry)
  *  - POST { action: 'owner_control', ownerKey, ... } (Remote update Payment_Status / System_Status ACTIVE|SUSPENDED)
  *  - POST { action: 'save_branding', branding } (Save White-Label company_* keys into Settings tab with ScriptLock)
- *  - POST { action: 'reset_for_new_client', ... } (Wipe all test tabs incl. Payments/Job_Expenses/PM_Schedules/Assets, reset 4 Settings passcodes to 2569, leave EMP-ADMIN/USR-ADMIN PIN 9999, set Owner_Billing ACTIVE)
+ *  - POST { action: 'reset_for_new_client', ... } (Wipe all test tabs incl. Payments/Job_Expenses/PM_Schedules/Assets, reset Settings passcodes from ScriptProperties / initial_admin_pin_hash, leave EMP-ADMIN/USR-ADMIN, set Owner_Billing ACTIVE)
  *  - POST { action: 'sync_all', tabs: {...} } (POST /api/gas/sync & auto-sync with ScriptLock)
  * Plus standalone Time-driven Trigger & Maintenance functions:
  *  - setupSheets()
@@ -50,13 +50,13 @@ export const GAS_CODE_TEMPLATE = `/**
  *  2. ซิงก์ข้อมูลแท็บหลักอัตโนมัติภายใต้ LockService.getScriptLock() + Anti-Overwrite Guard + getDisplayValues() + setNumberFormat('@')
  *  3. ระบบควบคุมสิทธิ์และบิลจากเจ้าของระบบ (แท็บ Owner_Billing) พร้อม Fail-Closed Strict Mode เมื่อถูกระงับ (SUSPENDED)
  *  4. ตรวจสอบสิทธิ์ฝั่งหลังบ้าน (Admin / Dept Head / Staff) และล็อกคำสั่งล้างข้อมูล/รีเซ็ตระบบด้วย OWNER_SECRET_KEY เท่านั้น
- *  5. รองรับหลายสาขา/พื้นที่ (Branch Append-Only) และกำหนดรหัสผ่านเริ่มต้นได้อิสระ (INITIAL_ADMIN_PIN ใน Script Properties)
+ *  5. รองรับหลายสาขา/พื้นที่ (Branch Append-Only) และกำหนดรหัสผ่านเริ่มต้นได้อิสระ (INITIAL_ADMIN_PIN_HASH / INITIAL_ADMIN_PIN ใน Script Properties)
  *
  * วิธีตั้งค่าครั้งแรก (ทำครั้งเดียว):
  *  1. ตรวจสอบ SPREADSHEET_ID ด้านล่างให้ตรงกับไฟล์ Google Sheet ของลูกค้า
  *  2. ไปที่ Project Settings (รูปเฟืองซ้ายมือ) -> Script Properties -> เพิ่มค่าที่จำเป็น:
  *       - OWNER_SECRET_KEY          = (รหัสลับเฉพาะเจ้าของระบบสำหรับ owner_dashboard / owner_control / reset)
- *       - INITIAL_ADMIN_PIN         = (ทางเลือก: รหัสผ่านเริ่มต้นสำหรับรีเซ็ตส่งมอบลูกค้า เช่น 9999 หรือรหัสที่ต้องการ)
+ *       - INITIAL_ADMIN_PIN_HASH    = (ทางเลือก: SHA-256 Hash ของรหัส PIN 6 หลักสำหรับรีเซ็ตส่งมอบลูกค้า)
  *  3. เลือกฟังก์ชัน setupSheets แล้วกด Run (สร้างแผ่นงานครบทุกแท็บหลัก รวม Shift_Rosters, Audit_Logs, Settings, Owner_Billing)
  *  4. กด Deploy -> Manage deployments -> Edit -> New version -> Deploy
  *     (Execute as: Me | Who has access: Anyone)
@@ -622,7 +622,7 @@ function getSpreadsheet_() {
 /**
  * กดรันครั้งเดียวจาก Apps Script Editor:
  * สร้างแผ่นงานที่ยังไม่มีทั้งหมด (ข้ามแผ่นงานที่มีอยู่แล้ว โดยไม่ลบข้อมูลเดิม)
- * และสร้างแท็บ Users (พร้อมบัญชีเริ่มต้น Admin PIN 9999), Settings และ LINE_Logs
+ * และสร้างแท็บ Users (พร้อมบัญชีเริ่มต้น Admin PIN 6 หลัก), Settings และ LINE_Logs
  */
 function setupSheets() {
   var ss = getSpreadsheet_();
@@ -1751,8 +1751,24 @@ function clearLineLogs() {
 }
 
 /**
- * เตรียมแท็บ Users และเติมบัญชีเริ่มต้น Admin (PIN 9999) เฉพาะกรณีที่ยังไม่มีข้อมูลผู้ใช้เลย
+ * เตรียมแท็บ Users และเติมบัญชีเริ่มต้น Admin (ใช้ SHA-256 Hash ของ PIN 6 หลัก) เฉพาะกรณีที่ยังไม่มีข้อมูลผู้ใช้เลย
  */
+var UNIFIED_ADMIN_PIN_HASH = '01fd4d10e2dc405cf1909b47689607a412808ecb8b11e98d588c270b3bf9d36a';
+
+function resolveInitialAdminPinHash_(ss) {
+  var props = PropertiesService.getScriptProperties();
+  var candidate = String(
+    props.getProperty('INITIAL_ADMIN_PIN_HASH') ||
+    readSettingValue_(ss, 'initial_admin_pin_hash') ||
+    props.getProperty('INITIAL_ADMIN_PIN') ||
+    readSettingValue_(ss, 'initial_admin_pin') ||
+    UNIFIED_ADMIN_PIN_HASH
+  ).trim();
+  if (/^[0-9a-f]{64}$/i.test(candidate)) return candidate.toLowerCase();
+  if (/^\\d{6}$/.test(candidate)) return candidate;
+  return UNIFIED_ADMIN_PIN_HASH;
+}
+
 var UNIFIED_EMPLOYEE_HEADERS = [
   'รหัสพนักงาน',
   'รหัสประจำตัว',
@@ -1817,7 +1833,7 @@ function ensureUsersSheet_(ss) {
       'Admin',
       'true',
       ALL_MENU_PERMISSIONS.join(','),
-      '9999',
+      resolveInitialAdminPinHash_(ss),
       now
     ];
     var rRange = sheet.getRange(2, 1, 1, UNIFIED_EMPLOYEE_HEADERS.length);
@@ -1957,7 +1973,7 @@ function readUsersFromSheet_(ss) {
     if (!userId && !pin) {
       if (empId === 'EMP-ADMIN') {
         userId = 'USR-ADMIN';
-        pin = '9999';
+        pin = resolveInitialAdminPinHash_(ss);
       } else {
         continue;
       }
@@ -2029,13 +2045,13 @@ function upsertUserInSheet_(ss, userPayload) {
       existingRow = rows[i];
       existingPin = rPin;
     } else if (pin && rPin === pin) {
-      throw new Error('รหัส PIN (4–6 หลัก)นี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณาใช้รหัสอื่น');
+      throw new Error('รหัส PIN 6 หลักนี้ถูกใช้งานโดยพนักงานคนอื่นแล้ว กรุณาใช้รหัสอื่น');
     }
   }
 
   var finalPin = pin || existingPin;
-  if (!/^\\d{4,6}$/.test(finalPin)) {
-    throw new Error('รหัส PIN ต้องเป็นตัวเลข 4–6 หลักเท่านั้น');
+  if (!/^\\d{6}$/.test(finalPin) && !/^[0-9a-f]{64}$/i.test(finalPin)) {
+    throw new Error('รหัส PIN ต้องเป็นตัวเลข 6 หลักเท่านั้น');
   }
 
   var nextNum = rows.length + 1;
@@ -2942,11 +2958,13 @@ function resetStartFresh_(ss, payload) {
   var resetBy = String(opts.resetBy || '').trim() || 'Admin';
   var note = String(opts.note || '').trim() || (
     mode === 'users_only'
-      ? 'รีเซ็ตรายชื่อผู้ใช้และพนักงานให้เหลือ Admin (USR-ADMIN, PIN 9999) เพียงบัญชีเดียว'
-      : 'เริ่มนับ 1 ใหม่ทั้งระบบ: ล้างข้อมูลเก่าทั้งหมด คงโครงสร้าง 14 แท็บหลัก และเหลือ Admin (USR-ADMIN, PIN 9999) เพียงบัญชีเดียว'
+      ? 'รีเซ็ตรายชื่อผู้ใช้และพนักงานให้เหลือ Admin (USR-ADMIN · PIN 6 หลัก) เพียงบัญชีเดียว'
+      : 'เริ่มนับ 1 ใหม่ทั้งระบบ: ล้างข้อมูลเก่าทั้งหมด คงโครงสร้าง 14 แท็บหลัก และเหลือ Admin (USR-ADMIN · PIN 6 หลัก) เพียงบัญชีเดียว'
   );
-  var adminPin = String(opts.adminPin || '9999').trim();
-  if (!/^\\d{4,6}$/.test(adminPin)) adminPin = '9999';
+  var adminPin = String(opts.adminPin || resolveInitialAdminPinHash_(ss)).trim();
+  if (!/^\\d{6}$/.test(adminPin) && !/^[0-9a-f]{64}$/i.test(adminPin)) {
+    adminPin = resolveInitialAdminPinHash_(ss);
+  }
 
   var clearedTabs = [];
 
@@ -2989,7 +3007,7 @@ function resetStartFresh_(ss, payload) {
     }
   }
 
-  // 2) Reset unified Employees tab to ONLY single Admin row (EMP-ADMIN / USR-ADMIN, PIN 9999)
+  // 2) Reset unified Employees tab to ONLY single Admin row (EMP-ADMIN / USR-ADMIN, 6-digit PIN / SHA-256 hash)
   var adminUnifiedRow = [
     'EMP-ADMIN',
     'ADM-01',
@@ -3072,7 +3090,7 @@ function resetStartFresh_(ss, payload) {
 
 /**
  * ต่อยอดจาก resetStartFresh_(): ล้างข้อมูลทดสอบทั้งหมด (รวม Payments, Job_Expenses, PM_Schedules, Assets)
- * รีเซ็ตรหัสผ่าน 4 ตัวในแท็บ Settings เป็น 2569, เหลือ EMP-ADMIN / USR-ADMIN (PIN 9999)
+ * รีเซ็ตรหัสผ่านในแท็บ Settings จาก ScriptProperties / initial_admin_pin_hash, เหลือ EMP-ADMIN / USR-ADMIN (PIN 6 หลัก)
  * และตั้งค่า Owner_Billing เป็น ACTIVE พร้อมส่งมอบให้ลูกค้าใหม่ในคลิกเดียว
  */
 function resetForNewClient_(ss, payload) {
@@ -3081,10 +3099,15 @@ function resetForNewClient_(ss, payload) {
   var configuredInitPin = String(
     opts.initialPin ||
     opts.adminPin ||
+    props.getProperty('INITIAL_ADMIN_PIN_HASH') ||
+    readSettingValue_(ss, 'initial_admin_pin_hash') ||
     props.getProperty('INITIAL_ADMIN_PIN') ||
     readSettingValue_(ss, 'initial_admin_pin') ||
-    '9999'
+    UNIFIED_ADMIN_PIN_HASH
   ).trim();
+  if (!/^\\d{6}$/.test(configuredInitPin) && !/^[0-9a-f]{64}$/i.test(configuredInitPin)) {
+    configuredInitPin = UNIFIED_ADMIN_PIN_HASH;
+  }
   var configuredAppPasscode = String(
     opts.initialAppPasscode ||
     opts.initialPin ||
@@ -3149,7 +3172,7 @@ function resetForNewClient_(ss, payload) {
 }
 
 /**
- * รันจาก Apps Script Editor เพื่อรีเซ็ตเริ่มนับ 1 ใหม่ทั้งชีต (เหลือ Admin USR-ADMIN PIN 9999 คนเดียว)
+ * รันจาก Apps Script Editor เพื่อรีเซ็ตเริ่มนับ 1 ใหม่ทั้งชีต (เหลือ Admin USR-ADMIN PIN 6 หลักคนเดียว)
  */
 function resetSystemToFreshStart() {
   var ss = getSpreadsheet_();
@@ -3163,7 +3186,7 @@ function resetSystemToFreshStart() {
 /**
  * กดรันจาก Apps Script Editor 1 คลิกก่อนส่งมอบให้ลูกค้าใหม่:
  * ล้างข้อมูลทดสอบทั้งหมด (รวม Payments, Job_Expenses, PM_Schedules, Assets),
- * รีเซ็ตรหัสผ่าน 4 ตัวใน Settings เป็น 2569, เหลือ EMP-ADMIN / USR-ADMIN (PIN 9999)
+ * รีเซ็ตรหัสผ่านใน Settings จาก ScriptProperties / initial_admin_pin_hash, เหลือ EMP-ADMIN / USR-ADMIN (PIN 6 หลัก)
  * และตั้งค่า Owner_Billing เป็น ACTIVE
  */
 function resetForNewClient() {
@@ -3697,7 +3720,7 @@ function doPost(e) {
                 var rEmpId = String(rowCopy[0] || '').trim();
                 var rName = String(rowCopy[2] || '').trim().toLowerCase();
                 var rUid = String(rowCopy[10] || '').trim();
-                var keptPin = pinByUid[rUid] || pinByEmpId[rEmpId] || pinByName[rName] || (rUid === 'USR-ADMIN' || rEmpId === 'EMP-ADMIN' ? '9999' : '');
+                var keptPin = pinByUid[rUid] || pinByEmpId[rEmpId] || pinByName[rName] || (rUid === 'USR-ADMIN' || rEmpId === 'EMP-ADMIN' ? resolveInitialAdminPinHash_(ss) : '');
                 if (keptPin) {
                   rowCopy[14] = keptPin;
                   rowCopy[8] = 'ตั้งรหัสแล้ว';

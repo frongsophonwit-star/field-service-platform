@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "dev": "tsx server.ts",
+    "prebuild": "node scripts/guard-staff.mjs",
     "build": "vite build",
     "start": "node server.ts",
     "preview": "vite preview",

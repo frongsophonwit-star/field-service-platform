@@ -2064,7 +2064,7 @@ interface SystemSettingsTabProps {
     currentPw: string,
     newPw: string,
     confirmPw: string
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
   onUpdateProfile: (draft: ProfileOverrides) => { ok: boolean; error?: string };
   onUploadResumePdf: (dataUrl: string, fileName: string) => void;
   onClearResumePdf: () => void;
@@ -2197,11 +2197,11 @@ export function SystemSettingsTab({
     profile.headlinePitch,
   ]);
 
-  const handlePasswordSubmit = (e: FormEvent) => {
+  const handlePasswordSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const res = onChangePassword(currentPw, newPw, confirmPw);
+    const res = await onChangePassword(currentPw, newPw, confirmPw);
     if (!res.ok) {
-      setPwError(res.error || 'ไม่สามารถเปลี่ยนรหัสผ่านได้');
+      setPwError(res.error || 'ไม่สามารถเปลี่ยนรหัส PIN ได้');
       setPwSuccess(null);
       return;
     }
@@ -2209,7 +2209,7 @@ export function SystemSettingsTab({
     setNewPw('');
     setConfirmPw('');
     setPwError(null);
-    setPwSuccess('เปลี่ยนรหัสผ่านเจ้าของเว็บเรียบร้อยแล้ว (ใช้รหัสใหม่นี้ในครั้งถัดไป)');
+    setPwSuccess('เปลี่ยนรหัส PIN 6 หลักเจ้าของเว็บเรียบร้อยแล้ว (ใช้รหัสใหม่นี้ในครั้งถัดไป)');
   };
 
   const handleProfileSubmit = (e: FormEvent) => {
@@ -3024,19 +3024,22 @@ export function SystemSettingsTab({
               htmlFor="settings-current-pw"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              รหัสผ่านเดิม *
+              รหัส PIN เดิม (6 หลัก) *
             </label>
             <input
               id="settings-current-pw"
               type={showPw ? 'text' : 'password'}
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              maxLength={6}
               value={currentPw}
               onChange={(e) => {
-                setCurrentPw(e.target.value);
+                setCurrentPw(e.target.value.replace(/\D/g, '').slice(0, 6));
                 setPwError(null);
                 setPwSuccess(null);
               }}
-              placeholder="กรอกรหัสผ่านปัจจุบัน"
-              className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+              placeholder="กรอกรหัส PIN 6 หลักปัจจุบัน"
+              className="w-full px-3.5 py-2 text-sm font-mono tracking-widest bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
             />
           </div>
 
@@ -3045,19 +3048,22 @@ export function SystemSettingsTab({
               htmlFor="settings-new-pw"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              รหัสผ่านใหม่ *
+              รหัส PIN ใหม่ (6 หลัก) *
             </label>
             <input
               id="settings-new-pw"
               type={showPw ? 'text' : 'password'}
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              maxLength={6}
               value={newPw}
               onChange={(e) => {
-                setNewPw(e.target.value);
+                setNewPw(e.target.value.replace(/\D/g, '').slice(0, 6));
                 setPwError(null);
                 setPwSuccess(null);
               }}
-              placeholder="4–20 ตัวอักษร"
-              className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+              placeholder="ตัวเลข 6 หลัก"
+              className="w-full px-3.5 py-2 text-sm font-mono tracking-widest bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
             />
           </div>
 
@@ -3066,19 +3072,22 @@ export function SystemSettingsTab({
               htmlFor="settings-confirm-pw"
               className="block text-xs font-semibold text-slate-700 mb-1.5"
             >
-              ยืนยันรหัสผ่านใหม่ *
+              ยืนยันรหัส PIN ใหม่ (6 หลัก) *
             </label>
             <input
               id="settings-confirm-pw"
               type={showPw ? 'text' : 'password'}
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              maxLength={6}
               value={confirmPw}
               onChange={(e) => {
-                setConfirmPw(e.target.value);
+                setConfirmPw(e.target.value.replace(/\D/g, '').slice(0, 6));
                 setPwError(null);
                 setPwSuccess(null);
               }}
-              placeholder="กรอกรหัสผ่านใหม่อีกครั้ง"
-              className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+              placeholder="กรอกรหัส PIN 6 หลักใหม่อีกครั้ง"
+              className="w-full px-3.5 py-2 text-sm font-mono tracking-widest bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
             />
           </div>
         </div>

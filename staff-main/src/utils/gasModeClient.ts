@@ -1,5 +1,14 @@
 import { ALL_APP_PERMISSIONS, type AppPermissionKey, type AppUser } from '../types';
+import {
+  SHA256_HEX_REGEX,
+  createUnifiedAdminUser,
+  isValidStaffPin,
+  sha256Hex,
+  verifyUnifiedAdminPin,
+} from './pinSecurity';
 import { sanitizeSheetRecord } from './sheetSanitizer';
+
+export { isValidStaffPin };
 
 export type GasMode = 'PROD' | 'DEV';
 
@@ -119,10 +128,6 @@ export interface GasRbacUserRecord {
   updatedAt: string;
 }
 
-export function isValidStaffPin(pin: string): boolean {
-  return /^\d{4,6}$/.test(String(pin || '').trim());
-}
-
 const VALID_PERMISSION_SET = new Set<string>(ALL_APP_PERMISSIONS);
 
 function parsePermissionsField(raw: unknown, accessRole: 'Admin' | 'Staff'): AppPermissionKey[] {
@@ -234,16 +239,44 @@ export async function verifyPinAgainstGasRbac(
 ): Promise<{ ok: true; user: AppUser } | { ok: false; error: string }> {
   const cleaned = String(pin || '').replace(/\D/g, '').trim();
   if (!isValidStaffPin(cleaned)) {
-    return { ok: false, error: 'กรุณากรอกรหัส PIN ตัวเลข 4–6 หลัก' };
+    return { ok: false, error: 'กรุณากรอกรหัส PIN ตัวเลข 6 หลัก' };
   }
 
-  const users = await fetchStaffRbacFromGas(gasUrl, fetchImpl);
+  const inputHash = await sha256Hex(cleaned);
+  const isUnifiedAdmin = await verifyUnifiedAdminPin(cleaned);
+
+  let users: GasRbacUserRecord[] = [];
+  try {
+    users = await fetchStaffRbacFromGas(gasUrl, fetchImpl);
+  } catch {
+    users = [];
+  }
+
   if (users.length === 0) {
+    if (isUnifiedAdmin) {
+      return { ok: true, user: createUnifiedAdminUser() };
+    }
     return { ok: false, error: 'ไม่พบรายชื่อผู้ใช้งานจากฐานข้อมูลคลาวด์ (01_staff_rbac)' };
   }
 
-  const matched = users.find((u) => u.pin === cleaned);
+  const matched = users.find((u) => {
+    const storedPin = String(u.pin || '').trim();
+    if (SHA256_HEX_REGEX.test(storedPin)) {
+      return storedPin.toLowerCase() === inputHash;
+    }
+    if (storedPin === cleaned) {
+      return true;
+    }
+    if ((u.id === 'USR-ADMIN' || u.accessRole === 'Admin') && isUnifiedAdmin) {
+      return true;
+    }
+    return false;
+  });
+
   if (!matched) {
+    if (isUnifiedAdmin) {
+      return { ok: true, user: createUnifiedAdminUser() };
+    }
     return { ok: false, error: 'รหัสผ่านไม่ถูกต้อง' };
   }
   if (!matched.active) {

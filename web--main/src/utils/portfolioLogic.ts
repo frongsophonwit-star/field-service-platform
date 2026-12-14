@@ -2,7 +2,7 @@ import {
   CaseCategory,
   CaseStudyItem,
   CertificationItem,
-  DEFAULT_OWNER_PIN,
+  UNIFIED_OWNER_PIN_HASH,
   INITIAL_CASE_STUDIES,
   INITIAL_CERTIFICATIONS,
   INITIAL_PROFILE,
@@ -252,33 +252,105 @@ export function removeCertification(
   return list.filter((item) => item.id !== id);
 }
 
-export function verifyOwnerPin(inputPin: string, savedPin: string): boolean {
+export const OWNER_PIN_REGEX = /^\d{6}$/;
+export const SHA256_HEX_REGEX = /^[0-9a-f]{64}$/i;
+
+export function isValidOwnerPin(pin: string): boolean {
+  return OWNER_PIN_REGEX.test(pin.trim());
+}
+
+export async function sha256Hex(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export async function verifyOwnerPin(
+  inputPin: string,
+  savedPinHash: string,
+  remoteVerifyUrl?: string
+): Promise<boolean> {
   const normalizedInput = inputPin.trim();
-  const normalizedSaved = (savedPin || DEFAULT_OWNER_PIN).trim();
-  return normalizedInput.length > 0 && normalizedInput === normalizedSaved;
+  if (!OWNER_PIN_REGEX.test(normalizedInput)) return false;
+
+  const inputHash = await sha256Hex(normalizedInput);
+  const normalizedSaved = (savedPinHash || '').trim().toLowerCase();
+  const targetHash = SHA256_HEX_REGEX.test(normalizedSaved)
+    ? normalizedSaved
+    : UNIFIED_OWNER_PIN_HASH;
+
+  if (inputHash === targetHash) return true;
+
+  // Optional remote verification against PROD Apps Script / Worker when configured
+  const remoteUrl = (remoteVerifyUrl || '').trim();
+  if (remoteUrl && /^https:\/\/.+/i.test(remoteUrl) && typeof fetch === 'function') {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      try {
+        const res = await fetch(remoteUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            action: 'verify_pin',
+            pin: normalizedInput,
+            pinHash: inputHash,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            ok?: boolean;
+            authenticated?: boolean;
+            valid?: boolean;
+            user?: { role?: string };
+          };
+          if (
+            data.valid === true ||
+            (data.ok === true &&
+              data.authenticated === true &&
+              (!data.user?.role ||
+                data.user.role === 'ADMIN' ||
+                data.user.role === 'OWNER'))
+          ) {
+            return true;
+          }
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      // Fall through to false when remote verification is unreachable
+    }
+  }
+
+  return false;
 }
 
 export function validateNewPin(pin: string): ValidationResult<string> {
   const cleaned = pin.trim();
-  if (cleaned.length < 4 || cleaned.length > 20 || /\s/.test(cleaned)) {
+  if (!OWNER_PIN_REGEX.test(cleaned)) {
     return {
       ok: false,
-      error: 'รหัสผ่านต้องมีความยาว 4–20 ตัวอักษร (ตัวเลขหรือตัวอักษรก็ได้ และห้ามเว้นวรรค)',
+      error: 'รหัส PIN ต้องเป็นตัวเลข 6 หลักเท่านั้น',
     };
   }
   return { ok: true, value: cleaned };
 }
 
-export function changeOwnerPassword(
+export async function changeOwnerPassword(
   currentInput: string,
-  savedPassword: string,
+  savedPinHash: string,
   newPassword: string,
   confirmPassword: string
-): ValidationResult<string> {
-  if (!verifyOwnerPin(currentInput, savedPassword)) {
+): Promise<ValidationResult<string>> {
+  const currentValid = await verifyOwnerPin(currentInput, savedPinHash);
+  if (!currentValid) {
     return {
       ok: false,
-      error: 'รหัสผ่านเดิมไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
+      error: 'รหัส PIN เดิมไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
     };
   }
   const validated = validateNewPin(newPassword);
@@ -288,10 +360,11 @@ export function changeOwnerPassword(
   if (validated.value !== confirmPassword.trim()) {
     return {
       ok: false,
-      error: 'รหัสผ่านใหม่และการยืนยันรหัสผ่านไม่ตรงกัน',
+      error: 'รหัส PIN ใหม่และการยืนยันรหัสไม่ตรงกัน',
     };
   }
-  return { ok: true, value: validated.value };
+  const nextHash = await sha256Hex(validated.value);
+  return { ok: true, value: nextHash };
 }
 
 export function validateProfileOverrides(
@@ -375,7 +448,7 @@ export function getDefaultStoredState(): StoredPortfolioState {
     certifications: INITIAL_CERTIFICATIONS,
     caseStudies: INITIAL_CASE_STUDIES,
     serviceCatalog: INITIAL_SERVICE_CATALOG,
-    ownerPin: DEFAULT_OWNER_PIN,
+    ownerPin: UNIFIED_OWNER_PIN_HASH,
     customResumeDataUrl: INITIAL_PROFILE.customResumeDataUrl,
     customResumeFileName: INITIAL_PROFILE.customResumeFileName,
     siteConfig: { ...DEFAULT_SITE_CONFIG },
@@ -448,11 +521,8 @@ export function parseStoredState(raw: string | null): StoredPortfolioState {
           : fallback.serviceCatalog,
       ownerPin:
         typeof parsed.ownerPin === 'string' &&
-        parsed.ownerPin.trim().length >= 4 &&
-        parsed.ownerPin.trim().length <= 20 &&
-        !/\s/.test(parsed.ownerPin.trim()) &&
-        parsed.ownerPin.trim() !== '2568'
-          ? parsed.ownerPin.trim()
+        SHA256_HEX_REGEX.test(parsed.ownerPin.trim())
+          ? parsed.ownerPin.trim().toLowerCase()
           : fallback.ownerPin,
       profileOverrides:
         validOverrides && validOverrides.ok ? validOverrides.value : undefined,

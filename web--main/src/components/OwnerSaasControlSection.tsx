@@ -397,7 +397,7 @@ interface OwnerSaasControlSectionProps {
     currentPw: string,
     newPw: string,
     confirmPw: string
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
   onUpdateProfile: (draft: ProfileOverrides) => { ok: boolean; error?: string };
   onUploadResumePdf: (dataUrl: string, fileName: string) => void;
   onClearResumePdf: () => void;
