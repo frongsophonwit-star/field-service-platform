@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { LiveDemoHubSection } from './LiveDemoHubSection';
 import { NoCodeSiteEditorModal } from './NoCodeSiteEditorModal';
 import { loadNoCodeConfig, type NoCodeSiteConfig } from '../utils/noCodeCmsStore';

@@ -33,6 +33,7 @@ import {
   DEFAULT_WEBMAIN_GAS_URL,
   generateWebMainAppsScriptCode,
 } from '../utils/commerceEngine';
+import { safeStorageGetString, safeStorageSet } from '../utils/safeStorage';
 import {
   CORE_SHEET_LABELS,
   discoverAllSheetsRemote,
@@ -153,11 +154,8 @@ export function UnifiedSheetsHubPage({
   const isEn = lang === 'en';
 
   const [hubConfig, setHubConfig] = useState<StoredDynamicHubConfig>(() => {
-    try {
-      return parseStoredDynamicHubConfig(window.localStorage.getItem(DYNAMIC_HUB_STORAGE_KEY));
-    } catch {
-      return parseStoredDynamicHubConfig(null);
-    }
+    const raw = safeStorageGetString(DYNAMIC_HUB_STORAGE_KEY, '');
+    return parseStoredDynamicHubConfig(raw || null);
   });
   const [urlDraft, setUrlDraft] = useState(hubConfig.webAppUrl);
   // Session-only owner key (never saved to localStorage)
@@ -198,11 +196,7 @@ export function UnifiedSheetsHubPage({
   const [rowFormError, setRowFormError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(DYNAMIC_HUB_STORAGE_KEY, JSON.stringify(hubConfig));
-    } catch {
-      // Ignore quota errors safely
-    }
+    safeStorageSet(DYNAMIC_HUB_STORAGE_KEY, hubConfig);
   }, [hubConfig]);
 
   // Build local fallback core sheets from current web--main workspace data
@@ -1746,7 +1740,7 @@ export function UnifiedSheetsHubPage({
                                 priceVal !== '' &&
                                 !Number.isNaN(Number(priceVal)) && (
                                   <p className="font-mono text-base font-bold text-blue-800">
-                                    ฿{Number(priceVal).toLocaleString('th-TH')}
+                                    ฿{(Number(priceVal) || 0).toLocaleString('th-TH')}
                                   </p>
                                 )}
 
@@ -1782,7 +1776,7 @@ export function UnifiedSheetsHubPage({
                                               <ExternalLink className="w-3 h-3" aria-hidden="true" />
                                             </a>
                                           ) : kind === 'price' && !Number.isNaN(Number(raw)) ? (
-                                            `฿${Number(raw).toLocaleString('th-TH')}`
+                                            `฿${(Number(raw) || 0).toLocaleString('th-TH')}`
                                           ) : (
                                             raw
                                           )}
@@ -1861,7 +1855,7 @@ export function UnifiedSheetsHubPage({
                                     </span>
                                   ) : kind === 'price' && raw && !Number.isNaN(Number(raw)) ? (
                                     <span className="font-mono font-semibold text-navy-900">
-                                      ฿{Number(raw).toLocaleString('th-TH')}
+                                      ฿{(Number(raw) || 0).toLocaleString('th-TH')}
                                     </span>
                                   ) : kind === 'url' && isSafeDisplayUrl(raw) ? (
                                     <a

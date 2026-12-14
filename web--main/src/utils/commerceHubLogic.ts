@@ -12,7 +12,11 @@ import {
   sanitizeConsignmentList,
   sanitizeConsignmentRates,
 } from './consignmentLogic';
-import { compressImageFile } from './imageCompressor';
+import {
+  compressImageFile,
+  compressImageWithStorageGuard,
+  MAX_ITEM_IMAGES,
+} from './imageCompressor';
 import {
   generateNextOrderNo,
   generateNextRepairNo,
@@ -22,8 +26,10 @@ import {
   RepairSourceChannel,
 } from './documentNumberEngine';
 import { replaceLegacyDemoDomains } from './hubLogic';
+import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from './safeHttp';
+import { safeJsonParse } from './safeStorage';
 
-export type SurplusCategory = 'TOOLS' | 'MOTO_PARTS' | 'ELECTRONICS';
+export type SurplusCategory = 'TOOLS' | 'MOTO_PARTS' | 'ELECTRONICS' | 'APPLIANCES';
 export type SurplusCondition = 'NEW_OLD_STOCK' | 'USED_GOOD' | 'BENCH_TESTED';
 export type SurplusProductStatus = 'AVAILABLE' | 'PENDING_VERIFY' | 'SOLD';
 export type SurplusFilter = 'ALL' | SurplusCategory | SurplusProductStatus;
@@ -42,7 +48,7 @@ export type RepairJobStatus =
 export type RepairQuoteDecision = 'PENDING' | 'ACCEPTED' | 'CANCELLED';
 
 export const MIN_REPAIR_FAULT_PHOTOS = 1;
-export const MAX_REPAIR_FAULT_PHOTOS = 7;
+export const MAX_REPAIR_FAULT_PHOTOS = 10;
 
 export const REPAIR_PROGRESS_STEPS: RepairJobStatus[] = [
   'WAITING_PARCEL',
@@ -62,6 +68,8 @@ export interface SurplusProduct {
   quantity: number;
   status: SurplusProductStatus;
   imageUrl: string;
+  /** Up to 10 product photos (images[0] is the cover photo matching imageUrl) */
+  images?: string[];
   description: string;
   /** Owner-only hidden identification mark / serial number (never exposed to public/customers) */
   secretSerialMark?: string;
@@ -78,6 +86,7 @@ export interface SurplusProductDraft {
   quantity: number;
   status: SurplusProductStatus;
   imageUrl: string;
+  images?: string[];
   description: string;
   secretSerialMark?: string;
 }
@@ -222,6 +231,7 @@ export const SURPLUS_CATEGORY_LABELS: Record<SurplusCategory, string> = {
   TOOLS: 'เครื่องมือช่าง',
   MOTO_PARTS: 'อะไหล่มอเตอร์ไซค์',
   ELECTRONICS: 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์',
+  APPLIANCES: 'เครื่องใช้ไฟฟ้า',
 };
 
 export const SURPLUS_CONDITION_LABELS: Record<SurplusCondition, string> = {
@@ -467,23 +477,33 @@ export function getDefaultCommerceHubState(): StoredCommerceHubState {
 export function parseStoredCommerceHubState(raw: string | null): StoredCommerceHubState {
   const fallback = getDefaultCommerceHubState();
   if (!raw) return fallback;
+  const parsed = safeJsonParse<Partial<StoredCommerceHubState> | null>(raw, null);
+  if (!parsed || typeof parsed !== 'object') return fallback;
   try {
-    const parsed = JSON.parse(raw) as Partial<StoredCommerceHubState>;
     const merged = { ...fallback, ...parsed };
     const products =
       Array.isArray(merged.products)
         ? merged.products
             .filter((p) => p && typeof p.id === 'string' && typeof p.title === 'string')
-            .map((p) => ({
-              ...p,
-              imageUrl: isSafeMediaUrl(p.imageUrl)
+            .map((p) => {
+              const safeMain = isSafeMediaUrl(p.imageUrl)
                 ? p.imageUrl
-                : fallback.products[0].imageUrl,
-              conditionLabel:
-                p.conditionLabel ||
-                SURPLUS_CONDITION_LABELS[p.condition] ||
-                SURPLUS_CONDITION_LABELS.BENCH_TESTED,
-            }))
+                : fallback.products[0].imageUrl;
+              const safeImages = Array.isArray(p.images)
+                ? p.images
+                    .filter((u): u is string => typeof u === 'string' && isSafeMediaUrl(u))
+                    .slice(0, MAX_ITEM_IMAGES)
+                : undefined;
+              return {
+                ...p,
+                imageUrl: safeImages && safeImages.length > 0 ? safeImages[0] : safeMain,
+                images: safeImages && safeImages.length > 0 ? safeImages : undefined,
+                conditionLabel:
+                  p.conditionLabel ||
+                  SURPLUS_CONDITION_LABELS[p.condition] ||
+                  SURPLUS_CONDITION_LABELS.BENCH_TESTED,
+              };
+            })
         : fallback.products;
 
     const orders =     Array.isArray(merged.orders)
@@ -557,7 +577,7 @@ export function filterSurplusProducts(
   filter: SurplusFilter
 ): SurplusProduct[] {
   if (filter === 'ALL') return products;
-  if (filter === 'TOOLS' || filter === 'MOTO_PARTS' || filter === 'ELECTRONICS') {
+  if (filter === 'TOOLS' || filter === 'MOTO_PARTS' || filter === 'ELECTRONICS' || filter === 'APPLIANCES') {
     return products.filter((p) => p.category === filter);
   }
   return products.filter((p) => p.status === filter);
@@ -570,7 +590,20 @@ export function validateSurplusProductDraft(
   const priceThb = Math.round(Number(draft.priceThb));
   const shippingFeeThb = Math.round(Number(draft.shippingFeeThb));
   const quantity = Math.round(Number(draft.quantity));
-  const imageUrl = draft.imageUrl.trim();
+  const sanitizedImages = Array.isArray(draft.images)
+    ? draft.images
+        .map((u) => (typeof u === 'string' ? u.trim() : ''))
+        .filter((u) => u.length > 0 && isSafeMediaUrl(u))
+        .slice(0, MAX_ITEM_IMAGES)
+    : [];
+  const imageUrl =
+    sanitizedImages.length > 0 ? sanitizedImages[0] : draft.imageUrl.trim();
+  const finalImages =
+    sanitizedImages.length > 0
+      ? sanitizedImages
+      : imageUrl && isSafeMediaUrl(imageUrl)
+        ? [imageUrl]
+        : [];
 
   if (title.length < 2) {
     return { ok: false, error: 'กรุณาระบุชื่อสินค้า' };
@@ -601,6 +634,7 @@ export function validateSurplusProductDraft(
       quantity,
       status: quantity === 0 ? 'SOLD' : draft.status,
       imageUrl,
+      images: finalImages.length > 0 ? finalImages : undefined,
       description:
         draft.description.trim() ||
         'ตรวจเช็กและทดสอบการใช้งานจริงบนโต๊ะช่างก่อนส่งทุกชิ้น รับประกันใจ 7 วัน',
@@ -1249,15 +1283,18 @@ export function lookupCustomerTrackingByPhone(
     return { orders: [], repairJobs: [] };
   }
 
-  const matchedOrders = orders
-    .filter((o) => normalizePhoneDigitsHub(o.customerPhone) === digits)
+  const safeOrders = Array.isArray(orders) ? orders : [];
+  const safeRepairs = Array.isArray(repairJobs) ? repairJobs : [];
+
+  const matchedOrders = safeOrders
+    .filter((o) => o && normalizePhoneDigitsHub(o.customerPhone || '') === digits)
     .map(({ shippingAddress, ...rest }) => ({
       ...rest,
-      maskedAddress: maskAddressForCustomer(shippingAddress),
+      maskedAddress: maskAddressForCustomer(shippingAddress || ''),
     }));
 
-  const matchedRepairs = repairJobs
-    .filter((r) => normalizePhoneDigitsHub(r.customerPhone) === digits)
+  const matchedRepairs = safeRepairs
+    .filter((r) => r && normalizePhoneDigitsHub(r.customerPhone || '') === digits)
     .map(({ customerAddress: _hiddenAddr, ...rest }) => rest);
 
   return { orders: matchedOrders, repairJobs: matchedRepairs };
@@ -1265,11 +1302,11 @@ export function lookupCustomerTrackingByPhone(
 
 /**
  * Compresses an uploaded image file cleanly on the client via HTML5 Canvas (`imageCompressor.ts`)
- * maxWidth 1024px, JPEG quality 0.72 (target ~300-450KB) so mobile uploads stay fast & lightweight.
+ * maxWidth 1280px, JPEG quality 0.78 (target ~300-450KB) so mobile uploads stay fast & lightweight.
  */
 export async function compressImageFileToDataUrl(
   file: File,
-  maxDimension = 1024,
+  maxDimension = 960,
   quality = 0.72
 ): Promise<{
   ok: boolean;
@@ -1278,13 +1315,18 @@ export async function compressImageFileToDataUrl(
   compressedBytes?: number;
   savedPercent?: number;
   summaryText?: string;
+  usedStrictFallback?: boolean;
   error?: string;
 }> {
-  const res = await compressImageFile(file, {
-    maxWidth: maxDimension,
-    quality,
-    maxTargetBytes: 450 * 1024,
-  });
+  const res =
+    maxDimension === 960 && quality === 0.72
+      ? await compressImageWithStorageGuard(file)
+      : await compressImageFile(file, {
+          maxWidth: maxDimension,
+          maxHeight: maxDimension,
+          quality,
+          maxTargetBytes: 280 * 1024,
+        });
   if (!res.ok || !res.dataUrl || !isSafeMediaUrl(res.dataUrl)) {
     return { ok: false, error: res.error || 'ไฟล์รูปภาพไม่ถูกต้อง' };
   }
@@ -1295,6 +1337,9 @@ export async function compressImageFileToDataUrl(
     compressedBytes: res.compressedBytes,
     savedPercent: res.savedPercent,
     summaryText: res.summaryText,
+    usedStrictFallback: Boolean(
+      'usedStrictFallback' in res && res.usedStrictFallback
+    ),
   };
 }
 
@@ -2027,74 +2072,150 @@ export async function lookupCustomerTrackingRemote(
 }> {
   const valid = validateMotoApiUrl(apiUrl);
   if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 9000);
-  try {
-    const res = await fetch(valid.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'customerTrack',
-        phone: normalizePhoneDigitsHub(phone),
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'ไม่สามารถเชื่อมต่อระบบติดตามสถานะได้' };
-    const json = (await res.json()) as {
-      ok?: boolean;
-      orders?: Array<Omit<SurplusOrder, 'shippingAddress'> & { maskedAddress: string }>;
-      repairJobs?: Array<Omit<RepairJob, 'customerAddress'>>;
-      error?: string;
-    };
-    if (!json?.ok) return { ok: false, error: json?.error || 'ไม่พบข้อมูล' };
-    return { ok: true, orders: json.orders || [], repairJobs: json.repairJobs || [] };
-  } catch {
-    return { ok: false, error: 'เชื่อมต่อฐานข้อมูลไม่สำเร็จ' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{
+    ok?: boolean;
+    orders?: Array<Omit<SurplusOrder, 'shippingAddress'> & { maskedAddress: string }>;
+    repairJobs?: Array<Omit<RepairJob, 'customerAddress'>>;
+    error?: string;
+  }>(valid.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'customerTrack',
+      phone: normalizePhoneDigitsHub(phone),
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'เชื่อมต่อฐานข้อมูลไม่สำเร็จ' };
   }
+  return { ok: true, orders: res.data.orders || [], repairJobs: res.data.repairJobs || [] };
 }
 
 export async function submitSurplusOrderRemote(
   apiUrl: string,
   draft: SurplusOrderDraft
-): Promise<{ ok: boolean; orderNo?: string; slipDriveUrl?: string; error?: string }> {
+): Promise<{
+  ok: boolean;
+  orderNo?: string;
+  slipDriveUrl?: string;
+  error?: string;
+  shouldFallbackLocal?: boolean;
+}> {
   const valid = validateMotoApiUrl(apiUrl);
-  if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
+  if (!valid.ok || !valid.value) {
+    return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL', shouldFallbackLocal: true };
+  }
+  const res = await safeFetchJson<{
+    ok?: boolean;
+    orderNo?: string;
+    slipDriveUrl?: string;
+    error?: string;
+  }>(valid.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'createOrder',
+      productId: draft.productId,
+      customerName: draft.customerName,
+      customerPhone: draft.customerPhone,
+      shippingAddress: draft.shippingAddress,
+      slipDataUrl: draft.slipDataUrl,
+      slipFileName: draft.slipFileName || '',
+      notes: draft.notes || '',
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return {
+      ok: false,
+      error: res.data?.error || res.error || 'ส่งออเดอร์ไม่สำเร็จ',
+      shouldFallbackLocal: res.shouldFallbackLocal || res.timedOut || res.isNetworkError,
+    };
+  }
+  return { ok: true, orderNo: res.data.orderNo, slipDriveUrl: res.data.slipDriveUrl };
+}
+
+export const DEFAULT_STAFF_PROD_GAS_URL =
+  'https://script.google.com/macros/s/AKfycbyOASAu9uxiIWYXculDrdzh8gfrtJ59U0Z6dh5C-TOjUg-4LW_2YqRIznECITRQEW9eIg/exec';
+
+export const STAFF_BRIDGE_TIMEOUT_MS = 18_000;
+
+function formatThaiTimestampForStaffSheet(date = new Date()): string {
   try {
-    const res = await fetch(valid.value, {
+    return date.toLocaleString('th-TH', {
+      timeZone: 'Asia/Bangkok',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  } catch {
+    return date.toISOString();
+  }
+}
+
+export async function submitRepairToStaffMainBridge(
+  job: RepairJob,
+  staffGasUrl: string = DEFAULT_STAFF_PROD_GAS_URL
+): Promise<{ ok: boolean; rowIndex?: number; ticketId?: string; error?: string }> {
+  const valid = validateMotoApiUrl(staffGasUrl);
+  if (!valid.ok || !valid.value) {
+    return { ok: false, error: 'URL ระบบหลังบ้าน (staff-main) ไม่ถูกต้อง' };
+  }
+  const ticketId = /^REP-/i.test(job.jobNo) ? job.jobNo : `REP-${job.jobNo}`;
+  const timestamp = formatThaiTimestampForStaffSheet();
+  const firstPhoto =
+    Array.isArray(job.faultPhotos) && typeof job.faultPhotos[0] === 'string'
+      ? job.faultPhotos[0]
+      : '';
+  // Guard Google Sheets single-cell character limit (~50,000 chars)
+  const compressedPhotoForSheet = firstPhoto.length <= 45_000 ? firstPhoto : '';
+
+  const payload = {
+    action: 'append_repair',
+    ticketId,
+    priority: 'ปกติ',
+    row: [
+      timestamp,
+      `[${ticketId}] ${job.deviceName} — ${job.faultDescription}`,
+      compressedPhotoForSheet,
+      `${job.customerName} (${job.customerPhone})`,
+      'แจ้งซ่อมผ่านหน้าเว็บ (web--main)',
+      'ซ่อมบอร์ดอิเล็กทรอนิกส์ / เครื่องใช้ไฟฟ้า',
+      'รอดำเนินการ',
+      '',
+      `รหัสใบงาน: ${ticketId} | โทร: ${job.customerPhone} | แนบรูป ${(job.faultPhotos || []).length} รูป`,
+      '',
+      compressedPhotoForSheet,
+    ],
+  };
+
+  const res = await safeFetchJson<{ ok?: boolean; rowIndex?: number; error?: string }>(
+    valid.value,
+    {
       method: 'POST',
       mode: 'cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'createOrder',
-        productId: draft.productId,
-        customerName: draft.customerName,
-        customerPhone: draft.customerPhone,
-        shippingAddress: draft.shippingAddress,
-        slipDataUrl: draft.slipDataUrl,
-        slipFileName: draft.slipFileName || '',
-        notes: draft.notes || '',
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'ส่งออเดอร์ไม่สำเร็จ' };
-    const json = (await res.json()) as {
-      ok?: boolean;
-      orderNo?: string;
-      slipDriveUrl?: string;
-      error?: string;
+      body: JSON.stringify(payload),
+      timeoutMs: STAFF_BRIDGE_TIMEOUT_MS,
+      allowTextJson: true,
+    }
+  );
+
+  if (!res.ok || !res.data?.ok) {
+    return {
+      ok: false,
+      error: res.data?.error || res.error || 'เชื่อมต่อคิวใบแจ้งซ่อม staff-main ไม่สำเร็จ',
     };
-    if (!json?.ok) return { ok: false, error: json?.error || 'ส่งออเดอร์ไม่สำเร็จ' };
-    return { ok: true, orderNo: json.orderNo, slipDriveUrl: json.slipDriveUrl };
-  } catch {
-    return { ok: false, error: 'เชื่อมต่อระบบหลังบ้านไม่สำเร็จ' };
-  } finally {
-    window.clearTimeout(timer);
   }
+  return { ok: true, rowIndex: res.data.rowIndex, ticketId };
 }
 
 export async function submitRepairRequestRemote(
@@ -2103,34 +2224,27 @@ export async function submitRepairRequestRemote(
 ): Promise<{ ok: boolean; jobNo?: string; error?: string }> {
   const valid = validateMotoApiUrl(apiUrl);
   if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 15000);
-  try {
-    const res = await fetch(valid.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'submitRepairRequest',
-        id: job.id,
-        jobNo: job.jobNo,
-        customerName: job.customerName,
-        customerPhone: job.customerPhone,
-        deviceName: job.deviceName,
-        faultDescription: job.faultDescription,
-        faultPhotos: job.faultPhotos || [],
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'ส่งใบแจ้งซ่อมไม่สำเร็จ' };
-    const json = (await res.json()) as { ok?: boolean; jobNo?: string; error?: string };
-    if (!json?.ok) return { ok: false, error: json?.error || 'ส่งใบแจ้งซ่อมไม่สำเร็จ' };
-    return { ok: true, jobNo: json.jobNo };
-  } catch {
-    return { ok: false, error: 'เชื่อมต่อระบบหลังบ้านไม่สำเร็จ' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{ ok?: boolean; jobNo?: string; error?: string }>(valid.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'submitRepairRequest',
+      id: job.id,
+      jobNo: job.jobNo,
+      customerName: job.customerName,
+      customerPhone: job.customerPhone,
+      deviceName: job.deviceName,
+      faultDescription: job.faultDescription,
+      faultPhotos: job.faultPhotos || [],
+    }),
+    timeoutMs: STAFF_BRIDGE_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'ส่งใบแจ้งซ่อมไม่สำเร็จ' };
   }
+  return { ok: true, jobNo: res.data.jobNo };
 }
 
 export async function submitRepairInboundRemote(
@@ -2145,28 +2259,21 @@ export async function submitRepairInboundRemote(
 ): Promise<{ ok: boolean; error?: string }> {
   const valid = validateMotoApiUrl(apiUrl);
   if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await fetch(valid.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        ...payload,
-        phone: normalizePhoneDigitsHub(payload.phone),
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'อัปเดตสถานะไม่สำเร็จ' };
-    const json = (await res.json()) as { ok?: boolean; error?: string };
-    if (!json?.ok) return { ok: false, error: json?.error || 'อัปเดตสถานะไม่สำเร็จ' };
-    return { ok: true };
-  } catch {
-    return { ok: false, error: 'เชื่อมต่อระบบหลังบ้านไม่สำเร็จ' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{ ok?: boolean; error?: string }>(valid.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      ...payload,
+      phone: normalizePhoneDigitsHub(payload.phone),
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'อัปเดตสถานะไม่สำเร็จ' };
   }
+  return { ok: true };
 }
 
 export async function submitRepairSlipRemote(
@@ -2180,10 +2287,9 @@ export async function submitRepairSlipRemote(
 ): Promise<{ ok: boolean; slipDriveUrl?: string; error?: string }> {
   const valid = validateMotoApiUrl(apiUrl);
   if (!valid.ok || !valid.value) return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
-  try {
-    const res = await fetch(valid.value, {
+  const res = await safeFetchJson<{ ok?: boolean; slipDriveUrl?: string; error?: string }>(
+    valid.value,
+    {
       method: 'POST',
       mode: 'cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -2194,21 +2300,14 @@ export async function submitRepairSlipRemote(
         slipDataUrl: payload.slipDataUrl,
         slipFileName: payload.slipFileName || '',
       }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'ส่งสลิปค่าซ่อมไม่สำเร็จ' };
-    const json = (await res.json()) as {
-      ok?: boolean;
-      slipDriveUrl?: string;
-      error?: string;
-    };
-    if (!json?.ok) return { ok: false, error: json?.error || 'ส่งสลิปไม่สำเร็จ' };
-    return { ok: true, slipDriveUrl: json.slipDriveUrl };
-  } catch {
-    return { ok: false, error: 'เชื่อมต่อระบบหลังบ้านไม่สำเร็จ' };
-  } finally {
-    window.clearTimeout(timer);
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+      allowTextJson: true,
+    }
+  );
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'ส่งสลิปไม่สำเร็จ' };
   }
+  return { ok: true, slipDriveUrl: res.data.slipDriveUrl };
 }
 
 export async function callCommerceOwnerApi<T = Record<string, unknown>>(
@@ -2224,27 +2323,20 @@ export async function callCommerceOwnerApi<T = Record<string, unknown>>(
   if (!secretKey.trim()) {
     return { ok: false, error: 'กรุณากรอก OWNER_SECRET_KEY ก่อนเชื่อมต่อ' };
   }
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await fetch(valid.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action,
-        secretKey: secretKey.trim(),
-        ...payload,
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: `เซิร์ฟเวอร์ตอบกลับสถานะ ${res.status}` };
-    const json = (await res.json()) as { ok?: boolean; error?: string } & T;
-    if (!json?.ok) return { ok: false, error: json?.error || 'การเชื่อมต่อไม่สำเร็จ' };
-    return { ok: true, data: json };
-  } catch {
-    return { ok: false, error: 'ไม่สามารถเชื่อมต่อ Web App URL ได้' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{ ok?: boolean; error?: string } & T>(valid.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action,
+      secretKey: secretKey.trim(),
+      ...payload,
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'ไม่สามารถเชื่อมต่อ Web App URL ได้' };
   }
+  return { ok: true, data: res.data };
 }

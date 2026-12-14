@@ -28,6 +28,7 @@ import {
 import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { isSafeImageDataUrl } from '../utils/portfolioLogic';
 import { compressImageFile } from '../utils/imageCompressor';
+import { MultiImageGallery } from './MultiImageGallery';
 import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPay';
 import { QrCodeSvg } from './QrCodeSvg';
 
@@ -74,9 +75,6 @@ export function MotorcycleDetailModal({
     bike.galleryUrls && bike.galleryUrls.length > 0
       ? bike.galleryUrls
       : [bike.mainImageUrl];
-
-  const [activeImageIdx, setActiveImageIdx] = useState(0);
-  const [imageError, setImageError] = useState(false);
 
   // Real-time Installment Calculator State
   const [downPayment, setDownPayment] = useState<number>(bike.minDownPaymentThb);
@@ -266,8 +264,6 @@ export function MotorcycleDetailModal({
     }
   };
 
-  const currentPhoto = gallery[activeImageIdx] || bike.mainImageUrl;
-
   const unavailableStatusLabel =
     bike.status === 'PENDING_BOOKING'
       ? 'รอตรวจสอบจอง (มีผู้ยื่นจองแล้ว)'
@@ -346,50 +342,19 @@ export function MotorcycleDetailModal({
           {/* Left Column (7 cols): Multi-angle Gallery + Engine Sound + Inspection Checklist */}
           <div className="lg:col-span-7 p-6 space-y-6">
             {/* Gallery Viewer */}
-            <div className="space-y-3">
-              <div className="aspect-[4/3] w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
-                {!imageError ? (
-                  <img
-                    src={currentPhoto}
-                    alt={`${bike.model} มุมที่ ${activeImageIdx + 1}`}
-                    referrerPolicy="no-referrer"
-                    onError={() => setImageError(true)}
-                    className="w-full h-full object-cover object-center"
-                  />
-                ) : (
+            <div className="rounded-xl overflow-hidden border border-slate-200 bg-white">
+              <MultiImageGallery
+                images={gallery}
+                alt={bike.model}
+                aspectClass="aspect-[4/3]"
+                showThumbnails
+                fallback={
                   <div className="w-full h-full flex flex-col items-center justify-center p-6 text-slate-600">
                     <Bike className="w-10 h-10 text-navy-900 mb-2" aria-hidden="true" />
                     <p className="font-display font-semibold text-navy-900">{bike.model}</p>
                   </div>
-                )}
-              </div>
-
-              {gallery.length > 1 && (
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  {gallery.map((imgUrl, idx) => (
-                    <button
-                      key={`${imgUrl}-${idx}`}
-                      type="button"
-                      onClick={() => {
-                        setActiveImageIdx(idx);
-                        setImageError(false);
-                      }}
-                      className={`w-20 aspect-[4/3] rounded-lg overflow-hidden border-2 shrink-0 transition-colors ${
-                        activeImageIdx === idx
-                          ? 'border-navy-900'
-                          : 'border-slate-200 hover:border-slate-400'
-                      }`}
-                    >
-                      <img
-                        src={imgUrl}
-                        alt={`ภาพมุมที่ ${idx + 1}`}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
+                }
+              />
             </div>
 
             {/* Engine Sound Clip Section */}
@@ -494,11 +459,11 @@ export function MotorcycleDetailModal({
                         data-testid="moto-detail-cash-price"
                         className="font-mono text-2xl sm:text-3xl font-bold text-navy-900 tabular-nums mt-0.5"
                       >
-                        ฿{bike.cashPriceThb.toLocaleString('th-TH')}
+                        ฿{(Number(bike.cashPriceThb) || 0).toLocaleString('th-TH')}
                       </p>
                     </div>
                     <div className="text-right text-xs text-slate-600 font-mono tabular-nums">
-                      <p>ไมล์ {bike.mileageKm.toLocaleString('th-TH')} กม.</p>
+                      <p>ไมล์ {(Number(bike.mileageKm) || 0).toLocaleString('th-TH')} กม.</p>
                       <p className="mt-0.5">สี{bike.color}</p>
                     </div>
                   </div>
@@ -575,7 +540,7 @@ export function MotorcycleDetailModal({
                             }
                             className="px-2.5 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:border-navy-900 hover:text-navy-900 transition-colors"
                           >
-                            {preset.label} (฿{preset.amount.toLocaleString('th-TH')})
+                            {preset.label} (฿{(Number(preset.amount) || 0).toLocaleString('th-TH')})
                           </button>
                         ))}
                       </div>
@@ -623,7 +588,7 @@ export function MotorcycleDetailModal({
                           data-testid="moto-calc-monthly-output"
                           className="font-mono text-2xl font-bold text-blue-800 tabular-nums"
                         >
-                          ฿{calc.monthlyInstallmentThb.toLocaleString('th-TH')}
+                          ฿{(Number(calc.monthlyInstallmentThb) || 0).toLocaleString('th-TH')}
                         </span>
                       </div>
 
@@ -631,7 +596,7 @@ export function MotorcycleDetailModal({
                         <div className="flex justify-between gap-2">
                           <span>ยอดจัดไฟแนนซ์</span>
                           <span className="font-mono font-semibold text-navy-900 tabular-nums">
-                            ฿{calc.financedAmountThb.toLocaleString('th-TH')}
+                            ฿{(Number(calc.financedAmountThb) || 0).toLocaleString('th-TH')}
                           </span>
                         </div>
                         <div className="flex justify-between gap-2">
@@ -643,7 +608,7 @@ export function MotorcycleDetailModal({
                         <div className="flex justify-between gap-2">
                           <span>ยอดรวมตลอดสัญญา (รวมดาวน์)</span>
                           <span className="font-mono font-semibold text-navy-900 tabular-nums">
-                            ฿{calc.totalOverallPayableThb.toLocaleString('th-TH')}
+                            ฿{(Number(calc.totalOverallPayableThb) || 0).toLocaleString('th-TH')}
                           </span>
                         </div>
                       </div>
@@ -762,15 +727,15 @@ export function MotorcycleDetailModal({
                   <div className="flex justify-between gap-2">
                     <span className="text-slate-500">ราคาเงินสด</span>
                     <span className="font-mono font-bold text-navy-900 tabular-nums">
-                      ฿{bike.cashPriceThb.toLocaleString('th-TH')}
+                      ฿{(Number(bike.cashPriceThb) || 0).toLocaleString('th-TH')}
                     </span>
                   </div>
                   {paymentType === 'INSTALLMENT' && (
                     <div className="flex justify-between gap-2 pt-1 border-t border-slate-100">
                       <span className="text-slate-500">แผนผ่อนที่เลือก</span>
                       <span className="font-mono font-semibold text-blue-800 text-right tabular-nums">
-                        ดาวน์ ฿{calc.downPaymentThb.toLocaleString('th-TH')} · {calc.termMonths} งวด (฿
-                        {calc.monthlyInstallmentThb.toLocaleString('th-TH')}/ด.)
+                        ดาวน์ ฿{(Number(calc.downPaymentThb) || 0).toLocaleString('th-TH')} · {calc.termMonths} งวด (฿
+                        {(Number(calc.monthlyInstallmentThb) || 0).toLocaleString('th-TH')}/ด.)
                       </span>
                     </div>
                   )}
@@ -874,7 +839,7 @@ export function MotorcycleDetailModal({
                       data-testid="moto-booking-deposit-amount"
                       className="font-mono text-sm font-bold text-blue-800 tabular-nums"
                     >
-                      ฿{depositAmountThb.toLocaleString('th-TH')}
+                      ฿{(Number(depositAmountThb) || 0).toLocaleString('th-TH')}
                     </span>
                   </div>
 
@@ -1001,14 +966,14 @@ export function MotorcycleDetailModal({
                       รูปแบบ:{' '}
                       <strong>
                         {paymentType === 'CASH'
-                          ? `ซื้อเงินสด (฿${bike.cashPriceThb.toLocaleString('th-TH')})`
-                          : `ซื้อเงินผ่อน (ดาวน์ ฿${calc.downPaymentThb.toLocaleString('th-TH')} · ${calc.termMonths} งวด · ฿${calc.monthlyInstallmentThb.toLocaleString('th-TH')}/ด.)`}
+                          ? `ซื้อเงินสด (฿${(Number(bike.cashPriceThb) || 0).toLocaleString('th-TH')})`
+                          : `ซื้อเงินผ่อน (ดาวน์ ฿${(Number(calc.downPaymentThb) || 0).toLocaleString('th-TH')} · ${calc.termMonths} งวด · ฿${(Number(calc.monthlyInstallmentThb) || 0).toLocaleString('th-TH')}/ด.)`}
                       </strong>
                     </p>
                     <p>
                       ยอดมัดจำที่แจ้งโอน:{' '}
                       <strong className="font-mono">
-                        ฿{depositAmountThb.toLocaleString('th-TH')}
+                        ฿{(Number(depositAmountThb) || 0).toLocaleString('th-TH')}
                       </strong>
                     </p>
                   </div>

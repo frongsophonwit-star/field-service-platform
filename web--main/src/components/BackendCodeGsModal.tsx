@@ -352,7 +352,7 @@ export function BackendCodeGsModal({
                   ? 'Sheets: Products · Orders · Repair_Jobs · Consignments'
                   : 'Sheets: Motorcycles · Motorcycle_Bookings · Installment_Contracts · Payment_Receipts · MA_Contracts'}
             </span>
-            <span className="shrink-0">{lineCount.toLocaleString('th-TH')} บรรทัด</span>
+            <span className="shrink-0">{(Number(lineCount) || 0).toLocaleString('th-TH')} บรรทัด</span>
           </div>
 
           <textarea

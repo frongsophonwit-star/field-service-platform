@@ -35,13 +35,22 @@ export function parseBulkAffiliatePaste(rawText: string): any[] {
         ? line.split('|').map((p) => p.trim())
         : [line];
 
-    const urlMatch = line.match(/https?:\/\/\S+/i);
-    if (!urlMatch) continue;
-    const url = urlMatch[0];
+    const urlMatches = line.match(/https?:\/\/[^\s"'<>|]+/gi) || [];
+    if (!urlMatches.length) continue;
+
+    const affiliateUrlMatch =
+      urlMatches.find((u) => /shopee|shope\.ee|shp\.ee|collshp|lazada/i.test(u)) ||
+      urlMatches[0];
+    if (!affiliateUrlMatch) continue;
+    const url = affiliateUrlMatch;
+    const imageUrl =
+      urlMatches.find((u) => u !== url) ||
+      parts.find((p) => /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,/i.test(p)) ||
+      '';
 
     const lower = url.toLowerCase();
     const platform: 'Shopee' | 'Lazada' | 'Partner' =
-      lower.includes('shopee') || lower.includes('collshp')
+      lower.includes('shopee') || lower.includes('shope.ee') || lower.includes('shp.ee') || lower.includes('collshp')
         ? 'Shopee'
         : lower.includes('lazada')
           ? 'Lazada'
@@ -54,7 +63,9 @@ export function parseBulkAffiliatePaste(rawText: string): any[] {
     if (parts.length === 1) {
       title = `สินค้าแนะนำ ${platform} #${i + 1}`;
     } else {
-      const nonUrlParts = parts.filter((p) => !p.startsWith('http'));
+      const nonUrlParts = parts.filter(
+        (p) => !/^https?:\/\//i.test(p) && !/^data:image\//i.test(p) && Boolean(p)
+      );
       title = nonUrlParts[0] || `สินค้าแนะนำ ${platform} #${i + 1}`;
       priceStr = nonUrlParts[1] || '';
       category = nonUrlParts[2] || category;
@@ -72,11 +83,11 @@ export function parseBulkAffiliatePaste(rawText: string): any[] {
       platform,
       category,
       price: numericPrice,
-      priceRange: priceStr || (numericPrice > 0 ? `฿${numericPrice.toLocaleString()}` : 'ดูราคาหน้าเว็บ'),
+      priceRange: priceStr || (numericPrice > 0 ? `฿${(Number(numericPrice) || 0).toLocaleString()}` : 'ดูราคาหน้าเว็บ'),
       specNote: `นำเข้าแบบกลุ่ม (${platform})`,
       url,
       affiliateUrl: url,
-      imageUrl: '',
+      imageUrl,
       isActive: true,
     });
   }

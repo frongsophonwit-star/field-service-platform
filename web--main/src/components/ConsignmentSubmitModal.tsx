@@ -47,7 +47,7 @@ interface ConsignmentSubmitModalProps {
 }
 
 function formatThb(amount: number): string {
-  return `฿${Math.round(amount).toLocaleString('th-TH')}`;
+  return `฿${(Number(Math.round(Number(amount) || 0)) || 0).toLocaleString('th-TH')}`;
 }
 
 export function ConsignmentSubmitModal({

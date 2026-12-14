@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Check, Copy, KeyRound, Send, ShieldCheck } from 'lucide-react';
+import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from '../utils/safeHttp';
 import {
   ORG_ROLE_POLICIES,
   resolveRolePolicy,
@@ -85,20 +86,17 @@ export function StaffRemoteControlPanel({ staffAppUrl: _staffAppUrl }: StaffRemo
     }
     setBusy(true);
     try {
-      const response = await fetch(normalizedEndpoint, {
+      const res = await safeFetchJson<{ ok?: boolean; error?: string }>(normalizedEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-control-key': controlKey.trim(),
         },
         body,
+        timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
       });
-      const data = (await response.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-      };
-      if (!response.ok || data.ok !== true) {
-        throw new Error(data.error || `Worker ตอบกลับสถานะ ${response.status}`);
+      if (!res.ok || res.data?.ok !== true) {
+        throw new Error(res.data?.error || res.error || `Worker ตอบกลับสถานะ ${res.status}`);
       }
       return true;
     } catch (error) {

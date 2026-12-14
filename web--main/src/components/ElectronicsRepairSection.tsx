@@ -1,9 +1,15 @@
 import { useState } from 'react';
 import {
   Camera,
+  Car,
+  Check,
+  Copy,
+  Cpu,
   Package,
+  PlugZap,
   QrCode,
   SearchCheck,
+  ShieldCheck,
   Video,
   Wrench,
 } from 'lucide-react';
@@ -11,6 +17,7 @@ import { ProfileData } from '../data/portfolioData';
 import { PortfolioLang } from '../data/portfolioI18n';
 import { CustomerRepairRequestDraft, RepairJob } from '../utils/commerceHubLogic';
 import { MailInRepairModal } from './MailInRepairModal';
+import { EditableText } from './EditableText';
 import { DEFAULT_SITE_CONTENT, SiteContent } from '../utils/siteContent';
 
 interface ElectronicsRepairSectionProps {
@@ -70,13 +77,14 @@ const REPAIR_STEPS = [
 ];
 
 const SUPPORTED_REPAIR_TYPES = [
-  'บอร์ดแอร์ Inverter (คอยล์เย็น / คอยล์ร้อน)',
-  'บอร์ดควบคุมเครื่องซักผ้า / ตู้เย็น / ไมโครเวฟ',
-  'เพาเวอร์ซัพพลายสวิตชิ่ง / อินเวอร์เตอร์ / เครื่องชาร์จ',
-  'ชุดไฟควบคุมอุปกรณ์ช่างและบอร์ดอิเล็กทรอนิกส์ทั่วไป',
+  'ซ่อมแผงวงจร/บอร์ดอินเวอร์เตอร์ (แอร์ คอยล์เย็น-คอยล์ร้อน, เครื่องซักผ้า, ตู้เย็น) ส่งพัสดุทั่วประเทศ (ตรวจเช็กฟรี)',
+  'สแกนไฟโชว์รถ OBD2 + อ่าน/ลบโค้ด + ออกใบรายงาน PDF (โซนพระราม 3–ยานนาวา–สาทร)',
+  'ซ่อมเครื่องใช้ไฟฟ้าทั่วไป ไมโครเวฟ พัดลม หม้อหุงข้าว และเพาเวอร์ซัพพลายสวิตชิ่ง',
+  'บอร์ดควบคุมอุปกรณ์ช่าง อินเวอร์เตอร์ เครื่องชาร์จ และงานซ่อมระดับวงจรทุกชนิด',
 ];
 
 export function ElectronicsRepairSection({
+  profile,
   lang,
   repairShopAddress,
   requestModalOpen,
@@ -87,25 +95,75 @@ export function ElectronicsRepairSection({
 }: ElectronicsRepairSectionProps) {
   const isEn = lang === 'en';
   const [internalRequestModalOpen, setInternalRequestModalOpen] = useState(false);
+  const [copiedShopAddr, setCopiedShopAddr] = useState(false);
   const modalOpen = requestModalOpen ?? internalRequestModalOpen;
   const setModalOpen = onRequestModalOpenChange ?? setInternalRequestModalOpen;
+  const effectiveAddress = repairShopAddress?.trim() || DEFAULT_SITE_CONTENT.repairShopAddress;
+
+  const handleCopyShopAddress = async () => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(effectiveAddress);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = effectiveAddress;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedShopAddr(true);
+      window.setTimeout(() => setCopiedShopAddr(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   return (
     <section
       id="electronics-repair"
       data-testid="electronics-repair-section"
-      aria-label={isEn ? 'Mail-in Electronics & PCB Repair Service' : 'บริการรับซ่อมเครื่องใช้ไฟฟ้าและบอร์ดอิเล็กทรอนิกส์'}
+      aria-label={isEn ? 'Mail-in Electronics & PCB Repair Service' : 'บริการรับซ่อมแผงวงจร สแกน OBD2 และเครื่องใช้ไฟฟ้า'}
       className="bg-slate-300/70 border-b border-slate-400 py-5 sm:py-10"
     >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-3">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-4">
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 bg-slate-900 border border-slate-700 rounded-xl p-5">
-          <div className="max-w-2xl">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
-              {isEn
-                ? 'Appliance & Electronics Board Repair'
-                : 'บริการรับซ่อมเครื่องใช้ไฟฟ้า & บอร์ดอิเล็กทรอนิกส์'}
-            </h2>
+          <div className="max-w-2xl space-y-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-[11px] font-semibold text-emerald-200">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
+              <EditableText
+                id={`repair.badge.${lang}`}
+                defaultValue={
+                  isEn
+                    ? 'Owner-technician inspects & repairs every case personally'
+                    : 'ช่างเจ้าของลงมือตรวจเช็กและซ่อมเองทุกเคส คุยตรงกับคนซ่อมจริง'
+                }
+              />
+            </div>
+            <EditableText
+              as="h2"
+              id={`repair.title.${lang}`}
+              className="font-display text-2xl sm:text-3xl font-bold text-white"
+              defaultValue={
+                isEn
+                  ? 'PCB Mail-In Repair, OBD2 Diagnostics & Appliance Service'
+                  : 'ซ่อมแผงวงจรส่งพัสดุ · สแกน OBD2 · ซ่อมเครื่องใช้ไฟฟ้าทั่วไป'
+              }
+            />
+            <EditableText
+              as="p"
+              id={`repair.subtitle.${lang}`}
+              multiline
+              className="text-xs sm:text-sm text-slate-300 leading-relaxed"
+              defaultValue={
+                isEn
+                  ? 'Free PCB inspection nationwide, on-site OBD2 scanning with PDF report (Rama 3–Yannawa–Sathorn), and direct owner-technician appliance repairs.'
+                  : 'ส่งบอร์ดอินเวอร์เตอร์ทางพัสดุทั่วประเทศ (ตรวจเช็กฟรี) · นัดสแกนไฟโชว์รถ OBD2 พร้อมใบรายงาน PDF โซนพระราม 3–ยานนาวา–สาทร · ซ่อมเครื่องใช้ไฟฟ้าทั่วไป'
+              }
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -113,11 +171,11 @@ export function ElectronicsRepairSection({
               type="button"
               data-testid="repair-open-request-btn"
               onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-950 bg-amber-500 rounded-lg hover:bg-orange-600 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-950 bg-amber-500 rounded-lg hover:bg-amber-400 transition-colors whitespace-nowrap cursor-pointer"
             >
               <Wrench className="w-4 h-4" aria-hidden="true" />
               <span>
-                {isEn ? 'Request Repair & Free Estimate' : 'แจ้งซ่อม & ส่งอาการประเมินราคา'}
+                {isEn ? 'Request Repair & Free Estimate' : 'แจ้งซ่อม & ส่งอาการประเมินราคาฟรี'}
               </span>
             </button>
 
@@ -125,11 +183,82 @@ export function ElectronicsRepairSection({
               type="button"
               data-testid="repair-open-tracking-btn"
               onClick={() => onOpenCustomerTracking()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-sky-600 border border-sky-700 rounded-lg hover:bg-sky-700 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-sky-600 border border-sky-700 rounded-lg hover:bg-sky-700 transition-colors whitespace-nowrap cursor-pointer"
             >
               <SearchCheck className="w-4 h-4 text-white" aria-hidden="true" />
-              <span>{isEn ? 'Track Repair Status' : 'เช็กสถานะงานซ่อมพัสดุ'}</span>
+              <span>{isEn ? 'Track Repair Status' : 'เช็กสถานะงานซ่อมด้วยเบอร์โทร'}</span>
             </button>
+          </div>
+        </div>
+
+        {/* 3 Core Services Highlight Strip */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="bg-white border border-slate-300 rounded-xl p-4 space-y-2">
+            <div className="flex items-center gap-2 text-amber-800 font-bold text-xs">
+              <Cpu className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <EditableText id="repair.card1.tag" defaultValue="บริการหลักที่ 1 · ส่งพัสดุทั่วประเทศ" />
+            </div>
+            <EditableText
+              as="h3"
+              id="repair.card1.title"
+              className="font-display text-sm font-bold text-navy-900"
+              defaultValue="ซ่อมแผงวงจร / บอร์ดอินเวอร์เตอร์ (ตรวจเช็กฟรี)"
+            />
+            <EditableText
+              as="p"
+              id="repair.card1.desc"
+              multiline
+              className="text-xs text-slate-600 leading-relaxed"
+              defaultValue="บอร์ดแอร์ เครื่องซักผ้า ตู้เย็น เพาเวอร์ซัพพลาย ช่างเจ้าของไล่วงจรซ่อมเอง ส่งคลิปเทสต์โหลดจริงให้ดูก่อนโอน"
+            />
+          </div>
+
+          <div className="bg-white border border-slate-300 rounded-xl p-4 space-y-2">
+            <div className="flex items-center gap-2 text-sky-800 font-bold text-xs">
+              <Car className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <EditableText id="repair.card2.tag" defaultValue="บริการหลักที่ 2 · โซนพระราม 3–ยานนาวา–สาทร" />
+            </div>
+            <EditableText
+              as="h3"
+              id="repair.card2.title"
+              className="font-display text-sm font-bold text-navy-900"
+              defaultValue="สแกนไฟโชว์รถ OBD2 + ออกใบรายงาน PDF"
+            />
+            <EditableText
+              as="p"
+              id="repair.card2.desc"
+              multiline
+              className="text-xs text-slate-600 leading-relaxed"
+              defaultValue="ตรวจอ่านโค้ดไฟโชว์หน้าปัด วิเคราะห์ค่าจริงจากเซ็นเซอร์ พร้อมส่งใบรายงาน PDF ละเอียดให้เก็บไว้เปรียบเทียบก่อนเข้าอู่"
+            />
+            <a
+              href={`https://line.me/ti/p/~${encodeURIComponent(profile.lineId)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center text-xs font-bold text-sky-700 hover:text-sky-900"
+            >
+              นัดคิวสแกน OBD2 ทาง LINE →
+            </a>
+          </div>
+
+          <div className="bg-white border border-slate-300 rounded-xl p-4 space-y-2">
+            <div className="flex items-center gap-2 text-blue-800 font-bold text-xs">
+              <PlugZap className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <EditableText id="repair.card3.tag" defaultValue="บริการหลักที่ 3 · ซ่อมตรงจุดไม่เลี้ยงไข้" />
+            </div>
+            <EditableText
+              as="h3"
+              id="repair.card3.title"
+              className="font-display text-sm font-bold text-navy-900"
+              defaultValue="ซ่อมเครื่องใช้ไฟฟ้าทั่วไป"
+            />
+            <EditableText
+              as="p"
+              id="repair.card3.desc"
+              multiline
+              className="text-xs text-slate-600 leading-relaxed"
+              defaultValue="ซ่อมเครื่องใช้ไฟฟ้าในบ้านและอุปกรณ์ช่าง ตรวจเช็กอาการจริง แจ้งราคาก่อนซ่อมทุกครั้ง คุยตรงกับช่างเจ้าของร้าน"
+            />
           </div>
         </div>
 
@@ -152,12 +281,19 @@ export function ElectronicsRepairSection({
                     </span>
                     <Icon className="w-4 h-4 text-navy-900" aria-hidden="true" />
                   </div>
-                  <h3 className="font-display text-sm font-bold text-navy-900 leading-snug">
-                    {isEn ? item.titleEn : content.repairSteps[index]}
-                  </h3>
-                  <p className="hidden sm:block text-xs text-slate-600 leading-relaxed">
-                    {isEn ? item.descEn : item.descTh}
-                  </p>
+                  <EditableText
+                    as="h3"
+                    id={`repair.step.${item.step}.title.${lang}`}
+                    className="font-display text-sm font-bold text-navy-900 leading-snug"
+                    defaultValue={isEn ? item.titleEn : content.repairSteps[index]}
+                  />
+                  <EditableText
+                    as="p"
+                    id={`repair.step.${item.step}.desc.${lang}`}
+                    multiline
+                    className="hidden sm:block text-xs text-slate-600 leading-relaxed"
+                    defaultValue={isEn ? item.descEn : item.descTh}
+                  />
                 </div>
               </div>
             );
@@ -196,13 +332,42 @@ export function ElectronicsRepairSection({
               <li key={label}>{label}</li>
             ))}
           </ul>
+          <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-slate-700 space-y-0.5">
+              <EditableText
+                as="p"
+                id="repair.address.heading"
+                className="font-bold text-navy-900"
+                defaultValue="ที่อยู่รับพัสดุส่งซ่อมบอร์ด (กรุณาเขียนรหัส REP-XXXX แนบในกล่อง)"
+              />
+              <EditableText
+                as="p"
+                id="repair.address.value"
+                multiline
+                className="whitespace-pre-line leading-relaxed"
+                defaultValue={effectiveAddress}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleCopyShopAddress()}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 shrink-0 cursor-pointer"
+            >
+              {copiedShopAddr ? (
+                <Check className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{copiedShopAddr ? 'คัดลอกที่อยู่แล้ว' : 'คัดลอกที่อยู่ส่งพัสดุ'}</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {modalOpen && (
         <MailInRepairModal
           lang={lang}
-          repairShopAddress={repairShopAddress}
+          repairShopAddress={effectiveAddress}
           onClose={() => setModalOpen(false)}
           onSubmitRepairRequest={onSubmitRepairRequest}
           onOpenCustomerTracking={onOpenCustomerTracking}

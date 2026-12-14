@@ -1,6 +1,7 @@
 import { validateLiveStatsEndpoint } from './clientToolsLogic';
 import { generateNextBookingNo } from './documentNumberEngine';
 import { replaceLegacyDemoDomains } from './hubLogic';
+import { DEFAULT_HTTP_TIMEOUT_MS, safeFetchJson } from './safeHttp';
 
 export type MotorcycleCategory = 'AUTOMATIC' | 'CLASSIC_GEAR';
 export type MotorcycleStatus = 'AVAILABLE' | 'PENDING_BOOKING' | 'RESERVED' | 'SOLD';
@@ -496,10 +497,10 @@ export function buildMotorcycleLineBookingMessage(
 ): string {
   return [
     `สนใจจอง / สอบถามรถมอเตอร์ไซค์: ${bike.model} (ปี ${bike.year})`,
-    `เลขไมล์: ${bike.mileageKm.toLocaleString('th-TH')} กม. · สี${bike.color}`,
-    `ราคาเงินสด: ฿${plan.cashPriceThb.toLocaleString('th-TH')}`,
-    `แผนผ่อนที่คำนวณไว้: ดาวน์ ฿${plan.downPaymentThb.toLocaleString('th-TH')} · ผ่อน ${plan.termMonths} งวด`,
-    `ค่างวดประมาณ: ฿${plan.monthlyInstallmentThb.toLocaleString('th-TH')} / เดือน (ดอกเบี้ย ${plan.monthlyInterestRatePct}%/เดือน)`,
+    `เลขไมล์: ${(Number(bike.mileageKm) || 0).toLocaleString('th-TH')} กม. · สี${bike.color}`,
+    `ราคาเงินสด: ฿${(Number(plan.cashPriceThb) || 0).toLocaleString('th-TH')}`,
+    `แผนผ่อนที่คำนวณไว้: ดาวน์ ฿${(Number(plan.downPaymentThb) || 0).toLocaleString('th-TH')} · ผ่อน ${plan.termMonths} งวด`,
+    `ค่างวดประมาณ: ฿${(Number(plan.monthlyInstallmentThb) || 0).toLocaleString('th-TH')} / เดือน (ดอกเบี้ย ${plan.monthlyInterestRatePct}%/เดือน)`,
     `รบกวนแจ้งนัดดูรถหรือเงื่อนไขการจองครับ`,
   ].join('\n');
 }
@@ -1458,7 +1459,7 @@ export function buildDailyLineAlertSummary(
     lines.push(`🏍️ งวดผ่อนรถมอเตอร์ไซค์ (${motoAlerts.length} รายการ):`);
     for (const a of motoAlerts) {
       lines.push(
-        `• ${a.contract.buyerName} (${a.contract.contractNo}) — งวด ${a.nextInstallmentNo}/${a.contract.termMonths} ยอด ฿${a.contract.monthlyInstallmentThb.toLocaleString('th-TH')} · ${a.label}`
+        `• ${a.contract.buyerName} (${a.contract.contractNo}) — งวด ${a.nextInstallmentNo}/${a.contract.termMonths} ยอด ฿${(Number(a.contract.monthlyInstallmentThb) || 0).toLocaleString('th-TH')} · ${a.label}`
       );
     }
   }
@@ -1472,7 +1473,7 @@ export function buildDailyLineAlertSummary(
           ? `หมดอายุแล้ว ${Math.abs(m.daysRemaining)} วัน`
           : `เหลือ ${m.daysRemaining} วัน (หมด ${m.maEndDate})`;
       lines.push(
-        `• ${m.clientName} (${m.appName}) — ${statusText} · ค่าต่ออายุ ฿${m.renewalFeeThb.toLocaleString('th-TH')}`
+        `• ${m.clientName} (${m.appName}) — ${statusText} · ค่าต่ออายุ ฿${(Number(m.renewalFeeThb) || 0).toLocaleString('th-TH')}`
       );
     }
   }
@@ -2430,25 +2431,23 @@ export async function fetchPublicPortalContract(
   const url = `${validUrl.value}${validUrl.value.includes('?') ? '&' : '?'}action=portal&contractNo=${encodeURIComponent(
     contractNo.trim()
   )}&token=${encodeURIComponent(token.trim())}`;
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 9000);
-  try {
-    const res = await fetch(url, { mode: 'cors', signal: controller.signal });
-    if (!res.ok) return { ok: false, error: 'ไม่สามารถดึงข้อมูลสัญญาได้' };
-    const json = (await res.json()) as {
-      ok?: boolean;
-      contract?: InstallmentContractItem;
-      error?: string;
+  const res = await safeFetchJson<{
+    ok?: boolean;
+    contract?: InstallmentContractItem;
+    error?: string;
+  }>(url, {
+    method: 'GET',
+    mode: 'cors',
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok || !res.data.contract) {
+    return {
+      ok: false,
+      error: res.data?.error || res.error || 'ไม่พบข้อมูลสัญญา หรือรหัสเข้าถึงไม่ถูกต้อง',
     };
-    if (!json || !json.ok || !json.contract) {
-      return { ok: false, error: json?.error || 'ไม่พบข้อมูลสัญญา หรือรหัสเข้าถึงไม่ถูกต้อง' };
-    }
-    return { ok: true, contract: json.contract };
-  } catch {
-    return { ok: false, error: 'ไม่สามารถเชื่อมต่อฐานข้อมูลสัญญาได้ในขณะนี้' };
-  } finally {
-    window.clearTimeout(timer);
   }
+  return { ok: true, contract: res.data.contract };
 }
 
 export async function lookupCustomerContractRemote(
@@ -2459,39 +2458,33 @@ export async function lookupCustomerContractRemote(
   if (!validUrl.ok || !validUrl.value) {
     return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
   }
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await fetch(validUrl.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'customerLookup',
-        phone: normalizePhoneDigits(credentials.phone),
-        idLast4: normalizePhoneDigits(credentials.idLast4),
-        contractNo: credentials.contractNo?.trim() || '',
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'ไม่สามารถเชื่อมต่อฐานข้อมูลสัญญาได้' };
-    const json = (await res.json()) as {
-      ok?: boolean;
-      contract?: InstallmentContractItem;
-      error?: string;
+  const res = await safeFetchJson<{
+    ok?: boolean;
+    contract?: InstallmentContractItem;
+    error?: string;
+  }>(validUrl.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'customerLookup',
+      phone: normalizePhoneDigits(credentials.phone),
+      idLast4: normalizePhoneDigits(credentials.idLast4),
+      contractNo: credentials.contractNo?.trim() || '',
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok || !res.data.contract) {
+    return {
+      ok: false,
+      error:
+        res.data?.error ||
+        res.error ||
+        'ไม่พบข้อมูลสัญญาที่ตรงกับเบอร์โทรและเลขท้ายบัตรประชาชน 4 หลัก',
     };
-    if (!json || !json.ok || !json.contract) {
-      return {
-        ok: false,
-        error: json?.error || 'ไม่พบข้อมูลสัญญาที่ตรงกับเบอร์โทรและเลขท้ายบัตรประชาชน 4 หลัก',
-      };
-    }
-    return { ok: true, contract: json.contract };
-  } catch {
-    return { ok: false, error: 'ไม่สามารถเชื่อมต่อฐานข้อมูลสัญญาได้ในขณะนี้' };
-  } finally {
-    window.clearTimeout(timer);
   }
+  return { ok: true, contract: res.data.contract };
 }
 
 export async function submitCustomerSlipRemote(
@@ -2516,42 +2509,33 @@ export async function submitCustomerSlipRemote(
   if (!validUrl.ok || !validUrl.value) {
     return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
   }
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
-  try {
-    const res = await fetch(validUrl.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'customerSubmitSlip',
-        contractNo: payload.contractNo,
-        portalToken: payload.portalToken || '',
-        phone: payload.phone ? normalizePhoneDigits(payload.phone) : '',
-        idLast4: payload.idLast4 ? normalizePhoneDigits(payload.idLast4) : '',
-        amountThb: payload.amountThb,
-        slipDataUrl: payload.slipDataUrl,
-        slipFileName: payload.slipFileName || '',
-        note: payload.note || '',
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'ไม่สามารถส่งสลิปเข้าสู่ระบบได้' };
-    const json = (await res.json()) as {
-      ok?: boolean;
-      contract?: InstallmentContractItem;
-      slipDriveUrl?: string;
-      error?: string;
-    };
-    if (!json || !json.ok) {
-      return { ok: false, error: json?.error || 'ส่งสลิปไม่สำเร็จ' };
-    }
-    return { ok: true, contract: json.contract, slipDriveUrl: json.slipDriveUrl };
-  } catch {
-    return { ok: false, error: 'ไม่สามารถเชื่อมต่อระบบหลังบ้านได้ในขณะนี้' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{
+    ok?: boolean;
+    contract?: InstallmentContractItem;
+    slipDriveUrl?: string;
+    error?: string;
+  }>(validUrl.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'customerSubmitSlip',
+      contractNo: payload.contractNo,
+      portalToken: payload.portalToken || '',
+      phone: payload.phone ? normalizePhoneDigits(payload.phone) : '',
+      idLast4: payload.idLast4 ? normalizePhoneDigits(payload.idLast4) : '',
+      amountThb: payload.amountThb,
+      slipDataUrl: payload.slipDataUrl,
+      slipFileName: payload.slipFileName || '',
+      note: payload.note || '',
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'ส่งสลิปไม่สำเร็จ' };
   }
+  return { ok: true, contract: res.data.contract, slipDriveUrl: res.data.slipDriveUrl };
 }
 
 export async function submitMotorcycleBookingRemote(
@@ -2567,44 +2551,35 @@ export async function submitMotorcycleBookingRemote(
   if (!validUrl.ok || !validUrl.value) {
     return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
   }
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
-  try {
-    const res = await fetch(validUrl.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'submitMotoBooking',
-        motorcycleId: draft.motorcycleId,
-        customerName: draft.customerName,
-        customerPhone: draft.customerPhone,
-        paymentType: draft.paymentType,
-        downPaymentThb: draft.downPaymentThb,
-        termMonths: draft.termMonths,
-        depositAmountThb: draft.depositAmountThb,
-        slipDataUrl: draft.slipDataUrl,
-        slipFileName: draft.slipFileName || '',
-        notes: draft.notes || '',
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return { ok: false, error: 'ส่งคำขอจองรถไม่สำเร็จ' };
-    const json = (await res.json()) as {
-      ok?: boolean;
-      bookingNo?: string;
-      slipDriveUrl?: string;
-      error?: string;
-    };
-    if (!json || !json.ok) {
-      return { ok: false, error: json?.error || 'ส่งคำขอจองรถไม่สำเร็จ' };
-    }
-    return { ok: true, bookingNo: json.bookingNo, slipDriveUrl: json.slipDriveUrl };
-  } catch {
-    return { ok: false, error: 'ไม่สามารถเชื่อมต่อระบบหลังบ้านได้ในขณะนี้' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{
+    ok?: boolean;
+    bookingNo?: string;
+    slipDriveUrl?: string;
+    error?: string;
+  }>(validUrl.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'submitMotoBooking',
+      motorcycleId: draft.motorcycleId,
+      customerName: draft.customerName,
+      customerPhone: draft.customerPhone,
+      paymentType: draft.paymentType,
+      downPaymentThb: draft.downPaymentThb,
+      termMonths: draft.termMonths,
+      depositAmountThb: draft.depositAmountThb,
+      slipDataUrl: draft.slipDataUrl,
+      slipFileName: draft.slipFileName || '',
+      notes: draft.notes || '',
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return { ok: false, error: res.data?.error || res.error || 'ส่งคำขอจองรถไม่สำเร็จ' };
   }
+  return { ok: true, bookingNo: res.data.bookingNo, slipDriveUrl: res.data.slipDriveUrl };
 }
 
 export async function callMotorcycleOwnerApi<T = Record<string, unknown>>(
@@ -2621,31 +2596,26 @@ export async function callMotorcycleOwnerApi<T = Record<string, unknown>>(
     return { ok: false, error: 'กรุณากรอก OWNER_SECRET_KEY ก่อนเชื่อมต่อ' };
   }
 
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await fetch(validUrl.value, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action,
-        secretKey: secretKey.trim(),
-        ...payload,
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      return { ok: false, error: `เซิร์ฟเวอร์ตอบกลับสถานะ ${res.status}` };
-    }
-    const json = (await res.json()) as { ok?: boolean; error?: string } & T;
-    if (!json || !json.ok) {
-      return { ok: false, error: json?.error || 'การเชื่อมต่อไม่สำเร็จ' };
-    }
-    return { ok: true, data: json };
-  } catch {
-    return { ok: false, error: 'ไม่สามารถเชื่อมต่อ Web App URL ได้ (ตรวจสอบอินเทอร์เน็ตหรือสิทธิ์ Deploy)' };
-  } finally {
-    window.clearTimeout(timer);
+  const res = await safeFetchJson<{ ok?: boolean; error?: string } & T>(validUrl.value, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action,
+      secretKey: secretKey.trim(),
+      ...payload,
+    }),
+    timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+    allowTextJson: true,
+  });
+  if (!res.ok || !res.data?.ok) {
+    return {
+      ok: false,
+      error:
+        res.data?.error ||
+        res.error ||
+        'ไม่สามารถเชื่อมต่อ Web App URL ได้ (ตรวจสอบอินเทอร์เน็ตหรือสิทธิ์ Deploy)',
+    };
   }
+  return { ok: true, data: res.data };
 }

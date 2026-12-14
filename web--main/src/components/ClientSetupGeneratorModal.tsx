@@ -84,7 +84,7 @@ export function ClientSetupGeneratorModal({
       setNotice('คัดลอกโค้ด Code.gs ทั้งหมดแล้ว พร้อมวางใน Google Apps Script ของลูกค้า');
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      setError('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณากดดาวน์โหลดไฟล์ Code.gs แทน');
+      setError('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณากดดาวน์โหลดไฟล์ Code.gs ᷹');
     }
   };
 

@@ -1,215 +1,249 @@
-import { useState } from 'react';
-import {
-  ArrowDownRight,
-  PackageSearch,
-  ShieldCheck,
-  ShoppingBag,
-  Truck,
-  Wrench,
-} from 'lucide-react';
+import { Car, Cpu, PlugZap, SearchCheck, ShieldCheck, ShoppingBag, Wrench } from 'lucide-react';
 import { ProfileData } from '../data/portfolioData';
 import { HERO_I18N, PortfolioLang } from '../data/portfolioI18n';
-import { PortfolioWorkStats } from '../utils/clientToolsLogic';
-import { DEFAULT_SITE_CONTENT, SiteContent } from '../utils/siteContent';
+import { EditableImage } from './EditableImage';
+import { EditableText } from './EditableText';
 
 interface HeroSectionProps {
   profile: ProfileData;
   lang: PortfolioLang;
-  certificationsCount: number;
-  workStats: PortfolioWorkStats;
-  onGoContact?: () => void;
-  onExploreWork?: () => void;
-  onOpenStore?: () => void;
-  onOpenRepair?: () => void;
-  onOpenCustomerPortal?: () => void;
-  content?: SiteContent;
+  onExploreCatalog: () => void;
+  onScrollToRoadmap: () => void;
+  onOpenRepairRequest?: () => void;
+  onOpenCustomerTracking?: () => void;
 }
 
 export function HeroSection({
   profile,
   lang,
-  certificationsCount,
-  workStats,
-  onGoContact,
-  onExploreWork,
-  onOpenStore,
-  onOpenRepair,
-  onOpenCustomerPortal,
-  content = DEFAULT_SITE_CONTENT,
+  onExploreCatalog,
+  onScrollToRoadmap,
+  onOpenRepairRequest,
+  onOpenCustomerTracking,
 }: HeroSectionProps) {
-  const [imageError, setImageError] = useState(false);
+  const isEn = lang === 'en';
   const t = HERO_I18N[lang];
 
-  const handleContactClick = () => {
-    if (onGoContact) {
-      onGoContact();
+  const handleRepairClick = () => {
+    onOpenRepairRequest?.();
+  };
+
+  const handleTrackingClick = () => {
+    if (onOpenCustomerTracking) {
+      onOpenCustomerTracking();
       return;
     }
-    document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+    onScrollToRoadmap();
   };
 
   return (
     <section
       id="top"
-      className="bg-slate-300/70 border-b border-slate-400"
+      data-testid="landing-hero-section"
+      className="bg-white border-b border-slate-200"
     >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-14 lg:pt-16 lg:pb-16">
-        {/* Split-Screen Editorial Hero */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 lg:py-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Left Typographic Hierarchy */}
           <div className="lg:col-span-7 flex flex-col justify-center">
-            <p className="text-xs sm:text-sm font-semibold text-blue-800 tracking-tight mb-4">
-              {lang === 'en'
-                ? '2 high-intent services · Ready to order in 1 tap'
-                : '2 บริการทำเงินหลัก · เลือกหรือส่งซ่อมได้ทันที'}
-            </p>
+            <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 mb-4">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+              <EditableText
+                id={`hero.badge.${lang}`}
+                defaultValue={
+                  isEn
+                    ? 'Owner-Operated Workshop · Talk Directly to the Technician Who Repairs Your Unit'
+                    : 'ช่างเจ้าของลงมือตรวจเช็กและซ่อมเองทุกเคส คุยตรงกับคนซ่อมจริง'
+                }
+              />
+            </div>
 
-            <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-navy-900 tracking-tight leading-[1.18] text-balance line-clamp-2">
-              {lang === 'en'
-                ? 'Technician-Tested Parts & Mail-in Electronics Repair'
-                : content.heroTitle}
-            </h1>
+            <EditableText
+              as="h1"
+              id={`hero.title.${lang}`}
+              multiline
+              className="font-display text-2xl sm:text-4xl lg:text-[40px] font-bold text-navy-900 tracking-tight leading-[1.2] text-balance"
+              defaultValue={
+                isEn
+                  ? 'Inverter PCB Mail-In Repair, OBD2 Diagnostics & General Appliance Service'
+                  : 'ซ่อมแผงวงจรอินเวอร์เตอร์ สแกนไฟโชว์รถ OBD2 และซ่อมเครื่องใช้ไฟฟ้าทั่วไป'
+              }
+            />
 
-            <p className="mt-5 text-sm sm:text-base text-slate-600 leading-[1.75] max-w-2xl">
-              {lang === 'en'
-                ? 'Buy bench-tested surplus parts and workshop gear, or ship an inverter, appliance or control board for expert component-level repair.'
-                : content.heroSubtitle}
-            </p>
+            <EditableText
+              as="p"
+              id={`hero.subtitle.${lang}`}
+              multiline
+              className="mt-4 text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl"
+              defaultValue={
+                isEn
+                  ? 'Every board, car diagnostic, and appliance is inspected and repaired personally by the owner-technician — free mail-in PCB inspection nationwide, on-site OBD2 PDF report (Rama 3–Yannawa–Sathorn), and reliable appliance repair.'
+                  : 'ช่างเจ้าของลงมือตรวจเช็กและซ่อมเองทุกเคส คุยตรงกับคนซ่อมจริง ไม่ผ่านนายหน้า พร้อมส่งคลิปเทสต์งานจริงก่อนโอนและเช็กสถานะด้วยเบอร์โทร 10 หลักได้ตลอด 24 ชม.'
+              }
+            />
 
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+            {/* 3 Core Revenue Services */}
+            <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 type="button"
-                data-testid="hero-open-store-cta"
-                onClick={onOpenStore}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-slate-950 bg-amber-500 rounded-lg hover:bg-orange-600 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+                onClick={handleRepairClick}
+                className="text-left rounded-xl border border-amber-300 bg-amber-50/70 hover:bg-amber-50 p-3 transition-colors cursor-pointer"
               >
-                <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-                <span>
-                  {lang === 'en'
-                    ? 'Shop Ready-to-Ship Parts & Tools'
-                    : content.storeCta}
-                </span>
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                  <Cpu className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                  <EditableText
+                    id={`hero.svc1.title.${lang}`}
+                    defaultValue={isEn ? '1. Mail-In PCB Repair' : '1. ซ่อมบอร์ดส่งพัสดุ'}
+                  />
+                </div>
+                <EditableText
+                  as="p"
+                  id={`hero.svc1.desc.${lang}`}
+                  className="mt-1 text-[11px] text-slate-700 leading-snug"
+                  defaultValue={
+                    isEn
+                      ? 'Inverter boards nationwide (free inspection)'
+                      : 'แผงวงจร/บอร์ดอินเวอร์เตอร์ ส่งพัสดุทั่วประเทศ (ตรวจเช็กฟรี)'
+                  }
+                />
               </button>
 
+              <a
+                href={`https://line.me/ti/p/~${encodeURIComponent(profile.lineId)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-left rounded-xl border border-sky-300 bg-sky-50/70 hover:bg-sky-50 p-3 transition-colors"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-bold text-sky-950">
+                  <Car className="w-4 h-4 text-sky-700 shrink-0" aria-hidden="true" />
+                  <EditableText
+                    id={`hero.svc2.title.${lang}`}
+                    defaultValue={isEn ? '2. OBD2 Car Scan' : '2. สแกนไฟโชว์รถ OBD2'}
+                  />
+                </div>
+                <EditableText
+                  as="p"
+                  id={`hero.svc2.desc.${lang}`}
+                  className="mt-1 text-[11px] text-slate-700 leading-snug"
+                  defaultValue={
+                    isEn
+                      ? 'Read/clear codes + PDF report (Rama 3–Yannawa–Sathorn)'
+                      : 'อ่าน-ลบโค้ด + ออกใบรายงาน PDF โซนพระราม 3–ยานนาวา–สาทร'
+                  }
+                />
+              </a>
+
+              <button
+                type="button"
+                onClick={handleRepairClick}
+                className="text-left rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 p-3 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-bold text-navy-900">
+                  <PlugZap className="w-4 h-4 text-blue-700 shrink-0" aria-hidden="true" />
+                  <EditableText
+                    id={`hero.svc3.title.${lang}`}
+                    defaultValue={isEn ? '3. General Appliances' : '3. เครื่องใช้ไฟฟ้าทั่วไป'}
+                  />
+                </div>
+                <EditableText
+                  as="p"
+                  id={`hero.svc3.desc.${lang}`}
+                  className="mt-1 text-[11px] text-slate-700 leading-snug"
+                  defaultValue={
+                    isEn
+                      ? 'AC, fridge, washing machine, microwave & PSU'
+                      : 'ซ่อมแอร์ ตู้เย็น เครื่องซักผ้า ไมโครเวฟ และเพาเวอร์ซัพพลาย'
+                  }
+                />
+              </button>
+            </div>
+
+            {/* Main Action Buttons */}
+            <div className="mt-6 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
               <button
                 type="button"
                 data-testid="hero-open-repair-cta"
-                onClick={onOpenRepair}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-sky-600 border border-sky-700 rounded-lg hover:bg-sky-700 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+                onClick={handleRepairClick}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-slate-950 bg-amber-500 rounded-xl hover:bg-amber-400 transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
               >
-                <Wrench className="w-4 h-4 text-white" aria-hidden="true" />
-                <span>
-                  {lang === 'en'
-                    ? 'Send a Board / Appliance for Repair'
-                    : content.repairCta}
-                </span>
+                <Wrench className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <EditableText
+                  id={`hero.cta.repair.${lang}`}
+                  defaultValue={
+                    isEn ? 'Mail-In PCB Repair (Free Check)' : 'ส่งซ่อมบอร์ด / ขอประเมินราคาฟรี'
+                  }
+                />
               </button>
-            </div>
 
-            <div
-              data-testid="hero-trust-bar"
-              className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-3"
-            >
-              <div className="flex items-start gap-2 rounded-xl border border-slate-300 bg-slate-100 px-4 py-3">
-                <ShieldCheck className="w-4 h-4 text-emerald-700 mt-0.5 shrink-0" />
-                <p className="text-xs font-medium text-slate-700">
-                  {content.trustItems[0]}
-                </p>
-              </div>
-              <div className="flex items-start gap-2 rounded-xl border border-slate-300 bg-slate-100 px-4 py-3">
-                <Truck className="w-4 h-4 text-blue-800 mt-0.5 shrink-0" />
-                <p className="text-xs font-medium text-slate-700">
-                  {content.trustItems[1]}
-                </p>
-              </div>
               <button
                 type="button"
-                data-testid="hero-trust-portal-btn"
-                onClick={onOpenCustomerPortal}
-                className="flex items-start gap-2 rounded-xl border border-sky-300 bg-sky-100 px-4 py-3 text-left hover:bg-sky-200 transition-colors"
+                data-testid="hero-open-store-cta"
+                onClick={onExploreCatalog}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-navy-900 rounded-xl hover:bg-navy-800 transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
               >
-                <PackageSearch className="w-4 h-4 text-blue-800 mt-0.5 shrink-0" />
-                <span className="text-xs font-semibold text-navy-900">
-                  {content.trustItems[2]}
-                </span>
+                <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <EditableText
+                  id={`hero.cta.store.${lang}`}
+                  defaultValue={
+                    isEn ? 'Spare Parts & Tools' : 'ดูอะไหล่ & เครื่องมือพร้อมส่ง'
+                  }
+                />
+              </button>
+
+              <button
+                type="button"
+                data-testid="hero-roadmap-cta"
+                onClick={handleTrackingClick}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-navy-900 bg-slate-100 border border-slate-300 rounded-xl hover:bg-slate-200 transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              >
+                <SearchCheck className="w-4 h-4 text-blue-800 shrink-0" aria-hidden="true" />
+                <EditableText
+                  id={`hero.cta.track.${lang}`}
+                  defaultValue={
+                    isEn ? 'Track Repair / Order' : 'เช็กสถานะด้วยเบอร์โทร'
+                  }
+                />
               </button>
             </div>
           </div>
 
-          {/* Right Media Frame (matches left column height on lg) */}
-          <div className="lg:col-span-5 flex">
-            <figure className="relative w-full h-40 sm:h-64 lg:h-full lg:min-h-[280px] rounded-xl overflow-hidden bg-slate-900 border border-slate-700">
-              {!imageError ? (
-                <img
-                  src={profile.heroImageUrl}
-                  alt={t.photoCaption}
-                  referrerPolicy="no-referrer"
-                  onError={() => setImageError(true)}
-                  className="w-full h-full object-cover object-center"
-                />
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-navy-900 to-navy-800 text-slate-200">
-                  <Wrench className="w-8 h-8 text-blue-300 mb-3" aria-hidden="true" />
-                  <p className="font-display font-semibold text-base">{t.fullName}</p>
-                  <p className="text-xs text-slate-300 mt-1">
-                    Multi-Skilled Building Maintenance (MEP &amp; Civil)
-                  </p>
-                </div>
-              )}
+          {/* Right Visual Frame */}
+          <div className="lg:col-span-5">
+            <figure className="relative w-full h-52 sm:h-64 lg:h-72 rounded-2xl overflow-hidden bg-slate-900 border border-slate-300 shadow-sm">
+              <EditableImage
+                id="hero.mainImage"
+                defaultSrc={profile.heroImageUrl || ''}
+                alt={t.photoCaption}
+                className="w-full h-full object-cover object-center"
+                containerClassName="relative w-full h-full"
+                fallback={
+                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-navy-900 to-navy-800 text-slate-200">
+                    <Wrench className="w-8 h-8 text-blue-300 mb-3" aria-hidden="true" />
+                    <p className="font-display font-semibold text-base">
+                      โสภณวิชญ์ เซอร์วิส · พระราม 3–ยานนาวา–สาทร
+                    </p>
+                    <p className="text-xs text-slate-300 mt-1">
+                      {isEn
+                        ? 'PCB Mail-In Repair · OBD2 PDF Diagnostics · Appliances'
+                        : 'ซ่อมบอร์ดส่งพัสดุ · สแกน OBD2 + PDF · ซ่อมเครื่องใช้ไฟฟ้า'}
+                    </p>
+                  </div>
+                }
+              />
 
               <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy-950/90 via-navy-950/55 to-transparent px-5 pt-10 pb-4 text-white">
-                <p className="text-xs font-medium text-slate-200">
-                  {t.photoCaption}
-                </p>
+                <EditableText
+                  as="p"
+                  id={`hero.caption.${lang}`}
+                  className="text-xs font-medium text-slate-100"
+                  defaultValue={
+                    isEn
+                      ? 'Owner-technician workbench: tested under real load with video proof before payment'
+                      : 'ช่างเจ้าของลงมือตรวจเช็กและซ่อมเองทุกเคส คุยตรงกับคนซ่อมจริง · โทร. 080-384-8064'
+                  }
+                />
               </figcaption>
             </figure>
-          </div>
-        </div>
-
-        {/* Full-Width Quick Stats Strip (with Live Stats Widget + offline fallback) */}
-        <div
-          aria-label={t.statsLabel}
-          data-testid="hero-live-stats-strip"
-          className="mt-12 pt-8 border-t border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-2 lg:gap-0 lg:divide-x lg:divide-slate-200"
-        >
-          <div className="p-2.5 rounded-lg border border-slate-200 lg:p-0 lg:rounded-none lg:border-0 lg:pr-6">
-            <p className="text-xs font-medium text-slate-500">{t.statExpTitle}</p>
-            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-navy-900 tabular-nums">
-              {profile.yearsExperience} {t.statExpUnit}
-            </p>
-            <p className="hidden sm:block mt-1 text-xs text-slate-600">{t.statExpSub}</p>
-          </div>
-
-          <div className="p-2.5 rounded-lg border border-slate-200 lg:p-0 lg:rounded-none lg:border-0 lg:px-6">
-            <p className="text-xs font-medium text-slate-500">{t.statSysTitle}</p>
-            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-navy-900 tabular-nums">
-              {profile.systemsCount} {t.statSysUnit}
-            </p>
-            <p className="hidden sm:block mt-1 text-xs text-slate-600">
-              {t.statSysSub} ({certificationsCount} {t.statCertUnit})
-            </p>
-          </div>
-
-          <div className="p-2.5 rounded-lg border border-slate-200 lg:p-0 lg:rounded-none lg:border-0 lg:px-6">
-            <p className="text-xs font-medium text-slate-500">{t.statRepairsTitle}</p>
-            <p
-              data-testid="hero-stat-repairs"
-              className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-navy-900 tabular-nums"
-            >
-              {workStats.completedRepairs.toLocaleString('th-TH')} {t.statRepairsUnit}
-            </p>
-            <p className="hidden sm:block mt-1 text-xs text-slate-600">{t.statRepairsSub}</p>
-          </div>
-
-          <div className="p-2.5 rounded-lg border border-slate-200 lg:p-0 lg:rounded-none lg:border-0 lg:pl-6">
-            <p className="text-xs font-medium text-slate-500">{t.statPmTitle}</p>
-            <p
-              data-testid="hero-stat-pm"
-              className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-navy-900 tabular-nums"
-            >
-              {workStats.pmCompleted.toLocaleString('th-TH')} {t.statPmUnit}
-            </p>
-            <p className="hidden sm:block mt-1 text-xs text-slate-600">{t.statPmSub}</p>
           </div>
         </div>
       </div>

@@ -5,45 +5,84 @@ import {
   FileSpreadsheet,
   Loader2,
   RefreshCw,
+  ShoppingBag,
   Upload,
   X,
 } from 'lucide-react';
 import type { GearProductItem } from '../types/commerceHub';
 import type { MotorcycleItem } from '../utils/motorcycleLogic';
-import type { VehicleAffiliatePartnerItem } from '../utils/spreadsheetImporter';
+import type {
+  AffiliatePartnerItem,
+  VehicleAffiliatePartnerItem,
+} from '../utils/spreadsheetImporter';
 import {
+  appendWebImportAuditLog,
+  buildIdempotencyKey,
+  convertAffiliateToGearProduct,
   downloadCsvTemplate,
   downloadCsvTemplatesAll,
   fetchGoogleSheetsCsv,
+  getWebImportIdempotencyKeys,
   parseSpreadsheetCsv,
   parseSpreadsheetFiles,
+  recordWebImportIdempotencyKeys,
   SpreadsheetImportAnalysis,
   SpreadsheetImportTarget,
+  upsertRecordsById,
 } from '../utils/spreadsheetImporter';
+
+type ImportPreviewItem =
+  | GearProductItem
+  | MotorcycleItem
+  | VehicleAffiliatePartnerItem
+  | AffiliatePartnerItem;
 
 interface SpreadsheetImportModalProps {
   target: SpreadsheetImportTarget;
   onClose: () => void;
   onConfirm: (
-    items: GearProductItem[] | MotorcycleItem[] | VehicleAffiliatePartnerItem[]
+    items:
+      | GearProductItem[]
+      | MotorcycleItem[]
+      | VehicleAffiliatePartnerItem[]
+      | AffiliatePartnerItem[]
   ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
   onMoveTarget: () => void;
 }
 
-function itemLabel(
-  item: GearProductItem | MotorcycleItem | VehicleAffiliatePartnerItem
-): string {
-  if ('name' in item) return item.name;
-  if ('vehicleTitle' in item) return item.vehicleTitle;
-  return `${item.brand} ${item.model}`;
+function itemLabel(item: ImportPreviewItem): string {
+  if ('name' in item) return item.name || '-';
+  if ('productName' in item) return item.productName || '-';
+  if ('vehicleTitle' in item) return item.vehicleTitle || '-';
+  return `${item.brand || ''} ${item.model || ''}`.trim() || '-';
 }
 
-function itemPrice(
-  item: GearProductItem | MotorcycleItem | VehicleAffiliatePartnerItem
-): number | string {
-  if ('price' in item) return item.price;
-  if ('vehicleTitle' in item) return item.priceRange;
-  return item.cashPriceThb;
+function itemSubtitle(item: ImportPreviewItem): string {
+  if ('productName' in item) {
+    return [item.shopName, item.category].filter(Boolean).join(' · ');
+  }
+  if ('category' in item && typeof item.category === 'string') {
+    return item.category;
+  }
+  return '';
+}
+
+function formatItemPrice(item: ImportPreviewItem): string {
+  if ('priceRange' in item) {
+    return item.priceRange ? String(item.priceRange) : '฿0';
+  }
+  const raw = 'price' in item ? item.price : item.cashPriceThb;
+  return `฿${(Number(raw) || 0).toLocaleString('th-TH')}`;
+}
+
+function itemImageUrl(item: ImportPreviewItem): string {
+  if ('imageUrl' in item && typeof item.imageUrl === 'string') {
+    return item.imageUrl.trim();
+  }
+  if ('mainImageUrl' in item && typeof item.mainImageUrl === 'string') {
+    return item.mainImageUrl.trim();
+  }
+  return '';
 }
 
 export function SpreadsheetImportModal({
@@ -58,18 +97,30 @@ export function SpreadsheetImportModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [syncBadge, setSyncBadge] = useState<'Synced to Server/Worker' | 'Local Device Only' | null>(null);
+  const [brokenPreviewImages, setBrokenPreviewImages] = useState<Record<string, boolean>>({});
 
-  const items =
+  const isAffiliateIntoGear =
+    target === 'gear' &&
+    !(analysis?.gearItems?.length) &&
+    (analysis?.affiliateItems?.length || 0) > 0;
+
+  const items: ImportPreviewItem[] =
     target === 'gear'
-      ? analysis?.gearItems || []
-      : target === 'motorcycle'
-        ? analysis?.motorcycleItems || []
-        : target === 'vehicleAffiliate'
-          ? analysis?.vehicleAffiliateItems || []
-          : [];
-  const wrongTarget = Boolean(
-    analysis?.target && analysis.target !== target
-  );
+      ? analysis?.gearItems?.length
+        ? analysis.gearItems
+        : analysis?.affiliateItems || []
+      : target === 'affiliate'
+        ? analysis?.affiliateItems || []
+        : target === 'motorcycle'
+          ? analysis?.motorcycleItems || []
+          : target === 'vehicleAffiliate'
+            ? analysis?.vehicleAffiliateItems || []
+            : [];
+
+  const wrongTarget =
+    !isAffiliateIntoGear &&
+    Boolean(analysis?.target && analysis.target !== target);
 
   const applyAnalysis = (
     nextAnalysis: SpreadsheetImportAnalysis,
@@ -129,12 +180,54 @@ export function SpreadsheetImportModal({
     setConfirming(true);
     setError(null);
     try {
-      const res = await onConfirm(items);
+      const rawPayload = isAffiliateIntoGear
+        ? (analysis?.affiliateItems || []).map(convertAffiliateToGearProduct)
+        : (items as
+            | GearProductItem[]
+            | MotorcycleItem[]
+            | VehicleAffiliatePartnerItem[]
+            | AffiliatePartnerItem[]);
+
+      // Upsert by ID + idempotency_key deduplication to prevent duplicate imports
+      const existingKeys = getWebImportIdempotencyKeys();
+      const deduped = upsertRecordsById<ImportPreviewItem>([], rawPayload, {
+        getId: (item) => String(item.id || ''),
+        getIdempotencyKey: (item) =>
+          buildIdempotencyKey(target, item.id, itemLabel(item), formatItemPrice(item)),
+        existingIdempotencyKeys: existingKeys,
+      });
+
+      const payloadToSave = (
+        deduped.merged.length > 0 ? deduped.merged : rawPayload
+      ) as
+        | GearProductItem[]
+        | MotorcycleItem[]
+        | VehicleAffiliatePartnerItem[]
+        | AffiliatePartnerItem[];
+
+      const res = await onConfirm(payloadToSave);
       if (!res.ok) {
         setError(res.error || 'นำเข้าข้อมูลไม่สำเร็จ');
         return;
       }
+
+      recordWebImportIdempotencyKeys(deduped.appliedIdempotencyKeys);
+      appendWebImportAuditLog({
+        target,
+        sourceName: sourceLabel || 'spreadsheet',
+        totalRows: items.length,
+        validCount: analysis?.validCount ?? items.length,
+        errorCount: analysis?.errorCount ?? 0,
+        insertedCount: deduped.insertedCount,
+        updatedCount: deduped.updatedCount,
+        deduplicatedCount: deduped.deduplicatedCount,
+        syncMode: 'LOCAL_DEVICE_ONLY',
+        idempotencyBatchKey: analysis?.idempotencyBatchKey || buildIdempotencyKey(target, sourceLabel),
+      });
+      setSyncBadge('Local Device Only');
       onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'นำเข้าข้อมูลไม่สำเร็จ');
     } finally {
       setConfirming(false);
     }
@@ -253,17 +346,44 @@ export function SpreadsheetImportModal({
 
           {analysis && !wrongTarget && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <FileSpreadsheet className="w-4 h-4 text-blue-700" aria-hidden="true" />
-                  <span className="text-xs font-semibold text-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileSpreadsheet className="w-4 h-4 shrink-0 text-blue-700" aria-hidden="true" />
+                  <span className="text-xs font-semibold text-slate-700 truncate">
                     {sourceLabel}
                   </span>
+                  {(analysis.sheetCount || 1) > 1 && (
+                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                      {analysis.sheetCount} ชีต
+                    </span>
+                  )}
                 </div>
-                <span className="text-sm font-bold text-navy-900">
-                  {items.length} รายการ
-                </span>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-800">
+                    ผ่าน {(Number(analysis.validCount ?? items.length) || 0).toLocaleString('th-TH')} แถว
+                  </span>
+                  {(analysis.errorCount || 0) > 0 && (
+                    <span className="rounded-full bg-rose-100 px-2.5 py-0.5 font-bold text-rose-800">
+                      ผิดพลาด {(Number(analysis.errorCount) || 0).toLocaleString('th-TH')} แถว
+                    </span>
+                  )}
+                  <span className="text-sm font-bold text-navy-900">
+                    รวม {(Number(items.length) || 0).toLocaleString('th-TH')} รายการ
+                  </span>
+                </div>
               </div>
+              {syncBadge && (
+                <div className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+                  สถานะซิงก์: {syncBadge}
+                </div>
+              )}
+              {analysis.warnings && analysis.warnings.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1">
+                  {analysis.warnings.map((w, idx) => (
+                    <p key={idx}>{w}</p>
+                  ))}
+                </div>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {(
                   [
@@ -290,21 +410,50 @@ export function SpreadsheetImportModal({
                 <table className="w-full text-xs">
                   <thead className="bg-slate-100 text-slate-600">
                     <tr>
+                      <th className="px-3 py-2 text-left w-12">รูป</th>
                       <th className="px-3 py-2 text-left">ชื่อสินค้า / รุ่นรถ</th>
                       <th className="px-3 py-2 text-right">ราคา</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((item) => (
-                      <tr key={item.id} className="border-t border-slate-100">
-                        <td className="px-3 py-2 font-medium text-slate-800">
-                          {itemLabel(item)}
-                        </td>
-                        <td className="px-3 py-2 text-right text-slate-700">
-                          ฿{itemPrice(item).toLocaleString('th-TH')}
-                        </td>
-                      </tr>
-                    ))}
+                    {items.map((item) => {
+                      const subtitle = itemSubtitle(item);
+                      const thumbUrl = itemImageUrl(item);
+                      const imgKey = `${item.id}:${thumbUrl}`;
+                      return (
+                        <tr key={item.id} className="border-t border-slate-100">
+                          <td className="px-3 py-2 align-middle">
+                            <div className="w-10 h-10 rounded-lg bg-slate-200 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                              {thumbUrl && !brokenPreviewImages[imgKey] ? (
+                                <img
+                                  src={thumbUrl}
+                                  alt={itemLabel(item)}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  onError={() =>
+                                    setBrokenPreviewImages((prev) => ({ ...prev, [imgKey]: true }))
+                                  }
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <ShoppingBag className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 font-medium text-slate-800">
+                            <div>{itemLabel(item)}</div>
+                            {subtitle && (
+                              <div className="text-[11px] font-normal text-slate-500">
+                                {subtitle}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 text-right text-slate-700 whitespace-nowrap">
+                            {formatItemPrice(item)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

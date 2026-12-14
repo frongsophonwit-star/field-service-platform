@@ -314,7 +314,7 @@ export function estimateQuotePrice(input: QuoteEstimatorInput): QuoteEstimateRes
       '- รูปแบบ: ขายขาดซอร์สโค้ด (One-Time License + ประกันแก้บั๊ก 30 วัน)',
       `- ขนาดทีม: ${teamLabel}`,
       `- ออปชันเสริม: ${addonsList.length > 0 ? addonsList.join(', ') : 'มาตรฐาน'}`,
-      `- งบประเมินเบื้องต้น: ฿${minThb.toLocaleString('th-TH')} – ฿${maxThb.toLocaleString('th-TH')}`,
+      `- งบประเมินเบื้องต้น: ฿${(Number(minThb) || 0).toLocaleString('th-TH')} – ฿${(Number(maxThb) || 0).toLocaleString('th-TH')}`,
     ].join('\n');
 
     return {
@@ -335,7 +335,7 @@ export function estimateQuotePrice(input: QuoteEstimatorInput): QuoteEstimateRes
     '- รูปแบบ: ดูแลรายเดือน (Monthly SaaS)',
     `- ขนาดทีม: ${teamLabel}`,
     `- ออปชันเสริม: ${addonsList.length > 0 ? addonsList.join(', ') : 'มาตรฐาน'}`,
-    `- ค่าบริการประเมิน: ฿${minThb.toLocaleString('th-TH')} – ฿${maxThb.toLocaleString('th-TH')} / เดือน (ค่าเซ็ทอัพเริ่มต้น ฿${setupFeeThb.toLocaleString('th-TH')})`,
+    `- ค่าบริการประเมิน: ฿${(Number(minThb) || 0).toLocaleString('th-TH')} – ฿${(Number(maxThb) || 0).toLocaleString('th-TH')} / เดือน (ค่าเซ็ทอัพเริ่มต้น ฿${(Number(setupFeeThb) || 0).toLocaleString('th-TH')})`,
   ].join('\n');
 
   return {

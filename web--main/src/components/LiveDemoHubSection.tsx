@@ -1,4 +1,6 @@
-﻿import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { DEFAULT_HTTP_TIMEOUT_MS, fetchWithTimeout, safeFetchJson } from '../utils/safeHttp';
+import { safeStorageGet, safeStorageSet } from '../utils/safeStorage';
 import {
   loadNoCodeConfig,
   type DemoDomainItem,
@@ -36,14 +38,9 @@ export const LiveDemoHubSection: React.FC<LiveDemoHubSectionProps> = ({
   const [currVal, setCurrVal] = useState('');
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [ocrMsg, setOcrMsg] = useState('');
-  const [entries, setEntries] = useState<MeterEntry[]>(() => {
-    try {
-      const saved = localStorage.getItem('web_main_meter_ocr_demo_v1');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [entries, setEntries] = useState<MeterEntry[]>(() =>
+    safeStorageGet<MeterEntry[]>('web_main_meter_ocr_demo_v1', [])
+  );
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -89,13 +86,17 @@ export const LiveDemoHubSection: React.FC<LiveDemoHubSectionProps> = ({
 
       if (config.ocrApiEndpoint && base64) {
         setOcrMsg('กำลังส่งภาพไปแกะตัวเลขจาก OCR Endpoint...');
-        const res = await fetch(config.ocrApiEndpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image_base64: base64, meter_type: meterType }),
-        });
-        const data = await res.json();
-        const digits = String(data.text ?? data.reading ?? '').replace(/[^0-9.]/g, '');
+        const res = await safeFetchJson<{ text?: string; reading?: string | number }>(
+          config.ocrApiEndpoint,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image_base64: base64, meter_type: meterType }),
+            timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
+            allowTextJson: true,
+          }
+        );
+        const digits = String(res.data?.text ?? res.data?.reading ?? '').replace(/[^0-9.]/g, '');
         setCurrVal(digits);
         setOcrMsg(digits ? '✅ แกะตัวเลขสำเร็จ ตรวจสอบแล้วกดบันทึกได้ทันที' : '⚠️ อ่านไม่ชัด กรุณากรอกเลขยืนยัน');
       } else {
@@ -127,16 +128,17 @@ export const LiveDemoHubSection: React.FC<LiveDemoHubSectionProps> = ({
     };
     const updated = [nextEntry, ...entries];
     setEntries(updated);
-    localStorage.setItem('web_main_meter_ocr_demo_v1', JSON.stringify(updated));
+    safeStorageSet('web_main_meter_ocr_demo_v1', updated);
     setOcrMsg(status === 'OK' ? `✅ บันทึกห้อง ${roomNo} แล้ว (${usage} หน่วย)` : '⚠️ บันทึกแล้ว แต่พบค่าผิดปกติ กรุณาตรวจซ้ำ');
 
     if (config.appsScriptWebhookUrl) {
       try {
-        await fetch(config.appsScriptWebhookUrl, {
+        await fetchWithTimeout(config.appsScriptWebhookUrl, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'APPEND_METER_READING', record: nextEntry }),
+          timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
         });
       } catch {
         // fallback stored locally

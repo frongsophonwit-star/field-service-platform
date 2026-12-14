@@ -151,11 +151,11 @@ export function InstallmentInvoiceModal({
                   </p>
                   <p className="text-slate-500 mt-0.5 font-mono">
                     ชำระแล้ว {contract.paidInstallments} งวด · ยอดคงเหลือก่อนชำระงวดนี้ ฿
-                    {remainingBalance.toLocaleString('th-TH')}
+                    {(Number(remainingBalance) || 0).toLocaleString('th-TH')}
                   </p>
                 </td>
                 <td className="py-4 px-4 text-right font-mono text-base font-bold text-navy-900 tabular-nums whitespace-nowrap">
-                  ฿{contract.monthlyInstallmentThb.toLocaleString('th-TH')}
+                  ฿{(Number(contract.monthlyInstallmentThb) || 0).toLocaleString('th-TH')}
                 </td>
               </tr>
             </tbody>
@@ -163,7 +163,7 @@ export function InstallmentInvoiceModal({
               <tr>
                 <td className="py-3.5 px-4 font-bold text-navy-900">ยอดชำระสุทธิประจำงวด</td>
                 <td className="py-3.5 px-4 text-right font-mono text-lg font-bold text-blue-800 tabular-nums whitespace-nowrap">
-                  ฿{contract.monthlyInstallmentThb.toLocaleString('th-TH')}
+                  ฿{(Number(contract.monthlyInstallmentThb) || 0).toLocaleString('th-TH')}
                 </td>
               </tr>
             </tfoot>
@@ -186,7 +186,7 @@ export function InstallmentInvoiceModal({
                 {paymentProfile.bankDetails ? ` · ${paymentProfile.bankDetails}` : ''}
               </p>
               <p className="text-slate-500">
-                สแกน QR Code เพื่อชำระยอดตรง ฿{contract.monthlyInstallmentThb.toLocaleString('th-TH')} แล้วส่งสลิปยืนยันทาง Line: {profile.lineId}
+                สแกน QR Code เพื่อชำระยอดตรง ฿{(Number(contract.monthlyInstallmentThb) || 0).toLocaleString('th-TH')} แล้วส่งสลิปยืนยันทาง Line: {profile.lineId}
               </p>
             </div>
             {promptPayPayload && (
@@ -197,7 +197,7 @@ export function InstallmentInvoiceModal({
                   label={`PromptPay QR ค่างวด ${contract.monthlyInstallmentThb} บาท`}
                 />
                 <p className="text-[10px] font-mono text-blue-800 font-semibold mt-1">
-                  PromptPay · ฿{contract.monthlyInstallmentThb.toLocaleString('th-TH')}
+                  PromptPay · ฿{(Number(contract.monthlyInstallmentThb) || 0).toLocaleString('th-TH')}
                 </p>
               </div>
             )}
@@ -348,30 +348,30 @@ export function HirePurchaseContractModal({
               <div>
                 <p className="text-slate-500">ราคาเงินสด</p>
                 <p className="font-mono text-sm font-bold text-navy-900 tabular-nums mt-0.5">
-                  ฿{contract.cashPriceThb.toLocaleString('th-TH')}
+                  ฿{(Number(contract.cashPriceThb) || 0).toLocaleString('th-TH')}
                 </p>
               </div>
               <div>
                 <p className="text-slate-500">เงินดาวน์วันรับรถ</p>
                 <p className="font-mono text-sm font-bold text-navy-900 tabular-nums mt-0.5">
-                  ฿{contract.downPaymentThb.toLocaleString('th-TH')}
+                  ฿{(Number(contract.downPaymentThb) || 0).toLocaleString('th-TH')}
                 </p>
               </div>
               <div>
                 <p className="text-slate-500">ยอดจัดเช่าซื้อ</p>
                 <p className="font-mono text-sm font-bold text-navy-900 tabular-nums mt-0.5">
-                  ฿{financedAmount.toLocaleString('th-TH')}
+                  ฿{(Number(financedAmount) || 0).toLocaleString('th-TH')}
                 </p>
               </div>
               <div>
                 <p className="text-slate-500">ค่างวด / เดือน ({contract.termMonths} งวด)</p>
                 <p className="font-mono text-sm font-bold text-blue-800 tabular-nums mt-0.5">
-                  ฿{contract.monthlyInstallmentThb.toLocaleString('th-TH')}
+                  ฿{(Number(contract.monthlyInstallmentThb) || 0).toLocaleString('th-TH')}
                 </p>
               </div>
             </div>
             <p className="text-slate-500 font-mono">
-              ยอดรวมตามสัญญาเช่าซื้อทั้งหมด (รวมดาวน์): ฿{totalContractValue.toLocaleString('th-TH')} (อัตราดอกเบี้ย {contract.monthlyInterestRatePct}% ต่อเดือน)
+              ยอดรวมตามสัญญาเช่าซื้อทั้งหมด (รวมดาวน์): ฿{(Number(totalContractValue) || 0).toLocaleString('th-TH')} (อัตราดอกเบี้ย {contract.monthlyInterestRatePct}% ต่อเดือน)
             </p>
           </div>
 
@@ -547,12 +547,12 @@ export function InstallmentReceiptModal({
                   )}
                   <p className="text-slate-500 mt-1 font-mono">
                     ยอดคงเหลือหลังชำระงวดนี้: ฿
-                    {remainingAfterThisInstallment.toLocaleString('th-TH')} (เหลือ{' '}
+                    {(Number(remainingAfterThisInstallment) || 0).toLocaleString('th-TH')} (เหลือ{' '}
                     {Math.max(0, contract.termMonths - record.installmentNo)} งวด)
                   </p>
                 </td>
                 <td className="py-4 px-4 text-right font-mono text-base font-bold text-emerald-800 tabular-nums whitespace-nowrap">
-                  ฿{record.amountThb.toLocaleString('th-TH')}
+                  ฿{(Number(record.amountThb) || 0).toLocaleString('th-TH')}
                 </td>
               </tr>
             </tbody>
@@ -562,7 +562,7 @@ export function InstallmentReceiptModal({
                   ยอดรับชำระสุทธิ (ชำระเรียบร้อยแล้ว)
                 </td>
                 <td className="py-3.5 px-4 text-right font-mono text-lg font-bold text-emerald-800 tabular-nums whitespace-nowrap">
-                  ฿{record.amountThb.toLocaleString('th-TH')}
+                  ฿{(Number(record.amountThb) || 0).toLocaleString('th-TH')}
                 </td>
               </tr>
             </tfoot>

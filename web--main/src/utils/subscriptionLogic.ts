@@ -1,4 +1,6 @@
 import { normalizePhoneDigitsHub } from './commerceHubLogic';
+import { DEFAULT_HTTP_TIMEOUT_MS, fetchWithTimeout } from './safeHttp';
+import { safeJsonParse } from './safeStorage';
 import type {
   SubscriptionAddOnDefinition,
   SubscriptionAddOnId,
@@ -437,12 +439,9 @@ export function sanitizeCodeSubscriptions(raw: unknown): CodeSubscriptionItem[] 
 
 export function parseStoredSubscriptions(raw: string | null): CodeSubscriptionItem[] {
   if (!raw) return INITIAL_CODE_SUBSCRIPTIONS;
-  try {
-    const parsed = JSON.parse(raw);
-    return sanitizeCodeSubscriptions(parsed);
-  } catch {
-    return INITIAL_CODE_SUBSCRIPTIONS;
-  }
+  const parsed = safeJsonParse<unknown>(raw, null);
+  if (parsed === null) return INITIAL_CODE_SUBSCRIPTIONS;
+  return sanitizeCodeSubscriptions(parsed);
 }
 
 function generateNextSubNo(existing: CodeSubscriptionItem[]): string {
@@ -697,10 +696,11 @@ export async function submitSubscriptionRemote(
     return { ok: false, error: 'ยังไม่ได้ตั้งค่า Web App URL' };
   }
   try {
-    const res = await fetch(apiUrl.trim(), {
+    const res = await fetchWithTimeout(apiUrl.trim(), {
       method: 'POST',
       mode: 'cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
       body: JSON.stringify({
         action: 'submitSubscription',
         data: {

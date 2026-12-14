@@ -3,6 +3,7 @@ import { Menu, PackageSearch, X } from 'lucide-react';
 import { HEADER_I18N, PortfolioLang } from '../data/portfolioI18n';
 import { DEFAULT_SITE_CONFIG, SiteConfig } from '../utils/portfolioLogic';
 import { PublicCategoryId } from './CategoryShortcutCards';
+import { EditableText } from './EditableText';
 import { PWAInstallButton, ShareAppButton } from './PWAControls';
 
 interface HeaderProps {
@@ -13,10 +14,6 @@ interface HeaderProps {
   onGoContact: () => void;
   onOpenCustomerPortal: () => void;
   onChangeLang: (lang: PortfolioLang) => void;
-  isOwnerMode?: boolean;
-  liveEditEnabled?: boolean;
-  onToggleLiveEdit?: (enabled: boolean) => void;
-  onOpenCms?: () => void;
 }
 
 const CATEGORY_TABS: Array<{
@@ -29,9 +26,9 @@ const CATEGORY_TABS: Array<{
   {
     id: 'store',
     num: '01',
-    labelTh: '01. คลังอะไหล่ & เครื่องมือช่างแบ่งปัน',
-    shortTh: '01. คลังอะไหล่',
-    labelEn: '01. Parts Store',
+    labelTh: '01. หน้าแรก & คลังอะไหล่',
+    shortTh: 'หน้าแรก & สินค้า',
+    labelEn: 'Home & Catalog',
   },
   {
     id: 'mep',
@@ -50,16 +47,9 @@ const CATEGORY_TABS: Array<{
   {
     id: 'software',
     num: '04',
-    labelTh: '04. ร้านขายโค้ด เช่าระบบ & แพ็กเกจ',
-    shortTh: '04. โค้ด & เช่าระบบ',
-    labelEn: '04. Code & SaaS',
-  },
-  {
-    id: 'profile',
-    num: '05',
-    labelTh: '05. โปรไฟล์ ผลงาน & โชว์โดเมนระบบ',
-    shortTh: '05. โปรไฟล์ & โดเมน',
-    labelEn: '05. Profile',
+    labelTh: '04. ระบบ & ราคา',
+    shortTh: '04. ระบบ & ราคา',
+    labelEn: '04. Systems & Pricing',
   },
 ];
 
@@ -71,10 +61,6 @@ export function Header({
   onGoContact,
   onOpenCustomerPortal,
   onChangeLang,
-  isOwnerMode = false,
-  liveEditEnabled = false,
-  onToggleLiveEdit,
-  onOpenCms,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const t = HEADER_I18N[lang];
@@ -92,13 +78,13 @@ export function Header({
         {/* Zone 1: Single-line brand wordmark */}
         <button
           type="button"
-          onClick={() => onSelectCategory(siteConfig.showStore ? 'store' : 'profile')}
+          onClick={() => onSelectCategory(siteConfig.showStore ? 'store' : 'software')}
           className="font-display text-base sm:text-lg font-bold tracking-tight text-navy-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 rounded-sm cursor-pointer"
         >
-          {t.brandName}
+          <EditableText id="header.brandName" defaultValue={t.brandName} />
         </button>
 
-        {/* Zone 2: 5 Ordered Clean Single-Line Category Navigation Tabs */}
+        {/* Zone 2: 4 Ordered Clean Single-Line Category Navigation Tabs */}
         <nav
           aria-label={t.navAria}
           data-testid="main-category-nav"
@@ -231,28 +217,6 @@ export function Header({
             <ShareAppButton lang={lang} />
           </div>
           <div className="pt-2 space-y-2">
-            {isOwnerMode && (
-              <label className="w-full flex items-center justify-between gap-3 px-3 py-2 text-sm rounded-lg bg-slate-50">
-                <span>เปิดโหมดแก้ไขหน้าเว็บสด</span>
-                <input
-                  type="checkbox"
-                  checked={liveEditEnabled}
-                  onChange={(event) => onToggleLiveEdit?.(event.target.checked)}
-                />
-              </label>
-            )}
-            {isOwnerMode && liveEditEnabled && (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenCms?.();
-                  setMobileMenuOpen(false);
-                }}
-                className="w-full px-3 py-2 text-sm font-semibold text-blue-800 bg-blue-50 rounded-lg"
-              >
-                ✏️ แก้ไขเนื้อหาเว็บ
-              </button>
-            )}
             <button
               type="button"
               data-testid="mobile-customer-portal-btn"
@@ -284,8 +248,4 @@ export function Header({
       )}
     </header>
   );
-}
-
-function isEnLabel(lang: PortfolioLang): string {
-  return lang === 'en' ? 'Quick category switcher' : 'แถบสลับหมวดหมู่ด่วน';
 }

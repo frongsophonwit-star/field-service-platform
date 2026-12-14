@@ -1,11 +1,15 @@
 import { ChangeEvent, FormEvent, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   ArrowUpDown,
+  Camera,
   CheckCircle2,
   Clock,
   Copy,
   ExternalLink,
   Handshake,
+  Link2,
+  Loader2,
   Megaphone,
   PackageSearch,
   QrCode,
@@ -16,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { ProfileData } from '../data/portfolioData';
+import { safeStorageGet, safeStorageSet } from '../utils/safeStorage';
 import { PortfolioLang } from '../data/portfolioI18n';
 import {
   compressImageFileToDataUrl,
@@ -31,7 +36,12 @@ import {
 import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPay';
 import { AffiliateShowcaseItem } from '../utils/siteContent';
+import { compressImageFile } from '../utils/imageCompressor';
+import { EditableImage } from './EditableImage';
+import { EditableText } from './EditableText';
+import { MultiImageGallery } from './MultiImageGallery';
 import { QrCodeSvg } from './QrCodeSvg';
+import { emitAppToast } from '../contexts/ToastContext';
 
 interface SurplusStoreSectionProps {
   products: SurplusProduct[];
@@ -39,17 +49,22 @@ interface SurplusStoreSectionProps {
   paymentProfile: PaymentProfile;
   affiliateItems: AffiliateShowcaseItem[];
   lang: PortfolioLang;
+  isOwnerMode?: boolean;
+  isLoading?: boolean;
+  loadError?: string | null;
   surplusCommissionPct?: number;
   onPlaceOrder: (
     draft: SurplusOrderDraft
   ) => Promise<{ ok: boolean; error?: string; createdOrder?: SurplusOrder }>;
   onOpenCustomerTracking: (prefillPhone?: string) => void;
   onOpenConsignment: () => void;
+  onUpdateAffiliateItemImage?: (id: string, imageUrl: string) => void;
 }
 
 const FILTER_OPTIONS: Array<{ id: SurplusFilter; labelTh: string; labelEn: string }> = [
   { id: 'ALL', labelTh: 'ทั้งหมด', labelEn: 'All' },
   { id: 'TOOLS', labelTh: 'เครื่องมือช่าง', labelEn: 'Tools' },
+  { id: 'APPLIANCES', labelTh: 'เครื่องใช้ไฟฟ้า', labelEn: 'Appliances' },
   { id: 'MOTO_PARTS', labelTh: 'อะไหล่มอเตอร์ไซค์', labelEn: 'Moto Parts' },
   { id: 'ELECTRONICS', labelTh: 'อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์', labelEn: 'Electronics' },
   { id: 'AVAILABLE', labelTh: 'พร้อมส่ง', labelEn: 'Available' },
@@ -70,29 +85,43 @@ const PROMO_CATEGORIES = [
 function buildCampaignUrl(rawUrl: string, source: string, content?: string): string {
   try {
     const url = new URL(rawUrl);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+      return '#';
+    }
     url.searchParams.set('utm_source', source);
     url.searchParams.set('utm_medium', 'affiliate');
     url.searchParams.set('utm_campaign', 'field-service-promo');
     if (content) url.searchParams.set('utm_content', content);
     return url.toString();
   } catch {
-    return rawUrl;
+    return '#';
   }
 }
 
 function recordAffiliateClick(source: string): void {
-  try {
-    const raw = localStorage.getItem('affiliate_click_stats');
-    const stats = raw ? JSON.parse(raw) as Record<string, number> : {};
-    stats[source] = (stats[source] || 0) + 1;
-    localStorage.setItem('affiliate_click_stats', JSON.stringify(stats));
-  } catch {
-    // Ignore storage restrictions; outbound campaign links still work.
-  }
+  const stats = safeStorageGet<Record<string, number>>('affiliate_click_stats', {});
+  stats[source] = (Number(stats[source]) || 0) + 1;
+  safeStorageSet('affiliate_click_stats', stats);
 }
 
 function formatThb(amount: number): string {
-  return `฿${amount.toLocaleString('th-TH')}`;
+  return `฿${(Number(amount) || 0).toLocaleString('th-TH')}`;
+}
+
+function getVisibleAffiliateSpecNote(specNote: string, isOwnerMode: boolean): string {
+  const raw = String(specNote || '').trim();
+  if (!raw) return '';
+  if (isOwnerMode) return raw;
+  const cleanedSegments = raw
+    .split(/\s*[·|]\s*/)
+    .map((segment) =>
+      segment
+        .replace(/ค่าคอม(?:มิชชัน)?\s*[:：]?\s*[\d.,]+\s*%?/gi, '')
+        .replace(/commission\s*[:：]?\s*[\d.,]+\s*%?/gi, '')
+        .trim()
+    )
+    .filter(Boolean);
+  return cleanedSegments.join(' · ');
 }
 
 export function SurplusStoreSection({
@@ -101,16 +130,28 @@ export function SurplusStoreSection({
   paymentProfile,
   affiliateItems,
   lang,
+  isOwnerMode = false,
+  isLoading = false,
+  loadError = null,
   surplusCommissionPct = 10,
   onPlaceOrder,
   onOpenCustomerTracking,
   onOpenConsignment,
+  onUpdateAffiliateItemImage,
 }: SurplusStoreSectionProps) {
   const isEn = lang === 'en';
   const [activeFilter, setActiveFilter] = useState<SurplusFilter>('ALL');
   const [searchInput, setSearchInput] = useState('');
   const [sortBy, setSortBy] = useState<'DEFAULT' | 'PRICE_ASC' | 'PRICE_DESC'>('DEFAULT');
   const [selectedProduct, setSelectedProduct] = useState<SurplusProduct | null>(null);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [editingAffiliateImageItem, setEditingAffiliateImageItem] =
+    useState<AffiliateShowcaseItem | null>(null);
+  const [affiliateImgUrlDraft, setAffiliateImgUrlDraft] = useState('');
+  const [affiliateImgPreviewBroken, setAffiliateImgPreviewBroken] = useState(false);
+  const [affiliateImgBusy, setAffiliateImgBusy] = useState(false);
+  const [affiliateImgSummary, setAffiliateImgSummary] = useState<string | null>(null);
+  const [affiliateImgError, setAffiliateImgError] = useState<string | null>(null);
   const [promoMode, setPromoMode] = useState(() =>
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('promo') === 'affiliate'
@@ -132,8 +173,22 @@ export function SurplusStoreSection({
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<SurplusOrder | null>(null);
 
+  const availableFilterOptions = useMemo(() => {
+    if (products.length === 0) return [];
+    return FILTER_OPTIONS.filter((opt) => {
+      if (opt.id === 'ALL') return true;
+      return filterSurplusProducts(products, opt.id).length > 0;
+    });
+  }, [products]);
+
+  const effectiveFilter: SurplusFilter = availableFilterOptions.some(
+    (opt) => opt.id === activeFilter
+  )
+    ? activeFilter
+    : 'ALL';
+
   const visibleProducts = useMemo(() => {
-    const filtered = filterSurplusProducts(products, activeFilter);
+    const filtered = filterSurplusProducts(products, effectiveFilter);
     const q = searchInput.trim().toLowerCase();
     const searched = q
       ? filtered.filter((item) =>
@@ -149,13 +204,17 @@ export function SurplusStoreSection({
         )
       : filtered;
     if (sortBy === 'PRICE_ASC') {
-      return [...searched].sort((a, b) => a.priceThb - b.priceThb);
+      return [...searched].sort(
+        (a, b) => (Number(a.priceThb) || 0) - (Number(b.priceThb) || 0)
+      );
     }
     if (sortBy === 'PRICE_DESC') {
-      return [...searched].sort((a, b) => b.priceThb - a.priceThb);
+      return [...searched].sort(
+        (a, b) => (Number(b.priceThb) || 0) - (Number(a.priceThb) || 0)
+      );
     }
     return searched;
-  }, [products, activeFilter, searchInput, sortBy]);
+  }, [products, effectiveFilter, searchInput, sortBy]);
 
   const openCheckout = (product: SurplusProduct) => {
     setSelectedProduct(product);
@@ -174,59 +233,88 @@ export function SurplusStoreSection({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const res = await compressImageFileToDataUrl(file, 1024, 0.72);
-    if (!res.ok || !res.dataUrl) {
-      setCheckoutError(res.error || 'ไม่สามารถอ่านรูปสลิปได้');
-      return;
+    try {
+      const res = await compressImageFileToDataUrl(file, 960, 0.72);
+      if (!res.ok || !res.dataUrl) {
+        const msg = res.error || 'ไม่สามารถอ่านรูปสลิปได้';
+        setCheckoutError(msg);
+        emitAppToast(msg, 'error');
+        return;
+      }
+      setSlipDataUrl(res.dataUrl);
+      setSlipFileName(file.name);
+      setCheckoutError(null);
+      emitAppToast('แนบรูปสลิปโอนเงินเรียบร้อยแล้ว', 'success');
+    } catch {
+      const msg = 'ไม่สามารถบีบอัดรูปสลิปได้ กรุณาลองเลือกรูปใหม่อีกครั้ง';
+      setCheckoutError(msg);
+      emitAppToast(msg, 'error');
     }
-    setSlipDataUrl(res.dataUrl);
-    setSlipFileName(file.name);
-    setCheckoutError(null);
   };
 
   const handleConfirmOrder = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedProduct) return;
     if (!agreedWarranty) {
-      setCheckoutError('กรุณาติ๊กยอมรับเงื่อนไขการรับประกันใจ 7 วันก่อนยืนยันคำสั่งซื้อ');
+      const msg = 'กรุณาติ๊กยอมรับเงื่อนไขการรับประกันใจ 7 วันก่อนยืนยันคำสั่งซื้อ';
+      setCheckoutError(msg);
+      emitAppToast(msg, 'error');
       return;
     }
     if (!slipDataUrl) {
-      setCheckoutError('กรุณาอัปโหลดรูปสลิปโอนเงินเพื่อล็อกสินค้าและส่งให้ช่างตรวจสอบยอด');
+      const msg = 'กรุณาอัปโหลดรูปสลิปโอนเงินเพื่อล็อกสินค้าและส่งให้ช่างตรวจสอบยอด';
+      setCheckoutError(msg);
+      emitAppToast(msg, 'error');
       return;
     }
     setSubmitting(true);
     setCheckoutError(null);
-    const res = await onPlaceOrder({
-      productId: selectedProduct.id,
-      customerName,
-      customerPhone,
-      shippingAddress,
-      slipDataUrl,
-      slipFileName,
-      notes,
-    });
-    setSubmitting(false);
-    if (!res.ok || !res.createdOrder) {
-      setCheckoutError(res.error || 'ไม่สามารถส่งคำสั่งซื้อได้');
-      return;
+    try {
+      const res = await onPlaceOrder({
+        productId: selectedProduct.id,
+        customerName,
+        customerPhone,
+        shippingAddress,
+        slipDataUrl,
+        slipFileName,
+        notes,
+      });
+      if (!res.ok || !res.createdOrder) {
+        const msg = res.error || 'ไม่สามารถส่งคำสั่งซื้อได้';
+        setCheckoutError(msg);
+        emitAppToast(msg, 'error');
+        return;
+      }
+      setCompletedOrder(res.createdOrder);
+      emitAppToast(
+        `ส่งคำสั่งซื้อ ${res.createdOrder.orderNo} เรียบร้อยแล้ว`,
+        'success'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ไม่สามารถส่งคำสั่งซื้อได้';
+      setCheckoutError(msg);
+      emitAppToast(msg, 'error');
+    } finally {
+      setSubmitting(false);
     }
-    setCompletedOrder(res.createdOrder);
   };
 
   const checkoutTotal = selectedProduct
-    ? selectedProduct.priceThb + selectedProduct.shippingFeeThb
+    ? (Number(selectedProduct.priceThb) || 0) + (Number(selectedProduct.shippingFeeThb) || 0)
     : 0;
   const promptPayPayload = selectedProduct
     ? buildPromptPayPayload(paymentProfile.promptPayId, checkoutTotal)
     : '';
-  const visibleAffiliateItems = affiliateItems.filter(
-    (item) =>
-      item.isVisible &&
-      (!promoMode ||
-        promoCategory === 'ทั้งหมด' ||
-        item.category === promoCategory)
-  );
+  const showAffiliateAdminControls = isOwnerMode || promoMode;
+  const visibleAffiliateItems = affiliateItems.filter((item) => {
+    if (!item.isVisible) return false;
+    const isClickable = item.status === 'ACTIVE' && Boolean(item.affiliateUrl);
+    if (!showAffiliateAdminControls && !isClickable) return false;
+    if (promoMode && promoCategory !== 'ทั้งหมด' && item.category !== promoCategory) {
+      return false;
+    }
+    return true;
+  });
 
   const storefrontCampaignUrl = buildCampaignUrl(
     SHOPEE_STOREFRONT_URL,
@@ -252,6 +340,63 @@ export function SurplusStoreSection({
     }
   };
 
+  const openAffiliateImageEditor = (item: AffiliateShowcaseItem) => {
+    setEditingAffiliateImageItem(item);
+    setAffiliateImgUrlDraft(item.imageUrl || '');
+    setAffiliateImgPreviewBroken(false);
+    setAffiliateImgSummary(null);
+    setAffiliateImgError(null);
+  };
+
+  const handleAffiliateImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setAffiliateImgBusy(true);
+    setAffiliateImgError(null);
+    setAffiliateImgSummary(null);
+    try {
+      const res = await compressImageFile(file, {
+        maxWidth: 640,
+        maxHeight: 640,
+        quality: 0.72,
+        maxTargetBytes: 120 * 1024,
+      });
+      if (!res.ok || !res.dataUrl) {
+        setAffiliateImgError(res.error || 'ไม่สามารถบีบอัดรูปสินค้าได้');
+        return;
+      }
+      setAffiliateImgUrlDraft(res.dataUrl);
+      setAffiliateImgPreviewBroken(false);
+      setAffiliateImgSummary(res.summaryText || 'บีบอัดรูปพร้อมใช้งานแล้ว');
+    } catch {
+      setAffiliateImgError('เกิดข้อผิดพลาดระหว่างประมวลผลรูปภาพ');
+    } finally {
+      setAffiliateImgBusy(false);
+    }
+  };
+
+  const handleSaveAffiliateImage = (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingAffiliateImageItem || !onUpdateAffiliateItemImage) return;
+    const trimmed = affiliateImgUrlDraft.trim();
+    if (trimmed && !/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) {
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+          setAffiliateImgError('รองรับเฉพาะลิงก์ https:// หรือ http:// เท่านั้น');
+          return;
+        }
+      } catch {
+        setAffiliateImgError('รูปแบบลิงก์รูปภาพไม่ถูกต้อง');
+        return;
+      }
+    }
+    onUpdateAffiliateItemImage(editingAffiliateImageItem.id, trimmed);
+    emitAppToast('บันทึกรูปสินค้าแนะนำเรียบร้อยแล้ว', 'success');
+    setEditingAffiliateImageItem(null);
+  };
+
   return (
     <section
       id="surplus-store"
@@ -263,22 +408,29 @@ export function SurplusStoreSection({
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-navy-900">
-              {isEn
-                ? 'Technician-Tested Parts & Workshop Tools'
-                : 'คลังอะไหล่ & เครื่องมือช่างแบ่งปัน'}
-            </h1>
+            <EditableText
+              as="h2"
+              id={`store.title.${lang}`}
+              className="font-display text-2xl sm:text-3xl font-bold text-navy-900"
+              defaultValue={
+                isEn
+                  ? 'Technician-Tested Parts & Workshop Tools'
+                  : 'คลังอะไหล่ & เครื่องมือช่างแบ่งปัน'
+              }
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={togglePromoMode}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-orange-900 bg-orange-50 border border-orange-300 rounded-lg hover:bg-orange-100"
-            >
-              <Megaphone className="w-4 h-4" aria-hidden="true" />
-              {promoMode ? 'ปิดโหมดโปรโมต' : 'เปิดโหมดโปรโมต Affiliate'}
-            </button>
+            {showAffiliateAdminControls && (
+              <button
+                type="button"
+                onClick={togglePromoMode}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-orange-900 bg-orange-50 border border-orange-300 rounded-lg hover:bg-orange-100"
+              >
+                <Megaphone className="w-4 h-4" aria-hidden="true" />
+                {promoMode ? 'ปิดโหมดโปรโมต' : 'เปิดโหมดโปรโมต Affiliate'}
+              </button>
+            )}
             <button
               type="button"
               data-testid="store-consignment-btn"
@@ -300,12 +452,39 @@ export function SurplusStoreSection({
               <PackageSearch className="w-4 h-4 text-blue-800" aria-hidden="true" />
               <span>
                 {isEn
-                  ? 'Customer Portal (Parcel / Installment / Repair / Rental Expiry)'
-                  : 'สำหรับลูกค้า (เช็กพัสดุ / ยอดผ่อน / สถานะซ่อม / วันหมดอายุเช่าระบบ)'}
+                  ? 'Track Orders & Repairs'
+                  : 'เช็กสถานะคำสั่งซื้อ & งานซ่อม'}
               </span>
             </button>
           </div>
         </div>
+
+        {/* Loading & Error States */}
+        {isLoading && (
+          <div
+            role="status"
+            data-testid="store-loading-state"
+            className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-blue-50 border border-blue-200 text-xs sm:text-sm font-medium text-blue-900"
+          >
+            <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+            <span>
+              {isEn
+                ? 'Syncing latest product catalog...'
+                : 'กำลังอัปเดตรายการสินค้าล่าสุด...'}
+            </span>
+          </div>
+        )}
+
+        {loadError && (
+          <div
+            role="alert"
+            data-testid="store-error-state"
+            className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm font-medium text-red-800"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{loadError}</span>
+          </div>
+        )}
 
         {/* Customer Search Bar + Price Sort */}
         <form
@@ -372,40 +551,42 @@ export function SurplusStoreSection({
           </div>
         </form>
 
-        {/* Filter Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200">
-          <div
-            role="tablist"
-            aria-label="ตัวกรองสินค้า"
-            className="flex items-center gap-2 overflow-x-auto pb-1"
-          >
-            {FILTER_OPTIONS.map((opt) => {
-              const active = activeFilter === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-testid={`store-filter-${opt.id}`}
-                  onClick={() => setActiveFilter(opt.id)}
-                  className={`px-3 py-2 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'border-navy-900 text-navy-900'
-                      : 'border-transparent text-slate-500 hover:text-navy-900'
-                  }`}
-                >
-                  {isEn ? opt.labelEn : opt.labelTh}
-                </button>
-              );
-            })}
+        {/* Filter Bar (Only show non-empty categories/statuses) */}
+        {availableFilterOptions.length > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200">
+            <div
+              role="tablist"
+              aria-label="ตัวกรองสินค้า"
+              className="flex items-center gap-2 overflow-x-auto pb-1"
+            >
+              {availableFilterOptions.map((opt) => {
+                const active = effectiveFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    data-testid={`store-filter-${opt.id}`}
+                    onClick={() => setActiveFilter(opt.id)}
+                    className={`px-3 py-2 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'border-navy-900 text-navy-900'
+                        : 'border-transparent text-slate-500 hover:text-navy-900'
+                    }`}
+                  >
+                    {isEn ? opt.labelEn : opt.labelTh}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-slate-500 pb-2 sm:pb-1 whitespace-nowrap">
+              {isEn
+                ? `Found ${(Number(visibleProducts.length) || 0).toLocaleString('en-US')} items`
+                : `พบ ${(Number(visibleProducts.length) || 0).toLocaleString('th-TH')} จาก ${(Number(products.length) || 0).toLocaleString('th-TH')} รายการ`}
+            </p>
           </div>
-          <p className="text-xs text-slate-500 pb-2 sm:pb-1 whitespace-nowrap">
-            {isEn
-              ? `Found ${visibleProducts.length} items`
-              : `พบ ${visibleProducts.length} จาก ${products.length} รายการ`}
-          </p>
-        </div>
+        )}
 
         {/* Product Grid */}
         {visibleProducts.length === 0 ? (
@@ -433,6 +614,26 @@ export function SurplusStoreSection({
             {visibleProducts.map((item) => {
               const isAvailable = item.status === 'AVAILABLE' && item.quantity > 0;
               const isPending = item.status === 'PENDING_VERIFY';
+              const productImages =
+                Array.isArray(item.images) && item.images.length > 0
+                  ? item.images
+                  : item.imageUrl
+                    ? [item.imageUrl]
+                    : [];
+              const statusBadge = (
+                <span
+                  data-testid={`surplus-status-${item.id}`}
+                  className={`inline-block px-2.5 py-1 text-[11px] font-semibold rounded-md border ${
+                    isAvailable
+                      ? 'bg-white/95 text-emerald-800 border-emerald-200'
+                      : isPending
+                        ? 'bg-amber-50/95 text-amber-900 border-amber-300'
+                        : 'bg-slate-900/90 text-white border-slate-700'
+                  }`}
+                >
+                  {SURPLUS_STATUS_LABELS[item.status]}
+                </span>
+              );
               return (
                 <article
                   key={item.id}
@@ -440,28 +641,38 @@ export function SurplusStoreSection({
                   className="bg-slate-100 border border-slate-300 rounded-xl overflow-hidden flex flex-col justify-between transition-all hover:border-slate-500 hover:shadow-sm"
                 >
                   <div>
-                    <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
-                      <img
-                        src={item.imageUrl}
+                    {productImages.length > 1 ? (
+                      <MultiImageGallery
+                        images={productImages}
                         alt={item.title}
-                        loading="lazy"
-                        className={`w-full h-full object-cover ${
-                          item.status === 'SOLD' ? 'grayscale opacity-75' : ''
-                        }`}
+                        aspectClass="aspect-[4/3]"
+                        showThumbnails
+                        overlayTopLeft={statusBadge}
+                        fallback={
+                          <div className="w-full h-full flex items-center justify-center text-slate-400">
+                            <ShoppingBag className="w-10 h-10" aria-hidden="true" />
+                          </div>
+                        }
                       />
-                      <span
-                        data-testid={`surplus-status-${item.id}`}
-                        className={`absolute top-3 right-3 px-2.5 py-1 text-[11px] font-semibold rounded-md border ${
-                          isAvailable
-                            ? 'bg-white/95 text-emerald-800 border-emerald-200'
-                            : isPending
-                              ? 'bg-amber-50/95 text-amber-900 border-amber-300'
-                              : 'bg-slate-900/90 text-white border-slate-700'
-                        }`}
-                      >
-                        {SURPLUS_STATUS_LABELS[item.status]}
-                      </span>
-                    </div>
+                    ) : (
+                      <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                        <EditableImage
+                          id={`store.product.img.${item.id}`}
+                          defaultSrc={item.imageUrl || ''}
+                          alt={item.title}
+                          className={`w-full h-full object-cover ${
+                            item.status === 'SOLD' ? 'grayscale opacity-75' : ''
+                          }`}
+                          containerClassName="relative w-full h-full"
+                          fallback={
+                            <div className="w-full h-full flex items-center justify-center text-slate-400">
+                              <ShoppingBag className="w-10 h-10" aria-hidden="true" />
+                            </div>
+                          }
+                        />
+                        <div className="absolute top-3 left-3">{statusBadge}</div>
+                      </div>
+                    )}
 
                     <div className="p-3 sm:p-5 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium">
@@ -472,13 +683,20 @@ export function SurplusStoreSection({
                         <span className="text-slate-600">{item.conditionLabel}</span>
                       </div>
 
-                      <h2 className="font-display text-base font-bold text-navy-900 leading-snug line-clamp-2">
-                        {item.title}
-                      </h2>
+                      <EditableText
+                        as="h2"
+                        id={`store.product.title.${item.id}`}
+                        className="font-display text-base font-bold text-navy-900 leading-snug line-clamp-2"
+                        defaultValue={item.title}
+                      />
 
-                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-1 sm:line-clamp-3">
-                        {item.description}
-                      </p>
+                      <EditableText
+                        as="p"
+                        id={`store.product.desc.${item.id}`}
+                        multiline
+                        className="text-xs text-slate-600 leading-relaxed line-clamp-1 sm:line-clamp-3"
+                        defaultValue={item.description}
+                      />
                     </div>
                   </div>
 
@@ -536,103 +754,142 @@ export function SurplusStoreSection({
           </div>
         )}
 
-        {/* Partner Affiliate Showcase */}
-        {(visibleAffiliateItems.length > 0 || promoMode) && (
-          <section
-            data-testid="affiliate-showcase-section"
-            aria-labelledby="affiliate-showcase-title"
-            className="border-t border-slate-200 pt-8 space-y-5"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold text-blue-800">
-                  ร้านพาร์ทเนอร์ & อุปกรณ์ช่างแนะนำ
-                </p>
-                <h2
-                  id="affiliate-showcase-title"
-                  className="font-display text-xl font-bold text-navy-900 mt-1"
-                >
-                  Shopee / Lazada Affiliate
-                </h2>
-              </div>
-
-              {promoMode && (
-                <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-                  <a
-                    href={storefrontCampaignUrl}
-                    target="_blank"
-                    rel="sponsored noopener noreferrer"
-                    onClick={() => recordAffiliateClick('shopee_storefront')}
-                    className="block p-5 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white hover:from-orange-600 hover:to-orange-700"
-                  >
-                    <p className="text-xs font-semibold uppercase tracking-wide">Shopee Storefront</p>
-                    <p className="mt-1 text-lg font-bold">รวมร้านค้าหน้าโปรโมต Shopee</p>
-                    <p className="mt-1 text-sm text-orange-50">เปิดหน้าร้านรวมและเลือกสินค้าแนะนำตามหมวดหมู่</p>
-                    <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold">
-                      เปิด Shopee Storefront <ExternalLink className="w-3.5 h-3.5" />
-                    </span>
-                  </a>
-                  <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
-                    <p className="text-sm font-semibold text-navy-900">ลิงก์แคมเปญพร้อม UTM</p>
-                    <code className="block text-[10px] break-all text-slate-600">{storefrontCampaignUrl}</code>
-                    <button
-                      type="button"
-                      onClick={() => void copyCampaignLink()}
-                      className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold"
-                    >
-                      <Copy className="w-3.5 h-3.5" /> คัดลอกลิงก์
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {promoMode && (
-                <div className="flex flex-wrap gap-2">
-                  {PROMO_CATEGORIES.map((category) => (
-                    <button
-                      key={category}
-                      type="button"
-                      onClick={() => setPromoCategory(category)}
-                      className={`px-3 py-2 rounded-lg text-xs font-semibold border ${
-                        promoCategory === category
-                          ? 'bg-navy-900 text-white border-navy-900'
-                          : 'bg-white text-slate-700 border-slate-300'
-                      }`}
-                    >
-                      {category}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <p className="text-[11px] text-slate-500 bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 max-w-xl leading-relaxed">
-                ลิงก์แนะนำพาร์ทเนอร์ — ร้านอาจได้รับค่าคอมมิชชันโดยไม่บวกราคาเพิ่มจากผู้ซื้อ
+        {/* Partner Affiliate Showcase (Clickable Shopee Storefront + Active Affiliate Items) */}
+        <section
+          data-testid="affiliate-showcase-section"
+          aria-labelledby="affiliate-showcase-title"
+          className="border-t border-slate-200 pt-8 space-y-5"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-blue-800">
+                ร้านพาร์ทเนอร์ &amp; อุปกรณ์ช่างแนะนำ
               </p>
+              <h2
+                id="affiliate-showcase-title"
+                className="font-display text-xl font-bold text-navy-900 mt-1"
+              >
+                Shopee / Lazada Affiliate
+              </h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <p className="text-[11px] text-slate-500 bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 max-w-xl leading-relaxed">
+              ลิงก์แนะนำพาร์ทเนอร์ — ร้านอาจได้รับค่าคอมมิชชันโดยไม่บวกราคาเพิ่มจากผู้ซื้อ
+            </p>
+          </div>
+
+          <div
+            className={
+              promoMode ? 'grid gap-4 lg:grid-cols-[1.4fr_1fr]' : 'grid gap-4'
+            }
+          >
+            <a
+              href={storefrontCampaignUrl}
+              target="_blank"
+              rel="sponsored noopener noreferrer"
+              onClick={() => recordAffiliateClick('shopee_storefront')}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white hover:from-orange-600 hover:to-orange-700 transition-colors"
+            >
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-orange-100">
+                  Shopee Storefront
+                </p>
+                <p className="mt-1 text-lg font-bold">
+                  รวมร้านค้าและอุปกรณ์ช่างแนะนำบน Shopee
+                </p>
+                <p className="mt-1 text-xs sm:text-sm text-orange-50">
+                  เลือกดูเครื่องมือช่าง อะไหล่ และอุปกรณ์เสริมที่คัดสรรจากร้านพาร์ทเนอร์โดยตรง
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-white/15 border border-white/25 text-xs font-semibold whitespace-nowrap shrink-0 self-start sm:self-center">
+                เปิด Shopee Storefront <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+            </a>
+
+            {promoMode && (
+              <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
+                <p className="text-sm font-semibold text-navy-900">ลิงก์แคมเปญพร้อม UTM</p>
+                <code className="block text-[10px] break-all text-slate-600">{storefrontCampaignUrl}</code>
+                <button
+                  type="button"
+                  onClick={() => void copyCampaignLink()}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold"
+                >
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" /> คัดลอกลิงก์
+                </button>
+              </div>
+            )}
+          </div>
+
+          {promoMode && (
+            <div className="flex flex-wrap gap-2">
+              {PROMO_CATEGORIES.map((category) => (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => setPromoCategory(category)}
+                  className={`px-3 py-2 rounded-lg text-xs font-semibold border ${
+                    promoCategory === category
+                      ? 'bg-navy-900 text-white border-navy-900'
+                      : 'bg-white text-slate-700 border-slate-300'
+                  }`}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {visibleAffiliateItems.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
               {visibleAffiliateItems.map((item) => {
                 const isActive = item.status === 'ACTIVE' && Boolean(item.affiliateUrl);
+                const imgKey = `${item.id}:${item.imageUrl || ''}`;
+                const visibleSpecNote = getVisibleAffiliateSpecNote(item.specNote, isOwnerMode);
+                const canEditImage = isOwnerMode && Boolean(onUpdateAffiliateItemImage);
                 return (
                   <article
                     key={item.id}
                     data-testid={`affiliate-card-${item.id}`}
                     className="bg-slate-100 border border-slate-300 rounded-xl overflow-hidden flex flex-col"
                   >
-                    <div className="relative aspect-[4/3] bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden">
-                      {item.imageUrl ? (
+                    <div
+                      onClick={canEditImage ? () => openAffiliateImageEditor(item) : undefined}
+                      role={canEditImage ? 'button' : undefined}
+                      tabIndex={canEditImage ? 0 : undefined}
+                      onKeyDown={
+                        canEditImage
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                openAffiliateImageEditor(item);
+                              }
+                            }
+                          : undefined
+                      }
+                      aria-label={canEditImage ? `เปลี่ยนรูปสินค้า ${item.title}` : undefined}
+                      className={`relative aspect-square w-full bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden ${
+                        canEditImage ? 'cursor-pointer group' : ''
+                      }`}
+                    >
+                      {item.imageUrl && !brokenImages[imgKey] ? (
                         <img
                           src={item.imageUrl}
                           alt={item.title}
                           loading="lazy"
-                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setBrokenImages((prev) => ({ ...prev, [imgKey]: true }))
+                          }
+                          className="aspect-square w-full h-full object-cover"
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-slate-400">
-                          <ShoppingBag className="w-10 h-10" aria-hidden="true" />
+                          <ShoppingBag className="w-8 h-8 sm:w-10 sm:h-10" aria-hidden="true" />
                         </div>
                       )}
                       <span
-                        className={`absolute top-3 right-3 px-2.5 py-1 text-[11px] font-bold rounded-md ${
+                        className={`absolute top-2 right-2 px-1.5 py-0.5 text-[10px] font-bold rounded ${
                           item.platform === 'SHOPEE'
                             ? 'bg-orange-500 text-white'
                             : 'bg-gradient-to-r from-blue-600 to-pink-500 text-white'
@@ -640,21 +897,35 @@ export function SurplusStoreSection({
                       >
                         {item.platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}
                       </span>
+                      {canEditImage && (
+                        <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-950/80 group-hover:bg-amber-500 text-white group-hover:text-slate-950 border border-amber-400/70 text-[10px] font-semibold shadow transition-colors no-print">
+                          <Camera className="w-3 h-3" aria-hidden="true" />
+                          <span>เปลี่ยนรูป</span>
+                        </span>
+                      )}
                     </div>
 
-                    <div className="p-3 sm:p-4 flex-1 space-y-1.5">
-                      <p className="text-[11px] font-semibold text-blue-800">{item.category}</p>
-                      <h3 className="font-display text-sm font-bold text-navy-900 leading-snug line-clamp-2">
+                    <div className="p-2.5 sm:p-4 flex-1 flex flex-col gap-1 sm:gap-1.5">
+                      <p className="text-[10px] sm:text-[11px] font-semibold text-blue-800 truncate">
+                        {item.category}
+                      </p>
+                      <h3 className="font-display text-xs sm:text-sm font-bold text-navy-900 leading-snug line-clamp-2 min-h-[2rem]">
                         {item.title}
                       </h3>
-                      <p className="text-xs text-slate-600">{item.shopName}</p>
-                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-1 sm:line-clamp-2">
-                        {item.specNote}
+                      <p className="text-[11px] sm:text-xs text-slate-600 truncate">
+                        {item.shopName}
                       </p>
-                      <p className="text-sm font-bold text-navy-900">{item.priceHint}</p>
+                      {visibleSpecNote && (
+                        <p className="text-[11px] sm:text-xs text-slate-600 leading-relaxed line-clamp-1 sm:line-clamp-2">
+                          {visibleSpecNote}
+                        </p>
+                      )}
+                      <p className="text-sm sm:text-base font-bold text-navy-900 mt-auto pt-0.5 truncate">
+                        {item.priceHint}
+                      </p>
                     </div>
 
-                    <div className="p-4 pt-0">
+                    <div className="px-2.5 pb-2.5 sm:px-4 sm:pb-4 pt-0">
                       {isActive ? (
                         <a
                           href={buildCampaignUrl(
@@ -668,16 +939,15 @@ export function SurplusStoreSection({
                             recordAffiliateClick(`affiliate_${item.platform.toLowerCase()}`)
                           }
                           data-testid={`affiliate-link-${item.id}`}
-                          className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white rounded-lg transition-colors ${
+                          className={`w-full inline-flex items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-sm font-semibold py-2 px-2 text-white rounded-lg transition-colors truncate ${
                             item.platform === 'SHOPEE'
                               ? 'bg-orange-500 hover:bg-orange-600'
                               : 'bg-blue-600 hover:bg-blue-700'
                           }`}
                         >
-                          <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-                          <span>
-                            🛒 เช็กราคา / สั่งซื้อผ่าน{' '}
-                            {item.platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}
+                          <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            สั่งซื้อผ่าน {item.platform === 'SHOPEE' ? 'Shopee' : 'Lazada'}
                           </span>
                         </a>
                       ) : (
@@ -685,10 +955,10 @@ export function SurplusStoreSection({
                           type="button"
                           disabled
                           data-testid={`affiliate-pending-${item.id}`}
-                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg cursor-not-allowed"
+                          className="w-full inline-flex items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-sm font-semibold py-2 px-2 text-amber-900 bg-amber-50 border border-amber-200 rounded-lg cursor-not-allowed truncate"
                         >
-                          <Clock className="w-4 h-4" aria-hidden="true" />
-                          <span>⏳ รอเปิดลิงก์สั่งซื้อ (รออนุมัติ)</span>
+                          <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">รออนุมัติลิงก์</span>
                         </button>
                       )}
                     </div>
@@ -696,8 +966,160 @@ export function SurplusStoreSection({
                 );
               })}
             </div>
-          </section>
-        )}
+          )}
+
+          {/* Owner Quick Image Editor Modal for Affiliate Card */}
+          {editingAffiliateImageItem && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="เปลี่ยนรูปสินค้าแนะนำ"
+              className="fixed inset-0 z-[100] bg-slate-950/60 flex items-center justify-center p-4 no-print"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget) setEditingAffiliateImageItem(null);
+              }}
+            >
+              <form
+                onSubmit={handleSaveAffiliateImage}
+                className="w-full max-w-md rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200 overflow-hidden"
+              >
+                <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold flex items-center gap-1.5">
+                      <Camera className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+                      <span>เปลี่ยนรูปสินค้าแนะนำ</span>
+                    </h3>
+                    <p className="text-[11px] text-slate-300 truncate mt-0.5">
+                      {editingAffiliateImageItem.title}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingAffiliateImageItem(null)}
+                    aria-label="ปิดหน้าต่าง"
+                    className="p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="p-4 space-y-4">
+                  <div className="flex items-center justify-center">
+                    <div className="w-32 h-32 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
+                      {affiliateImgUrlDraft.trim() && !affiliateImgPreviewBroken ? (
+                        <img
+                          src={affiliateImgUrlDraft.trim()}
+                          alt={editingAffiliateImageItem.title}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={() => setAffiliateImgPreviewBroken(true)}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <ShoppingBag className="w-10 h-10 text-slate-400" aria-hidden="true" />
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      วางลิงก์รูปภาพ (https://...)
+                    </label>
+                    <div className="relative">
+                      <Link2
+                        className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={affiliateImgUrlDraft}
+                        onChange={(e) => {
+                          setAffiliateImgUrlDraft(e.target.value);
+                          setAffiliateImgPreviewBroken(false);
+                          setAffiliateImgSummary(null);
+                          setAffiliateImgError(null);
+                        }}
+                        placeholder="https://cf.shopee.co.th/file/..."
+                        className="w-full pl-8 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 text-slate-900 focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold cursor-pointer transition-colors">
+                      {affiliateImgBusy ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                          <span>กำลังบีบอัดรูป...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-4 h-4" aria-hidden="true" />
+                          <span>อัปโหลดรูปจากมือถือ / คอมพิวเตอร์</span>
+                        </>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={affiliateImgBusy}
+                        onChange={handleAffiliateImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    <p className="text-[11px] text-slate-500 text-center">
+                      บีบอัดอัตโนมัติ (กว้างสูงสุด 640px, quality 0.72) เพื่อประหยัดพื้นที่ Storage
+                    </p>
+                  </div>
+
+                  {affiliateImgSummary && (
+                    <p className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                      {affiliateImgSummary}
+                    </p>
+                  )}
+                  {affiliateImgError && (
+                    <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                      {affiliateImgError}
+                    </p>
+                  )}
+
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                    {affiliateImgUrlDraft.trim() ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAffiliateImgUrlDraft('');
+                          setAffiliateImgPreviewBroken(false);
+                          setAffiliateImgSummary(null);
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200"
+                      >
+                        ลบรูป
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingAffiliateImageItem(null)}
+                        className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
+                      >
+                        ยกเลิก
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={affiliateImgBusy}
+                        className="px-4 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold disabled:opacity-60"
+                      >
+                        บันทึกรูป
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </form>
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Checkout + Anti-Fraud Stock Lock Modal */}

@@ -166,7 +166,7 @@ export function QuotationDocumentModal({
                     แพ็กเกจขายขาดซอร์สโค้ด
                   </h4>
                   <p className="font-mono text-2xl font-bold text-navy-900 tabular-nums">
-                    ฿{quotation.oneTimePriceThb.toLocaleString('th-TH')}
+                    ฿{(Number(quotation.oneTimePriceThb) || 0).toLocaleString('th-TH')}
                     <span className="text-xs font-sans font-normal text-slate-500 ml-1">
                       (จ่ายครั้งเดียวจบ)
                     </span>
@@ -192,7 +192,7 @@ export function QuotationDocumentModal({
                     แพ็กเกจดูแลรายเดือน (คลาวด์พร้อมใช้)
                   </h4>
                   <p className="font-mono text-2xl font-bold text-navy-900 tabular-nums">
-                    ฿{quotation.monthlyFeeThb.toLocaleString('th-TH')}
+                    ฿{(Number(quotation.monthlyFeeThb) || 0).toLocaleString('th-TH')}
                     <span className="text-xs font-sans font-normal text-slate-500 ml-1">
                       / เดือน
                     </span>
@@ -200,7 +200,7 @@ export function QuotationDocumentModal({
                   {quotation.monthlySetupFeeThb > 0 && (
                     <p className="text-xs font-mono text-slate-600 tabular-nums">
                       ค่าติดตั้งเริ่มต้นครั้งเดียว: ฿
-                      {quotation.monthlySetupFeeThb.toLocaleString('th-TH')}
+                      {(Number(quotation.monthlySetupFeeThb) || 0).toLocaleString('th-TH')}
                     </p>
                   )}
                   <ul className="space-y-1.5 text-slate-700 pt-2 border-t border-slate-200">
@@ -224,7 +224,7 @@ export function QuotationDocumentModal({
                 <p className="text-slate-600 leading-relaxed">
                   มัดจำเริ่มงาน{' '}
                   <strong className="font-mono text-navy-900">
-                    ฿{depositAmount.toLocaleString('th-TH')}
+                    ฿{(Number(depositAmount) || 0).toLocaleString('th-TH')}
                   </strong>{' '}
                   และชำระส่วนที่เหลือในวันส่งมอบงาน ชื่อบัญชี {paymentProfile.accountName} (พร้อมเพย์{' '}
                   <span className="font-mono">
@@ -433,7 +433,7 @@ export function InvoiceDocumentModal({
                     </p>
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono text-sm font-bold text-navy-900 tabular-nums whitespace-nowrap align-top">
-                    ฿{record.amountThb.toLocaleString('th-TH')}
+                    ฿{(Number(record.amountThb) || 0).toLocaleString('th-TH')}
                   </td>
                 </tr>
                 <tr className="bg-slate-50">
@@ -441,7 +441,7 @@ export function InvoiceDocumentModal({
                     ยอดสุทธิรวมทั้งสิ้น
                   </td>
                   <td className="py-3 px-4 text-right font-mono text-base font-bold text-navy-900 tabular-nums whitespace-nowrap">
-                    ฿{record.amountThb.toLocaleString('th-TH')}
+                    ฿{(Number(record.amountThb) || 0).toLocaleString('th-TH')}
                   </td>
                 </tr>
               </tbody>
@@ -452,7 +452,7 @@ export function InvoiceDocumentModal({
           <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
             <div className="space-y-1">
               <p className="font-semibold text-navy-900">
-                ช่องทางชำระเงินพร้อมเพย์ (ระบุยอด ฿{record.amountThb.toLocaleString('th-TH')} อัตโนมัติ) &amp; ส่งสลิปทาง Line
+                ช่องทางชำระเงินพร้อมเพย์ (ระบุยอด ฿{(Number(record.amountThb) || 0).toLocaleString('th-TH')} อัตโนมัติ) &amp; ส่งสลิปทาง Line
               </p>
               <p className="text-slate-600 leading-relaxed">
                 ชื่อบัญชี: <strong className="text-navy-900">{paymentProfile.accountName}</strong>
@@ -485,7 +485,7 @@ export function InvoiceDocumentModal({
                     label={`PromptPay QR ยอด ${record.amountThb} บาท`}
                   />
                   <p className="text-[10px] font-mono font-semibold text-blue-800 mt-1">
-                    PromptPay ฿{record.amountThb.toLocaleString('th-TH')}
+                    PromptPay ฿{(Number(record.amountThb) || 0).toLocaleString('th-TH')}
                   </p>
                 </div>
               )}
@@ -645,17 +645,17 @@ export function ServiceAgreementModal({
                 <p>
                   ตกลงค่าจ้างแบบ<strong>ขายขาดซอร์สโค้ด (One-Time License)</strong> รวมเป็นเงิน{' '}
                   <strong className="font-mono text-navy-900">
-                    ฿{agreement.priceThb.toLocaleString('th-TH')}
+                    ฿{(Number(agreement.priceThb) || 0).toLocaleString('th-TH')}
                   </strong>{' '}
                   แบ่งชำระเป็น 2 งวด: งวดที่ 1 มัดจำเริ่มดำเนินงาน {depositPct}% (
-                  <span className="font-mono">฿{depositAmount.toLocaleString('th-TH')}</span>) และงวดที่ 2 ชำระส่วนที่เหลือ (
-                  <span className="font-mono">฿{balanceAmount.toLocaleString('th-TH')}</span>) ในวันส่งมอบระบบพร้อมโอนสิทธิ์ทั้งหมดเข้าบัญชีผู้ว่าจ้าง
+                  <span className="font-mono">฿{(Number(depositAmount) || 0).toLocaleString('th-TH')}</span>) และงวดที่ 2 ชำระส่วนที่เหลือ (
+                  <span className="font-mono">฿{(Number(balanceAmount) || 0).toLocaleString('th-TH')}</span>) ในวันส่งมอบระบบพร้อมโอนสิทธิ์ทั้งหมดเข้าบัญชีผู้ว่าจ้าง
                 </p>
               ) : (
                 <p>
                   ตกลงค่าบริการแบบ<strong>ดูแลรายเดือน (Monthly SaaS)</strong> อัตรา{' '}
                   <strong className="font-mono text-navy-900">
-                    ฿{agreement.priceThb.toLocaleString('th-TH')} / เดือน
+                    ฿{(Number(agreement.priceThb) || 0).toLocaleString('th-TH')} / เดือน
                   </strong>{' '}
                   โดยชำระตามรอบบิลทุกเดือน หากเกินกำหนดชำระเกิน 7 วันหลังแจ้งเตือน ผู้รับจ้างขอสงวนสิทธิ์ระงับการเข้าถึงระบบชั่วคราว (Fail-Closed 503) จนกว่าจะได้รับชำระครบถ้วน
                 </p>

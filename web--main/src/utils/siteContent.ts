@@ -1,3 +1,10 @@
+import {
+  containsCorruptedEncoding,
+  safeJsonParse,
+  safeStorageGetString,
+  safeStorageSet,
+} from './safeStorage';
+
 export interface SiteContent {
   shopName: string;
   heroTitle: string;
@@ -56,9 +63,6 @@ export interface AffiliateShowcaseItem {
 }
 
 export type VehicleAffiliateCategory =
-  | 'เธกเธญเน€เธ•เธญเธฃเนเนเธเธเน'
-  | 'เธฃเธ–เธขเธเธ•เน'
-  | 'เธฃเธ–เธเธฃเธฐเธเธฐ/เธ•เธนเน'
   | 'มอเตอร์ไซค์'
   | 'รถยนต์'
   | 'รถกระบะ/ตู้';
@@ -79,7 +83,7 @@ export interface VehicleAffiliatePartner {
 const LEGACY_SERVICE_IDS = new Set(['svc-pos-billing', 'svc-setup-ma']);
 
 export const DEFAULT_REPAIR_SHOP_ADDRESS =
-  'เนเธชเธ เธ“เธงเธดเธเธเน เธชเธธเธเธชเธงเธฑเธชเธ”เธดเน (149. Galaxy place เธ–เธเธเธเธเธ—เธฃเธต เน€เธเธ•เธขเธฒเธเธเธฒเธงเธฒ เนเธเธงเธเธเนเธญเธเธเธเธ—เธฃเธต 10120 เธเธ—เธก. )\nเนเธ—เธฃ. 02-000-TECH (ฝ่ายปฏิบัติการกลาง) ยท เธเธฃเธธเธ“เธฒเน€เธเธตเธขเธเธฃเธซเธฑเธชเนเธเธเนเธญเธก (REP-XXXX) เนเธฅเธฐเน€เธเธญเธฃเนเนเธ—เธฃเนเธเธเนเธงเนเนเธเธเธฅเนเธญเธเธเธฑเธชเธ”เธธ';
+  'โสภณวิชญ์ สุขสวัสดิ์ — 149 Galaxy Place ถนนนนทรี แขวงช่องนนทรี เขตยานนาวา กทม. 10120 โทร. 080-384-8064';
 
 function replaceLegacyDemoDomains(raw: string): string {
   return raw
@@ -124,12 +128,12 @@ export const SITE_CONTENT_STORAGE_KEY = 'field_service_site_content_v1';
 export const DEFAULT_AFFILIATE_ITEMS: AffiliateShowcaseItem[] = [
   {
     id: 'affiliate-true-rms-multimeter',
-    title: 'เธกเธฑเธฅเธ•เธดเธกเธดเน€เธ•เธญเธฃเนเธ”เธดเธเธดเธ—เธฑเธฅ True-RMS',
-    shopName: 'เธฃเนเธฒเธเน€เธเธฃเธทเนเธญเธเธกเธทเธญเธเนเธฒเธ Official',
+    title: 'มัลติมิเตอร์ดิจิทัล True-RMS',
+    shopName: 'ร้านเครื่องมือช่าง Official',
     platform: 'SHOPEE',
-    category: 'เน€เธเธฃเธทเนเธญเธเธกเธทเธญเธงเธฑเธ” & เธซเธฑเธงเนเธฃเนเธ',
-    specNote: 'True-RMS, เธงเธฑเธ”เธเธฃเธฐเนเธช AC/DC เนเธฅเธฐเธ•เธฃเธงเธเธชเธญเธเธเธงเธฒเธกเธ•เนเธญเน€เธเธทเนเธญเธเนเธ”เนเนเธกเนเธเธขเธณ เน€เธซเธกเธฒเธฐเธเธฑเธเธเธฒเธเธเนเธญเธกเธเธญเธฃเนเธ”',
-    priceHint: 'เธฟ290 โ€“ เธฟ450',
+    category: 'เครื่องมือวัด & หัวแร้ง',
+    specNote: 'True-RMS, วัดกระแส AC/DC และตรวจสอบความต่อเนื่องได้แม่นยำ เหมาะกับงานซ่อมบอร์ด',
+    priceHint: '฿290 – ฿450',
     imageUrl: '',
     affiliateUrl: '',
     status: 'PENDING_LINK',
@@ -137,12 +141,12 @@ export const DEFAULT_AFFILIATE_ITEMS: AffiliateShowcaseItem[] = [
   },
   {
     id: 'affiliate-digital-soldering-60w',
-    title: 'เธซเธฑเธงเนเธฃเนเธเธ”เธดเธเธดเธ—เธฑเธฅเธเธฃเธฑเธเธญเธธเธ“เธซเธ เธนเธกเธด 60W',
-    shopName: 'เธจเธนเธเธขเนเธญเธฐเนเธซเธฅเนเธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเน',
+    title: 'หัวแร้งดิจิทัลปรับอุณหภูมิ 60W',
+    shopName: 'ศูนย์อะไหล่อิเล็กทรอนิกส์',
     platform: 'LAZADA',
-    category: 'เน€เธเธฃเธทเนเธญเธเธกเธทเธญเธงเธฑเธ” & เธซเธฑเธงเนเธฃเนเธ',
-    specNote: 'เธเธฃเธฑเธเธญเธธเธ“เธซเธ เธนเธกเธด 200โ€“480ยฐC เธเธฃเนเธญเธกเธเธญเนเธชเธ”เธเธเธฅ เธเธงเธเธเธธเธกเธเธงเธฒเธกเธฃเนเธญเธเธชเธกเนเธณเน€เธชเธกเธญเธชเธณเธซเธฃเธฑเธเธเธฒเธเธเธฑเธ”เธเธฃเธต',
-    priceHint: 'เธฟ390 โ€“ เธฟ690',
+    category: 'เครื่องมือวัด & หัวแร้ง',
+    specNote: 'ปรับอุณหภูมิ 200–480°C พร้อมจอแสดงผล ควบคุมความร้อนสม่ำเสมอสำหรับงานบัดกรี',
+    priceHint: '฿390 – ฿690',
     imageUrl: '',
     affiliateUrl: '',
     status: 'PENDING_LINK',
@@ -150,12 +154,12 @@ export const DEFAULT_AFFILIATE_ITEMS: AffiliateShowcaseItem[] = [
   },
   {
     id: 'affiliate-obd2-elm327-v15',
-    title: 'เธซเธฑเธงเธชเนเธเธ OBD2 ELM327 V1.5 เธเธดเธ PIC18F25K80',
-    shopName: 'เธฃเนเธฒเธเน€เธเธฃเธทเนเธญเธเธกเธทเธญเธงเธดเธเธดเธเธเธฑเธขเธฃเธ–',
+    title: 'หัวสแกน OBD2 ELM327 V1.5 ชิป PIC18F25K80',
+    shopName: 'ร้านเครื่องมือวินิจฉัยรถ',
     platform: 'SHOPEE',
-    category: 'เธญเธธเธเธเธฃเธ“เนเธชเนเธเธ OBD2',
-    specNote: 'เธเธดเธ PIC18F25K80 เธฃเธญเธเธฃเธฑเธ CAN เนเธฅเธฐเธญเนเธฒเธเนเธเนเธ”เธฃเธ–เธขเธธเธเนเธซเธกเน เน€เธซเธกเธฒเธฐเธเธฑเธเธเธฒเธเธงเธดเธเธดเธเธเธฑเธขเน€เธเธทเนเธญเธเธ•เนเธ',
-    priceHint: 'เธฟ220 โ€“ เธฟ380',
+    category: 'อุปกรณ์สแกน OBD2',
+    specNote: 'ชิป PIC18F25K80 รองรับ CAN และอ่านโค้ดรถยุคใหม่ เหมาะกับงานวินิจฉัยเบื้องต้น',
+    priceHint: '฿220 – ฿380',
     imageUrl: '',
     affiliateUrl: '',
     status: 'PENDING_LINK',
@@ -163,12 +167,12 @@ export const DEFAULT_AFFILIATE_ITEMS: AffiliateShowcaseItem[] = [
   },
   {
     id: 'affiliate-capacitor-kit-105c',
-    title: 'เธเธธเธ”เธเธฒเธเธฒเธเธดเน€เธ•เธญเธฃเนเน€เธเธฃเธ” 105ยฐC',
-    shopName: 'เธฃเนเธฒเธเธญเธฐเนเธซเธฅเนเธเธญเธฃเนเธ”เธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเน',
+    title: 'ชุดคาปาซิเตอร์เกรด 105°C',
+    shopName: 'ร้านอะไหล่บอร์ดอิเล็กทรอนิกส์',
     platform: 'LAZADA',
-    category: 'เธญเธฐเนเธซเธฅเนเธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเน',
-    specNote: 'เธเธฒเธเธฒเธเธดเน€เธ•เธญเธฃเนเน€เธเธฃเธ” 105ยฐC เธเธฃเธญเธเธเธฅเธธเธกเธเนเธฒเธ—เธตเนเนเธเนเธเนเธญเธขเธชเธณเธซเธฃเธฑเธเธเธญเธฃเนเธ”เนเธญเธฃเนเนเธฅเธฐเน€เธเธฒเน€เธงเธญเธฃเนเธเธฑเธเธเธฅเธฒเธข',
-    priceHint: 'เธฟ120 โ€“ เธฟ260',
+    category: 'อะไหล่อิเล็กทรอนิกส์',
+    specNote: 'คาปาซิเตอร์เกรด 105°C ครอบคลุมค่าที่ใช้บ่อยสำหรับบอร์ดแอร์และเพาเวอร์ซัพพลาย',
+    priceHint: '฿120 – ฿260',
     imageUrl: '',
     affiliateUrl: '',
     status: 'PENDING_LINK',
@@ -177,16 +181,16 @@ export const DEFAULT_AFFILIATE_ITEMS: AffiliateShowcaseItem[] = [
 ];
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
-  shopName: 'Field Service Platform',
-  heroTitle: 'เธเธฅเธฑเธเธญเธฐเนเธซเธฅเนเธเธฑเธ”เธชเธ เธฒเธเธเธฃเนเธญเธกเธชเนเธ & เธจเธนเธเธขเนเธฃเธฑเธเธเนเธญเธกเธเธญเธฃเนเธ”เธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเน',
+  shopName: 'โสภณวิชญ์ เซอร์วิส · ช่างเจ้าของลงมือซ่อมเอง',
+  heroTitle: 'ซ่อมแผงวงจรอินเวอร์เตอร์ สแกน OBD2 และเครื่องใช้ไฟฟ้า — ช่างเจ้าของลงมือซ่อมเองทุกเคส',
   heroSubtitle:
-    'เน€เธฅเธทเธญเธเธเธทเนเธญเธญเธฐเนเธซเธฅเนเนเธฅเธฐเน€เธเธฃเธทเนเธญเธเธกเธทเธญเธเนเธฒเธเธ—เธตเนเธ—เธ”เธชเธญเธเธเธฃเธดเธเธเธเนเธ•เนเธฐเธเนเธฒเธ เธซเธฃเธทเธญเธชเนเธเธเธญเธฃเนเธ”เนเธญเธฃเน เน€เธเธฃเธทเนเธญเธเนเธเนเนเธเธเนเธฒ เนเธฅเธฐเธเธญเธฃเนเธ”เธเธงเธเธเธธเธกเนเธซเนเธเนเธฒเธเธ•เธฃเธงเธเธเนเธญเธกเธฃเธฐเธ”เธฑเธเธงเธเธเธฃเธ—เธฒเธเธเธฑเธชเธ”เธธ',
-  storeCta: 'เน€เธฅเธทเธญเธเธเธทเนเธญเธญเธฐเนเธซเธฅเนเธเธฃเนเธญเธกเธชเนเธ',
-  repairCta: 'เธชเนเธเธเนเธญเธกเธเธญเธฃเนเธ”เธ—เธฒเธเธเธฑเธชเธ”เธธ',
+    'คุยตรงกับคนซ่อมจริง ไม่ผ่านนายหน้า · (1) ซ่อมแผงวงจร/บอร์ดอินเวอร์เตอร์ส่งพัสดุทั่วประเทศ (ตรวจเช็กฟรี) · (2) สแกนไฟโชว์รถ OBD2 + ออกใบรายงาน PDF โซนพระราม 3–ยานนาวา–สาทร · (3) ซ่อมเครื่องใช้ไฟฟ้าทั่วไป',
+  storeCta: 'ดูคลังอะไหล่พร้อมส่ง',
+  repairCta: 'แจ้งซ่อมบอร์ดส่งพัสดุ (ตรวจเช็กฟรี)',
   trustItems: [
-    'เน€เธ—เธชเธ•เนเธเธฃเธดเธเธเธเนเธ•เนเธฐเธเนเธฒเธ',
-    'เธฃเธฑเธเธเธฃเธฐเธเธฑเธเนเธ 7 เธงเธฑเธ',
-    'เน€เธเนเธเธชเธ–เธฒเธเธฐเธ”เนเธงเธขเน€เธเธญเธฃเนเนเธ—เธฃ 24 เธเธก.',
+    'ช่างเจ้าของลงมือตรวจเช็กและซ่อมเองทุกเคส คุยตรงกับคนซ่อมจริง',
+    'ตรวจเช็กฟรี ส่งคลิปเทสต์โหลดจริงก่อนโอนเงิน',
+    'เช็กสถานะด้วยเบอร์โทร 10 หลัก 24 ชม.',
   ],
   announcementEnabled: false,
   announcementText: '',
@@ -199,19 +203,19 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   repairShopAddress: DEFAULT_REPAIR_SHOP_ADDRESS,
   repairSteps: [
-    'เธฅเธเธ—เธฐเน€เธเธตเธขเธเธญเธฒเธเธฒเธฃเน€เธชเธตเธขเธฃเธฑเธเธฃเธซเธฑเธช REP-XXXX',
-    'เนเธเนเธเธชเนเธเธเธฑเธชเธ”เธธเธกเธฒเธ—เธตเนเธฃเนเธฒเธ',
-    'เธเนเธฒเธเธเนเธญเธกเนเธฅเธฐเธชเนเธเธเธฅเธดเธเน€เธ—เธชเธ•เนเนเธซเนเธ”เธนเธเนเธญเธเนเธญเธ',
-    'เธชเนเธเธเธเนเธฒเธข QR PromptPay เนเธฅเธฐเธฃเธญเธฃเธฑเธเธเธญเธเธเธฅเธฑเธ',
+    'ลงทะเบียนอาการเสียรับรหัส REP-XXXX',
+    'แพ็กส่งพัสดุมาที่ร้าน (ตรวจเช็กฟรี)',
+    'ช่างเจ้าของซ่อมเองและส่งคลิปเทสต์ให้ดูก่อนโอน',
+    'สแกนจ่าย QR PromptPay และรอรับของกลับ',
   ],
   repairPrices: [
-    { label: 'เธเธญเธฃเนเธ”เนเธญเธฃเน/เน€เธเธฃเธทเนเธญเธเธเธฑเธเธเนเธฒ/เธ•เธนเนเน€เธขเนเธเธญเธดเธเน€เธงเธญเธฃเนเน€เธ•เธญเธฃเน', price: 'เธฟ450โ€“เธฟ1,500' },
-    { label: 'เน€เธเธฃเธทเนเธญเธเธกเธทเธญเธเนเธฒเธ/เน€เธเธฒเน€เธงเธญเธฃเนเธเธฑเธเธเธฅเธฒเธข/เธเธญเธฃเนเธ”เธเธงเธเธเธธเธก', price: 'เธฟ350โ€“เธฟ950' },
-    { label: 'เธเธญเธฃเนเธ”เธญเธดเน€เธฅเนเธเธ—เธฃเธญเธเธดเธเธชเนเธ—เธฑเนเธงเนเธ', price: 'เนเธเนเธเธฃเธฒเธเธฒเธเนเธญเธเธเนเธญเธก' },
+    { label: 'ซ่อมแผงวงจร/บอร์ดอินเวอร์เตอร์ (แอร์/เครื่องซักผ้า/ตู้เย็น) ส่งพัสดุทั่วประเทศ', price: 'ตรวจเช็กฟรี · เริ่มต้น ฿450–฿1,500' },
+    { label: 'สแกนไฟโชว์รถ OBD2 + ออกใบรายงาน PDF (โซนพระราม 3–ยานนาวา–สาทร)', price: 'เริ่มต้น ฿350–฿600' },
+    { label: 'ซ่อมเครื่องใช้ไฟฟ้าทั่วไป / เพาเวอร์ซัพพลาย / บอร์ดควบคุม', price: 'ตรวจเช็กฟรี · แจ้งราคาก่อนซ่อม' },
   ],
   profile: {
-    ownerName: 'เนเธชเธ เธ“เธงเธดเธเธเน เธชเธธเธเธชเธงเธฑเธชเธ”เธดเน',
-    phone: '02-000-TECH (ฝ่ายปฏิบัติการกลาง)',
+    ownerName: 'โสภณวิชญ์ สุขสวัสดิ์',
+    phone: '080-384-8064',
     line: '0803848064',
     resumeUrl: '',
     promptPay: '0803848064',
@@ -242,10 +246,21 @@ function normalizeAffiliateItem(
     value.platform === 'SHOPEE' || value.platform === 'LAZADA'
       ? value.platform
       : fallback?.platform || 'SHOPEE';
-  const affiliateUrl =
+  const rawAffiliateUrl =
     typeof value.affiliateUrl === 'string'
       ? value.affiliateUrl.trim()
       : fallback?.affiliateUrl || '';
+  let affiliateUrl = '';
+  if (rawAffiliateUrl) {
+    try {
+      const parsedUrl = new URL(rawAffiliateUrl);
+      if (parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:') {
+        affiliateUrl = parsedUrl.toString();
+      }
+    } catch {
+      affiliateUrl = '';
+    }
+  }
   return {
     id,
     title:
@@ -281,9 +296,11 @@ function normalizeAffiliateItem(
 }
 
 function mergeAffiliateItems(raw: unknown): AffiliateShowcaseItem[] {
-  const parsedItems = Array.isArray(raw) ? raw : [];
+  if (!Array.isArray(raw)) {
+    return structuredClone(DEFAULT_AFFILIATE_ITEMS);
+  }
   const merged = new Map<string, AffiliateShowcaseItem>();
-  parsedItems.forEach((item) => {
+  raw.forEach((item) => {
     if (!item || typeof item !== 'object') return;
     const id = (item as { id?: unknown }).id;
     if (typeof id !== 'string') return;
@@ -291,19 +308,31 @@ function mergeAffiliateItems(raw: unknown): AffiliateShowcaseItem[] {
     const normalized = normalizeAffiliateItem(item, fallback);
     if (normalized) merged.set(normalized.id, normalized);
   });
-  DEFAULT_AFFILIATE_ITEMS.forEach((item) => {
-    if (!merged.has(item.id)) merged.set(item.id, structuredClone(item));
-  });
   return Array.from(merged.values());
 }
 
 export function parseSiteContent(raw: string | null): SiteContent {
-  if (!raw) return structuredClone(DEFAULT_SITE_CONTENT);
+  if (!raw || containsCorruptedEncoding(raw)) {
+    return structuredClone(DEFAULT_SITE_CONTENT);
+  }
+  const rawObj = safeJsonParse<unknown>(raw, null);
+  if (!rawObj || typeof rawObj !== 'object') return structuredClone(DEFAULT_SITE_CONTENT);
   try {
-    const parsed = sanitizeLegacyContent(JSON.parse(raw)) as Partial<SiteContent>;
+    const parsed = sanitizeLegacyContent(rawObj) as Partial<SiteContent>;
+    const savedAddress =
+      typeof parsed.repairShopAddress === 'string' ? parsed.repairShopAddress.trim() : '';
+    const resolvedRepairAddress =
+      !savedAddress || savedAddress.includes('02-000-TECH')
+        ? DEFAULT_REPAIR_SHOP_ADDRESS
+        : savedAddress;
+    const mergedProfile = { ...DEFAULT_SITE_CONTENT.profile, ...(parsed.profile || {}) };
+    if (!mergedProfile.phone || mergedProfile.phone.includes('02-000-TECH')) {
+      mergedProfile.phone = DEFAULT_SITE_CONTENT.profile.phone;
+    }
     return {
       ...structuredClone(DEFAULT_SITE_CONTENT),
       ...parsed,
+      repairShopAddress: resolvedRepairAddress,
       trustItems: parsed.trustItems?.length === 3
         ? parsed.trustItems
         : DEFAULT_SITE_CONTENT.trustItems,
@@ -314,7 +343,7 @@ export function parseSiteContent(raw: string | null): SiteContent {
         ...DEFAULT_SITE_CONTENT.showCategories,
         ...(parsed.showCategories || {}),
       },
-      profile: { ...DEFAULT_SITE_CONTENT.profile, ...(parsed.profile || {}) },
+      profile: mergedProfile,
       domains: { ...DEFAULT_SITE_CONTENT.domains, ...(parsed.domains || {}) },
       repairPrices: Array.isArray(parsed.repairPrices)
         ? parsed.repairPrices
@@ -337,14 +366,13 @@ export function parseSiteContent(raw: string | null): SiteContent {
 }
 
 export function loadSiteContent(): SiteContent {
-  const content = parseSiteContent(
-    window.localStorage.getItem(SITE_CONTENT_STORAGE_KEY)
-  );
+  const raw = safeStorageGetString(SITE_CONTENT_STORAGE_KEY, '');
+  const content = parseSiteContent(raw || null);
   saveSiteContent(content);
   return content;
 }
 
 export function saveSiteContent(content: SiteContent): void {
-  window.localStorage.setItem(SITE_CONTENT_STORAGE_KEY, JSON.stringify(content));
+  safeStorageSet(SITE_CONTENT_STORAGE_KEY, content);
 }
 
