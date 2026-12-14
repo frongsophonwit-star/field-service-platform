@@ -5,6 +5,7 @@ import {
   CalendarClock,
   Check,
   ChevronDown,
+  ChevronUp,
   Code2,
   Copy,
   Database,
@@ -28,6 +29,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
+  Tag,
   Trash2,
   UserCog,
   Wrench,
@@ -158,6 +160,7 @@ import { StaffRemoteControlPanel } from './StaffRemoteControlPanel';
 export type OwnerWorkspaceTabId =
   | 'sales'
   | 'repairs'
+  | 'affiliate'
   | 'vehicles'
   | 'cms';
 
@@ -582,6 +585,7 @@ export function OwnerSaasControlSection({
       if (
         saved === 'sales' ||
         saved === 'repairs' ||
+        saved === 'affiliate' ||
         saved === 'vehicles' ||
         saved === 'cms'
       ) {
@@ -592,11 +596,12 @@ export function OwnerSaasControlSection({
     }
     return 'sales';
   });
-  const [salesSection, setSalesSection] = useState<'surplus' | 'consignment'>('surplus');
-  const [vehicleSection, setVehicleSection] = useState<'motorcycles' | 'subscriptions'>(
-    'motorcycles'
-  );
-  const [cmsSection, setCmsSection] = useState<'billing' | 'clients' | 'settings'>('billing');
+  const [salesSection, setSalesSection] = useState<'orders' | 'products' | 'consignment'>('orders');
+  const [vehicleSection, setVehicleSection] = useState<
+    'motorcycles' | 'subscriptions' | 'clients' | 'billing'
+  >('motorcycles');
+  const [cmsSection, setCmsSection] = useState<'billing' | 'clients' | 'settings'>('settings');
+  const [maAlertExpanded, setMaAlertExpanded] = useState(false);
   const [billingSection, setBillingSection] = useState<'quotations' | 'invoices' | 'finance'>(
     'quotations'
   );
@@ -985,17 +990,17 @@ export function OwnerSaasControlSection({
       badgeCount: pendingSurplusCount + pendingConsignmentsCount,
     },
     { id: 'repairs', label: '2. งานซ่อมพัสดุ', icon: Wrench, badgeCount: pendingRepairsCount },
+    { id: 'affiliate', label: '3. ร้านแนะนำ Affiliate', icon: Tag },
     {
       id: 'vehicles',
-      label: '3. รถ & สมาชิก',
+      label: '4. โชว์รูม/ซอฟต์แวร์',
       icon: Bike,
-      badgeCount: pendingMotoCount + pendingSubscriptionsCount,
+      badgeCount: pendingMotoCount + pendingSubscriptionsCount + pendingLeadQuotationsCount,
     },
     {
       id: 'cms',
-      label: '4. แก้ไขเว็บ & ตั้งค่า',
+      label: '5. สำรองข้อมูล & Code.gs',
       icon: Settings,
-      badgeCount: pendingLeadQuotationsCount,
     },
   ];
 
@@ -1004,7 +1009,7 @@ export function OwnerSaasControlSection({
       id="owner-saas-control"
       data-testid="owner-saas-control"
       aria-label="ศูนย์จัดการหลังบ้าน"
-      className={embeddedInAppShell ? 'no-print' : 'min-h-screen bg-slate-50 no-print'}
+      className={embeddedInAppShell ? 'bg-[#F4F7FB] no-print' : 'min-h-screen bg-[#F4F7FB] no-print'}
     >
       {/* Minimalist Top Bar for Dedicated Owner Workspace */}
       {!embeddedInAppShell ? (
@@ -1061,125 +1066,75 @@ export function OwnerSaasControlSection({
             </div>
             {activeTab === 'sales' && (
               <div className="flex gap-2 text-xs">
-                <button type="button" onClick={() => setSalesSection('surplus')}
-                  className={salesSection === 'surplus' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                  รอตรวจสลิป / คลังสินค้า
+                <button type="button" onClick={() => setSalesSection('orders')}
+                  className={salesSection === 'orders' ? 'font-semibold text-[#0F244A]' : 'text-slate-500'}>
+                  รอตรวจสลิป
+                </button>
+                <button type="button" onClick={() => setSalesSection('products')}
+                  className={salesSection === 'products' ? 'font-semibold text-[#0F244A]' : 'text-slate-500'}>
+                  คลังสินค้า
                 </button>
                 <button type="button" onClick={() => setSalesSection('consignment')}
-                  className={salesSection === 'consignment' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
+                  className={salesSection === 'consignment' ? 'font-semibold text-[#0F244A]' : 'text-slate-500'}>
                   รับฝากขาย
                 </button>
               </div>
             )}
             {activeTab === 'vehicles' && (
-              <div className="flex gap-2 text-xs">
+              <div className="flex flex-wrap gap-2 text-xs">
                 <button type="button" onClick={() => setVehicleSection('motorcycles')}
-                  className={vehicleSection === 'motorcycles' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                  รถ & ผ่อน
+                  className={vehicleSection === 'motorcycles' ? 'font-semibold text-[#0F244A]' : 'text-slate-500'}>
+                  รถ &amp; ผ่อน
                 </button>
                 <button type="button" onClick={() => setVehicleSection('subscriptions')}
-                  className={vehicleSection === 'subscriptions' ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                  เช่าโค้ด & สมาชิก
+                  className={vehicleSection === 'subscriptions' ? 'font-semibold text-[#0F244A]' : 'text-slate-500'}>
+                  เช่าโค้ด &amp; สมาชิก
                 </button>
-              </div>
-            )}
-            {activeTab === 'cms' && (
-              <div className="flex flex-wrap gap-2 text-xs">
-                {([
-                  ['billing', 'ออกบิล & เอกสาร'],
-                  ['clients', 'ลูกค้า & ระบบ'],
-                  ['settings', 'ตั้งค่า & Code.gs'],
-                ] as const).map(([id, label]) => (
-                  <button key={id} type="button" onClick={() => setCmsSection(id)}
-                    className={cmsSection === id ? 'font-semibold text-navy-900' : 'text-slate-500'}>
-                    {label}
-                  </button>
-                ))}
+                <button type="button" onClick={() => setVehicleSection('clients')}
+                  className={vehicleSection === 'clients' ? 'font-semibold text-[#0F244A]' : 'text-slate-500'}>
+                  ลูกค้า &amp; ระบบ
+                </button>
+                <button type="button" onClick={() => setVehicleSection('billing')}
+                  className={vehicleSection === 'billing' ? 'font-semibold text-[#0F244A]' : 'text-slate-500'}>
+                  ออกบิล &amp; เอกสาร
+                </button>
               </div>
             )}
           </div>
         </header>
-      ) : (
-        <div className="border-b border-slate-200 bg-white/90">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              {activeTab === 'sales' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setSalesSection('surplus')}
-                    className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
-                      salesSection === 'surplus'
-                        ? 'bg-blue-700 text-white'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    รอตรวจสลิป / คลังสินค้า
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSalesSection('consignment')}
-                    className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
-                      salesSection === 'consignment'
-                        ? 'bg-blue-700 text-white'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    รับฝากขาย
-                  </button>
-                </>
-              )}
-              {activeTab === 'vehicles' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setVehicleSection('motorcycles')}
-                    className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
-                      vehicleSection === 'motorcycles'
-                        ? 'bg-blue-700 text-white'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    รถ & ผ่อน
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setVehicleSection('subscriptions')}
-                    className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
-                      vehicleSection === 'subscriptions'
-                        ? 'bg-blue-700 text-white'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    เช่าโค้ด & สมาชิก
-                  </button>
-                </>
-              )}
-              {activeTab === 'cms' && (
-                <>
-                  {([
-                    ['billing', 'ออกบิล & เอกสาร'],
-                    ['clients', 'ลูกค้า & ระบบ'],
-                    ['settings', 'ตั้งค่า & Code.gs'],
-                  ] as const).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setCmsSection(id)}
-                      className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
-                        cmsSection === id
-                          ? 'bg-blue-700 text-white'
-                          : 'text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </>
-              )}
+      ) : null}
+
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-28 lg:pb-10 space-y-5">
+        {/* TechFlow Navy Gradient Banner + 2x2 / 4-Col KPI Grid */}
+        <div
+          data-testid="owner-kpi-banner"
+          className="rounded-2xl bg-gradient-to-br from-[#09152B] via-[#0F244A] to-[#173A7A] p-4 sm:p-5 text-white shadow-sm space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-blue-200">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>TechFlow Owner Console</span>
+              </div>
+              <h2 className="font-display text-base sm:text-lg font-extrabold tracking-tight text-white mt-0.5">
+                ภาพรวมระบบหลังบ้าน
+              </h2>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid={backupReminder.shouldRemind ? 'backup-reminder-banner' : 'owner-kpi-backup-btn'}
+                onClick={handleExportJson}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
+                  backupReminder.shouldRemind
+                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs'
+                    : 'bg-blue-600 hover:bg-blue-500 text-white shadow-xs'
+                }`}
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>สำรอง .json</span>
+              </button>
               <button
                 type="button"
                 data-testid="owner-open-codegs-modal-btn"
@@ -1187,80 +1142,57 @@ export function OwnerSaasControlSection({
                   setCodeGsDefaultTab('unified');
                   setCodeGsModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-blue-100 bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
               >
-                <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <Code2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Code.gs</span>
               </button>
               <button
                 type="button"
                 data-testid="owner-switch-portfolio-btn"
                 onClick={onViewPortfolioEdit}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
               >
-                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>ดูหน้าร้าน</span>
               </button>
             </div>
           </div>
-        </div>
-      )}
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-        {/* Compact Single-Line Summary & Primary 3-Tab Navigation */}
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>
-                ขายขาดรวม{' '}
-                <strong className="font-mono text-navy-900 tabular-nums">
-                  {formatThb(summary.totalOneTimeSales)}
-                </strong>
-              </span>
-              <span className="text-slate-300" aria-hidden="true">
-                ·
-              </span>
-              <span>
-                รายเดือน (MRR){' '}
-                <strong className="font-mono text-navy-900 tabular-nums">
-                  {formatThb(summary.activeMrr)}
-                </strong>
-              </span>
-              <span className="text-slate-300" aria-hidden="true">
-                ·
-              </span>
-              <span>
-                บิลเก็บแล้ว{' '}
-                <strong className="font-mono text-emerald-700 tabular-nums">
-                  {formatThb(collectedTotal)}
-                </strong>
-              </span>
-              {urgentMaCount > 0 && (
-                <>
-                  <span className="text-slate-300" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="font-semibold text-amber-700">
-                    เตือนประกัน MA {urgentMaCount} รายการ
-                  </span>
-                </>
-              )}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs px-3.5 py-3">
+              <p className="text-[11px] font-medium text-blue-200">ขายขาดรวม</p>
+              <p className="mt-1 font-mono text-base sm:text-lg font-extrabold text-white tabular-nums truncate">
+                {formatThb(summary.totalOneTimeSales)}
+              </p>
             </div>
-
-            {backupReminder.shouldRemind && (
-              <button
-                type="button"
-                data-testid="backup-reminder-banner"
-                onClick={handleExportJson}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 hover:text-amber-950 underline underline-offset-4 whitespace-nowrap"
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs px-3.5 py-3">
+              <p className="text-[11px] font-medium text-blue-200">รายเดือน (MRR)</p>
+              <p className="mt-1 font-mono text-base sm:text-lg font-extrabold text-white tabular-nums truncate">
+                {formatThb(summary.activeMrr)}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs px-3.5 py-3">
+              <p className="text-[11px] font-medium text-blue-200">บิลเก็บแล้ว</p>
+              <p className="mt-1 font-mono text-base sm:text-lg font-extrabold text-emerald-300 tabular-nums truncate">
+                {formatThb(collectedTotal)}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs px-3.5 py-3">
+              <p className="text-[11px] font-medium text-blue-200">เตือนสัญญา MA</p>
+              <p
+                className={`mt-1 font-mono text-base sm:text-lg font-extrabold tabular-nums truncate ${
+                  urgentMaCount > 0 ? 'text-amber-300' : 'text-emerald-300'
+                }`}
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>แนะนำสำรองไฟล์ .json ทันที</span>
-              </button>
-            )}
+                {urgentMaCount > 0 ? `${urgentMaCount} รายการ` : 'ปกติ'}
+              </p>
+            </div>
           </div>
+        </div>
 
-          {/* 3 Minimalist Primary Tabs */}
+        {/* Single-Row Segmented Pill Bar (Only Sub-Tabs Needed for Current Owner Page) */}
+        {!embeddedInAppShell && (
           <div
             role="tablist"
             aria-label="เมนูหลักระบบจัดการหลังบ้าน"
@@ -1279,8 +1211,8 @@ export function OwnerSaasControlSection({
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-3 text-xs sm:text-[13px] font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${
                     isActive
-                      ? 'border-navy-900 text-navy-900'
-                      : 'border-transparent text-slate-500 hover:text-navy-900'
+                      ? 'border-blue-600 text-[#0F244A]'
+                      : 'border-transparent text-slate-500 hover:text-[#0F244A]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1297,19 +1229,177 @@ export function OwnerSaasControlSection({
               );
             })}
           </div>
-        </div>
+        )}
+
+        {activeTab === 'sales' && (
+          <div
+            role="tablist"
+            aria-label="เมนูย่อยขายและออเดอร์"
+            className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={salesSection === 'orders'}
+              data-testid="surplus-subtab-orders"
+              onClick={() => setSalesSection('orders')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                salesSection === 'orders'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F244A]'
+              }`}
+            >
+              <span>รอตรวจสลิป ({surplusOrders.length})</span>
+              {pendingSurplusCount > 0 && (
+                <span
+                  className={`inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold ${
+                    salesSection === 'orders'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-amber-50 text-amber-700'
+                  }`}
+                >
+                  {pendingSurplusCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={salesSection === 'products'}
+              data-testid="surplus-subtab-products"
+              onClick={() => setSalesSection('products')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                salesSection === 'products'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F244A]'
+              }`}
+            >
+              <span>คลังสินค้า ({surplusProducts.length})</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={salesSection === 'consignment'}
+              data-testid="owner-subtab-consignment"
+              onClick={() => setSalesSection('consignment')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                salesSection === 'consignment'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F244A]'
+              }`}
+            >
+              <span>รับฝากขาย ({consignments.length})</span>
+              {pendingConsignmentsCount > 0 && (
+                <span
+                  className={`inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold ${
+                    salesSection === 'consignment'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-amber-50 text-amber-700'
+                  }`}
+                >
+                  {pendingConsignmentsCount}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'vehicles' && (
+          <div
+            role="tablist"
+            aria-label="เมนูย่อยโชว์รูมและซอฟต์แวร์"
+            className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm"
+          >
+            {(
+              [
+                { id: 'motorcycles', label: 'โชว์รูมรถ & ผ่อน', badge: pendingMotoCount },
+                { id: 'subscriptions', label: 'เช่าโค้ด & สมาชิก', badge: pendingSubscriptionsCount },
+                { id: 'clients', label: 'ลูกค้า & ระบบ', badge: 0 },
+                { id: 'billing', label: 'ออกบิล & เอกสาร', badge: pendingLeadQuotationsCount },
+              ] as const
+            ).map((item) => {
+              const active = vehicleSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`owner-showroom-sub-${item.id}`}
+                  onClick={() => setVehicleSection(item.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F244A]'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {item.badge > 0 && (
+                    <span
+                      className={`inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold ${
+                        active ? 'bg-white/20 text-white' : 'bg-amber-50 text-amber-700'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {activeTab === 'cms' && (
+          <div
+            role="tablist"
+            aria-label="เมนูย่อยสำรองข้อมูลและตั้งค่า"
+            className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm"
+          >
+            {(
+              [
+                { id: 'backup_security', label: 'สำรองข้อมูล & PIN' },
+                { id: 'sheets_codegs', label: 'Sheets & Code.gs' },
+                { id: 'storefront', label: 'ตั้งค่าหน้าร้าน' },
+                { id: 'staff_control', label: 'คุมแอปช่าง' },
+                { id: 'profile_tools', label: 'โปรไฟล์ & เครื่องมือ' },
+              ] as const
+            ).map((item) => {
+              const active = settingsSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`settings-sub-${item.id}`}
+                  onClick={() => {
+                    setCmsSection('settings');
+                    setSettingsSection(item.id);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F244A]'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Status / Error Notices */}
         {bannerNotice && (
           <div
             role="status"
-            className="bg-blue-50/70 border border-blue-200 rounded-lg px-4 py-2.5 text-xs font-medium text-blue-900 flex items-center justify-between gap-3"
+            className="bg-blue-50 border border-blue-200 rounded-2xl px-4 py-3 text-xs font-medium text-blue-800 flex items-center justify-between gap-3"
           >
             <span>{bannerNotice}</span>
             <button
               type="button"
               onClick={() => setBannerNotice(null)}
-              className="text-blue-700 hover:text-navy-900 font-semibold"
+              className="text-blue-700 hover:text-[#0F244A] font-semibold shrink-0 cursor-pointer"
             >
               ปิด
             </button>
@@ -1318,77 +1408,95 @@ export function OwnerSaasControlSection({
         {bannerError && (
           <div
             role="alert"
-            className="bg-red-50 border border-red-200 rounded-lg px-4 py-2.5 text-xs font-medium text-red-700 flex items-center gap-2"
+            className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3 text-xs font-medium text-red-700 flex items-center gap-2"
           >
             <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{bannerError}</span>
           </div>
         )}
 
-        {/* Automatic MA Contract Renewal Alert Strip (< 30 days remaining or expired) */}
+        {/* Collapsible MA Contract Renewal Alert Accordion (Collapsed by Default) */}
         {maRenewalAlerts.length > 0 && (
           <div
             data-testid="ma-renewal-alert-strip"
             role="region"
             aria-label="แจ้งเตือนสัญญาดูแลระบบ (MA) ใกล้หมดอายุ"
-            className="bg-amber-50/75 border border-amber-200 rounded-xl px-5 py-4 space-y-3"
+            className="bg-amber-50/80 border border-amber-200/80 rounded-2xl overflow-hidden shadow-xs"
           >
-            <div className="flex items-center gap-2 text-xs font-semibold text-amber-900">
-              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
-              <span>
-                แจ้งเตือนสัญญาดูแลระบบ (MA) ใกล้หมดอายุหรือครบกำหนด ({maRenewalAlerts.length} รายการ)
+            <button
+              type="button"
+              data-testid="ma-renewal-alert-toggle"
+              aria-expanded={maAlertExpanded}
+              onClick={() => setMaAlertExpanded((prev) => !prev)}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-amber-50 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2 min-w-0 text-xs font-semibold text-amber-900">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  เตือนสัญญา MA ใกล้ครบกำหนด ({maRenewalAlerts.length} รายการ)
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 shrink-0">
+                <span>{maAlertExpanded ? 'ซ่อน' : 'ดูรายละเอียด'}</span>
+                {maAlertExpanded ? (
+                  <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                )}
               </span>
-            </div>
+            </button>
 
-            <div className="divide-y divide-amber-200/70">
-              {maRenewalAlerts.map((alert) => (
-                <div
-                  key={alert.app.id}
-                  data-testid={`ma-alert-row-${alert.app.id}`}
-                  className="py-2.5 first:pt-1 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
-                >
-                  <div className="min-w-0">
-                    <span className="font-semibold text-navy-900">{alert.app.companyName}</span>
-                    <span className="mx-1.5 text-amber-700/60" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="text-slate-700">{alert.app.appName}</span>
-                    <span className="mx-1.5 text-amber-700/60" aria-hidden="true">
-                      ·
-                    </span>
-                    <span
-                      className={`font-semibold ${
-                        alert.isExpired ? 'text-red-700' : 'text-amber-800'
-                      }`}
-                    >
-                      {alert.label}
-                    </span>
-                  </div>
+            {maAlertExpanded && (
+              <div className="border-t border-amber-200/70 px-4 py-2 divide-y divide-amber-200/60 bg-white/70">
+                {maRenewalAlerts.map((alert) => (
+                  <div
+                    key={alert.app.id}
+                    data-testid={`ma-alert-row-${alert.app.id}`}
+                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-[#0F244A]">{alert.app.companyName}</span>
+                        <span className="text-slate-400" aria-hidden="true">·</span>
+                        <span className="text-slate-700">{alert.app.appName}</span>
+                      </div>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          alert.isExpired
+                            ? 'bg-red-50 text-red-700'
+                            : 'bg-amber-50 text-amber-700'
+                        }`}
+                      >
+                        {alert.label}
+                      </span>
+                    </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-mono font-semibold text-navy-900 tabular-nums">
-                      {formatThb(alert.renewalFeeThb)}
-                    </span>
-                    <button
-                      type="button"
-                      data-testid={`ma-renew-bill-btn-${alert.app.id}`}
-                      onClick={() => onRenewMaAndOpenInvoice(alert.app, alert.renewalFeeThb)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors whitespace-nowrap"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>ต่ออายุ &amp; ออกบิล</span>
-                    </button>
+                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                      <span className="font-mono font-bold text-[#0F244A] tabular-nums">
+                        {formatThb(alert.renewalFeeThb)}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid={`ma-renew-bill-btn-${alert.app.id}`}
+                        onClick={() => onRenewMaAndOpenInvoice(alert.app, alert.renewalFeeThb)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>ต่ออายุ &amp; ออกบิล</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
         {/* ================================================================
-            TAB 7: ลูกค้า & ระบบ (แยกเมนูย่อย 4 ส่วนชัดเจน)
+            TAB 7: ลูกค้า & ระบบ (แยกเมนูย่อยชัดเจนภายใต้ 4. โชว์รูม/ซอฟต์แวร์)
             ================================================================ */}
-        {activeTab === 'cms' && cmsSection === 'clients' && (
+        {((activeTab === 'vehicles' && vehicleSection === 'clients') ||
+          (activeTab === 'cms' && cmsSection === 'clients')) && (
           <div data-testid="owner-tab-clients" className="space-y-6">
             {/* Clean 4-item Sub-menu Bar */}
             <div
@@ -2088,11 +2196,13 @@ export function OwnerSaasControlSection({
         {/* ================================================================
             TAB 1: คลังอะไหล่ & ออเดอร์ (จัดการสต็อก + รหัสลับ S/N + ตรวจสลิป + เลขพัสดุ)
             ================================================================ */}
-        {activeTab === 'sales' && salesSection === 'surplus' && (
-          <div className="space-y-8">
+        {activeTab === 'sales' && (salesSection === 'orders' || salesSection === 'products') && (
+          <div className="space-y-6">
             <OwnerSurplusTab
               products={surplusProducts}
               orders={surplusOrders}
+              controlledSubTab={salesSection}
+              onControlledSubTabChange={(next) => setSalesSection(next)}
               onAddProduct={onAddSurplusProduct}
               onUpdateProduct={onUpdateSurplusProduct}
               onDeleteProduct={onDeleteSurplusProduct}
@@ -2109,16 +2219,20 @@ export function OwnerSaasControlSection({
               }}
               onOpenCodeGsModal={() => setCodeGsModalOpen(true)}
             />
-            {onUpdateSiteContent && (
-              <AffiliateManagerTab
-                items={siteContent.affiliateItems}
-                onSyncGoogleSheets={onPushSyncCommerceGas}
-                onUpdateItems={(affiliateItems) =>
-                  onUpdateSiteContent({ ...siteContent, affiliateItems })
-                }
-              />
-            )}
           </div>
+        )}
+
+        {/* ================================================================
+            TAB 3: ร้านแนะนำ Affiliate (แยกเป็นหน้าเดี่ยวสะอาดตา)
+            ================================================================ */}
+        {activeTab === 'affiliate' && onUpdateSiteContent && (
+          <AffiliateManagerTab
+            items={siteContent.affiliateItems}
+            onSyncGoogleSheets={onPushSyncCommerceGas}
+            onUpdateItems={(affiliateItems) =>
+              onUpdateSiteContent({ ...siteContent, affiliateItems })
+            }
+          />
         )}
 
         {/* ================================================================
@@ -2165,7 +2279,7 @@ export function OwnerSaasControlSection({
               onPullSyncGas={onPullSyncMotoGas}
               onMoveToGear={() => {
                 setActiveTab('sales');
-                setSalesSection('surplus');
+                setSalesSection('products');
               }}
               onOpenCodeGsModal={() => {
                 setCodeGsDefaultTab('motorcycle');
@@ -2234,7 +2348,8 @@ export function OwnerSaasControlSection({
         {/* ================================================================
             TAB 6: ออกบิล & เอกสาร (ใบเสนอราคา · งวดชำระ/ใบแจ้งหนี้ · พร้อมเพย์/บัญชี)
             ================================================================ */}
-        {activeTab === 'cms' && cmsSection === 'billing' && (
+        {((activeTab === 'vehicles' && vehicleSection === 'billing') ||
+          (activeTab === 'cms' && cmsSection === 'billing')) && (
           <div data-testid="owner-tab-billing-hub" className="space-y-6">
             <div
               role="tablist"
@@ -2332,13 +2447,13 @@ export function OwnerSaasControlSection({
         {/* ================================================================
             TAB 8: ตั้งค่า & Code.gs (จัดระเบียบเป็น 4 เมนูย่อยชัดเจน ใช้งานง่าย)
             ================================================================ */}
-        {activeTab === 'cms' && cmsSection === 'settings' && (
-          <div data-testid="owner-tab-settings-hub" className="space-y-6">
-            {/* Sub-Menu Navigation for Settings & Code.gs */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+        {activeTab === 'cms' && (
+          <div data-testid="owner-tab-settings-hub" className="space-y-5">
+            {!embeddedInAppShell && (
+            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-display text-sm sm:text-base font-bold text-navy-900">
+                  <h2 className="font-display text-sm sm:text-base font-bold text-[#0F244A]">
                     ตั้งค่าระบบ &amp; เชื่อมต่อ Google Sheets (Code.gs)
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -2353,7 +2468,7 @@ export function OwnerSaasControlSection({
                       setCodeGsDefaultTab('unified');
                       setCodeGsModalOpen(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-800 rounded-lg hover:bg-blue-900 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 whitespace-nowrap cursor-pointer"
                   >
                     <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>คัดลอก Code.gs (8 ชีต + LockService)</span>
@@ -2412,20 +2527,20 @@ export function OwnerSaasControlSection({
                       onClick={() => setSettingsSection(sub.id)}
                       className={`text-left p-3 rounded-xl border transition-all ${
                         active
-                          ? 'bg-navy-900 text-white border-navy-900 shadow-xs'
-                          : 'bg-slate-50/70 text-navy-900 border-slate-200 hover:bg-slate-100'
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                          : 'bg-slate-50/70 text-[#0F244A] border-slate-200 hover:bg-slate-100'
                       }`}
                     >
                       <div className="flex items-center gap-2">
                         <Icon
-                          className={`w-4 h-4 shrink-0 ${active ? 'text-blue-300' : 'text-blue-800'}`}
+                          className={`w-4 h-4 shrink-0 ${active ? 'text-blue-100' : 'text-blue-600'}`}
                           aria-hidden="true"
                         />
                         <span className="text-xs font-bold truncate">{sub.title}</span>
                       </div>
                       <p
                         className={`text-[11px] mt-1 line-clamp-1 ${
-                          active ? 'text-slate-300' : 'text-slate-500'
+                          active ? 'text-blue-100' : 'text-slate-500'
                         }`}
                       >
                         {sub.desc}
@@ -2435,6 +2550,7 @@ export function OwnerSaasControlSection({
                 })}
               </div>
             </div>
+            )}
 
             {/* ============================================================
                 SUB 8.2: ควบคุมหน้าร้าน & ข้อมูลร้าน (Storefront Controls)
@@ -3314,14 +3430,14 @@ export function OwnerSaasControlSection({
               appsRegistry={appsRegistry}
               onSwitchOwnerTab={(tab) => {
                 if (tab === 'clients') {
-                  setActiveTab('cms');
-                  setCmsSection('clients');
+                  setActiveTab('vehicles');
+                  setVehicleSection('clients');
                 } else if (tab === 'motorcycles') {
                   setActiveTab('vehicles');
                   setVehicleSection('motorcycles');
                 } else if (tab === 'surplus') {
                   setActiveTab('sales');
-                  setSalesSection('surplus');
+                  setSalesSection('products');
                 } else {
                   setActiveTab('repairs');
                 }

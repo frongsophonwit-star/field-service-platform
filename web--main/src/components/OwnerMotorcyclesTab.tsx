@@ -4,6 +4,8 @@ import {
   Bike,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   CloudDownload,
   CloudUpload,
@@ -11,6 +13,7 @@ import {
   ExternalLink,
   Eye,
   FileCheck,
+  FileSpreadsheet,
   FileText,
   Link2,
   Pencil,
@@ -21,6 +24,7 @@ import {
   Upload,
   X,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import {
   buildCustomerPortalUrl,
@@ -281,6 +285,7 @@ export function OwnerMotorcyclesTab({
   const [importOpen, setImportOpen] = useState(false);
   const [vehicleImportOpen, setVehicleImportOpen] = useState(false);
   const [vehicleBulkPaste, setVehicleBulkPaste] = useState('');
+  const [vehicleBulkOpen, setVehicleBulkOpen] = useState(false);
   const [vehicleBulkError, setVehicleBulkError] = useState<string | null>(null);
   const [vehicleBulkNotice, setVehicleBulkNotice] = useState<string | null>(null);
   const [vehicleFormOpen, setVehicleFormOpen] = useState(false);
@@ -857,16 +862,16 @@ export function OwnerMotorcyclesTab({
       )}
 
       {/* Sub-navigation + GAS Sync Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2.5">
-        <div className="flex items-center gap-5 text-xs">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 text-xs">
           <button
             type="button"
             data-testid="moto-subtab-inventory"
             onClick={() => setSubTab('inventory')}
-            className={`pb-1.5 font-semibold border-b-2 transition-colors whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-xl font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               subTab === 'inventory'
-                ? 'border-navy-900 text-navy-900'
-                : 'border-transparent text-slate-500 hover:text-navy-900'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F244A]'
             }`}
           >
             สต็อกรถมอเตอร์ไซค์ ({motorcycles.length})
@@ -875,10 +880,10 @@ export function OwnerMotorcyclesTab({
             type="button"
             data-testid="moto-subtab-contracts"
             onClick={() => setSubTab('contracts')}
-            className={`pb-1.5 font-semibold border-b-2 transition-colors whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-xl font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               subTab === 'contracts'
-                ? 'border-navy-900 text-navy-900'
-                : 'border-transparent text-slate-500 hover:text-navy-900'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F244A]'
             }`}
           >
             สัญญาเช่าซื้อ &amp; งวดผ่อน ({contracts.length})
@@ -889,20 +894,20 @@ export function OwnerMotorcyclesTab({
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-slate-950 bg-amber-500 border border-amber-600 rounded-lg hover:bg-orange-600 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>📥 นำเข้า CSV / Excel</span>
+            <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+            <span>นำเข้า CSV / Excel</span>
           </button>
           {onOpenCodeGsModal && (
             <button
               type="button"
               data-testid="moto-tab-open-codegs-btn"
               onClick={onOpenCodeGsModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Code2 className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
-              <span>คัดลอก Code.gs ล่าสุด</span>
+              <Code2 className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+              <span>คัดลอก Code.gs</span>
             </button>
           )}
           {motoApiUrl && (
@@ -912,17 +917,17 @@ export function OwnerMotorcyclesTab({
                 disabled={isSyncingGas || !hasSecretKey}
                 onClick={() => handleSyncAction('pull')}
                 title={!hasSecretKey ? 'กรอก OWNER_SECRET_KEY ในแท็บตั้งค่าก่อน' : undefined}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
               >
-                <CloudDownload className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>🔄 ดึงข้อมูลล่าสุดจาก Google Sheets</span>
+                <CloudDownload className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+                <span>ดึงข้อมูลจาก Sheets</span>
               </button>
               <button
                 type="button"
                 disabled={isSyncingGas || !hasSecretKey}
                 onClick={() => handleSyncAction('push')}
                 title={!hasSecretKey ? 'กรอก OWNER_SECRET_KEY ในแท็บตั้งค่าก่อน' : undefined}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 disabled:opacity-50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
               >
                 <CloudUpload className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{isSyncingGas ? 'กำลังซิงค์...' : 'ซิงค์ขึ้น Sheets'}</span>
@@ -968,14 +973,14 @@ export function OwnerMotorcyclesTab({
       {subTab === 'inventory' && (
         <section
           data-testid="vehicle-affiliate-manager"
-          className="rounded-xl border border-slate-700 bg-slate-800 p-5 space-y-4 text-white"
+          className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-4"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="font-display text-base font-bold">
-                🚗 รถแนะนำพาร์ทเนอร์ & ลิงก์นายหน้ารับค่าคอมมิชชัน
+            <div className="min-w-0">
+              <h3 className="font-display text-base font-bold text-[#0F244A]">
+                รถแนะนำพาร์ทเนอร์ &amp; ลิงก์นายหน้ารับค่าคอมมิชชัน
               </h3>
-              <p className="mt-1 text-xs text-slate-300">
+              <p className="mt-0.5 text-xs text-slate-500">
                 เปิดลิงก์ One2car, Kaidee, Roddonjai และ CarPartner แบบกลุ่มหรือรายคัน
               </p>
             </div>
@@ -983,9 +988,10 @@ export function OwnerMotorcyclesTab({
               <button
                 type="button"
                 onClick={() => setVehicleImportOpen(true)}
-                className="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-100 text-slate-900"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
-                📥 นำเข้า CSV VehicleAffiliates
+                <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+                <span>นำเข้า CSV รถพาร์ทเนอร์</span>
               </button>
               <button
                 type="button"
@@ -1005,31 +1011,58 @@ export function OwnerMotorcyclesTab({
                   });
                   setVehicleFormOpen(true);
                 }}
-                className="px-3 py-2 text-xs font-semibold rounded-lg bg-amber-400 text-slate-950"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer"
               >
-                <Plus className="inline w-3.5 h-3.5 mr-1" />
-                เพิ่มรายคัน
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>เพิ่มรายคัน</span>
               </button>
             </div>
           </div>
 
-          <textarea
-            value={vehicleBulkPaste}
-            onChange={(event) => setVehicleBulkPaste(event.target.value)}
-            rows={5}
-            placeholder={'https://www.one2car.com/...\\nHonda PCX 160 2024 | https://www.one2car.com/... | ฿45,000 | มอเตอร์ไซค์'}
-            className="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
-          />
-          {vehicleBulkError && <p className="text-xs text-red-300">{vehicleBulkError}</p>}
-          {vehicleBulkNotice && <p className="text-xs text-emerald-300">{vehicleBulkNotice}</p>}
-          <button
-            type="button"
-            disabled={!vehicleBulkPaste.trim()}
-            onClick={() => void handleVehicleBulkImport()}
-            className="px-4 py-2.5 text-xs font-bold rounded-lg bg-amber-400 text-slate-950 disabled:opacity-50"
-          >
-            ⚡ วางลิงก์รถแบบกลุ่ม (Bulk Paste)
-          </button>
+          {/* Collapsible Bulk Paste Accordion */}
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 overflow-hidden">
+            <button
+              type="button"
+              aria-expanded={vehicleBulkOpen}
+              onClick={() => setVehicleBulkOpen((prev) => !prev)}
+              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-100/70 transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 text-xs font-bold text-[#0F244A]">
+                <Zap className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" />
+                <span>วางลิงก์รถแบบกลุ่ม (Bulk Paste)</span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 shrink-0">
+                <span>{vehicleBulkOpen ? 'ซ่อน' : 'เปิดใช้งาน'}</span>
+                {vehicleBulkOpen ? (
+                  <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                )}
+              </span>
+            </button>
+            {vehicleBulkOpen && (
+              <div className="border-t border-slate-200/80 p-3.5 space-y-2.5 bg-white">
+                <textarea
+                  value={vehicleBulkPaste}
+                  onChange={(event) => setVehicleBulkPaste(event.target.value)}
+                  rows={4}
+                  placeholder={'https://www.one2car.com/...\nHonda PCX 160 2024 | https://www.one2car.com/... | ฿45,000 | มอเตอร์ไซค์'}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-blue-500 focus:outline-none px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400"
+                />
+                {vehicleBulkError && <p className="text-xs font-medium text-red-700">{vehicleBulkError}</p>}
+                {vehicleBulkNotice && <p className="text-xs font-medium text-emerald-700">{vehicleBulkNotice}</p>}
+                <button
+                  type="button"
+                  disabled={!vehicleBulkPaste.trim()}
+                  onClick={() => void handleVehicleBulkImport()}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 cursor-pointer"
+                >
+                  <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>แปลงและเพิ่มลิงก์รถทั้งหมด</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
             <input
@@ -1038,9 +1071,9 @@ export function OwnerMotorcyclesTab({
                 onUpdateVehicleStorefrontUrl?.(event.target.value)
               }
               placeholder="ลิงก์หน้ารวมรถพาร์ทเนอร์ / หน้าเพจแนะนำรถ"
-              className="px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+              className="px-3 py-2 text-sm rounded-xl bg-slate-50/70 border border-slate-200 focus:bg-white focus:border-blue-500 focus:outline-none text-slate-900"
             />
-            <span className="px-3 py-2 text-xs text-slate-300 self-center">
+            <span className="px-2 py-2 text-xs font-medium text-slate-500 self-center">
               Storefront URL
             </span>
           </div>
@@ -1048,7 +1081,7 @@ export function OwnerMotorcyclesTab({
           {vehicleFormOpen && (
             <form
               onSubmit={handleVehicleSubmit}
-              className="rounded-xl bg-slate-900 border border-slate-600 p-4 grid gap-3 sm:grid-cols-2"
+              className="rounded-2xl bg-slate-50/70 border border-slate-200 p-4 grid gap-3 sm:grid-cols-2"
             >
               <input
                 value={vehicleDraft.title}
@@ -1056,7 +1089,7 @@ export function OwnerMotorcyclesTab({
                   setVehicleDraft((prev) => ({ ...prev, title: event.target.value }))
                 }
                 placeholder="รุ่นรถ"
-                className="px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+                className="px-3 py-2 text-sm rounded-xl bg-white border border-slate-200 focus:border-blue-500 focus:outline-none"
               />
               <input
                 value={vehicleDraft.yearCondition}
@@ -1067,7 +1100,7 @@ export function OwnerMotorcyclesTab({
                   }))
                 }
                 placeholder="ปี / สภาพ"
-                className="px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+                className="px-3 py-2 text-sm rounded-xl bg-white border border-slate-200 focus:border-blue-500 focus:outline-none"
               />
               <input
                 value={vehicleDraft.priceRange}
@@ -1075,7 +1108,7 @@ export function OwnerMotorcyclesTab({
                   setVehicleDraft((prev) => ({ ...prev, priceRange: event.target.value }))
                 }
                 placeholder="ช่วงราคา"
-                className="px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+                className="px-3 py-2 text-sm rounded-xl bg-white border border-slate-200 focus:border-blue-500 focus:outline-none"
               />
               <select
                 value={vehicleDraft.category}
@@ -1085,7 +1118,7 @@ export function OwnerMotorcyclesTab({
                     category: normalizeVehicleCategory(event.target.value),
                   }))
                 }
-                className="px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+                className="px-3 py-2 text-sm rounded-xl bg-white border border-slate-200 focus:border-blue-500 focus:outline-none"
               >
                 <option value="มอเตอร์ไซค์">มอเตอร์ไซค์</option>
                 <option value="รถยนต์">รถยนต์</option>
@@ -1100,7 +1133,7 @@ export function OwnerMotorcyclesTab({
                   }))
                 }
                 placeholder="ลิงก์รับค่าคอม"
-                className="sm:col-span-2 px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+                className="sm:col-span-2 px-3 py-2 text-sm rounded-xl bg-white border border-slate-200 focus:border-blue-500 focus:outline-none"
               />
               <textarea
                 value={vehicleDraft.specNote}
@@ -1109,19 +1142,19 @@ export function OwnerMotorcyclesTab({
                 }
                 placeholder="สเปก / หมายเหตุ"
                 rows={2}
-                className="sm:col-span-2 px-3 py-2 text-sm rounded-lg bg-slate-950 border border-slate-600"
+                className="sm:col-span-2 px-3 py-2 text-sm rounded-xl bg-white border border-slate-200 focus:border-blue-500 focus:outline-none"
               />
               <div className="sm:col-span-2 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setVehicleFormOpen(false)}
-                  className="px-3 py-2 text-xs rounded-lg border border-slate-600"
+                  className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  className="px-3 py-2 text-xs font-bold rounded-lg bg-amber-400 text-slate-950"
+                  className="px-4 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
                 >
                   บันทึก
                 </button>
@@ -1133,12 +1166,14 @@ export function OwnerMotorcyclesTab({
             {vehicleAffiliatePartners.map((item) => (
               <article
                 key={item.id}
-                className="rounded-xl bg-slate-900 border border-slate-600 p-3"
+                className="rounded-2xl bg-slate-50/60 border border-slate-200/80 p-3.5 space-y-1.5"
               >
-                <p className="text-xs text-amber-300">{item.platform} · {item.category}</p>
-                <h4 className="text-sm font-bold mt-1">{item.title}</h4>
-                <p className="text-xs text-slate-300">{item.yearCondition} · {item.priceRange}</p>
-                <div className="mt-3 flex gap-2">
+                <span className="inline-flex items-center rounded-full bg-blue-50 text-blue-700 px-2.5 py-0.5 text-[11px] font-semibold">
+                  {item.platform} · {item.category}
+                </span>
+                <h4 className="text-sm font-bold text-[#0F244A]">{item.title}</h4>
+                <p className="text-xs text-slate-600">{item.yearCondition} · {item.priceRange}</p>
+                <div className="pt-2 flex gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -1146,7 +1181,7 @@ export function OwnerMotorcyclesTab({
                       setVehicleDraft(item);
                       setVehicleFormOpen(true);
                     }}
-                    className="px-2 py-1 text-xs rounded bg-slate-700"
+                    className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     แก้ไข
                   </button>
@@ -1157,7 +1192,7 @@ export function OwnerMotorcyclesTab({
                         vehicleAffiliatePartners.filter((entry) => entry.id !== item.id)
                       )
                     }
-                    className="px-2 py-1 text-xs rounded bg-red-950 text-red-200"
+                    className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
                   >
                     ลบ
                   </button>

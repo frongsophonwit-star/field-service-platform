@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import {
+  Building2,
   Download,
   ExternalLink,
   LogOut,
@@ -34,6 +35,7 @@ interface WebAppShellProps {
   onSelectNav: (id: WebNavId) => void;
   onOpenRepairRequest: () => void;
   onOpenTracking: () => void;
+  onOpenClientPortal?: () => void;
   onBackupJson: () => void;
   onLockOwnerMode: () => void;
   onFooterSecretTap: () => void;
@@ -55,6 +57,7 @@ export function WebAppShell({
   onSelectNav,
   onOpenRepairRequest,
   onOpenTracking,
+  onOpenClientPortal,
   onBackupJson,
   onLockOwnerMode,
   onFooterSecretTap,
@@ -271,6 +274,20 @@ export function WebAppShell({
               <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>เปิดระบบหลังบ้านช่าง</span>
             </a>
+            {onOpenClientPortal && (
+              <button
+                type="button"
+                data-testid="sidebar-client-portal-btn"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  onOpenClientPortal();
+                }}
+                className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-[#0F244A] cursor-pointer"
+              >
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden="true" />
+                <span>พอร์ทัลลูกค้าองค์กร (Client Portal)</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

@@ -832,25 +832,15 @@ export default function App() {
       setOwnerNavTarget({ tab: 'sales', nonce });
     } else if (id === 'owner_repairs') {
       setOwnerNavTarget({ tab: 'repairs', nonce });
-    } else if (id === 'owner_import') {
-      setOwnerNavTarget({
-        tab: 'cms',
-        cmsSection: 'settings',
-        settingsSection: 'sheets_codegs',
-        nonce,
-      });
+    } else if (id === 'owner_affiliate') {
+      setOwnerNavTarget({ tab: 'affiliate', nonce });
+    } else if (id === 'owner_showroom') {
+      setOwnerNavTarget({ tab: 'vehicles', nonce });
     } else if (id === 'owner_backup') {
       setOwnerNavTarget({
         tab: 'cms',
         cmsSection: 'settings',
         settingsSection: 'backup_security',
-        nonce,
-      });
-    } else if (id === 'owner_settings') {
-      setOwnerNavTarget({
-        tab: 'cms',
-        cmsSection: 'settings',
-        settingsSection: 'storefront',
         nonce,
       });
     }
@@ -3282,6 +3272,7 @@ export default function App() {
               setRepairRequestOpen(true);
             }}
             onOpenTracking={() => handleOpenCustomerTracking('')}
+            onOpenClientPortal={() => setClientPortalOpen(true)}
             onBackupJson={handleHeaderBackupJson}
             onLockOwnerMode={handleLockOwner}
             onFooterSecretTap={handleFooterSecretTap}
@@ -3706,12 +3697,12 @@ export default function App() {
 
           {!showDedicatedOwnerWorkspace && <MobileInstallBanner lang={lang} />}
 
-          {(isOwnerMode || (Boolean(clientPortalTenantId) && Boolean(clientPortalSiteCode))) && (
+          {!isOwnerMode && Boolean(clientPortalTenantId) && Boolean(clientPortalSiteCode) && (
             <button
               type="button"
               data-testid="client-portal-tab"
               onClick={() => setClientPortalOpen(true)}
-              className="fixed left-0 top-1/2 -translate-y-1/2 -rotate-90 origin-left z-40 inline-flex items-center gap-2 px-4 py-2 rounded-b-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold shadow-lg no-print"
+              className="fixed left-0 top-1/2 -translate-y-1/2 -rotate-90 origin-left z-40 inline-flex items-center gap-2 px-4 py-2 rounded-b-lg bg-[#0F244A] hover:bg-[#173A7A] text-white text-xs font-semibold shadow-lg no-print"
               aria-label="เปิดพอร์ทัลลูกค้าองค์กร"
             >
               <Building2 className="w-4 h-4" aria-hidden="true" />

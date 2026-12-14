@@ -3,13 +3,12 @@ import {
   Bike,
   ClipboardList,
   Database,
-  FileSpreadsheet,
   Home,
   Layers,
   PackageSearch,
-  Settings,
   ShoppingBag,
   Sparkles,
+  Tag,
   Wrench,
 } from 'lucide-react';
 
@@ -27,9 +26,9 @@ export type StorefrontNavId =
 export type OwnerNavId =
   | 'owner_sales'
   | 'owner_repairs'
-  | 'owner_import'
-  | 'owner_backup'
-  | 'owner_settings';
+  | 'owner_affiliate'
+  | 'owner_showroom'
+  | 'owner_backup';
 
 export type WebNavId = StorefrontNavId | OwnerNavId;
 
@@ -105,38 +104,38 @@ export const WEB_NAVIGATION_ITEMS: WebNavItem[] = [
   // ================= กลุ่มเมนูจัดการร้าน (Owner Only) =================
   {
     id: 'owner_sales',
-    label: 'จัดการสินค้า & ออเดอร์',
+    label: '1. ขาย & ออเดอร์',
     icon: ShoppingBag,
     group: 'owner',
-    description: 'คลังอะไหล่ ตรวจสลิป อัปเดตเลขพัสดุ และงานฝากขาย',
+    description: 'ตรวจสลิป อัปเดตเลขพัสดุ คลังอะไหล่ และงานฝากขาย',
   },
   {
     id: 'owner_repairs',
-    label: 'จัดการงานซ่อม',
+    label: '2. งานซ่อมพัสดุ',
     icon: ClipboardList,
     group: 'owner',
     description: 'ใบงานซ่อมบอร์ด REP-XXXX ประเมินราคา และซิงก์สถานะ',
   },
   {
-    id: 'owner_import',
-    label: 'นำเข้า CSV / Excel',
-    icon: FileSpreadsheet,
+    id: 'owner_affiliate',
+    label: '3. ร้านแนะนำ Affiliate',
+    icon: Tag,
     group: 'owner',
-    description: 'นำเข้าข้อมูลสินค้า ลิงก์ร้านแนะนำ และเชื่อม Google Sheets',
+    description: 'จัดการสินค้าและร้านพาร์ทเนอร์ Shopee / Lazada และนำเข้า CSV/Bulk Paste',
+  },
+  {
+    id: 'owner_showroom',
+    label: '4. โชว์รูม/ซอฟต์แวร์',
+    icon: Layers,
+    group: 'owner',
+    description: 'โชว์รูมรถมือ 2 สัญญาผ่อน เช่าโค้ด โปรเจกต์ลูกค้า และออกบิล',
   },
   {
     id: 'owner_backup',
-    label: 'สำรอง / กู้คืน .json',
+    label: '5. สำรองข้อมูล & Code.gs',
     icon: Database,
     group: 'owner',
-    description: 'ดาวน์โหลดไฟล์สำรองข้อมูลทั้งระบบ กู้คืน และตั้งค่า PIN',
-  },
-  {
-    id: 'owner_settings',
-    label: 'ตั้งค่าระบบ & หน้าเว็บ',
-    icon: Settings,
-    group: 'owner',
-    description: 'ตั้งค่าประกาศ ร้านพาร์ทเนอร์ การเชื่อมต่อ และโปรไฟล์ร้าน',
+    description: 'สำรอง/กู้คืน .json เชื่อม Google Sheets Code.gs ตั้งค่าหน้าร้าน และ PIN',
   },
 ];
 

@@ -7,6 +7,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  FileSpreadsheet,
   ImagePlus,
   Package,
   Pencil,
@@ -105,6 +106,8 @@ const EMPTY_PRODUCT_DRAFT: SurplusProductDraft = {
 interface OwnerSurplusTabProps {
   products: SurplusProduct[];
   orders: SurplusOrder[];
+  controlledSubTab?: 'orders' | 'products';
+  onControlledSubTabChange?: (next: 'orders' | 'products') => void;
   onAddProduct: (draft: SurplusProductDraft) => { ok: boolean; error?: string };
   onUpdateProduct: (id: string, draft: SurplusProductDraft) => { ok: boolean; error?: string };
   onDeleteProduct: (id: string) => void;
@@ -143,6 +146,8 @@ const EMPTY_CHANNEL_ORDER_DRAFT: ChannelOrderDraft = {
 export function OwnerSurplusTab({
   products,
   orders,
+  controlledSubTab,
+  onControlledSubTabChange,
   onAddProduct,
   onUpdateProduct,
   onDeleteProduct,
@@ -156,7 +161,12 @@ export function OwnerSurplusTab({
   onMoveToMotorcycles,
   onOpenCodeGsModal,
 }: OwnerSurplusTabProps) {
-  const [subTab, setSubTab] = useState<'orders' | 'products'>('orders');
+  const [internalSubTab, setInternalSubTab] = useState<'orders' | 'products'>('orders');
+  const subTab = controlledSubTab ?? internalSubTab;
+  const setSubTab = (next: 'orders' | 'products') => {
+    setInternalSubTab(next);
+    onControlledSubTabChange?.(next);
+  };
   const [channelFilter, setChannelFilter] = useState<'ALL' | OrderChannel>('ALL');
   const [orderFormOpen, setOrderFormOpen] = useState(false);
   const [orderDraft, setOrderDraft] = useState<ChannelOrderDraft>(EMPTY_CHANNEL_ORDER_DRAFT);
@@ -308,64 +318,79 @@ export function OwnerSurplusTab({
 
   return (
     <div data-testid="owner-surplus-tab" className="space-y-5">
-      {/* Sub-navigation + Quick Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2.5">
-        <div className="flex items-center gap-5 text-xs">
-          <button
-            type="button"
-            data-testid="surplus-subtab-orders"
-            onClick={() => setSubTab('orders')}
-            className={`pb-1.5 font-semibold border-b-2 transition-colors whitespace-nowrap ${
-              subTab === 'orders'
-                ? 'border-navy-900 text-navy-900'
-                : 'border-transparent text-slate-500 hover:text-navy-900'
-            }`}
-          >
-            ออเดอร์เข้าใหม่ &amp; ตรวจสลิป ({orders.length})
-            {pendingOrdersCount > 0 && (
-              <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-amber-100 text-amber-900 rounded">
-                รอตรวจ {pendingOrdersCount}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            data-testid="surplus-subtab-products"
-            onClick={() => setSubTab('products')}
-            className={`pb-1.5 font-semibold border-b-2 transition-colors whitespace-nowrap ${
-              subTab === 'products'
-                ? 'border-navy-900 text-navy-900'
-                : 'border-transparent text-slate-500 hover:text-navy-900'
-            }`}
-          >
-            คลังสินค้า ({products.length})
-          </button>
-        </div>
+      {/* Quick Actions Toolbar (Sub-tabs hidden when controlled by single Segmented Pill Bar) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        {controlledSubTab === undefined ? (
+          <div className="flex items-center gap-1.5 text-xs">
+            <button
+              type="button"
+              data-testid="surplus-subtab-orders"
+              onClick={() => setSubTab('orders')}
+              className={`px-3 py-1.5 rounded-xl font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                subTab === 'orders'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F244A]'
+              }`}
+            >
+              ออเดอร์เข้าใหม่ &amp; ตรวจสลิป ({orders.length})
+              {pendingOrdersCount > 0 && (
+                <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-amber-50 text-amber-700 rounded-full">
+                  รอตรวจ {pendingOrdersCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              data-testid="surplus-subtab-products"
+              onClick={() => setSubTab('products')}
+              className={`px-3 py-1.5 rounded-xl font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                subTab === 'products'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F244A]'
+              }`}
+            >
+              คลังสินค้า ({products.length})
+            </button>
+          </div>
+        ) : (
+          <div className="min-w-0">
+            <h3 className="font-display text-sm sm:text-base font-bold text-[#0F244A]">
+              {subTab === 'orders'
+                ? `ออเดอร์เข้าใหม่ & ตรวจสลิป (${orders.length})`
+                : `คลังสินค้าพร้อมส่ง (${products.length})`}
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {subTab === 'orders'
+                ? 'ตรวจสลิปโอนเงิน ยืนยันออเดอร์ และบันทึกเลขพัสดุจัดส่ง'
+                : 'เพิ่ม/แก้ไขสินค้า จัดการสต็อก และนำเข้า CSV/Excel'}
+            </p>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 font-semibold text-slate-950 bg-amber-500 border border-amber-600 rounded-lg hover:bg-orange-600 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>📥 นำเข้า CSV / Excel</span>
+            <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+            <span>นำเข้า CSV / Excel</span>
           </button>
           <button
             type="button"
             onClick={handlePullLatest}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>🔄 ดึงข้อมูลล่าสุดจาก Google Sheets</span>
+            <RotateCcw className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+            <span>ดึงข้อมูลจาก Sheets</span>
           </button>
           {onOpenCodeGsModal && (
             <button
               type="button"
               onClick={onOpenCodeGsModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Code2 className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
+              <Code2 className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
               <span>Code.gs</span>
             </button>
           )}
@@ -378,17 +403,17 @@ export function OwnerSurplusTab({
                 setOrderFormOpen((v) => !v);
                 setOrderFormError(null);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 font-semibold text-navy-900 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>สร้างใบสั่งซื้อ (รันเลขอัตโนมัติ)</span>
+              <span>สร้างใบสั่งซื้อ</span>
             </button>
           )}
           <button
             type="button"
             data-testid="owner-add-product-btn"
             onClick={openAddForm}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>เพิ่มสินค้าใหม่</span>
@@ -425,10 +450,10 @@ export function OwnerSurplusTab({
               <button
                 type="button"
                 onClick={() => setChannelFilter('ALL')}
-                className={`px-3 py-1.5 rounded-lg font-medium transition-colors whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-xl font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                   channelFilter === 'ALL'
-                    ? 'bg-navy-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:text-navy-900'
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-[#0F244A]'
                 }`}
               >
                 ทุกช่องทาง ({orders.length})
@@ -441,10 +466,10 @@ export function OwnerSurplusTab({
                     type="button"
                     data-testid={`order-channel-filter-${ch}`}
                     onClick={() => setChannelFilter(ch)}
-                    className={`px-3 py-1.5 rounded-lg font-medium transition-colors whitespace-nowrap ${
+                    className={`px-3 py-1.5 rounded-xl font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                       channelFilter === ch
-                        ? 'bg-navy-900 text-white'
-                        : 'bg-slate-100 text-slate-600 hover:text-navy-900'
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-[#0F244A]'
                     }`}
                   >
                     {ORDER_CHANNEL_LABELS[ch]} ({count})
@@ -670,7 +695,7 @@ export function OwnerSurplusTab({
                 <button
                   type="submit"
                   data-testid="submit-channel-order-btn"
-                  className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg whitespace-nowrap"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs whitespace-nowrap cursor-pointer"
                 >
                   บันทึกและออกเลข {nextAutoOrderNo}
                 </button>
@@ -679,7 +704,7 @@ export function OwnerSurplusTab({
           )}
 
           {filteredOrders.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
+            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm p-8 text-center text-sm text-slate-500">
               ยังไม่มีคำสั่งซื้อในช่องทางนี้
             </div>
           ) : (
@@ -692,10 +717,10 @@ export function OwnerSurplusTab({
                 <article
                   key={order.id}
                   data-testid={`owner-order-card-${order.id}`}
-                  className={`bg-white border rounded-xl p-5 space-y-4 ${
+                  className={`bg-white border rounded-2xl shadow-sm p-4 sm:p-5 space-y-4 ${
                     order.status === 'PENDING_SLIP'
                       ? 'border-amber-300 ring-1 ring-amber-200'
-                      : 'border-slate-200'
+                      : 'border-slate-200/80'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -1262,12 +1287,12 @@ export function OwnerRepairsTab({
 
   return (
     <div data-testid="owner-repairs-tab" className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-bold text-navy-900">
+          <h2 className="font-display text-base font-bold text-[#0F244A]">
             จัดการงานซ่อมพัสดุ (Mail-in Electronics Repair)
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 mt-0.5">
             ดูรูปอาการเสีย 1–7 รูป แจ้งราคาประเมิน ตรวจเลขพัสดุขาเข้า แนบคลิป/รูปทดสอบ ตรวจสลิป และใส่เลขพัสดุส่งกลับ
           </p>
         </div>
@@ -1278,7 +1303,7 @@ export function OwnerRepairsTab({
             setFormOpen((v) => !v);
             setFormError(null);
           }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors whitespace-nowrap cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>บันทึกงานซ่อมใหม่</span>
@@ -1309,12 +1334,12 @@ export function OwnerRepairsTab({
             type="button"
             data-testid={`owner-repair-filter-${tab.id}`}
             onClick={() => setFilter(tab.id)}
-            className={`px-3 py-1.5 rounded-lg font-semibold border transition-colors ${
+            className={`px-3 py-1.5 rounded-xl font-semibold border transition-colors cursor-pointer ${
               filter === tab.id
-                ? 'bg-navy-900 text-white border-navy-900'
+                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                 : tab.highlight
-                  ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-[#0F244A]'
             }`}
           >
             {tab.label}
@@ -1476,14 +1501,14 @@ export function OwnerRepairsTab({
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="px-4 py-2 font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg"
+              className="px-4 py-2 font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               data-testid="repair-save-btn"
-              className="px-5 py-2 font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800"
+              className="px-5 py-2 font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-xs cursor-pointer"
             >
               บันทึกใบงานซ่อม
             </button>
@@ -1494,7 +1519,7 @@ export function OwnerRepairsTab({
       {/* Repair Jobs List */}
       <div className="space-y-4">
         {filteredJobs.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
+          <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm p-8 text-center text-xs text-slate-500">
             ไม่มีรายการงานซ่อมในหมวดนี้
           </div>
         ) : (
@@ -1512,7 +1537,7 @@ export function OwnerRepairsTab({
               <article
                 key={job.id}
                 data-testid={`owner-repair-card-${job.id}`}
-                className="bg-white border border-slate-200 rounded-xl p-5 space-y-4"
+                className="bg-white border border-slate-200/80 rounded-2xl shadow-sm p-4 sm:p-5 space-y-4"
               >
                 {/* Header Row */}
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
