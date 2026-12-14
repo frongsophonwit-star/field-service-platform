@@ -262,6 +262,10 @@ import {
   SiteContent,
 } from './utils/siteContent';
 import {
+  buildStaffTicketDeepLink,
+  sendLineAlertBestEffort,
+} from './utils/lineAlertClient';
+import {
   loadNoCodeConfig,
   type NoCodeSiteConfig,
 } from './utils/noCodeCmsStore';
@@ -1216,7 +1220,17 @@ export default function App() {
       orders: res.value!.orders,
     }));
     bumpUnsavedChanges();
-    return { ok: true, createdOrder: res.value.createdOrder };
+    const createdOrder = res.value.createdOrder;
+    void sendLineAlertBestEffort({
+      eventId: `order-${createdOrder.orderNo}`,
+      eventType: 'NEW_ORDER',
+      code: createdOrder.orderNo,
+      title: createdOrder.productTitle,
+      detail: `ผู้สั่ง: ${createdOrder.customerName} (${createdOrder.quantity} ชิ้น)`,
+      phone: createdOrder.customerPhone,
+      amount: createdOrder.totalThb,
+    });
+    return { ok: true, createdOrder };
   };
 
   const handleSubmitRepairSlip = async (
@@ -1299,12 +1313,26 @@ export default function App() {
 
       const staffBridgeOk =
         staffResult.status === 'fulfilled' && Boolean(staffResult.value?.ok);
+      const staffDeepLinkUrl =
+        staffResult.status === 'fulfilled' && staffResult.value?.deepLinkUrl
+          ? staffResult.value.deepLinkUrl
+          : buildStaffTicketDeepLink(createdJob.jobNo);
 
       setCommerceHub((prev) => ({
         ...prev,
         repairJobs: nextJobs,
       }));
       bumpUnsavedChanges();
+
+      void sendLineAlertBestEffort({
+        eventId: `repair-${createdJob.jobNo}`,
+        eventType: 'NEW_REPAIR',
+        code: createdJob.jobNo,
+        title: createdJob.deviceName,
+        detail: createdJob.faultDescription,
+        phone: createdJob.customerPhone,
+        deepLinkUrl: staffDeepLinkUrl,
+      });
 
       if (staffBridgeOk) {
         emitAppToast(

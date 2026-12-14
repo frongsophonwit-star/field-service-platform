@@ -47,6 +47,10 @@ import { calcInvoiceTotals, exportPayrollCsv } from '../utils/billingPayroll';
 import { getActiveGasMode } from '../utils/gasModeClient';
 import { dispatchEmergencyAlert } from '../utils/emergencyAlert';
 import {
+  isUrgentOrLotoWorkOrder,
+  sendStaffLineAlertBestEffort,
+} from '../utils/lineAlertClient';
+import {
   buildAssetQrUrl,
   consumePartStock,
   getLowStockParts,
@@ -954,6 +958,18 @@ export function TechnicianOSView({
       return;
     }
     setWorkStarted(true);
+    const activeWoCode = (reportWorkOrderCode || workOrderCode || 'WO-H-LOTO').trim();
+    if (gate.requires_loto || isUrgentOrLotoWorkOrder({ id: activeWoCode })) {
+      void sendStaffLineAlertBestEffort({
+        eventId: `loto-start-${activeWoCode}-${(gate.permit_number || 'verified').trim()}-${Date.now()}`,
+        eventType: 'SOS_ALERT',
+        code: activeWoCode,
+        title: 'เริ่มงานเร่งด่วน / ด่านความปลอดภัย LOTO',
+        detail: `เลขใบอนุญาต LOTO: ${(gate.permit_number || '-').trim()} · เครื่องจักร: ${(reportAssetCode || assetCode || '-').trim()} · แผนก: ${currentDepartment || 'UNKNOWN'}`,
+        phone: sessionId,
+        deepLinkUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+      });
+    }
     onNotify?.('ผ่านด่าน LOTO และเริ่มงานได้', 'success');
   };
 
@@ -1458,21 +1474,35 @@ export function TechnicianOSView({
     if (emergencyDispatchInFlightRef.current) return;
     emergencyDispatchInFlightRef.current = true;
     try {
-      const result = await dispatchEmergencyAlert(
-        {
-          eventId: `sos-${Date.now()}-${sessionId}`,
-          tenantId: currentDepartment || 'UNKNOWN',
-          siteCode: currentDepartment || 'UNKNOWN',
-          severity: 'CRITICAL',
-          category: 'SAFETY',
+      const sosEventId = `sos-${Date.now()}-${sessionId}`;
+      const activeWoCode = (reportWorkOrderCode || workOrderCode || 'SOS').trim();
+      const [result, lineResult] = await Promise.all([
+        dispatchEmergencyAlert(
+          {
+            eventId: sosEventId,
+            tenantId: currentDepartment || 'UNKNOWN',
+            siteCode: currentDepartment || 'UNKNOWN',
+            severity: 'CRITICAL',
+            category: 'SAFETY',
+            title: 'แจ้งเหตุฉุกเฉินด่วน (SOS / Escalate)',
+            reportedBy: sessionId,
+            role,
+          },
+          emergencyWebhookUrl.trim() || undefined
+        ),
+        sendStaffLineAlertBestEffort({
+          eventId: sosEventId,
+          eventType: 'SOS_ALERT',
+          code: activeWoCode,
           title: 'แจ้งเหตุฉุกเฉินด่วน (SOS / Escalate)',
-          reportedBy: sessionId,
-          role,
-        },
-        emergencyWebhookUrl.trim() || undefined
-      );
-      const message =
-        'mode' in result && result.mode === 'DRY_RUN_LOGGED'
+          detail: `แผนก: ${currentDepartment || 'UNKNOWN'} · บทบาท: ${role} · เครื่องจักร: ${(reportAssetCode || assetCode || '-').trim()}`,
+          phone: sessionId,
+          deepLinkUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+        }),
+      ]);
+      const message = lineResult.ok
+        ? 'ส่งแจ้งเหตุฉุกเฉิน SOS เข้า LINE หัวหน้าช่างแล้ว'
+        : 'mode' in result && result.mode === 'DRY_RUN_LOGGED'
           ? 'บันทึก SOS ลงเครื่องแล้ว (ยังไม่มี Webhook URL)'
           : 'ส่งแจ้งเหตุฉุกเฉิน SOS แล้ว';
       onNotify?.(message, 'success');

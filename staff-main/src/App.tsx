@@ -107,6 +107,10 @@ import {
 } from './components/MobileNotificationBanner';
 import { formatThaiDateTime, isWebStorefrontRepairTicket } from './utils/repairLogic';
 import {
+  isUrgentOrLotoWorkOrder,
+  sendStaffLineAlertBestEffort,
+} from './utils/lineAlertClient';
+import {
   DEFAULT_STAFF_PROD_GAS_URL,
   fetchWebRepairTicketsFromGas,
   parseStaffDeepLink,
@@ -2358,6 +2362,17 @@ export default function App() {
       await cacheRepairsOffline(nextRepairs);
       if (data.lineLog) {
         setLineLogs((prev) => [data.lineLog!, ...prev]);
+      }
+      if (isUrgentOrLotoWorkOrder(data.ticket)) {
+        void sendStaffLineAlertBestEffort({
+          eventId: `urgent-wo-${data.ticket.id}`,
+          eventType: 'SOS_ALERT',
+          code: data.ticket.id,
+          title: `ใบงานด่วน/LOTO (${data.ticket.department} · ${data.ticket.issueGroup})`,
+          detail: data.ticket.description || data.ticket.note || 'งานเร่งด่วน/LOTO',
+          phone: data.ticket.name,
+          deepLinkUrl: `https://main.staff-os-prod.pages.dev/#view=staff&ticket=${encodeURIComponent(data.ticket.id)}`,
+        });
       }
       maybeAutoBackup(nextRepairs, products, transactions, employees, quotations);
     } catch (err) {

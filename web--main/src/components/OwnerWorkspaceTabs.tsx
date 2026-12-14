@@ -97,6 +97,7 @@ import {
 } from '../utils/spreadsheetImporter';
 import { SpreadsheetImportModal } from './SpreadsheetImportModal';
 import type { MotorcycleItem } from '../utils/motorcycleLogic';
+import { sendLineAlertBestEffort } from '../utils/lineAlertClient';
 
 function formatThb(amount: number): string {
   return `฿${(Number(amount) || 0).toLocaleString('th-TH')}`;
@@ -2203,6 +2204,7 @@ export function SystemSettingsTab({
 
   // System Tools state
   const [exportingHtml, setExportingHtml] = useState(false);
+  const [testingLineNotify, setTestingLineNotify] = useState(false);
   const [toolsNotice, setToolsNotice] = useState<string | null>(null);
   const [confirmResetStep, setConfirmResetStep] = useState(false);
   const [resetSecretInput, setResetSecretInput] = useState('');
@@ -2415,6 +2417,45 @@ export function SystemSettingsTab({
               className="sr-only"
             />
           </label>
+
+          <button
+            type="button"
+            disabled={testingLineNotify}
+            data-testid="owner-test-line-notify-btn"
+            onClick={async () => {
+              if (testingLineNotify) return;
+              setTestingLineNotify(true);
+              setToolsNotice('กำลังทดสอบส่งแจ้งเตือนเข้า LINE...');
+              try {
+                const res = await sendLineAlertBestEffort({
+                  eventId: `owner-test-${Date.now()}`,
+                  eventType: 'TEST',
+                  code: 'OWNER-TEST',
+                  title: 'ทดสอบการเชื่อมต่อ LINE Messaging API',
+                  detail: 'ส่งข้อความทดสอบจากโหมด Owner (web--main)',
+                });
+                if (res.ok) {
+                  setToolsNotice('✅ ส่งข้อความทดสอบเข้า LINE สำเร็จแล้ว');
+                } else if (res.mode === 'NOT_CONFIGURED') {
+                  setToolsNotice(
+                    '⚠️ Worker ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN หรือ LINE_TARGET_USER_ID (NOT_CONFIGURED)'
+                  );
+                } else {
+                  setToolsNotice(
+                    `⚠️ ส่งทดสอบเข้า LINE ไม่สำเร็จ: ${res.error || res.mode || 'กรุณาตรวจสอบการตั้งค่า Worker'}`
+                  );
+                }
+              } finally {
+                setTestingLineNotify(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 disabled:opacity-60 transition-colors whitespace-nowrap"
+          >
+            <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>
+              {testingLineNotify ? 'กำลังทดสอบส่ง LINE...' : 'ทดสอบส่งแจ้งเตือน LINE'}
+            </span>
+          </button>
 
           <button
             type="button"
