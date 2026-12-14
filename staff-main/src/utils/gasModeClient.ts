@@ -2,6 +2,9 @@ import { sanitizeSheetRecord } from './sheetSanitizer';
 
 export type GasMode = 'PROD' | 'DEV';
 
+export const DEFAULT_GAS_URL =
+  'https://script.google.com/macros/s/AKfycbyOASAu9uxiIWYXculDrdzh8gfrtJ59U0Z6dh5C-TOjUg-4LW_2YqRIznECITRQEW9eIg/exec';
+
 export interface GasModeConfig {
   envMode: GasMode;
   tenantId: string;
@@ -79,12 +82,22 @@ export function readGasModeConfig(
 ): GasModeConfig {
   const stored = readStoredConfig(mode, storage);
   const envKeys = ENV_KEYS[mode];
+  const fallbackGasUrl = mode === 'PROD' ? DEFAULT_GAS_URL : '';
   return {
     envMode: mode,
     tenantId: (stored.tenantId || readEnv(envKeys.tenantId)).trim(),
-    gasUrl: (stored.gasUrl || readEnv(envKeys.gasUrl)).trim(),
+    gasUrl: (stored.gasUrl || readEnv(envKeys.gasUrl) || fallbackGasUrl).trim(),
     gasApiKey: (stored.gasApiKey || readEnv(envKeys.gasApiKey)).trim(),
   };
+}
+
+export function getEffectiveGasUrl(
+  mode?: GasMode,
+  storage: Storage = window.localStorage
+): string {
+  const activeMode = mode ?? getActiveGasMode(storage);
+  const config = readGasModeConfig(activeMode, storage);
+  return config.gasUrl || DEFAULT_GAS_URL;
 }
 
 export function saveGasModeConfig(

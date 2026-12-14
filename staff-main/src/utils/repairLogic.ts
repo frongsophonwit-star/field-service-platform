@@ -1,4 +1,6 @@
 import type {
+  AppPermissionKey,
+  AppUser,
   DashboardSummary,
   Employee,
   IssueGroupChartStat,
@@ -14,6 +16,7 @@ import type {
   StockProduct,
   StockStatus,
   StockTransaction,
+  UserAccessRole,
 } from '../types/index.ts';
 
 export const REPAIR_ISSUE_GROUPS: string[] = [
@@ -515,6 +518,121 @@ export function buildSheetRowsFromRepairs(tickets: RepairTicket[]): string[][] {
   return [headers, ...rows];
 }
 
+export function parseImageCellUrls(raw: string): string[] {
+  const text = String(raw || '').trim();
+  if (!text) return [];
+  const results: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith('data:image/')) {
+      results.push(trimmed);
+      continue;
+    }
+    for (const part of trimmed.split(',')) {
+      const candidate = part.trim();
+      if (
+        candidate.startsWith('https://') ||
+        candidate.startsWith('http://') ||
+        candidate.startsWith('/api/media/')
+      ) {
+        results.push(candidate);
+      }
+    }
+  }
+  return results;
+}
+
+export function extractWebRepairMetadata(input: {
+  description?: string;
+  rawReporter?: string;
+  note?: string;
+  department?: string;
+  fallbackId: string;
+}): {
+  id: string;
+  cleanReporterName: string;
+  customerPhone?: string;
+  source?: 'staff' | 'customer' | 'web--main';
+} {
+  const desc = String(input.description || '').trim();
+  const note = String(input.note || '').trim();
+  const dept = String(input.department || '').trim();
+  const rawReporter = String(input.rawReporter || '').trim();
+
+  const repIdMatch =
+    desc.match(/\[(REP-[A-Z0-9-]+)\]/i) ||
+    note.match(/(?:รหัส\s*:\s*|\[)(REP-[A-Z0-9-]+)/i) ||
+    desc.match(/\b(REP-[A-Z0-9-]+)\b/i);
+  const extractedId = repIdMatch?.[1]?.trim().toUpperCase() || input.fallbackId;
+
+  const reporterPhoneMatch = rawReporter.match(/\(โทร:\s*([^)]+)\)/i);
+  const notePhoneMatch = note.match(/โทร(?:ลูกค้า)?:\s*([0-9+\-\s]{8,20})/i);
+  const customerPhone = (reporterPhoneMatch?.[1] || notePhoneMatch?.[1] || '').trim() || undefined;
+  const cleanReporterName = rawReporter.replace(/\s*\(โทร:\s*[^)]+\)\s*/gi, ' ').trim();
+
+  const isWebSource =
+    /source\s*:\s*web--main/i.test(note) ||
+    /หน้าร้าน\s*web/i.test(dept) ||
+    /^REP-/i.test(extractedId);
+
+  return {
+    id: extractedId,
+    cleanReporterName,
+    customerPhone,
+    source: isWebSource ? 'web--main' : undefined,
+  };
+}
+
+export function isWebStorefrontRepairTicket(
+  ticket: Pick<RepairTicket, 'id' | 'source' | 'department' | 'note'> | null | undefined
+): boolean {
+  if (!ticket) return false;
+  if (ticket.source === 'web--main') return true;
+  if (/^REP-/i.test(String(ticket.id || '').trim())) return true;
+  if (/source\s*:\s*web--main/i.test(String(ticket.note || ''))) return true;
+  if (/หน้าร้าน\s*web/i.test(String(ticket.department || ''))) return true;
+  return false;
+}
+
+export interface ClaimableUserLike {
+  accessRole?: UserAccessRole | string;
+  role?: string;
+  active?: boolean;
+  permissions?: AppPermissionKey[];
+}
+
+const TECHNICIAN_CLAIM_ROLE_RE =
+  /^(admin|dept head|staff|tech|chief_eng|deputy_chief|สตาฟช่าง|ช่าง|ช่างปฏิบัติการ|หัวหน้าช่าง|รองหัวหน้าช่าง)$/i;
+
+/**
+ * Checks whether a staff/technician user can claim a repair ticket (both WO-* and REP-* / web--main).
+ */
+export function canClaimRepairJob(
+  user: ClaimableUserLike | null | undefined,
+  ticket?: Pick<RepairTicket, 'id' | 'status' | 'source'> | null
+): boolean {
+  if (!user) return false;
+  if (user.active === false) return false;
+  if (ticket && ticket.status === 'ดำเนินการเสร็จสิ้น') return false;
+
+  const accessRole = String(user.accessRole || '').trim();
+  const roleTitle = String(user.role || '').trim();
+  const perms = Array.isArray(user.permissions) ? user.permissions : null;
+
+  if (accessRole === 'Admin') return true;
+  if (perms !== null) {
+    if (perms.includes('staff')) return true;
+    // If explicit permissions list is provided and excludes 'staff', disallow claiming
+    return false;
+  }
+
+  if (accessRole === 'Dept Head' || accessRole === 'Staff') return true;
+  if (roleTitle && TECHNICIAN_CLAIM_ROLE_RE.test(roleTitle)) return true;
+
+  return false;
+}
+
 export function parseRepairsFromSheetRows(rows: string[][]): RepairTicket[] {
   if (!rows || rows.length <= 1) return [];
   const tickets: RepairTicket[] = [];
@@ -526,30 +644,37 @@ export function parseRepairsFromSheetRows(rows: string[][]): RepairTicket[] {
     const rawReporter = String(row[3] || '').trim();
     if (!desc && !rawReporter) continue;
 
-    const reporter = parseReporterCell(rawReporter);
-    const status = normalizeStatusLabel(row[6] || 'รอดำเนินการ');
-    const timestamp = String(row[0] || formatThaiDateTime()).trim();
-    const imageUrls = String(row[2] || '')
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const note = String(row[8] || '').trim();
     const rawDepartment = (String(row[4] || '').trim() || 'ฝ่ายอาคาร').replace(
       /ฝ่ายอาคารสถานที่/g,
       'ฝ่ายอาคาร'
     );
+    const webMeta = extractWebRepairMetadata({
+      description: desc,
+      rawReporter,
+      note,
+      department: rawDepartment,
+      fallbackId: `SHEET-${i + 1}`,
+    });
+    const reporter = parseReporterCell(webMeta.cleanReporterName || rawReporter);
+    const status = normalizeStatusLabel(row[6] || 'รอดำเนินการ');
+    const timestamp = String(row[0] || formatThaiDateTime()).trim();
+    const imageUrls = parseImageCellUrls(String(row[2] || ''));
 
     tickets.push({
-      id: `SHEET-${i + 1}`,
+      id: webMeta.id,
       timestamp,
       description: desc,
       imageUrls,
       name: reporter.name || 'ผู้แจ้งซ่อม',
       company: reporter.company,
+      customerPhone: webMeta.customerPhone,
+      source: webMeta.source,
       department: rawDepartment,
       issueGroup: String(row[5] || '⚙️ งานซ่อมบำรุงทั่วไป / เครื่องมือกล').trim(),
       status,
       technician: String(row[7] || '').trim(),
-      note: String(row[8] || '').trim(),
+      note,
       completedAt: String(row[9] || '').trim(),
       history: [
         {
@@ -557,7 +682,7 @@ export function parseRepairsFromSheetRows(rows: string[][]): RepairTicket[] {
           timestamp,
           status,
           technician: String(row[7] || '').trim(),
-          note: String(row[8] || 'นำเข้าจาก Google Sheet ระบบงานช่าง').trim(),
+          note: note || 'นำเข้าจาก Google Sheet ระบบงานช่าง',
           actor: reporter.name || 'Google Sheet',
         },
       ],

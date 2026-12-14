@@ -1,4 +1,4 @@
-﻿import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bike,
@@ -1012,6 +1012,17 @@ export function OwnerSaasControlSection({
               <span className="hidden sm:inline">เธเธฑเธ”เธฅเธญเธเนเธเนเธ” Code.gs</span>
               <span className="sm:hidden">Code.gs</span>
             </button>
+
+            <a
+              href="https://main.staff-os-prod.pages.dev/#view=staff"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="owner-workspace-staff-os-link"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 border border-blue-700 rounded-lg hover:bg-blue-800 transition-colors whitespace-nowrap"
+            >
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>หลังบ้าน (Staff OS)</span>
+            </a>
 
             <button
               type="button"

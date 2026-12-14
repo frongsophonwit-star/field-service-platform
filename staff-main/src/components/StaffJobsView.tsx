@@ -15,12 +15,14 @@ import {
   ExternalLink,
   FileCheck2,
   Gauge,
+  Globe,
   Lock,
   Loader2,
   MapPin,
   Navigation,
   Package,
   PenTool,
+  Phone,
   QrCode,
   Route,
   Save,
@@ -68,11 +70,13 @@ import {
 } from '../utils/addonBridge';
 import type { PmImportRow } from '../utils/spreadsheetImport';
 import {
+  canClaimRepairJob,
   cleanSiteLabel,
   computeDashboardSummary,
   extractDriveImagePreviewUrl,
   filterAndSearchRepairs,
   formatEmployeeRoles,
+  isWebStorefrontRepairTicket,
   REPAIR_ISSUE_GROUPS,
 } from '../utils/repairLogic';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -232,11 +236,19 @@ interface StaffJobsViewProps {
   onDeleteMeter?: (id: string) => Promise<boolean>;
   onRecordReading?: (payload: {
     meterId: string;
-    currentReading: number;
+    currentReading?: number;
     readingDate: string;
     allowRollover?: boolean;
     note?: string;
     photoDataUrl?: string;
+    ocrRawReading?: string;
+    status?: 'PENDING_OCR';
+  }) => Promise<boolean>;
+  onUpdateReading?: (payload: {
+    id: string;
+    currentReading: number;
+    actor: string;
+    timestamp: string;
   }) => Promise<boolean>;
   onDeleteReading?: (id: string) => Promise<boolean>;
   onOpenExecutiveReport?: () => void;
@@ -1125,8 +1137,16 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     const hasOpenBackup =
       job.backupRequest?.status === 'OPEN' && job.status !== 'ดำเนินการเสร็จสิ้น';
     const canJoinOpenBackup = Boolean(onJoinBackup) && hasOpenBackup && !isOwner && !isBackup;
+    const roleCanClaim = canClaimRepairJob(
+      {
+        accessRole: currentUserRole,
+        active: true,
+      },
+      job
+    );
     const canSelfClaim =
       Boolean(onClaimJob) &&
+      roleCanClaim &&
       job.status !== 'ดำเนินการเสร็จสิ้น' &&
       (!isClaimed || (hasOverride && !isOwner));
 
@@ -1810,7 +1830,18 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         <dl className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-slate-50/50 px-4 text-xs">
           <div className="flex items-center justify-between gap-4 py-2.5">
             <dt className="font-medium text-slate-500">รหัสใบงาน (Order ID)</dt>
-            <dd className="font-mono font-bold text-slate-900 tabular-nums">{job.id}</dd>
+            <dd className="flex items-center gap-1.5 font-mono font-bold text-slate-900 tabular-nums">
+              <span>{job.id}</span>
+              {isWebStorefrontRepairTicket(job) && (
+                <span
+                  data-testid="detail-web-storefront-badge"
+                  className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-sans text-[10px] font-bold text-indigo-700"
+                >
+                  <Globe className="h-2.5 w-2.5" />
+                  หน้าร้าน Web
+                </span>
+              )}
+            </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-2.5">
             <dt className="font-medium text-slate-500">เวลาแจ้งซ่อม</dt>
@@ -1826,9 +1857,17 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
           </div>
           <div className="flex items-center justify-between gap-4 py-2.5">
             <dt className="font-medium text-slate-500">ผู้แจ้ง</dt>
-            <dd className="font-semibold text-slate-900">
-              {job.name}
-              {job.customerPhone ? ` · ${job.customerPhone}` : ''}
+            <dd className="flex flex-wrap items-center justify-end gap-1.5 font-semibold text-slate-900">
+              <span>{job.name}</span>
+              {job.customerPhone && (
+                <a
+                  href={`tel:${job.customerPhone.replace(/[^\d+]/g, '')}`}
+                  className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+                >
+                  <Phone className="h-3 w-3" />
+                  {job.customerPhone}
+                </a>
+              )}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-2.5">
@@ -2954,6 +2993,15 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                           <span className="shrink-0 font-mono font-bold text-[#0B3D91] tabular-nums">
                             {job.id}
                           </span>
+                          {isWebStorefrontRepairTicket(job) && (
+                            <span
+                              data-testid="card-web-storefront-badge"
+                              className="inline-flex shrink-0 items-center gap-0.5 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700"
+                            >
+                              <Globe className="h-2.5 w-2.5" />
+                              หน้าร้าน Web
+                            </span>
+                          )}
                           {job.branch && (
                             <>
                               <span aria-hidden="true" className="shrink-0 text-slate-300">·</span>
@@ -3024,6 +3072,14 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                         <p className="mt-1 truncate text-sm font-semibold text-slate-900">
                           {job.description || job.issueGroup}
                         </p>
+                        {job.customerPhone && (
+                          <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800">
+                            <Phone className="h-3 w-3 shrink-0" />
+                            <span>
+                              {job.name} · {job.customerPhone}
+                            </span>
+                          </p>
+                        )}
                       </button>
 
                       {/* Compact 2-3 Photo Thumbnails + Direct External Link */}

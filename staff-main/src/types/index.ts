@@ -75,7 +75,7 @@ export interface RepairTicket {
   name: string;
   company?: string;
   customerPhone?: string;
-  source?: 'staff' | 'customer';
+  source?: 'staff' | 'customer' | 'web--main';
   priority?: RepairPriority;
   department: string;
   branch?: string;

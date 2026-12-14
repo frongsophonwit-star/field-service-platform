@@ -872,7 +872,7 @@ interface RepairTicket {
   name: string;
   company?: string;
   customerPhone?: string;
-  source?: 'staff' | 'customer';
+  source?: 'staff' | 'customer' | 'web--main';
   priority?: RepairPriority;
   department: string;
   branch?: string;
@@ -4049,6 +4049,33 @@ function normalizeRepairStatusFromGas(raw: unknown): RepairStatus {
   return 'รอดำเนินการ';
 }
 
+function parseGasImageUrls(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((u): u is string => typeof u === 'string')
+      .map((u) => u.trim())
+      .filter((u) => /^https?:\/\//i.test(u) || u.startsWith('data:image/') || u.startsWith('/api/media/'));
+  }
+  const text = String(raw || '').trim();
+  if (!text) return [];
+  const results: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith('data:image/')) {
+      results.push(trimmed);
+      continue;
+    }
+    for (const part of trimmed.split(',')) {
+      const candidate = part.trim();
+      if (/^https?:\/\//i.test(candidate) || candidate.startsWith('/api/media/')) {
+        results.push(candidate);
+      }
+    }
+  }
+  return results;
+}
+
 function parseRepairRowsFromGas(rows: unknown[][]): RepairTicket[] {
   if (!Array.isArray(rows) || rows.length <= 1) return [];
   const tickets: RepairTicket[] = [];
@@ -4058,27 +4085,36 @@ function parseRepairRowsFromGas(rows: unknown[][]): RepairTicket[] {
     const timestamp = String(r[0] || '').trim();
     const description = String(r[1] || '').trim();
     const imagesRaw = String(r[2] || '').trim();
-    const name = String(r[3] || '').trim();
+    const rawName = String(r[3] || '').trim();
     const department = String(r[4] || '').trim();
     const issueGroup = String(r[5] || '').trim();
-    if (!timestamp && !description && !name) continue;
+    if (!timestamp && !description && !rawName) continue;
     const status = normalizeRepairStatusFromGas(r[6]);
     const technician = String(r[7] || '').trim();
     const note = String(r[8] || '').trim();
     const completedAt = String(r[9] || '').trim();
-    const imageUrls = imagesRaw
-      ? imagesRaw
-          .split(/[\n,]/)
-          .map((u) => u.trim())
-          .filter((u) => u.startsWith('http://') || u.startsWith('https://'))
-      : [];
-    const id = `REP-GAS-${i + 1}`;
+    const imageUrls = parseGasImageUrls(imagesRaw);
+    const repIdMatch =
+      description.match(/\[(REP-[A-Z0-9-]+)\]/i) ||
+      note.match(/(?:รหัส\s*:\s*|\[)(REP-[A-Z0-9-]+)/i) ||
+      description.match(/\b(REP-[A-Z0-9-]+)\b/i);
+    const id = repIdMatch?.[1]?.trim().toUpperCase() || `REP-GAS-${i + 1}`;
+    const reporterPhoneMatch = rawName.match(/\(โทร:\s*([^)]+)\)/i);
+    const notePhoneMatch = note.match(/โทร(?:ลูกค้า)?:\s*([0-9+\-\s]{8,20})/i);
+    const customerPhone = (reporterPhoneMatch?.[1] || notePhoneMatch?.[1] || '').trim() || undefined;
+    const cleanName = rawName.replace(/\s*\(โทร:\s*[^)]+\)\s*/gi, ' ').trim();
+    const isWebSource =
+      /source\s*:\s*web--main/i.test(note) ||
+      /หน้าร้าน\s*web/i.test(department) ||
+      Boolean(repIdMatch);
     tickets.push({
       id,
       timestamp: timestamp || formatThaiNow(),
       description: description || 'ไม่ระบุรายละเอียด',
       imageUrls,
-      name: name || 'ไม่ระบุชื่อ',
+      name: cleanName || 'ไม่ระบุชื่อ',
+      customerPhone,
+      source: isWebSource ? 'web--main' : undefined,
       department: department || 'ไม่ระบุแผนก',
       issueGroup: issueGroup || '⚙️ งานซ่อมบำรุงทั่วไป / เครื่องมือกล',
       status,
@@ -4092,7 +4128,7 @@ function parseRepairRowsFromGas(rows: unknown[][]): RepairTicket[] {
           status,
           technician,
           note: note || 'ดึงข้อมูลผ่าน Google Apps Script',
-          actor: technician || name || 'Google Apps Script',
+          actor: technician || cleanName || 'Google Apps Script',
         },
       ],
       syncState: 'synced',
@@ -4118,30 +4154,39 @@ function parseRepairObjectsFromGas(list: unknown[]): RepairTicket[] {
     };
     const timestamp = pick('timestamp', 'Timestamp', 'ประทับเวลา', 'วันที่แจ้ง', 'date');
     const description = pick('description', 'รายละเอียดของปัญหา', 'รายละเอียด', 'detail', 'อาการ');
-    const name = pick('name', 'ชื่อ-นามสกุล', 'ผู้แจ้ง', 'reporter', 'ชื่อ');
-    if (!timestamp && !description && !name) continue;
+    const rawName = pick('name', 'reporterName', 'ชื่อ-นามสกุล', 'ผู้แจ้ง', 'reporter', 'ชื่อ');
+    if (!timestamp && !description && !rawName) continue;
     const department = pick('department', 'แผนก', 'สถานที่', 'location', 'site');
-    const issueGroup = pick('issueGroup', 'กลุ่มอาการแจ้งซ่อม', 'หมวดหมู่', 'category');
+    const issueGroup = pick('issueGroup', 'issueType', 'กลุ่มอาการแจ้งซ่อม', 'หมวดหมู่', 'category');
     const status = normalizeRepairStatusFromGas(pick('status', 'สถานะ'));
     const technician = pick('technician', 'ช่างผู้รับผิดชอบ', 'ผู้รับผิดชอบ', 'ช่าง');
     const note = pick('note', 'หมายเหตุ', 'การแก้ไข', 'remark');
     const completedAt = pick('completedAt', 'วันที่เสร็จ', 'เสร็จสิ้น');
-    const rawImages = obj.imageUrls;
-    const imageUrls: string[] = Array.isArray(rawImages)
-      ? rawImages.filter((u): u is string => typeof u === 'string' && /^https?:\/\//i.test(u))
-      : pick('image', 'รูปภาพประกอบ (ถ้ามี)', 'รูปภาพ')
-          .split(/[\n,]/)
-          .map((u) => u.trim())
-          .filter((u) => /^https?:\/\//i.test(u));
-    const id = pick('id', 'ID', 'รหัสงาน') || `REP-GAS-${i + 1}`;
+    const rawImages = obj.imageUrls ?? obj.images;
+    const imageUrls = parseGasImageUrls(rawImages ?? pick('image', 'รูปภาพประกอบ (ถ้ามี)', 'รูปภาพ'));
+    const rawSource = pick('source');
+    const id = pick('id', 'ID', 'ticketId', 'รหัสงาน') || `REP-GAS-${i + 1}`;
+    const isWebSource =
+      rawSource === 'web--main' ||
+      /^REP-/i.test(id) ||
+      /source\s*:\s*web--main/i.test(note) ||
+      /หน้าร้าน\s*web/i.test(department);
+    const source: RepairTicket['source'] = isWebSource
+      ? 'web--main'
+      : rawSource === 'customer'
+        ? 'customer'
+        : rawSource === 'staff'
+          ? 'staff'
+          : undefined;
     tickets.push({
       id,
       timestamp: timestamp || formatThaiNow(),
       description: description || 'ไม่ระบุรายละเอียด',
       imageUrls,
-      name: name || 'ไม่ระบุชื่อ',
+      name: rawName || 'ไม่ระบุชื่อ',
       company: pick('company', 'บริษัท', 'ทีม') || undefined,
       customerPhone: pick('customerPhone', 'เบอร์โทร', 'phone') || undefined,
+      source,
       department: department || 'ไม่ระบุแผนก',
       issueGroup: issueGroup || '⚙️ งานซ่อมบำรุงทั่วไป / เครื่องมือกล',
       status,
@@ -4157,7 +4202,7 @@ function parseRepairObjectsFromGas(list: unknown[]): RepairTicket[] {
               status,
               technician,
               note: note || 'ดึงข้อมูลผ่าน Google Apps Script',
-              actor: technician || name || 'Google Apps Script',
+              actor: technician || rawName || 'Google Apps Script',
             },
           ],
       syncState: 'synced',

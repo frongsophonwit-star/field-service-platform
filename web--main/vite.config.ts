@@ -131,6 +131,17 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          if (fs.existsSync(distDir)) {
+            const versionPayload = {
+              version: process.env.npm_package_version || '1.0.0',
+              buildTime: new Date().toISOString(),
+            };
+            fs.writeFileSync(
+              path.resolve(distDir, 'version.json'),
+              JSON.stringify(versionPayload, null, 2) + '\n',
+              'utf8'
+            );
+          }
         },
       },
     ],

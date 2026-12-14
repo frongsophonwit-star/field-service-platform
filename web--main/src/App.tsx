@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Building2, ClipboardList, Megaphone, MessageCircle, PenLine, X } from 'lucide-react';
+import { Building2, ClipboardList, ExternalLink, Megaphone, MessageCircle, PenLine, X } from 'lucide-react';
+import {
+  pushRepairToStaffQueue,
+  STAFF_BRIDGE_TIMEOUT_MS,
+  STAFF_OS_APP_URL,
+} from './utils/staffRepairBridge';
 import { INITIAL_PROFILE, INITIAL_WORK_STATS } from './data/portfolioData';
 import { HEADER_I18N, PortfolioLang } from './data/portfolioI18n';
 import {
@@ -446,6 +451,16 @@ export default function App() {
   const [clientPortalSignedBy, setClientPortalSignedBy] = useState('');
   const [clientPortalError, setClientPortalError] = useState('');
   const [clientPortalSuccess, setClientPortalSuccess] = useState('');
+  const [bridgeToast, setBridgeToast] = useState<{
+    message: string;
+    variant: 'success' | 'warning';
+  } | null>(null);
+
+  useEffect(() => {
+    if (!bridgeToast) return;
+    const timer = window.setTimeout(() => setBridgeToast(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [bridgeToast]);
 
   useEffect(() => {
     const handleNoCodeConfigUpdated = (event: Event) => {
@@ -1087,22 +1102,58 @@ export default function App() {
     }
     let createdJob = res.created;
     let nextJobs = res.value;
-    if (commerceHub.commerceApiUrl) {
-      try {
-        const remote = await submitRepairRequestRemote(commerceHub.commerceApiUrl, createdJob);
-        if (remote.ok && remote.jobNo) {
-          createdJob = { ...createdJob, jobNo: remote.jobNo };
-          nextJobs = [createdJob, ...nextJobs.slice(1)];
-        }
-      } catch {
-        // Offline-safe fallback to local storage
-      }
+
+    const commercePromise = commerceHub.commerceApiUrl
+      ? submitRepairRequestRemote(commerceHub.commerceApiUrl, createdJob)
+      : Promise.resolve({ ok: false, error: 'SKIPPED' } as {
+          ok: boolean;
+          jobNo?: string;
+          error?: string;
+        });
+
+    const staffBridgePromise = pushRepairToStaffQueue(createdJob, {
+      overrideUrl: commerceHub.commerceApiUrl || undefined,
+      timeoutMs: STAFF_BRIDGE_TIMEOUT_MS,
+    });
+
+    const [commerceOutcome, staffBridgeOutcome] = await Promise.allSettled([
+      commercePromise,
+      staffBridgePromise,
+    ]);
+
+    if (
+      commerceOutcome.status === 'fulfilled' &&
+      commerceOutcome.value.ok &&
+      commerceOutcome.value.jobNo
+    ) {
+      createdJob = { ...createdJob, jobNo: commerceOutcome.value.jobNo };
+      nextJobs = [createdJob, ...nextJobs.slice(1)];
     }
+
     setCommerceHub((prev) => ({
       ...prev,
       repairJobs: nextJobs,
     }));
     bumpUnsavedChanges();
+
+    const staffSynced =
+      staffBridgeOutcome.status === 'fulfilled' && staffBridgeOutcome.value.ok;
+    if (staffSynced) {
+      setBridgeToast({
+        variant: 'success',
+        message: `ส่งใบแจ้งซ่อมเข้าคิวช่างแล้ว (รหัส ${createdJob.jobNo})`,
+      });
+    } else {
+      const reason =
+        staffBridgeOutcome.status === 'fulfilled'
+          ? staffBridgeOutcome.value.error || 'เซิร์ฟเวอร์คิวช่างไม่ตอบรับ'
+          : 'ไม่สามารถเชื่อมต่อคิวช่างได้';
+      setBridgeToast({
+        variant: 'warning',
+        message: `บันทึกรหัส ${createdJob.jobNo} ลงเครื่องแล้ว (ออฟไลน์/ส่งเข้าคิวช่างไม่สำเร็จ: ${reason})`,
+      });
+    }
+
     return { ok: true, createdJob };
   };
 
@@ -3146,7 +3197,17 @@ export default function App() {
                 <span className="font-medium text-slate-200">
                   โหมดแก้ไขหน้า Portfolio — สามารถแก้ไขใบอนุญาตและเปลี่ยนรูปผลงานหน้างานได้โดยตรง
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={STAFF_OS_APP_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="owner-bar-staff-os-link"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-white bg-blue-700 hover:bg-blue-600 rounded-md transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    หลังบ้าน (Staff OS)
+                  </a>
                   <button
                     type="button"
                     data-testid="back-to-owner-workspace-btn"
@@ -3857,6 +3918,29 @@ export default function App() {
               </div>
             </div>
           </section>
+        </div>
+      )}
+
+      {bridgeToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="repair-bridge-toast"
+          className={`fixed bottom-4 right-4 z-[70] max-w-md rounded-xl border px-4 py-3 shadow-lg flex items-start gap-3 text-xs sm:text-sm font-medium no-print ${
+            bridgeToast.variant === 'success'
+              ? 'bg-emerald-900 text-white border-emerald-700'
+              : 'bg-amber-50 text-amber-950 border-amber-300'
+          }`}
+        >
+          <span className="flex-1 leading-relaxed">{bridgeToast.message}</span>
+          <button
+            type="button"
+            onClick={() => setBridgeToast(null)}
+            aria-label="ปิดการแจ้งเตือน"
+            className="p-0.5 rounded opacity-80 hover:opacity-100 transition-opacity shrink-0"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
       )}
 

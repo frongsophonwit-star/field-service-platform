@@ -1,4 +1,4 @@
-﻿import React, { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 import {
   AlertTriangle,
@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Cloud,
   Download,
+  ExternalLink,
   FileText,
   HelpCircle,
   History,
@@ -259,7 +260,7 @@ const VIEW_TITLES: Record<AppView, string> = {
 
 function canAccessView(user: AppUser | null, view: AppView): boolean {
   if (!user) return false;
-  if (user.remotePolicyApplied) return user.permissions.includes(view);
+  if (user.remotePolicyApplied) return view !== 'users' && user.permissions.includes(view);
   if (view === 'users') return user.accessRole === 'Admin';
   if (user.accessRole === 'Admin') return true;
   return Array.isArray(user.permissions) && user.permissions.includes(view);
@@ -4993,7 +4994,7 @@ export default function App() {
           ? {
               ...reading,
               ocrRawReading: payload.ocrRawReading,
-              status: payload.status || 'RECORDED',
+              status: (payload.status || 'RECORDED') as UtilityMeterReading['status'],
             }
           : reading
       );
@@ -6119,6 +6120,19 @@ export default function App() {
                   </span>
                 )}
 
+                {/* Compact 1-Click UX Bridge to Storefront (web--main) */}
+                <a
+                  href="https://web-staging-del.pages.dev"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="staff-header-storefront-link"
+                  title="เปิดหน้าร้าน (web--main) ในแท็บใหม่"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/90 px-2.5 text-xs font-bold text-indigo-800 transition hover:bg-indigo-100 lg:h-10 whitespace-nowrap"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  <span>หน้าร้าน</span>
+                </a>
+
                 {/* Quick In-App Guide Button (Contextual Help, Non-Intrusive) */}
                 {currentUser && (
                   <button
@@ -6684,7 +6698,6 @@ export default function App() {
                           onRecordReading={handleRecordReading}
                           onUpdateReading={handleUpdateReading}
                           onDeleteReading={isAdmin ? handleDeleteReading : undefined}
-                          currentUserName={currentUser?.name}
                           onOpenExecutiveReport={
                             canAccessView(currentUser, 'summary') ? () => navigateTo('summary') : undefined
                           }

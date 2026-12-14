@@ -5,6 +5,7 @@ import {
   buildCustomerRepairQrUrl,
   buildLineStatusFlexPayload,
   buildSheetRowsFromRepairs,
+  canClaimRepairJob,
   cleanSiteLabel,
   computeDashboardSummary,
   computeEmployeeWorkload,
@@ -27,8 +28,10 @@ import {
   generateNextQuotationNumber,
   getOverduePendingTickets,
   isTicketOverduePending,
+  isWebStorefrontRepairTicket,
   normalizeStatusLabel,
   normalizeTechGroupLabel,
+  parseImageCellUrls,
   parseRepairTimestampMs,
   parseReporterCell,
   parseRepairsFromSheetRows,
@@ -653,6 +656,81 @@ test('computeMonthlyAttendanceSummary aggregates Work_Days, completed hours, lat
   assert.equal(rows[0].lateCount, 2);
   assert.equal(rows[0].totalLateMinutes, 32); // 12 + 20
   assert.equal(rows[0].onTimeCount, 1);
+});
+
+test('canClaimRepairJob allows technician roles (Staff / Dept Head / Deputy Chief / Admin) to claim REP-* identically to WO-*', () => {
+  const repTicket: Pick<RepairTicket, 'id' | 'status' | 'source'> = {
+    id: 'REP-2026-0042',
+    status: 'รอดำเนินการ',
+    source: 'web--main',
+  };
+  const woTicket: Pick<RepairTicket, 'id' | 'status' | 'source'> = {
+    id: 'WO-2026-0042',
+    status: 'รอดำเนินการ',
+    source: 'staff',
+  };
+  const doneRepTicket: Pick<RepairTicket, 'id' | 'status' | 'source'> = {
+    id: 'REP-2026-0043',
+    status: 'ดำเนินการเสร็จสิ้น',
+    source: 'web--main',
+  };
+
+  // สตาฟช่าง / หัวหน้าช่าง / รองหัวหน้าช่าง / Admin
+  assert.equal(canClaimRepairJob({ accessRole: 'Staff', role: 'สตาฟช่าง', active: true, permissions: ['staff'] }, repTicket), true);
+  assert.equal(canClaimRepairJob({ accessRole: 'Dept Head', role: 'หัวหน้าช่าง', active: true, permissions: ['staff'] }, repTicket), true);
+  assert.equal(canClaimRepairJob({ accessRole: 'Staff', role: 'รองหัวหน้าช่าง', active: true }, repTicket), true);
+  assert.equal(canClaimRepairJob({ accessRole: 'Admin', active: true }, repTicket), true);
+
+  // Parity with WO-*
+  assert.equal(canClaimRepairJob({ accessRole: 'Staff', active: true, permissions: ['staff'] }, woTicket), true);
+
+  // Blocked cases: inactive user, non-staff permission user, or completed ticket
+  assert.equal(canClaimRepairJob({ accessRole: 'Staff', active: false, permissions: ['staff'] }, repTicket), false);
+  assert.equal(canClaimRepairJob({ accessRole: 'Staff', active: true, permissions: ['home', 'summary'] }, repTicket), false);
+  assert.equal(canClaimRepairJob({ accessRole: 'Staff', active: true, permissions: ['staff'] }, doneRepTicket), false);
+  assert.equal(canClaimRepairJob(null, repTicket), false);
+});
+
+test('parseRepairsFromSheetRows and isWebStorefrontRepairTicket preserve REP-* ID, customerPhone, compressed images, and web--main badge', () => {
+  const compressedDataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==';
+  const sheetRows: string[][] = [
+    [
+      'ประทับเวลา',
+      'รายละเอียดของปัญหา',
+      'รูปภาพประกอบ (ถ้ามี)',
+      'ชื่อ-นามสกุล',
+      'แผนก',
+      'กลุ่มอาการแจ้งซ่อม',
+      'สถานะ',
+      'ช่างผู้รับผิดชอบ',
+      'หมายเหตุ',
+      'วันที่เสร็จ',
+    ],
+    [
+      '14/12/2026, 04:15:00',
+      '[REP-2026-0099] บอร์ดแอร์ Daikin Inverter — เปิดไม่ติด ไฟกระพริบ 3 ครั้ง',
+      `${compressedDataUrl}\nhttps://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view`,
+      'คุณสมชาย ใจดี (โทร: 081-234-5678)',
+      'หน้าร้าน Web (ซ่อมพัสดุ Mail-in)',
+      'ซ่อมบอร์ด/อิเล็กทรอนิกส์ (บอร์ดแอร์ Daikin Inverter)',
+      'รอดำเนินการ',
+      '',
+      '[source:web--main] รหัส: REP-2026-0099 | โทร: 081-234-5678',
+      '',
+    ],
+  ];
+
+  const parsed = parseRepairsFromSheetRows(sheetRows);
+  assert.equal(parsed.length, 1);
+  const ticket = parsed[0];
+  assert.equal(ticket.id, 'REP-2026-0099');
+  assert.equal(ticket.source, 'web--main');
+  assert.equal(ticket.name, 'คุณสมชาย ใจดี');
+  assert.equal(ticket.customerPhone, '081-234-5678');
+  assert.equal(ticket.imageUrls.length, 2);
+  assert.equal(ticket.imageUrls[0], compressedDataUrl);
+  assert.equal(isWebStorefrontRepairTicket(ticket), true);
+  assert.equal(parseImageCellUrls(compressedDataUrl)[0], compressedDataUrl);
 });
 
 
