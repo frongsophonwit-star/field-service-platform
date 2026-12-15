@@ -156,8 +156,11 @@ import {
 } from '../utils/subscriptionLogic';
 import { OwnerCampaignLinkBuilderTab } from './OwnerCampaignLinkBuilderTab';
 import { StaffRemoteControlPanel } from './StaffRemoteControlPanel';
+import { OwnerBusinessDashboard } from './OwnerBusinessDashboard';
+import { ConfirmActionModal } from './ui/SystemStates';
 
 export type OwnerWorkspaceTabId =
+  | 'dashboard'
   | 'sales'
   | 'repairs'
   | 'affiliate'
@@ -408,6 +411,9 @@ interface OwnerSaasControlSectionProps {
   onLockOwnerMode: () => void;
   onResetSystemData: () => void;
   embeddedInAppShell?: boolean;
+  onNavigateOwnerTab?: (
+    navId: 'owner_sales' | 'owner_repairs' | 'owner_client_portal' | 'owner_backup'
+  ) => void;
   externalNavTarget?: {
     tab: OwnerWorkspaceTabId;
     cmsSection?: 'billing' | 'clients' | 'settings';
@@ -577,12 +583,14 @@ export function OwnerSaasControlSection({
   onLockOwnerMode,
   onResetSystemData,
   embeddedInAppShell = false,
+  onNavigateOwnerTab,
   externalNavTarget = null,
 }: OwnerSaasControlSectionProps) {
   const [activeTab, setActiveTab] = useState<OwnerWorkspaceTabId>(() => {
     try {
       const saved = window.sessionStorage.getItem('owner_workspace_active_tab_v1');
       if (
+        saved === 'dashboard' ||
         saved === 'sales' ||
         saved === 'repairs' ||
         saved === 'affiliate' ||
@@ -594,8 +602,20 @@ export function OwnerSaasControlSection({
     } catch {
       // Ignore storage access errors
     }
-    return 'sales';
+    return 'dashboard';
   });
+  const [pendingJsonRestore, setPendingJsonRestore] = useState<{
+    fileName: string;
+    apps: SaasAppItem[];
+    extras?: OwnerWorkspaceExtras;
+    hub?: OwnerHubData;
+    serviceCatalog?: ServiceOfferItem[];
+    motoWorkspace?: StoredMotorcycleWorkspace;
+    commerceHub?: StoredCommerceHubState;
+    siteConfig?: SiteConfig;
+    siteContent?: SiteContent;
+  } | null>(null);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [salesSection, setSalesSection] = useState<'orders' | 'products' | 'consignment'>('orders');
   const [vehicleSection, setVehicleSection] = useState<
     'motorcycles' | 'subscriptions' | 'clients' | 'billing'
@@ -912,22 +932,42 @@ export function OwnerSaasControlSection({
         importedExtras = undefined;
       }
 
-      onReplaceWorkspace(
-        parsedApps.value,
-        importedExtras,
-        importedHub,
-        importedCatalog,
-        importedMoto,
-        importedCommerce,
-        importedSiteConfig,
-        importedSiteContent
-      );
-      setBannerError(null);
-      setBannerNotice(
-        `นำเข้าข้อมูลสำเร็จ (${parsedApps.value.length} โปรเจค${importedMoto ? ` · รถมือ 2 ${importedMoto.motorcycles.length} คัน` : ''})`
-      );
+      setPendingJsonRestore({
+        fileName: file.name,
+        apps: parsedApps.value,
+        extras: importedExtras,
+        hub: importedHub,
+        serviceCatalog: importedCatalog,
+        motoWorkspace: importedMoto,
+        commerceHub: importedCommerce,
+        siteConfig: importedSiteConfig,
+        siteContent: importedSiteContent,
+      });
     };
     reader.readAsText(file);
+  };
+
+  const handleConfirmJsonRestore = () => {
+    if (!pendingJsonRestore) return;
+    onReplaceWorkspace(
+      pendingJsonRestore.apps,
+      pendingJsonRestore.extras,
+      pendingJsonRestore.hub,
+      pendingJsonRestore.serviceCatalog,
+      pendingJsonRestore.motoWorkspace,
+      pendingJsonRestore.commerceHub,
+      pendingJsonRestore.siteConfig,
+      pendingJsonRestore.siteContent
+    );
+    setBannerError(null);
+    setBannerNotice(
+      `กู้คืนข้อมูลจากไฟล์ ${pendingJsonRestore.fileName} สำเร็จ (${pendingJsonRestore.apps.length} โปรเจกต์)`
+    );
+    setPendingJsonRestore(null);
+  };
+
+  const handleRequestResetSystemData = () => {
+    setConfirmResetOpen(true);
   };
 
   const openAgreementFromQuotation = (q: QuotationItem) => {
@@ -1105,7 +1145,40 @@ export function OwnerSaasControlSection({
       ) : null}
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-28 lg:pb-10 space-y-5">
+        {activeTab === 'dashboard' && (
+          <OwnerBusinessDashboard
+            orders={surplusOrders}
+            products={surplusProducts}
+            repairJobs={repairJobs}
+            billingHistory={extras.billingHistory}
+            isSyncing={isSyncingCommerceGas}
+            lastBackupAt={hub.lastBackupAt}
+            unsavedChanges={hub.unsavedChangesSinceBackup}
+            onRetrySync={commerceApiUrl ? () => void onPullSyncCommerceGas() : undefined}
+            onGoSales={() => {
+              if (onNavigateOwnerTab) onNavigateOwnerTab('owner_sales');
+              else setActiveTab('sales');
+            }}
+            onGoRepairs={() => {
+              if (onNavigateOwnerTab) onNavigateOwnerTab('owner_repairs');
+              else setActiveTab('repairs');
+            }}
+            onGoClientPortal={() => {
+              if (onNavigateOwnerTab) onNavigateOwnerTab('owner_client_portal');
+            }}
+            onGoBackup={() => {
+              if (onNavigateOwnerTab) onNavigateOwnerTab('owner_backup');
+              else {
+                setActiveTab('cms');
+                setCmsSection('settings');
+                setSettingsSection('backup_security');
+              }
+            }}
+          />
+        )}
+
         {/* TechFlow Navy Gradient Banner + 2x2 / 4-Col KPI Grid */}
+        {activeTab !== 'dashboard' && (
         <div
           data-testid="owner-kpi-banner"
           className="rounded-2xl bg-gradient-to-br from-[#09152B] via-[#0F244A] to-[#173A7A] p-4 sm:p-5 text-white shadow-sm space-y-4"
@@ -1190,6 +1263,7 @@ export function OwnerSaasControlSection({
             </div>
           </div>
         </div>
+        )}
 
         {/* Single-Row Segmented Pill Bar (Only Sub-Tabs Needed for Current Owner Page) */}
         {!embeddedInAppShell && (
@@ -3476,7 +3550,7 @@ export function OwnerSaasControlSection({
               onExportBackupJson={handleExportJson}
               onImportBackupJson={handleImportJson}
               onLockOwnerMode={onLockOwnerMode}
-              onResetSystemData={onResetSystemData}
+              onResetSystemData={handleRequestResetSystemData}
             />
               </div>
             )}
@@ -3511,7 +3585,7 @@ export function OwnerSaasControlSection({
                   onExportBackupJson={handleExportJson}
                   onImportBackupJson={handleImportJson}
                   onLockOwnerMode={onLockOwnerMode}
-                  onResetSystemData={onResetSystemData}
+                  onResetSystemData={handleRequestResetSystemData}
                 />
               </div>
             )}
@@ -3549,7 +3623,7 @@ export function OwnerSaasControlSection({
                   onExportBackupJson={handleExportJson}
                   onImportBackupJson={handleImportJson}
                   onLockOwnerMode={onLockOwnerMode}
-                  onResetSystemData={onResetSystemData}
+                  onResetSystemData={handleRequestResetSystemData}
                 />
 
                 <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
@@ -3597,6 +3671,47 @@ export function OwnerSaasControlSection({
           motoSheetUrl={motoSheetUrl}
         />
       )}
+
+      <ConfirmActionModal
+        open={Boolean(pendingJsonRestore)}
+        title="ยืนยันการกู้คืนข้อมูลจากไฟล์ .json"
+        description="ข้อมูลปัจจุบันในเบราว์เซอร์ (คลังอะไหล่, ออเดอร์, งานซ่อม, โชว์รูม และตั้งค่าหน้าร้าน) จะถูกแทนที่ด้วยข้อมูลจากไฟล์สำรอง"
+        details={
+          pendingJsonRestore
+            ? [
+                `ไฟล์สำรอง: ${pendingJsonRestore.fileName}`,
+                `โปรเจกต์/ระบบ: ${(Number(pendingJsonRestore.apps.length) || 0).toLocaleString('th-TH')} รายการ`,
+                ...(pendingJsonRestore.commerceHub
+                  ? [
+                      `อะไหล่ ${(Number(pendingJsonRestore.commerceHub.products.length) || 0).toLocaleString('th-TH')} · ออเดอร์ ${(Number(pendingJsonRestore.commerceHub.orders.length) || 0).toLocaleString('th-TH')} · งานซ่อม ${(Number(pendingJsonRestore.commerceHub.repairJobs.length) || 0).toLocaleString('th-TH')}`,
+                    ]
+                  : []),
+              ]
+            : []
+        }
+        confirmLabel="ยืนยันกู้คืนข้อมูล .json"
+        tone="warning"
+        onConfirm={handleConfirmJsonRestore}
+        onCancel={() => setPendingJsonRestore(null)}
+      />
+
+      <ConfirmActionModal
+        open={confirmResetOpen}
+        title="ยืนยันการล้างข้อมูลระบบทั้งหมด"
+        description="การล้างข้อมูลจะลบออเดอร์ งานซ่อม สินค้า และรายการในเครื่องนี้กลับเป็นสถานะเริ่มต้น (ไม่มีข้อมูลตัวอย่างปลอม) กรุณาสำรองไฟล์ .json ก่อนดำเนินการ"
+        details={[
+          'ข้อมูลใน localStorage ทั้งหมดของร้านจะถูกรีเซ็ต',
+          'รหัส PIN 6 หลักและการตั้งค่าความปลอดภัยจะกลับสู่ค่าเริ่มต้น',
+        ]}
+        confirmLabel="ยืนยันล้างข้อมูลทั้งหมด"
+        tone="danger"
+        requireKeyword="RESET"
+        onConfirm={() => {
+          setConfirmResetOpen(false);
+          onResetSystemData();
+        }}
+        onCancel={() => setConfirmResetOpen(false)}
+      />
     </section>
   );
 }

@@ -58,6 +58,7 @@ import {
 } from '../utils/documentNumberEngine';
 import { PaymentProfile } from '../utils/ownerWorkspaceLogic';
 import { buildPromptPayPayload, formatPromptPayDisplay } from '../utils/promptPay';
+import { ConfirmActionModal } from './ui/SystemStates';
 import { QrCodeSvg } from './QrCodeSvg';
 import { SpreadsheetImportModal } from './SpreadsheetImportModal';
 import { MultiImageUploader } from './MultiImageUploader';
@@ -181,6 +182,15 @@ export function OwnerSurplusTab({
   const [carrierDrafts, setCarrierDrafts] = useState<Record<string, string>>({});
   const [slipPreview, setSlipPreview] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [confirmSurplusAction, setConfirmSurplusAction] = useState<{
+    kind: 'confirm_order' | 'cancel_order' | 'delete_product';
+    id: string;
+    orderNo?: string;
+    title: string;
+    description: string;
+    confirmLabel: string;
+    tone: 'danger' | 'warning' | 'primary';
+  } | null>(null);
 
   const pendingOrdersCount = orders.filter((o) => o.status === 'PENDING_SLIP').length;
   const nextAutoOrderNo = generateNextOrderNo(
@@ -812,10 +822,17 @@ export function OwnerSurplusTab({
                         <button
                           type="button"
                           data-testid={`confirm-order-btn-${order.id}`}
-                          onClick={() => {
-                            onConfirmOrder(order.id);
-                            setNotice(`ยืนยันยอดเงินออเดอร์ ${order.orderNo} และตัดสต็อกเรียบร้อยแล้ว`);
-                          }}
+                          onClick={() =>
+                            setConfirmSurplusAction({
+                              kind: 'confirm_order',
+                              id: order.id,
+                              orderNo: order.orderNo,
+                              title: `ยืนยันยอดเงินออเดอร์ ${order.orderNo}`,
+                              description: `ยืนยันว่าได้รับยอด ${formatThb(order.totalThb)} จาก ${order.customerName} และเปลี่ยนสถานะเป็นกำลังแพ็กจัดส่ง`,
+                              confirmLabel: 'ยืนยันยอดเงิน & ปิดการขาย',
+                              tone: 'primary',
+                            })
+                          }
                           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -824,10 +841,17 @@ export function OwnerSurplusTab({
                         <button
                           type="button"
                           data-testid={`cancel-order-btn-${order.id}`}
-                          onClick={() => {
-                            onCancelOrderRestoreStock(order.id);
-                            setNotice(`ยกเลิกออเดอร์ ${order.orderNo} และคืนสต็อกกลับเป็นพร้อมส่งแล้ว`);
-                          }}
+                          onClick={() =>
+                            setConfirmSurplusAction({
+                              kind: 'cancel_order',
+                              id: order.id,
+                              orderNo: order.orderNo,
+                              title: `ยกเลิกออเดอร์ ${order.orderNo} และคืนสต็อก`,
+                              description: `ยืนยันการยกเลิกออเดอร์ของ ${order.customerName} (${order.productTitle} x${order.quantity}) และคืนสต็อกกลับเป็นพร้อมส่ง`,
+                              confirmLabel: 'ยืนยันยกเลิก & คืนสต็อก',
+                              tone: 'danger',
+                            })
+                          }
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100"
                         >
                           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1123,8 +1147,17 @@ export function OwnerSurplusTab({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDeleteProduct(p.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-md"
+                      onClick={() =>
+                        setConfirmSurplusAction({
+                          kind: 'delete_product',
+                          id: p.id,
+                          title: 'ยืนยันการลบสินค้าออกจากคลัง',
+                          description: `ต้องการลบ "${p.title}" (${formatThb(p.priceThb)}) ออกจากคลังอะไหล่ใช่หรือไม่?`,
+                          confirmLabel: 'ยืนยันลบสินค้า',
+                          tone: 'danger',
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-md cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" aria-hidden="true" />
                       <span>ลบ</span>
@@ -1156,6 +1189,33 @@ export function OwnerSurplusTab({
           </div>
         </div>
       )}
+
+      <ConfirmActionModal
+        open={Boolean(confirmSurplusAction)}
+        title={confirmSurplusAction?.title || ''}
+        description={confirmSurplusAction?.description || ''}
+        confirmLabel={confirmSurplusAction?.confirmLabel || 'ยืนยัน'}
+        tone={confirmSurplusAction?.tone || 'danger'}
+        onConfirm={() => {
+          if (!confirmSurplusAction) return;
+          if (confirmSurplusAction.kind === 'confirm_order') {
+            onConfirmOrder(confirmSurplusAction.id);
+            setNotice(
+              `ยืนยันยอดเงินออเดอร์ ${confirmSurplusAction.orderNo || ''} และตัดสต็อกเรียบร้อยแล้ว`
+            );
+          } else if (confirmSurplusAction.kind === 'cancel_order') {
+            onCancelOrderRestoreStock(confirmSurplusAction.id);
+            setNotice(
+              `ยกเลิกออเดอร์ ${confirmSurplusAction.orderNo || ''} และคืนสต็อกกลับเป็นพร้อมส่งแล้ว`
+            );
+          } else {
+            onDeleteProduct(confirmSurplusAction.id);
+            setNotice('ลบสินค้าออกจากคลังเรียบร้อยแล้ว');
+          }
+          setConfirmSurplusAction(null);
+        }}
+        onCancel={() => setConfirmSurplusAction(null)}
+      />
     </div>
   );
 }
@@ -1231,6 +1291,14 @@ export function OwnerRepairsTab({
   const [qrJob, setQrJob] = useState<RepairJob | null>(null);
   const [mediaPreview, setMediaPreview] = useState<{ src: string; title: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmRepairAction, setConfirmRepairAction] = useState<{
+    kind: 'delete_job' | 'toggle_paid';
+    job: RepairJob;
+    title: string;
+    description: string;
+    confirmLabel: string;
+    tone: 'danger' | 'warning' | 'primary';
+  } | null>(null);
 
   const nextAutoRepairNo = generateNextRepairNo(repairJobs.map((j) => j.jobNo));
   const pendingQuoteCount = repairJobs.filter((j) => j.status === 'WAITING_PARCEL').length;
@@ -1911,8 +1979,21 @@ export function OwnerRepairsTab({
                   <button
                     type="button"
                     data-testid={`owner-repair-paid-btn-${job.id}`}
-                    onClick={() => onUpdateRepairJob(job.id, { isPaid: !job.isPaid })}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border ${
+                    onClick={() =>
+                      setConfirmRepairAction({
+                        kind: 'toggle_paid',
+                        job,
+                        title: job.isPaid
+                          ? `เปลี่ยนสถานะการชำระเงิน ${job.jobNo} เป็นยังไม่ชำระ`
+                          : `ยืนยันรับชำระค่าซ่อม ${job.jobNo}`,
+                        description: job.isPaid
+                          ? `ยืนยันเปลี่ยนสถานะใบงาน ${job.jobNo} (${job.customerName}) กลับเป็นยังไม่ชำระเงินใช่หรือไม่?`
+                          : `ยืนยันว่าได้รับชำระค่าซ่อมยอด ${formatThb(total)} ของใบงาน ${job.jobNo} (${job.customerName}) เรียบร้อยแล้ว`,
+                        confirmLabel: job.isPaid ? 'ยืนยันเปลี่ยนเป็นยังไม่ชำระ' : 'ยืนยันรับเงินแล้ว',
+                        tone: job.isPaid ? 'warning' : 'primary',
+                      })
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer ${
                       job.isPaid
                         ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
                         : 'text-slate-700 bg-white border-slate-300 hover:bg-slate-50'
@@ -1924,8 +2005,17 @@ export function OwnerRepairsTab({
 
                   <button
                     type="button"
-                    onClick={() => onDeleteRepairJob(job.id)}
-                    className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 rounded-lg"
+                    onClick={() =>
+                      setConfirmRepairAction({
+                        kind: 'delete_job',
+                        job,
+                        title: `ยืนยันการลบใบงานซ่อม ${job.jobNo}`,
+                        description: `ต้องการลบใบงานซ่อม "${job.deviceName}" ของ ${job.customerName} ออกจากระบบใช่หรือไม่? การลบไม่สามารถกู้คืนได้เว้นแต่มีไฟล์สำรอง .json`,
+                        confirmLabel: 'ยืนยันลบใบงานซ่อม',
+                        tone: 'danger',
+                      })
+                    }
+                    className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>ลบ</span>
@@ -2050,6 +2140,30 @@ export function OwnerRepairsTab({
           </div>
         </div>
       )}
+
+      <ConfirmActionModal
+        open={Boolean(confirmRepairAction)}
+        title={confirmRepairAction?.title || ''}
+        description={confirmRepairAction?.description || ''}
+        confirmLabel={confirmRepairAction?.confirmLabel || 'ยืนยัน'}
+        tone={confirmRepairAction?.tone || 'danger'}
+        onConfirm={() => {
+          if (!confirmRepairAction) return;
+          if (confirmRepairAction.kind === 'delete_job') {
+            onDeleteRepairJob(confirmRepairAction.job.id);
+            setNotice(`ลบใบงานซ่อม ${confirmRepairAction.job.jobNo} เรียบร้อยแล้ว`);
+          } else {
+            onUpdateRepairJob(confirmRepairAction.job.id, {
+              isPaid: !confirmRepairAction.job.isPaid,
+            });
+            setNotice(
+              `อัปเดตสถานะการชำระเงิน ${confirmRepairAction.job.jobNo} เรียบร้อยแล้ว`
+            );
+          }
+          setConfirmRepairAction(null);
+        }}
+        onCancel={() => setConfirmRepairAction(null)}
+      />
     </div>
   );
 }

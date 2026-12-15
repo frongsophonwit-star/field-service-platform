@@ -80,6 +80,8 @@ import {
   REPAIR_ISSUE_GROUPS,
 } from '../utils/repairLogic';
 import { ConfirmDialog } from './ConfirmDialog';
+import { ConfirmActionModal } from './ConfirmActionModal';
+import { dispatchProtectedStaffAction } from '../utils/coreDataAdapter';
 import { ImagePreviewModal } from './ImagePreviewModal';
 import { SignaturePadModal } from './SignaturePadModal';
 import { UploadProgressBanner, type UploadProgressState } from './UploadProgressBanner';
@@ -694,14 +696,37 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
     }
   };
 
-  const handleQuickCloseJob = async (job: RepairTicket) => {
+  const [closeJobTarget, setCloseJobTarget] = useState<RepairTicket | null>(null);
+
+  const handleQuickCloseJob = (job: RepairTicket) => {
+    setCloseJobTarget(job);
+  };
+
+  const handleConfirmCloseJob = async (reason?: string) => {
+    if (!closeJobTarget) return;
+    const job = closeJobTarget;
     setClosingId(job.id);
     setFeedback(null);
     try {
+      await dispatchProtectedStaffAction({
+        action: 'REPAIR_CLOSE',
+        entityType: 'REPAIR',
+        entityId: job.id,
+        summary: `ปิดงานซ่อม ${job.id} (${job.issueGroup || 'งานซ่อม'})`,
+        actor: {
+          actorId: currentUserId || 'USR-STAFF',
+          actorName: currentUserName || 'เจ้าหน้าที่ช่าง',
+          actorRole: currentUserRole || (isAdmin ? 'Admin' : 'Staff'),
+          sessionToken: authToken || 'offline-verified',
+        },
+        payload: {
+          note: reason || job.note || 'ปิดงานเรียบร้อยแล้ว',
+        },
+      });
       await onUpdateJob(job.id, {
         status: 'ดำเนินการเสร็จสิ้น',
         technician: job.technician || currentUserName || 'เจ้าหน้าที่ช่าง',
-        note: job.note || 'ปิดงานเรียบร้อยแล้ว',
+        note: reason ? `${job.note ? `${job.note}\n` : ''}${reason}` : job.note || 'ปิดงานเรียบร้อยแล้ว',
         scheduledDate: job.scheduledDate || '',
         scheduledTime: job.scheduledTime || '',
         warrantyDays: job.warrantyDays ?? 0,
@@ -714,14 +739,16 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
       });
       setFeedback({
         id: job.id,
-        text: `ปิดงาน ${job.id} เป็น "เสร็จสิ้น" และแจ้งเตือนในแอปเรียบร้อยแล้ว`,
+        text: `ปิดงาน ${job.id} เป็น "เสร็จสิ้น" และบันทึก 08_audit_log เรียบร้อยแล้ว`,
       });
+      setCloseJobTarget(null);
     } catch (err) {
       setFeedback({
         id: job.id,
         text: err instanceof Error ? err.message : 'ไม่สามารถปิดงานนี้ได้',
         isError: true,
       });
+      setCloseJobTarget(null);
     } finally {
       setClosingId(null);
     }
@@ -3401,6 +3428,26 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
         busy={releasing}
         onConfirm={handleConfirmRelease}
         onCancel={() => setReleaseTarget(null)}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(closeJobTarget)}
+        variant="close-job"
+        title="ยืนยันการปิดงานซ่อมบำรุง"
+        description={
+          closeJobTarget
+            ? `ยืนยันปิดใบงาน ${closeJobTarget.id} (${closeJobTarget.department} — ${closeJobTarget.issueGroup}) เป็น "ดำเนินการเสร็จสิ้น" ใช่หรือไม่`
+            : ''
+        }
+        details={[
+          'ระบบจะอัปเดตสถานะใบงาน ซิงก์ไปยังคลาวด์ และบันทึกประวัติลง 08_audit_log',
+          'หากใบงานมาจากหน้าร้าน (REP-*) ระบบจะซิงก์สถานะ COMPLETED ให้ลูกค้าติดตามได้ทันที',
+        ]}
+        confirmLabel="ยืนยันปิดงานซ่อม"
+        cancelLabel="ยกเลิก"
+        busy={Boolean(closingId)}
+        onConfirm={handleConfirmCloseJob}
+        onCancel={() => setCloseJobTarget(null)}
       />
 
       <ImagePreviewModal

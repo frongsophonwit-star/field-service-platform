@@ -56,6 +56,8 @@ import {
   getLowStockParts,
   type InventoryPart,
 } from '../utils/assetInventory';
+import { ConfirmActionModal } from './ConfirmActionModal';
+import { dispatchProtectedStaffAction } from '../utils/coreDataAdapter';
 
 interface TechnicianOSViewProps {
   syncState: OutboxSyncItem['state'];
@@ -65,6 +67,10 @@ interface TechnicianOSViewProps {
   operationalRole?: string;
   currentDepartment?: string;
   isAdmin?: boolean;
+  currentUserId?: string;
+  currentUserName?: string;
+  currentUserRole?: string;
+  authToken?: string;
   onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
@@ -638,6 +644,10 @@ export function TechnicianOSView({
   operationalRole,
   currentDepartment = '',
   isAdmin = false,
+  currentUserId = 'USR-STAFF',
+  currentUserName = 'เจ้าหน้าที่ช่าง',
+  currentUserRole = 'Staff',
+  authToken = 'offline-verified',
   onNotify,
 }: TechnicianOSViewProps) {
   const [gate, setGate] = useState<LotoSafetyGate>({
@@ -647,6 +657,9 @@ export function TechnicianOSView({
     risk_assessed: false,
     permit_number: '',
   });
+  const [padlockChecked, setPadlockChecked] = useState(false);
+  const [lotoUnlockModalOpen, setLotoUnlockModalOpen] = useState(false);
+  const [lotoUnlockBusy, setLotoUnlockBusy] = useState(false);
   const [workStarted, setWorkStarted] = useState(false);
   const [diagnostic, setDiagnostic] = useState<DiagnosticInput>(INITIAL_DIAGNOSTIC);
   const [diagnostics, setDiagnostics] = useState<DiagnosticRecord[]>([]);
@@ -953,8 +966,13 @@ export function TechnicianOSView({
   };
 
   const handleStartWork = () => {
-    if (!gateResult.allowed) {
-      onNotify?.(gateResult.reason || 'ไม่ผ่านด่านความปลอดภัย', 'error');
+    if (!gateResult.allowed || (gate.requires_loto && !padlockChecked)) {
+      onNotify?.(
+        gate.requires_loto && !padlockChecked
+          ? 'กรุณายืนยันการคล้องแม่กุญแจ Padlock & Tagout ก่อนเริ่มงาน'
+          : gateResult.reason || 'ไม่ผ่านด่านความปลอดภัย',
+        'error'
+      );
       return;
     }
     setWorkStarted(true);
@@ -970,7 +988,42 @@ export function TechnicianOSView({
         deepLinkUrl: typeof window !== 'undefined' ? window.location.href : undefined,
       });
     }
-    onNotify?.('ผ่านด่าน LOTO และเริ่มงานได้', 'success');
+    onNotify?.('ผ่านด่าน LOTO + PPE + Padlock และเริ่มงานอย่างปลอดภัยแล้ว', 'success');
+  };
+
+  const handleConfirmLotoUnlock = async (reason?: string) => {
+    setLotoUnlockBusy(true);
+    try {
+      const activeWoCode = (reportWorkOrderCode || workOrderCode || 'WO-H-LOTO').trim();
+      const res = await dispatchProtectedStaffAction({
+        action: 'LOTO_UNLOCK',
+        entityType: 'LOTO',
+        entityId: activeWoCode,
+        summary: `ปลดล็อก LOTO ใบอนุญาต ${(gate.permit_number || '-').trim()} (${activeWoCode})`,
+        actor: {
+          actorId: currentUserId || 'USR-STAFF',
+          actorName: currentUserName || 'เจ้าหน้าที่ช่าง',
+          actorRole: currentUserRole || (isAdmin ? 'Admin' : 'Staff'),
+          sessionToken: authToken || 'offline-verified',
+        },
+        payload: {
+          permitNumber: gate.permit_number || '',
+          assetCode: reportAssetCode || assetCode || '',
+          reason: reason || '',
+        },
+      });
+      if (!res.ok) {
+        onNotify?.(res.error || 'ปลดล็อก LOTO ไม่สำเร็จ', 'error');
+        return;
+      }
+      setWorkStarted(false);
+      setPadlockChecked(false);
+      setGate((current) => ({ ...current, loto_verified: false }));
+      setLotoUnlockModalOpen(false);
+      onNotify?.('ปลดล็อก LOTO และบันทึก 08_audit_log เรียบร้อยแล้ว', 'success');
+    } finally {
+      setLotoUnlockBusy(false);
+    }
   };
 
   const handleAddDiagnostic = (event: React.FormEvent) => {
@@ -1935,27 +1988,77 @@ export function TechnicianOSView({
                   />
                   ยืนยัน LOTO / ตัดแยกพลังงานแล้ว
                 </label>
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={padlockChecked}
+                    onChange={(event) => {
+                      setPadlockChecked(event.target.checked);
+                      setWorkStarted(false);
+                    }}
+                  />
+                  คล้องแม่กุญแจ Padlock &amp; ติดป้าย Tagout ครบถ้วน
+                </label>
                 <input
                   type="text"
                   value={gate.permit_number || ''}
                   onChange={(event) => updateGate('permit_number', event.target.value)}
-                  placeholder="เลขใบอนุญาต LOTO"
+                  placeholder="เลขใบอนุญาต Work Permit / LOTO"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
               </>
             )}
           </div>
-          <div className={`mt-4 rounded-xl px-3 py-2 text-sm ${gateResult.allowed ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
-            {gateResult.allowed ? 'ผ่านด่านความปลอดภัย' : gateResult.reason}
-          </div>
-          <button
-            type="button"
-            disabled={!gateResult.allowed}
-            onClick={handleStartWork}
-            className="mt-3 min-h-[44px] w-full rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 cursor-pointer"
+          <div
+            className={`mt-4 rounded-xl px-3 py-2 text-sm font-semibold ${
+              gateResult.allowed && (!gate.requires_loto || padlockChecked)
+                ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border border-rose-200 bg-rose-50 text-rose-800'
+            }`}
           >
-            {workStarted ? 'เริ่มงานแล้ว' : 'เริ่มงาน'}
-          </button>
+            {gateResult.allowed && (!gate.requires_loto || padlockChecked)
+              ? 'ผ่านด่านความปลอดภัย LOTO + PPE + Padlock (พร้อมปฏิบัติงาน)'
+              : gate.requires_loto && !padlockChecked
+                ? 'กรุณายืนยันการคล้องแม่กุญแจ Padlock & Tagout'
+                : gateResult.reason}
+          </div>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              disabled={!gateResult.allowed || (gate.requires_loto && !padlockChecked)}
+              onClick={handleStartWork}
+              className="min-h-[44px] flex-1 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 cursor-pointer"
+            >
+              {workStarted ? 'กำลังปฏิบัติงาน (LOTO ปลอดภัย)' : 'ยืนยันเริ่มงานปลอดภัย'}
+            </button>
+            {workStarted && gate.requires_loto && (
+              <button
+                type="button"
+                onClick={() => setLotoUnlockModalOpen(true)}
+                className="min-h-[44px] rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-bold text-amber-900 transition hover:bg-amber-100 cursor-pointer"
+              >
+                ปลดล็อก LOTO
+              </button>
+            )}
+          </div>
+          <ConfirmActionModal
+            open={lotoUnlockModalOpen}
+            variant="loto"
+            title="ยืนยันการปลดล็อก LOTO และคืนพลังงานระบบ"
+            description="กรุณาตรวจสอบว่าพื้นที่ปลอดภัย บุคลากรออกจากจุดเสี่ยงครบถ้วน และพร้อมคืนพลังงานก่อนปลดล็อกแม่กุญแจ LOTO"
+            details={[
+              `ใบงาน: ${(reportWorkOrderCode || workOrderCode || 'WO-H-LOTO').trim()}`,
+              `เลขใบอนุญาต Work Permit: ${(gate.permit_number || '-').trim()}`,
+              'ระบบจะตรวจสอบสิทธิ์ฝั่งเซิร์ฟเวอร์และบันทึกลง 08_audit_log แบบ Append-Only',
+            ]}
+            confirmLabel="ยืนยันปลดล็อก LOTO"
+            requireReason
+            reasonLabel="เหตุผล / ผลตรวจความปลอดภัยก่อนปลดล็อก LOTO"
+            reasonPlaceholder="เช่น ตรวจเช็กพื้นที่เรียบร้อย เครื่องจักรพร้อมเดินระบบ..."
+            busy={lotoUnlockBusy}
+            onConfirm={handleConfirmLotoUnlock}
+            onCancel={() => setLotoUnlockModalOpen(false)}
+          />
         </article>
 
         <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">

@@ -1,10 +1,12 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Bike,
+  Building2,
   ClipboardList,
   Database,
   Home,
   Layers,
+  LayoutDashboard,
   PackageSearch,
   ShoppingBag,
   Sparkles,
@@ -18,16 +20,18 @@ export type StorefrontNavId =
   | 'home'
   | 'store'
   | 'repair'
-  | 'showcase'
   | 'tracking'
+  | 'showcase'
   | 'software'
   | 'showroom';
 
 export type OwnerNavId =
+  | 'owner_dashboard'
   | 'owner_sales'
   | 'owner_repairs'
   | 'owner_affiliate'
   | 'owner_showroom'
+  | 'owner_client_portal'
   | 'owner_backup';
 
 export type WebNavId = StorefrontNavId | OwnerNavId;
@@ -43,54 +47,53 @@ export interface WebNavItem {
 }
 
 /**
- * Single Source of Truth สำหรับเมนูทั้งหมดในเว็บ TechFlow
- * - ต้องการเพิ่มเมนูใหม่: เพิ่ม object ใน array นี้ (เลือก group: 'storefront' | 'owner')
- * - ต้องการย้ายลำดับ: สลับตำแหน่งใน array นี้ได้ทันที
- * - ต้องการซ่อนเมนูชั่วคราว: ตั้งค่า hidden: true
+ * Single Source of Truth สำหรับเมนูทั้งหมด 13 โมดูลใน TechFlow Center
+ * - กลุ่มหน้าร้านสาธารณะ (Storefront): หน้าหลัก, คลังอะไหล่, แจ้งซ่อม, เช็กสถานะ, ผลงานจริง, ระบบพร้อมใช้ (+ โชว์รูมเมื่อ Owner เปิดแสดง)
+ * - กลุ่มโหมด Owner (7 โมดูลจัดการ): Dashboard, ร้าน & ออเดอร์, งานซ่อมพัสดุ, Affiliate, โชว์รูม/ซอฟต์แวร์, Client Portal, สำรองข้อมูล & LINE
  */
 export const WEB_NAVIGATION_ITEMS: WebNavItem[] = [
-  // ================= กลุ่มเมนูหน้าร้าน (Storefront) =================
+  // ================= กลุ่มเมนูหน้าร้านสาธารณะ (Storefront) =================
   {
     id: 'home',
-    label: 'หน้าหลัก',
+    label: 'หน้าหลัก & ภาพรวมบริการ',
     icon: Home,
     group: 'storefront',
-    description: 'ภาพรวมบริการหลัก 3 ด้าน พร้อมปุ่มลัดแจ้งซ่อมและดูอะไหล่',
+    description: 'ภาพรวมบริการหลัก พร้อมสรุปสถิติจริงทันทีเมื่อเข้าโหมด Owner',
   },
   {
     id: 'store',
     label: 'คลังอะไหล่ & ร้านแนะนำ',
     icon: ShoppingBag,
     group: 'storefront',
-    description: 'อะไหล่ช่างพร้อมส่งและร้านพาร์ทเนอร์ Shopee / Lazada',
+    description: 'อะไหล่พร้อมส่ง ระบบสั่งซื้อ QR PromptPay และร้านพาร์ทเนอร์ Shopee / Lazada',
   },
   {
     id: 'repair',
     label: 'ส่งซ่อมบอร์ด & แจ้งซ่อม',
     icon: Wrench,
     group: 'storefront',
-    description: 'ฟอร์มแจ้งซ่อม REP-XXXX เชื่อม staff-main และราคาประเมิน',
+    description: 'ฟอร์มแจ้งซ่อม REP-XXXX เชื่อม staff-main และแจ้งเตือน LINE อัตโนมัติ',
+  },
+  {
+    id: 'tracking',
+    label: 'เช็กสถานะงานซ่อม & พัสดุ',
+    icon: PackageSearch,
+    group: 'storefront',
+    description: 'ค้นหาด้วยเบอร์โทร 10 หลัก พร้อมแสดง Timeline สถานะจริงและเลขพัสดุ',
   },
   {
     id: 'showcase',
     label: 'ผลงานการซ่อมจริง',
     icon: Sparkles,
     group: 'storefront',
-    description: 'เคสซ่อมจริงที่ผ่านการคัดกรอง PDPA (ซ่อนอัตโนมัติถ้ายังไม่มีเคส)',
-  },
-  {
-    id: 'tracking',
-    label: 'เช็กสถานะงานซ่อม / พัสดุ',
-    icon: PackageSearch,
-    group: 'storefront',
-    description: 'ตรวจสอบสถานะใบงานและเลขพัสดุด้วยเบอร์โทร 10 หลัก',
+    description: 'เคสซ่อมจริงแบบ Opt-in PDPA-Safe (ซ่อนอัตโนมัติถ้ายังไม่มีเคส)',
   },
   {
     id: 'software',
     label: 'ระบบ & แอปพร้อมใช้',
     icon: Layers,
     group: 'storefront',
-    description: 'ระบบบริหารงานช่าง แอปหน้างาน และช่องทางติดต่อ',
+    description: 'ระบบบริหารงานช่าง แอปหน้างาน แพ็กเกจซอฟต์แวร์ และช่องทางติดต่อ',
   },
   {
     id: 'showroom',
@@ -98,44 +101,58 @@ export const WEB_NAVIGATION_ITEMS: WebNavItem[] = [
     icon: Bike,
     group: 'storefront',
     hidden: true,
-    description: 'แสดงอัตโนมัติเฉพาะเมื่อเปิดใช้งานหมวดโชว์รูมและมีรายการรถ',
+    description: 'แสดงเฉพาะเมื่อ Owner เปิดใช้งานหมวดโชว์รูมบนหน้าร้าน',
   },
 
-  // ================= กลุ่มเมนูจัดการร้าน (Owner Only) =================
+  // ================= กลุ่มเมนูโหมด Owner (7 โมดูลจัดการธุรกิจ) =================
+  {
+    id: 'owner_dashboard',
+    label: 'Dashboard ภาพรวมธุรกิจ',
+    icon: LayoutDashboard,
+    group: 'owner',
+    description: 'ยอดขายจริง ออเดอร์รอตรวจสลิป และงานซ่อมค้าง ดึงจากข้อมูลจริงเท่านั้น',
+  },
   {
     id: 'owner_sales',
-    label: '1. ขาย & ออเดอร์',
+    label: 'จัดการร้าน & ออเดอร์',
     icon: ShoppingBag,
     group: 'owner',
-    description: 'ตรวจสลิป อัปเดตเลขพัสดุ คลังอะไหล่ และงานฝากขาย',
+    description: 'ตรวจสลิป PromptPay อัปเดตเลขพัสดุ คลังอะไหล่ และงานฝากขาย',
   },
   {
     id: 'owner_repairs',
-    label: '2. งานซ่อมพัสดุ',
+    label: 'จัดการงานซ่อมพัสดุ',
     icon: ClipboardList,
     group: 'owner',
-    description: 'ใบงานซ่อมบอร์ด REP-XXXX ประเมินราคา และซิงก์สถานะ',
+    description: 'ใบงานซ่อมบอร์ด REP-XXXX ประเมินราคา และซิงก์สถานะงานซ่อม',
   },
   {
     id: 'owner_affiliate',
-    label: '3. ร้านแนะนำ Affiliate',
+    label: 'ร้านแนะนำ Affiliate',
     icon: Tag,
     group: 'owner',
-    description: 'จัดการสินค้าและร้านพาร์ทเนอร์ Shopee / Lazada และนำเข้า CSV/Bulk Paste',
+    description: 'จัดการสินค้าพาร์ทเนอร์ Shopee / Lazada พร้อม Bulk Paste & CSV Accordion',
   },
   {
     id: 'owner_showroom',
-    label: '4. โชว์รูม/ซอฟต์แวร์',
+    label: 'โชว์รูมรถ & ซอฟต์แวร์',
     icon: Layers,
     group: 'owner',
-    description: 'โชว์รูมรถมือ 2 สัญญาผ่อน เช่าโค้ด โปรเจกต์ลูกค้า และออกบิล',
+    description: 'จัดการโชว์รูมรถมือ 2 สัญญาผ่อน แค็ตตาล็อกซอฟต์แวร์ และออกบิล',
+  },
+  {
+    id: 'owner_client_portal',
+    label: 'พอร์ทัลลูกค้าองค์กร',
+    icon: Building2,
+    group: 'owner',
+    description: 'Client Portal เปิด Ticket และเซ็นรับมอบงานสำหรับลูกค้าองค์กร',
   },
   {
     id: 'owner_backup',
-    label: '5. สำรองข้อมูล & Code.gs',
+    label: 'สำรองข้อมูล, Code.gs & LINE',
     icon: Database,
     group: 'owner',
-    description: 'สำรอง/กู้คืน .json เชื่อม Google Sheets Code.gs ตั้งค่าหน้าร้าน และ PIN',
+    description: 'สำรอง/กู้คืน .json เชื่อม Google Sheets Code.gs ทดสอบแจ้งเตือน LINE และ PIN',
   },
 ];
 

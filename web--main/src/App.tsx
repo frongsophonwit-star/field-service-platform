@@ -315,26 +315,62 @@ import {
   type ClientTicket,
 } from './utils/clientPortalStore';
 import { pushToUnifiedSheet } from './utils/unifiedBridge';
+import { OwnerClientPortalPanel } from './components/OwnerClientPortalPanel';
 
 const TECH_FLOW_BRAND_NAME = 'Tech Flow';
 
 HEADER_I18N.th.brandName = TECH_FLOW_BRAND_NAME;
 HEADER_I18N.en.brandName = TECH_FLOW_BRAND_NAME;
 
+function createEmptyLiveOwnerExtras(): OwnerWorkspaceExtras {
+  const base = parseStoredOwnerExtras(null);
+  return {
+    ...base,
+    quotations: [],
+    billingHistory: [],
+    expenses: [],
+    futurePlans: [],
+    maStatusByAppId: {},
+  };
+}
+
+function createEmptyLiveCommerceHubState(): StoredCommerceHubState {
+  const base = getDefaultCommerceHubState();
+  return {
+    ...base,
+    products: [],
+    orders: [],
+    repairJobs: [],
+    consignments: [],
+  };
+}
+
+function createEmptyLiveMotoWorkspace(): StoredMotorcycleWorkspace {
+  const base = getDefaultMotorcycleWorkspace();
+  return {
+    ...base,
+    motorcycles: [],
+    contracts: [],
+    bookings: [],
+  };
+}
+
 export default function App() {
   const [state, setState] = useState<StoredPortfolioState>(() =>
     parseStoredState(safeStorageGetString(STORAGE_KEY, '') || null)
   );
 
-  // Strictly separated Owner-only Code Sales & Multi-App SaaS Control state (never exported in Read-Only HTML)
-  const [saasApps, setSaasApps] = useState<SaasAppItem[]>(() =>
-    parseStoredSaasApps(safeStorageGetString(SAAS_STORAGE_KEY, '') || null)
-  );
+  // Strictly separated Owner-only Code Sales & Multi-App SaaS Control state (real data only; no mock seed)
+  const [saasApps, setSaasApps] = useState<SaasAppItem[]>(() => {
+    const raw = safeStorageGetString(SAAS_STORAGE_KEY, '');
+    return raw ? parseStoredSaasApps(raw) : [];
+  });
 
-  // Strictly separated Owner Workspace Extras (Quotations, Billing Ledger, MA Follow-Up, Future Plans)
-  const [ownerExtras, setOwnerExtras] = useState<OwnerWorkspaceExtras>(() =>
-    parseStoredOwnerExtras(safeStorageGetString(OWNER_EXTRAS_STORAGE_KEY, '') || null)
-  );
+  // Strictly separated Owner Workspace Extras (real data only; no mock seed)
+  const [ownerExtras, setOwnerExtras] = useState<OwnerWorkspaceExtras>(() => {
+    const raw = safeStorageGetString(OWNER_EXTRAS_STORAGE_KEY, '');
+    return raw ? parseStoredOwnerExtras(raw) : createEmptyLiveOwnerExtras();
+  });
 
   // Strictly separated Owner Operations Hub (Pipeline, Milestones, Support, App Launcher, Templates)
   const [ownerHub, setOwnerHub] = useState<OwnerHubData>(() =>
@@ -403,17 +439,19 @@ export default function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
-  const [subscriptions, setSubscriptions] = useState<CodeSubscriptionItem[]>(() =>
-    parseStoredSubscriptions(safeStorageGetString(SUBSCRIPTIONS_STORAGE_KEY, '') || null)
-  );
+  const [subscriptions, setSubscriptions] = useState<CodeSubscriptionItem[]>(() => {
+    const raw = safeStorageGetString(SUBSCRIPTIONS_STORAGE_KEY, '');
+    return raw ? parseStoredSubscriptions(raw) : [];
+  });
   const [appsRegistry, setAppsRegistry] = useState<AppRegistryItem[]>(() =>
     parseStoredAppsRegistry(safeStorageGetString(APPS_REGISTRY_STORAGE_KEY, '') || null)
   );
   const [consignmentModalType, setConsignmentModalType] = useState<ConsignmentType | null>(null);
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
-  const [commerceHub, setCommerceHub] = useState<StoredCommerceHubState>(() =>
-    parseStoredCommerceHubState(safeStorageGetString(COMMERCE_HUB_STORAGE_KEY, '') || null)
-  );
+  const [commerceHub, setCommerceHub] = useState<StoredCommerceHubState>(() => {
+    const raw = safeStorageGetString(COMMERCE_HUB_STORAGE_KEY, '');
+    return raw ? parseStoredCommerceHubState(raw) : createEmptyLiveCommerceHubState();
+  });
   // Session-only Commerce GAS Secret Key (never persisted to localStorage)
   const [commerceSecretKey, setCommerceSecretKey] = useState('');
   const [isSyncingCommerceGas, setIsSyncingCommerceGas] = useState(false);
@@ -422,9 +460,10 @@ export default function App() {
     const track = params.get('track');
     return track !== null ? track.trim() : null;
   });
-  const [motoWorkspace, setMotoWorkspace] = useState<StoredMotorcycleWorkspace>(() =>
-    parseStoredMotorcycleWorkspace(safeStorageGetString(MOTORCYCLE_STORAGE_KEY, '') || null)
-  );
+  const [motoWorkspace, setMotoWorkspace] = useState<StoredMotorcycleWorkspace>(() => {
+    const raw = safeStorageGetString(MOTORCYCLE_STORAGE_KEY, '');
+    return raw ? parseStoredMotorcycleWorkspace(raw) : createEmptyLiveMotoWorkspace();
+  });
   // OWNER_SECRET_KEY stays strictly in session memory (never saved to localStorage)
   const [motoSecretKey, setMotoSecretKey] = useState('');
   const [isSyncingMotoGas, setIsSyncingMotoGas] = useState(false);
@@ -501,7 +540,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!clientPortalOpen) return;
+    if (!clientPortalOpen && activeNavId !== 'owner_client_portal') return;
     const tenantId = clientPortalTenantId.trim();
     const siteCode = clientPortalSiteCode.trim();
     if (!tenantId || !siteCode) {
@@ -517,7 +556,7 @@ export default function App() {
         error instanceof Error ? error.message : 'ไม่สามารถโหลด Ticket ของไซต์ได้'
       );
     }
-  }, [clientPortalOpen, clientPortalTenantId, clientPortalSiteCode]);
+  }, [clientPortalOpen, activeNavId, clientPortalTenantId, clientPortalSiteCode]);
 
   const [pmSampleOpen, setPmSampleOpen] = useState(false);
   const [repairRequestOpen, setRepairRequestOpen] = useState(false);
@@ -832,7 +871,9 @@ export default function App() {
 
   const applyOwnerNavSelection = (id: WebNavId) => {
     const nonce = Date.now();
-    if (id === 'owner_sales') {
+    if (id === 'owner_dashboard') {
+      setOwnerNavTarget({ tab: 'dashboard', nonce });
+    } else if (id === 'owner_sales') {
       setOwnerNavTarget({ tab: 'sales', nonce });
     } else if (id === 'owner_repairs') {
       setOwnerNavTarget({ tab: 'repairs', nonce });
@@ -848,6 +889,18 @@ export default function App() {
         nonce,
       });
     }
+  };
+
+  const requireOwnerSession = (actionLabel?: string): boolean => {
+    if (isOwnerMode) return true;
+    setPinModalMode('unlock');
+    emitAppToast(
+      actionLabel
+        ? `กรุณายืนยันรหัส PIN 6 หลัก (โหมด Owner) ก่อน${actionLabel}`
+        : 'กรุณายืนยันรหัส PIN 6 หลัก (โหมด Owner) ก่อนดำเนินการ',
+      'warning'
+    );
+    return false;
   };
 
   const handleSelectNav = (id: WebNavId) => {
@@ -944,8 +997,8 @@ export default function App() {
     if (valid) {
       setIsOwnerMode(true);
       setOwnerSurface('workspace');
-      applyOwnerNavSelection('owner_sales');
-      setActiveNavId('owner_sales');
+      applyOwnerNavSelection('owner_dashboard');
+      setActiveNavId('owner_dashboard');
       emitAppToast('เข้าสู่โหมดเจ้าของระบบเรียบร้อยแล้ว', 'success', 3000);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
@@ -1076,17 +1129,18 @@ export default function App() {
   };
 
   const handleResetSystemData = () => {
+    if (!requireOwnerSession('ล้างข้อมูลระบบ')) return;
     setState(getDefaultStoredState());
-    setSaasApps(INITIAL_SAAS_APPS);
-    setOwnerExtras(parseStoredOwnerExtras(null));
+    setSaasApps([]);
+    setOwnerExtras(createEmptyLiveOwnerExtras());
     setOwnerHub(getInitialOwnerHubData());
-    setMotoWorkspace(getDefaultMotorcycleWorkspace());
-    setCommerceHub(getDefaultCommerceHubState());
+    setMotoWorkspace(createEmptyLiveMotoWorkspace());
+    setCommerceHub(createEmptyLiveCommerceHubState());
     const defaultContent = structuredClone(DEFAULT_SITE_CONTENT);
     siteContentRef.current = defaultContent;
     setSiteContent(defaultContent);
     saveSiteContent(defaultContent);
-    setSubscriptions(INITIAL_CODE_SUBSCRIPTIONS);
+    setSubscriptions([]);
     setAppsRegistry(INITIAL_APPS_REGISTRY);
     setMotoSecretKey('');
     setCommerceSecretKey('');
@@ -1096,6 +1150,7 @@ export default function App() {
     setAgreementDoc(null);
     setMotoInvoiceContractId(null);
     setMotoHireContractId(null);
+    emitAppToast('ล้างข้อมูลระบบกลับเป็นค่าเริ่มต้นที่สะอาดเรียบร้อยแล้ว', 'success', 3500);
   };
 
   // =========================================================================
@@ -1152,6 +1207,7 @@ export default function App() {
   };
 
   const handleDeleteCodeSubscription = (id: string) => {
+    if (!requireOwnerSession('ลบรายการสมาชิก')) return;
     setSubscriptions((prev) => deleteCodeSubscription(prev, id));
     bumpUnsavedChanges();
   };
@@ -1481,6 +1537,7 @@ export default function App() {
   };
 
   const handleDeleteSurplusProduct = (id: string) => {
+    if (!requireOwnerSession('ลบสินค้า')) return;
     setCommerceHub((prev) => ({
       ...prev,
       products: deleteSurplusProduct(prev.products, id),
@@ -1489,6 +1546,7 @@ export default function App() {
   };
 
   const handleConfirmSurplusOrder = (orderId: string) => {
+    if (!requireOwnerSession('ยืนยันยอดเงินออเดอร์')) return;
     setCommerceHub((prev) => {
       const targetOrder = prev.orders.find((o) => o.id === orderId);
       const next = confirmSurplusOrderPayment(prev.products, prev.orders, orderId);
@@ -1506,6 +1564,7 @@ export default function App() {
   };
 
   const handleCancelSurplusOrderRestoreStock = (orderId: string) => {
+    if (!requireOwnerSession('ยกเลิกออเดอร์และคืนสต็อก')) return;
     setCommerceHub((prev) => {
       const next = cancelSurplusOrderAndRestoreStock(prev.products, prev.orders, orderId);
       return { ...prev, products: next.products, orders: next.orders };
@@ -1570,6 +1629,7 @@ export default function App() {
   };
 
   const handleDeleteRepairJob = (jobId: string) => {
+    if (!requireOwnerSession('ลบใบงานซ่อม')) return;
     setCommerceHub((prev) => ({
       ...prev,
       repairJobs: deleteRepairJob(prev.repairJobs, jobId),
@@ -2837,6 +2897,7 @@ export default function App() {
   };
 
   const handleDeleteSaasApp = (id: string) => {
+    if (!requireOwnerSession('ลบโปรเจกต์')) return;
     if (handoverDocAppId === id) setHandoverDocAppId(null);
     setSaasApps((prev) => removeSaasApp(prev, id));
     bumpUnsavedChanges();
@@ -2852,6 +2913,7 @@ export default function App() {
     nextSiteConfig?: SiteConfig,
     nextSiteContent?: SiteContent
   ) => {
+    if (!requireOwnerSession('กู้คืนข้อมูลจากไฟล์ .json')) return;
     setSaasApps(nextApps);
     if (nextExtras) {
       setOwnerExtras(nextExtras);
@@ -3306,9 +3368,31 @@ export default function App() {
             onFooterSecretTap={handleFooterSecretTap}
             onGoContact={handleGoContact}
           >
-            {showDedicatedOwnerWorkspace ? (
+            {showDedicatedOwnerWorkspace && resolvedNavId === 'owner_client_portal' ? (
+              <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-28 lg:pb-10">
+                <OwnerClientPortalPanel
+                  tenantId={clientPortalTenantId}
+                  siteCode={clientPortalSiteCode}
+                  tickets={clientPortalTickets}
+                  ticketTitle={clientPortalTicketTitle}
+                  priority={clientPortalPriority}
+                  signedBy={clientPortalSignedBy}
+                  error={clientPortalError}
+                  success={clientPortalSuccess}
+                  onChangeTenantId={setClientPortalTenantId}
+                  onChangeSiteCode={setClientPortalSiteCode}
+                  onChangeTicketTitle={setClientPortalTicketTitle}
+                  onChangePriority={setClientPortalPriority}
+                  onChangeSignedBy={setClientPortalSignedBy}
+                  onDismissSuccess={() => setClientPortalSuccess('')}
+                  onCreateTicket={handleCreateClientTicket}
+                  onSignOffTicket={handleSignOffClientTicket}
+                />
+              </div>
+            ) : showDedicatedOwnerWorkspace ? (
               <OwnerSaasControlSection
                 embeddedInAppShell
+                onNavigateOwnerTab={(navId) => handleSelectNav(navId)}
                 externalNavTarget={ownerNavTarget}
                 profile={profile}
                 customResumeFileName={state.customResumeFileName}
@@ -3451,15 +3535,60 @@ export default function App() {
                 {showPortfolioEditSurface && (
                   <FloatingOwnerBar
                     onBackToWorkspace={() => {
-                      handleSelectNav('owner_sales');
+                      handleSelectNav('owner_dashboard');
                     }}
                     onLockOwnerMode={handleLockOwner}
                   />
                 )}
 
-                {/* 1. หน้าหลัก (Hero + 3 การ์ดทางลัด + ผลงานซ่อมล่าสุด + แถบความมั่นใจ) */}
+                {/* 1. หน้าหลัก (Hero + Owner Live Metrics Strip เมื่อเข้าโหมด Owner + ผลงานซ่อมล่าสุด) */}
                 {resolvedNavId === 'home' && (
                   <>
+                    {isOwnerMode && (
+                      <section
+                        data-testid="home-owner-live-strip"
+                        className="max-w-6xl mx-auto px-4 sm:px-6 pt-4"
+                        aria-label="สรุปสถิติจริงโหมด Owner"
+                      >
+                        <div className="rounded-2xl bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] p-4 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm">
+                            <div>
+                              <span className="text-blue-200 text-[11px] block">ยอดขายจริง</span>
+                              <span className="font-mono font-extrabold tabular-nums">
+                                ฿{(
+                                  Number(
+                                    commerceHub.orders
+                                      .filter((o) => o.status === 'PACKING' || o.status === 'SHIPPED')
+                                      .reduce((s, o) => s + (Number(o.totalThb) || 0), 0)
+                                  ) || 0
+                                ).toLocaleString('th-TH')}
+                              </span>
+                            </div>
+                            <div className="h-7 w-px bg-white/15 hidden sm:block" />
+                            <div>
+                              <span className="text-blue-200 text-[11px] block">ออเดอร์รอตรวจ</span>
+                              <span className="font-mono font-extrabold tabular-nums">
+                                {(Number(pendingOrdersCount) || 0).toLocaleString('th-TH')} รายการ
+                              </span>
+                            </div>
+                            <div className="h-7 w-px bg-white/15 hidden sm:block" />
+                            <div>
+                              <span className="text-blue-200 text-[11px] block">งานซ่อมค้าง</span>
+                              <span className="font-mono font-extrabold tabular-nums">
+                                {(Number(pendingRepairsCount) || 0).toLocaleString('th-TH')} ใบงาน
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectNav('owner_dashboard')}
+                            className="inline-flex min-h-[38px] items-center justify-center rounded-xl bg-blue-600 hover:bg-blue-500 px-3.5 text-xs font-bold text-white shadow-xs transition cursor-pointer shrink-0"
+                          >
+                            เปิด Dashboard ภาพรวมธุรกิจ →
+                          </button>
+                        </div>
+                      </section>
+                    )}
                     <HeroSection
                       profile={profile}
                       lang={lang}

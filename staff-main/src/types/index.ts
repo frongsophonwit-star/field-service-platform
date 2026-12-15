@@ -1278,10 +1278,36 @@ export type AuditEntityType =
   | 'EMPLOYEE'
   | 'DEPARTMENT'
   | 'SHIFT'
+  | 'LEAVE'
+  | 'LOTO'
   | 'SETTINGS'
   | 'BRANDING'
   | 'MA_CONTRACT'
   | 'PM';
+
+export type LeaveType = 'SICK' | 'PERSONAL' | 'VACATION';
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface LeaveRequest {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  leaveType: LeaveType;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  daysCount: number;
+  reason: string;
+  status: LeaveStatus;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+  reviewedBy?: string;
+  reviewedById?: string;
+  reviewedByRole?: UserAccessRole | string;
+  reviewedAt?: string;
+  reviewNote?: string;
+}
 
 export interface MobileNotificationItem {
   id: string;

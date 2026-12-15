@@ -19,6 +19,7 @@ import {
 import {
   DEFAULT_COMPANY_BRANDING,
   type AppView,
+  type AttendanceLog,
   type CloudBackupConfig,
   type CompanyBranding,
   type DashboardSummary,
@@ -56,6 +57,8 @@ interface DashboardViewProps {
   isInstalled: boolean;
   isIOS: boolean;
   activeEmployeeName?: string;
+  activeAttendanceLog?: AttendanceLog | null;
+  attendanceLogs?: AttendanceLog[];
   employeesCount?: number;
   departmentsCount?: number;
   assetsCount?: number;
@@ -87,6 +90,8 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
   isInstalled,
   isIOS,
   activeEmployeeName,
+  activeAttendanceLog = null,
+  attendanceLogs = [],
   employeesCount = 0,
   departmentsCount = 0,
   assetsCount = 0,
@@ -190,6 +195,20 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
     return (active.length > 0 ? active : repairs).slice(0, 6);
   }, [repairs]);
 
+  const myWorkHoursTotal = useMemo(() => {
+    const minutes = attendanceLogs.reduce((acc, log) => {
+      if (
+        activeEmployeeName &&
+        log.employeeName &&
+        log.employeeName.trim().toLowerCase() !== activeEmployeeName.trim().toLowerCase()
+      ) {
+        return acc;
+      }
+      return acc + (Number(log.workMinutes) || 0);
+    }, 0);
+    return Math.round((minutes / 60) * 10) / 10;
+  }, [attendanceLogs, activeEmployeeName]);
+
   const statusMeta = (status: RepairTicket['status']) => {
     if (status === 'ดำเนินการเสร็จสิ้น') {
       return {
@@ -263,10 +282,34 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono text-amber-200 tabular-nums">
-                    รอซิงก์ {pendingOfflineCount}
+                    รอซิงก์ {(Number(pendingOfflineCount) || 0).toLocaleString()}
                   </span>
                 </>
               )}
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 ring-1 ${
+                  activeAttendanceLog?.status === 'WORKING'
+                    ? 'bg-emerald-500/20 text-emerald-100 ring-emerald-400/40'
+                    : 'bg-white/10 text-blue-100 ring-white/20'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    activeAttendanceLog?.status === 'WORKING' ? 'bg-emerald-400' : 'bg-blue-300'
+                  }`}
+                />
+                {activeAttendanceLog?.status === 'WORKING'
+                  ? `กะปฏิบัติงาน: เข้างานแล้ว (${activeAttendanceLog.loginAt.slice(11, 16) || 'วันนี้'})`
+                  : 'สถานะกะ: ยังไม่ได้ลงเวลาเข้างาน'}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-blue-100 ring-1 ring-white/15 tabular-nums">
+                ชั่วโมงงานสะสม: {(Number(myWorkHoursTotal) || 0).toLocaleString()} ชม.
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-amber-100 ring-1 ring-white/15 tabular-nums">
+                งานค้าง: {(Number(summary.wait + summary.doing) || 0).toLocaleString()} งาน
+              </span>
             </div>
             <h2 className="mt-2.5 truncate font-display text-xl font-extrabold tracking-tight text-white sm:text-2xl">
               สวัสดี, {activeEmployeeName || 'Admin'}

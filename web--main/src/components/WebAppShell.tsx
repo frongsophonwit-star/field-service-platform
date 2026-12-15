@@ -101,10 +101,10 @@ export function WebAppShell({
               </div>
               <div className="min-w-0">
                 <div className="truncate font-display text-base font-extrabold tracking-tight leading-tight text-white">
-                  TechFlow
+                  TechFlow Center
                 </div>
                 <div className="truncate text-[10px] font-bold tracking-[0.14em] text-blue-200 uppercase mt-0.5">
-                  SMART MAINTENANCE
+                  BUSINESS &amp; SERVICE HUB
                 </div>
               </div>
             </button>

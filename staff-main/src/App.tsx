@@ -2,9 +2,13 @@ import React, { Suspense, lazy, startTransition, useCallback, useEffect, useMemo
 import { registerSW } from 'virtual:pwa-register';
 import {
   AlertTriangle,
+  Award,
   BarChart3,
   Bell,
+  Calendar,
+  CalendarCheck2,
   ClipboardList,
+  Clock,
   Cloud,
   Download,
   ExternalLink,
@@ -177,6 +181,7 @@ import {
 } from './services/offlineStore';
 import { registerDeviceBiometric } from './services/webauthnClient';
 import { AppLockScreen } from './components/AppLockScreen';
+import { AsyncStateView } from './components/AsyncStateView';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { DashboardView } from './components/DashboardView';
 import { MeterOcrScanner } from './components/MeterOcrScanner';
@@ -243,12 +248,12 @@ const PublicDocumentView = lazy(() =>
 );
 
 const ViewLoadingFallback: React.FC = () => (
-  <div className="space-y-4 py-4" role="status" aria-label="กำลังโหลดหน้าจอ">
-    <div className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white/80" />
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white/80" />
-      <div className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white/80" />
-    </div>
+  <div className="py-4">
+    <AsyncStateView
+      state="loading"
+      title="กำลังเปิดโมดูล TechFlow Staff OS..."
+      description="กำลังโหลดข้อมูลล่าสุดตามสิทธิ์การใช้งานของคุณ"
+    />
   </div>
 );
 
@@ -520,6 +525,9 @@ export default function App() {
   }, [authToken]);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [employeesSubTab, setEmployeesSubTab] = useState<
+    'roster' | 'shift_roster' | 'attendance' | 'leave' | 'performance'
+  >('roster');
 
   useEffect(() => {
     if (!mobileDrawerOpen) return;
@@ -6193,69 +6201,102 @@ export default function App() {
             <div className="mt-3.5 flex items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
               <div className="flex min-w-0 items-center gap-2">
                 <span
-                  className={`h-2 w-2 shrink-0 rounded-full ${
-                    activeAttendanceLog?.status === 'WORKING' ? 'bg-emerald-400' : 'bg-blue-300'
+                  className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                    activeAttendanceLog?.status === 'WORKING'
+                      ? 'bg-emerald-400 ring-2 ring-emerald-400/40'
+                      : 'bg-blue-300'
                   }`}
                 />
                 <span className="truncate text-xs font-bold text-white">{currentUser.name}</span>
               </div>
-              <span className="shrink-0 rounded-md bg-blue-500/30 px-1.5 py-0.5 text-[10px] font-bold text-blue-100 ring-1 ring-blue-300/30">
+              <span className="shrink-0 rounded-md bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-100 ring-1 ring-emerald-400/40">
                 {currentUser.accessRole}
               </span>
             </div>
           )}
         </div>
 
-        {/* Navigation Lists */}
+        {/* 14-Module Staff OS Categorized Navigation */}
         <div className="p-3.5 space-y-4">
+          {/* Group 1: Operations & Field Safety */}
           <div>
             <p className="px-3 pb-1.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-              ระบบงานช่าง
+              ปฏิบัติงานหลัก &amp; ความปลอดภัย
             </p>
             <nav aria-label="เมนูหลัก" className="space-y-1">
-              {NAV_ITEMS.filter((item) => canAccessView(currentUser, item.id)).map(
-                ({ id, label, Icon }) => {
-                  const isActive = activeView === id;
-                  const showUrgentBadge = id === 'staff' && urgentJobsSummary.urgentJobsCount > 0;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => {
-                        setMobileDrawerOpen(false);
-                        navigateTo(id);
-                      }}
-                      className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
-                      }`}
-                    >
-                      <span className="flex items-center gap-3 min-w-0">
-                        <Icon
-                          className={`h-4 w-4 shrink-0 ${
-                            isActive ? 'text-white' : 'text-slate-400'
-                          }`}
-                        />
-                        <span className="truncate">{label}</span>
+              {NAV_ITEMS.filter(
+                (item) => item.id !== 'summary' && canAccessView(currentUser, item.id)
+              ).map(({ id, label, Icon }) => {
+                const isActive = activeView === id;
+                const showUrgentBadge = id === 'staff' && urgentJobsSummary.urgentJobsCount > 0;
+                const resolvedLabel =
+                  id === 'home'
+                    ? 'แดชบอร์ดพนักงาน'
+                    : id === 'staff'
+                      ? 'งานช่าง & LOTO'
+                      : id === 'portal'
+                        ? 'ประวัติการทำงาน'
+                        : label;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setMobileDrawerOpen(false);
+                      navigateTo(id);
+                    }}
+                    className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-[#0F244A] text-white shadow-sm ring-1 ring-emerald-400/30'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          isActive ? 'text-emerald-400' : 'text-slate-400'
+                        }`}
+                      />
+                      <span className="truncate">{resolvedLabel}</span>
+                    </span>
+                    {showUrgentBadge && (
+                      <span
+                        data-testid="staff-nav-urgent-badge"
+                        className={`inline-flex min-w-[22px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
+                          isActive
+                            ? 'bg-emerald-500 text-white'
+                            : 'bg-rose-600 text-white shadow-xs'
+                        }`}
+                      >
+                        {urgentJobsSummary.urgentJobsCount > 99
+                          ? '99+'
+                          : urgentJobsSummary.urgentJobsCount}
                       </span>
-                      {showUrgentBadge && (
-                        <span
-                          data-testid="staff-nav-urgent-badge"
-                          className={`inline-flex min-w-[22px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
-                            isActive
-                              ? 'bg-white/25 text-white'
-                              : 'bg-rose-600 text-white shadow-xs'
-                          }`}
-                        >
-                          {urgentJobsSummary.urgentJobsCount > 99
-                            ? '99+'
-                            : urgentJobsSummary.urgentJobsCount}
-                        </span>
-                      )}
-                    </button>
-                  );
-                }
+                    )}
+                  </button>
+                );
+              })}
+
+              {canAccessView(currentUser, 'form') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    navigateTo('form');
+                  }}
+                  className={`flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                    activeView === 'form'
+                      ? 'bg-[#0F244A] text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
+                  }`}
+                >
+                  <Wrench
+                    className={`h-4 w-4 shrink-0 ${
+                      activeView === 'form' ? 'text-emerald-400' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="truncate">แจ้งซ่อม (เจ้าหน้าที่)</span>
+                </button>
               )}
 
               {canAccessView(currentUser, 'quotations') && (
@@ -6265,64 +6306,18 @@ export default function App() {
                     setMobileDrawerOpen(false);
                     navigateTo('quotations');
                   }}
-                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'quotations'
-                      ? 'bg-blue-600 text-white shadow-sm'
+                      ? 'bg-[#0F244A] text-white shadow-sm'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
                   <FileText
                     className={`h-4 w-4 shrink-0 ${
-                      activeView === 'quotations' ? 'text-white' : 'text-slate-400'
+                      activeView === 'quotations' ? 'text-emerald-400' : 'text-slate-400'
                     }`}
                   />
                   <span className="truncate">ใบเสนอราคา &amp; วางบิล</span>
-                </button>
-              )}
-
-              {canAccessView(currentUser, 'employees') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileDrawerOpen(false);
-                    navigateTo('employees');
-                  }}
-                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
-                    activeView === 'employees' || activeView === 'users'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
-                  }`}
-                >
-                  <Users
-                    className={`h-4 w-4 shrink-0 ${
-                      activeView === 'employees' || activeView === 'users'
-                        ? 'text-white'
-                        : 'text-slate-400'
-                    }`}
-                  />
-                  <span className="truncate">พนักงานและสิทธิ์ใช้งาน</span>
-                </button>
-              )}
-
-              {canAccessView(currentUser, 'form') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileDrawerOpen(false);
-                    navigateTo('form');
-                  }}
-                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
-                    activeView === 'form'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
-                  }`}
-                >
-                  <Wrench
-                    className={`h-4 w-4 shrink-0 ${
-                      activeView === 'form' ? 'text-white' : 'text-slate-400'
-                    }`}
-                  />
-                  <span className="truncate">แจ้งซ่อม (เจ้าหน้าที่)</span>
                 </button>
               )}
 
@@ -6333,18 +6328,120 @@ export default function App() {
                     setMobileDrawerOpen(false);
                     navigateTo('customer');
                   }}
-                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'customer'
-                      ? 'bg-blue-600 text-white shadow-sm'
+                      ? 'bg-[#0F244A] text-white shadow-sm'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
                   <UserPlus
                     className={`h-4 w-4 shrink-0 ${
-                      activeView === 'customer' ? 'text-white' : 'text-slate-400'
+                      activeView === 'customer' ? 'text-emerald-400' : 'text-slate-400'
                     }`}
                   />
                   <span className="truncate">ฟอร์มแจ้งซ่อมลูกค้า</span>
+                </button>
+              )}
+            </nav>
+          </div>
+
+          {/* Group 2: Workforce, Shifts, Attendance, Leave & KPI */}
+          {canAccessView(currentUser, 'employees') && (
+            <div>
+              <p className="px-3 pb-1.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                บุคลากร กะ เวลา และวันลา
+              </p>
+              <nav aria-label="เมนูบุคลากร" className="space-y-1">
+                {(
+                  [
+                    { tab: 'roster', label: 'พนักงาน & สิทธิ์ (RBAC)', Icon: Users },
+                    { tab: 'shift_roster', label: 'ตารางงานและกะ', Icon: Calendar },
+                    { tab: 'attendance', label: 'ลงเวลาเข้า-ออกงาน', Icon: Clock },
+                    { tab: 'leave', label: 'ลาและอนุมัติวันหยุด', Icon: CalendarCheck2 },
+                    { tab: 'performance', label: 'ผลงานและ KPI', Icon: Award },
+                  ] as const
+                ).map(({ tab, label, Icon }) => {
+                  const isActive =
+                    (activeView === 'employees' || activeView === 'users') &&
+                    employeesSubTab === tab;
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => {
+                        setMobileDrawerOpen(false);
+                        setEmployeesSubTab(tab);
+                        navigateTo('employees');
+                      }}
+                      className={`flex min-h-[38px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                        isActive
+                          ? tab === 'leave'
+                            ? 'bg-emerald-600 text-white shadow-sm'
+                            : 'bg-[#0F244A] text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
+                      }`}
+                    >
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          isActive
+                            ? tab === 'leave'
+                              ? 'text-white'
+                              : 'text-emerald-400'
+                            : 'text-slate-400'
+                        }`}
+                      />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          )}
+
+          {/* Group 3: Executive, Alerts & System */}
+          <div>
+            <p className="px-3 pb-1.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+              ผู้บริหาร แจ้งเตือน &amp; ระบบ
+            </p>
+            <nav aria-label="เมนูระบบและรายงาน" className="space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  setNotificationDrawerOpen(true);
+                }}
+                className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 hover:text-[#0F244A] cursor-pointer"
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <Bell className="h-4 w-4 shrink-0 text-slate-400" />
+                  <span className="truncate">แจ้งเตือนพนักงาน</span>
+                </span>
+                {unreadMobileNotificationCount > 0 && (
+                  <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white tabular-nums">
+                    {unreadMobileNotificationCount > 99 ? '99+' : unreadMobileNotificationCount}
+                  </span>
+                )}
+              </button>
+
+              {canAccessView(currentUser, 'summary') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    navigateTo('summary');
+                  }}
+                  className={`flex min-h-[38px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                    activeView === 'summary'
+                      ? 'bg-[#0F244A] text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
+                  }`}
+                >
+                  <BarChart3
+                    className={`h-4 w-4 shrink-0 ${
+                      activeView === 'summary' ? 'text-emerald-400' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="truncate">รายงานผู้บริหาร / PDF</span>
                 </button>
               )}
 
@@ -6355,18 +6452,18 @@ export default function App() {
                     setMobileDrawerOpen(false);
                     navigateTo('settings');
                   }}
-                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex min-h-[38px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'settings'
-                      ? 'bg-blue-600 text-white shadow-sm'
+                      ? 'bg-[#0F244A] text-white shadow-sm'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
                   <Settings
                     className={`h-4 w-4 shrink-0 ${
-                      activeView === 'settings' ? 'text-white' : 'text-slate-400'
+                      activeView === 'settings' ? 'text-emerald-400' : 'text-slate-400'
                     }`}
                   />
-                  <span className="truncate">ความปลอดภัยและคลาวด์</span>
+                  <span className="truncate">ตั้งค่า คลาวด์ &amp; Audit Log</span>
                 </button>
               )}
             </nav>
@@ -6920,6 +7017,8 @@ export default function App() {
                     isInstalled={isInstalled}
                     isIOS={isIOS}
                     activeEmployeeName={loggedInDisplayName}
+                    activeAttendanceLog={activeAttendanceLog}
+                    attendanceLogs={attendanceLogs}
                     employeesCount={employees.length}
                     departmentsCount={departments.length}
                     assetsCount={assets.length}
@@ -7009,6 +7108,8 @@ export default function App() {
                         onCheckOut={handleAttendanceCheckOut}
                         onRequestAttendanceAdjust={handleRequestAttendanceAdjust}
                         onAdminUpdateAttendance={handleAdminUpdateAttendance}
+                        initialSubTab={employeesSubTab}
+                        onAuditRecorded={handleRefreshAuditLogs}
                       />
                     )}
 
@@ -7037,6 +7138,10 @@ export default function App() {
                           operationalRole={matchedEmp?.role}
                           currentDepartment={matchedEmp?.department || ''}
                           isAdmin={isAdmin}
+                          currentUserId={currentUser?.id}
+                          currentUserName={loggedInDisplayName}
+                          currentUserRole={currentUser?.accessRole}
+                          authToken={authToken || ''}
                           onNotify={showToast}
                         />
                         <MeterOcrScanner />
@@ -7695,13 +7800,13 @@ export default function App() {
                   onClick={() => navigateTo(id)}
                   className={`flex flex-col items-center justify-center gap-1 text-[11px] transition-colors cursor-pointer ${
                     isActive
-                      ? 'text-blue-600 font-bold'
+                      ? 'text-emerald-700 font-bold'
                       : 'text-slate-500 font-medium hover:text-[#0F244A]'
                   }`}
                 >
                   <span
                     className={`relative inline-flex items-center justify-center w-10 h-7 rounded-full transition-colors ${
-                      isActive ? 'bg-blue-50 text-blue-600' : 'text-slate-500'
+                      isActive ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'text-slate-500'
                     }`}
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />

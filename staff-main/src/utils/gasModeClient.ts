@@ -69,7 +69,12 @@ function readEnv(key: string): string {
 function readStoredConfig(mode: GasMode, storage: Storage): Partial<GasModeConfig> {
   const raw = storage.getItem(GAS_MODE_STORAGE_KEYS[mode]);
   if (!raw) return {};
-  const parsed = JSON.parse(raw) as Partial<GasModeConfig>;
+  let parsed: Partial<GasModeConfig>;
+  try {
+    parsed = JSON.parse(raw) as Partial<GasModeConfig>;
+  } catch {
+    return {};
+  }
   const storedMode = normalizeMode(parsed.envMode);
   if (parsed.envMode !== undefined && storedMode !== mode) {
     throw new Error(`${GAS_MODE_STORAGE_KEYS[mode]} มี envMode ไม่ตรงกับโหมด ${mode}`);

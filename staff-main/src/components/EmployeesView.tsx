@@ -6,6 +6,7 @@ import {
   BarChart3,
   Briefcase,
   Calendar,
+  CalendarCheck2,
   Check,
   CheckCircle2,
   Clock,
@@ -74,10 +75,12 @@ import {
   computeShiftAttendanceBreakdown,
   resolveShiftForAttendance,
 } from '../utils/shiftOtLogic';
-import { ConfirmDialog } from './ConfirmDialog';
+import { ConfirmActionModal } from './ConfirmActionModal';
 import { EmployeePerformancePanel } from './EmployeePerformancePanel';
+import { LeaveManagementPanel } from './LeaveManagementPanel';
 import { ShiftRosterView } from './ShiftRosterView';
 import { WorkShiftsPanel, type WorkShiftDraftPayload } from './WorkShiftsPanel';
+import { dispatchProtectedStaffAction } from '../utils/coreDataAdapter';
 
 function escapeCsvCell(val: unknown): string {
   const s = String(val ?? '').replace(/\r?\n/g, ' ');
@@ -180,6 +183,8 @@ interface EmployeesViewProps {
       shiftId?: string;
     }
   ) => Promise<void>;
+  initialSubTab?: 'roster' | 'shift_roster' | 'attendance' | 'leave' | 'performance';
+  onAuditRecorded?: () => void;
 }
 
 const ROLES: EmployeeRole[] = [
@@ -268,8 +273,26 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   onCheckOut,
   onRequestAttendanceAdjust,
   onAdminUpdateAttendance,
+  initialSubTab,
+  onAuditRecorded,
 }) => {
-  const [activeTab, setActiveTab] = useState<'roster' | 'shift_roster' | 'attendance' | 'performance'>('roster');
+  const [activeTab, setActiveTab] = useState<
+    'roster' | 'shift_roster' | 'attendance' | 'leave' | 'performance'
+  >(initialSubTab || 'roster');
+  const [pendingRoleChange, setPendingRoleChange] = useState<{
+    employeeId: string;
+    employeeName: string;
+    previousRole: UserAccessRole;
+    nextRole: UserAccessRole;
+    payload: EmployeeUnifiedUpdatePayload;
+  } | null>(null);
+  const [roleConfirmBusy, setRoleConfirmBusy] = useState(false);
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setActiveTab(initialSubTab);
+    }
+  }, [initialSubTab]);
   const [refreshing, setRefreshing] = useState(false);
 
   // Roster filters & unified form states (Employee Profile + Login PIN + Permissions in ONE form)
@@ -923,26 +946,61 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     }
 
     const finalPermissions = accessRole === 'Admin' ? [...ALL_APP_PERMISSIONS] : permissions;
+    const updatePayload: EmployeeUnifiedUpdatePayload = {
+      name: name.trim(),
+      role: primaryRole,
+      roles: finalRoles,
+      department: department.trim(),
+      branch: branch.trim() || undefined,
+      phone: phone.trim(),
+      specialty: specialty.trim() || 'งานซ่อมบำรุงทั่วไป',
+      status: dutyStatus,
+      shiftId: empShiftId || undefined,
+      pin: cleanedPin || undefined,
+      accessRole,
+      active: accountActive,
+      permissions: finalPermissions,
+      granular: normalizeGranularPermissions(granular, accessRole),
+    };
+
+    if (editingEmployee) {
+      const previousRole: UserAccessRole =
+        editingEmployee.accessRole === 'Admin' || editingEmployee.id === 'EMP-ADMIN'
+          ? 'Admin'
+          : editingEmployee.accessRole === 'Dept Head'
+            ? 'Dept Head'
+            : 'Staff';
+      if (previousRole !== accessRole) {
+        setPendingRoleChange({
+          employeeId: editingEmployee.id,
+          employeeName: name.trim(),
+          previousRole,
+          nextRole: accessRole,
+          payload: updatePayload,
+        });
+        return;
+      }
+    }
 
     setSubmitting(true);
     try {
       if (editingEmployee) {
-        await onUpdateEmployee(editingEmployee.id, {
-          name: name.trim(),
-          role: primaryRole,
-          roles: finalRoles,
-          department: department.trim(),
-          branch: branch.trim() || undefined,
-          phone: phone.trim(),
-          specialty: specialty.trim() || 'งานซ่อมบำรุงทั่วไป',
-          status: dutyStatus,
-          shiftId: empShiftId || undefined,
-          pin: cleanedPin || undefined,
-          accessRole,
-          active: accountActive,
-          permissions: finalPermissions,
-          granular: normalizeGranularPermissions(granular, accessRole),
-        });
+        await onUpdateEmployee(editingEmployee.id, updatePayload);
+        if (cleanedPin && currentUser) {
+          await dispatchProtectedStaffAction({
+            action: 'PIN_CHANGE',
+            entityType: 'EMPLOYEE',
+            entityId: editingEmployee.id,
+            summary: `เปลี่ยนรหัส PIN 6 หลักของพนักงาน ${name.trim()}`,
+            actor: {
+              actorId: currentUser.id,
+              actorName: currentUser.name,
+              actorRole: currentUser.accessRole,
+              sessionToken: authToken || 'offline-verified',
+            },
+          });
+          onAuditRecorded?.();
+        }
         setFeedback(`อัปเดตข้อมูลและสิทธิ์ของ "${name.trim()}" ลงแผ่นงาน Employees เรียบร้อยแล้ว`);
       } else {
         await onCreateEmployee({
@@ -970,6 +1028,54 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
       setFormError(err instanceof Error ? err.message : 'บันทึกข้อมูลพนักงานไม่สำเร็จ');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleConfirmRoleChange = async (reason?: string) => {
+    if (!pendingRoleChange) return;
+    setRoleConfirmBusy(true);
+    setActionError(null);
+    try {
+      if (currentUser) {
+        const guard = await dispatchProtectedStaffAction({
+          action: 'ROLE_PERMISSION_UPDATE',
+          entityType: 'EMPLOYEE',
+          entityId: pendingRoleChange.employeeId,
+          summary: `เปลี่ยนสิทธิ์ Role ของ ${pendingRoleChange.employeeName} จาก ${pendingRoleChange.previousRole} เป็น ${pendingRoleChange.nextRole}`,
+          actor: {
+            actorId: currentUser.id,
+            actorName: currentUser.name,
+            actorRole: currentUser.accessRole,
+            sessionToken: authToken || 'offline-verified',
+          },
+          before: pendingRoleChange.previousRole,
+          after: `${pendingRoleChange.nextRole}${reason ? ` (${reason})` : ''}`,
+          payload: {
+            previousRole: pendingRoleChange.previousRole,
+            nextRole: pendingRoleChange.nextRole,
+            reason: reason || '',
+          },
+        });
+        if (!guard.ok) {
+          setActionError(guard.error || 'ไม่มีสิทธิ์เปลี่ยน Role พนักงาน');
+          setPendingRoleChange(null);
+          return;
+        }
+      }
+      await onUpdateEmployee(pendingRoleChange.employeeId, pendingRoleChange.payload);
+      setFeedback(
+        `อัปเดตสิทธิ์ Role ของ "${pendingRoleChange.employeeName}" เป็น ${pendingRoleChange.nextRole} และบันทึก 08_audit_log แล้ว`
+      );
+      setPendingRoleChange(null);
+      setFormOpen(false);
+      setEditingEmployee(null);
+      setCustomRoleInput('');
+      onAuditRecorded?.();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'เปลี่ยนสิทธิ์ Role ไม่สำเร็จ');
+      setPendingRoleChange(null);
+    } finally {
+      setRoleConfirmBusy(false);
     }
   };
 
@@ -1019,13 +1125,34 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     }
   };
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = async (reason?: string) => {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
+      if (currentUser) {
+        const guard = await dispatchProtectedStaffAction({
+          action: 'EMPLOYEE_DELETE',
+          entityType: 'EMPLOYEE',
+          entityId: deleteTarget.id,
+          summary: `ลบพนักงาน ${deleteTarget.name} (${deleteTarget.code})`,
+          actor: {
+            actorId: currentUser.id,
+            actorName: currentUser.name,
+            actorRole: currentUser.accessRole,
+            sessionToken: authToken || 'offline-verified',
+          },
+          payload: { reason: reason || '' },
+        });
+        if (!guard.ok) {
+          setActionError(guard.error || 'ไม่มีสิทธิ์ลบข้อมูลพนักงาน');
+          setDeleteTarget(null);
+          return;
+        }
+      }
       await onDeleteEmployee(deleteTarget.id);
-      setFeedback(`ลบข้อมูลพนักงาน "${deleteTarget.name}" ออกจากระบบและซิงก์ Google Sheet แล้ว`);
+      setFeedback(`ลบข้อมูลพนักงาน "${deleteTarget.name}" ออกจากระบบและบันทึก 08_audit_log แล้ว`);
       setDeleteTarget(null);
+      onAuditRecorded?.();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'ลบข้อมูลพนักงานไม่สำเร็จ');
       setDeleteTarget(null);
@@ -1368,6 +1495,21 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 {attentionCount}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'leave'}
+            data-testid="employees-tab-leave"
+            onClick={() => setActiveTab('leave')}
+            className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap sm:text-sm cursor-pointer ${
+              activeTab === 'leave'
+                ? 'bg-emerald-600 text-white'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+            }`}
+          >
+            <CalendarCheck2 className="h-4 w-4" />
+            ลาและอนุมัติวันหยุด
           </button>
           <button
             type="button"
@@ -2355,6 +2497,14 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           currentUserDepartment={activeEmployeeRecord?.department || ''}
           currentUserName={currentUser?.name || ''}
           branding={branding}
+        />
+      ) : activeTab === 'leave' ? (
+        <LeaveManagementPanel
+          employees={employees}
+          currentUser={currentUser ?? null}
+          authToken={authToken}
+          activeEmployeeId={activeEmployeeId}
+          onAuditRecorded={onAuditRecorded}
         />
       ) : activeTab === 'performance' ? (
         <EmployeePerformancePanel
@@ -3687,8 +3837,9 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         </div>
       )}
 
-      <ConfirmDialog
+      <ConfirmActionModal
         open={Boolean(deleteTarget)}
+        variant="danger"
         title="ยืนยันการลบข้อมูลพนักงาน"
         description={
           deleteTarget
@@ -3697,13 +3848,39 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         }
         details={[
           'ประวัติงานซ่อมเดิมและประวัติเข้า-ออกงานเดิมจะยังคงอยู่ครบถ้วน',
-          'หากลบผู้ใช้งานปัจจุบัน ระบบจะสลับไปยังพนักงานคนแรกในรายชื่อโดยอัตโนมัติ',
+          'ระบบจะส่งตรวจสอบสิทธิ์ Admin ฝั่งเซิร์ฟเวอร์ (Zero-Trust) และบันทึกลง 08_audit_log',
         ]}
         confirmLabel="ยืนยันลบพนักงาน"
         cancelLabel="ยกเลิก"
+        requireReason
+        reasonLabel="เหตุผลการลบข้อมูลพนักงาน"
+        reasonPlaceholder="ระบุเหตุผล เช่น พนักงานลาออก / สร้างซ้ำ..."
         busy={deleting}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(pendingRoleChange)}
+        variant="role"
+        title="ยืนยันการเปลี่ยนแปลงสิทธิ์ Role (RBAC)"
+        description={
+          pendingRoleChange
+            ? `คุณกำลังเปลี่ยนสิทธิ์ของ "${pendingRoleChange.employeeName}" จาก ${pendingRoleChange.previousRole} เป็น ${pendingRoleChange.nextRole}`
+            : ''
+        }
+        details={[
+          'การเปลี่ยนสิทธิ์จะมีผลกับเมนู (allowedTabs) และสิทธิ์อนุมัติในระบบทันที',
+          'ระบบจะส่งตรวจสอบสิทธิ์ Admin ฝั่งเซิร์ฟเวอร์ และบันทึกประวัติลง 08_audit_log',
+        ]}
+        confirmLabel="ยืนยันเปลี่ยนสิทธิ์ Role"
+        cancelLabel="ยกเลิก"
+        requireReason
+        reasonLabel="เหตุผลการเปลี่ยนสิทธิ์ Role"
+        reasonPlaceholder="ระบุเหตุผล เช่น ปรับตำแหน่งเป็นหัวหน้าแผนก..."
+        busy={roleConfirmBusy}
+        onConfirm={handleConfirmRoleChange}
+        onCancel={() => setPendingRoleChange(null)}
       />
     </div>
   );

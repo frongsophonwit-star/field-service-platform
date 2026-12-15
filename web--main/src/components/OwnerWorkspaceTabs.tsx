@@ -98,6 +98,7 @@ import {
 import { SpreadsheetImportModal } from './SpreadsheetImportModal';
 import type { MotorcycleItem } from '../utils/motorcycleLogic';
 import { sendLineAlertBestEffort } from '../utils/lineAlertClient';
+import { ConfirmActionModal } from './ui/SystemStates';
 
 function formatThb(amount: number): string {
   return `฿${(Number(amount) || 0).toLocaleString('th-TH')}`;
@@ -334,6 +335,8 @@ export function AffiliateManagerTab({
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+  const [pendingDeleteAffiliate, setPendingDeleteAffiliate] =
+    useState<AffiliateShowcaseItem | null>(null);
 
   const visibleItems = items.filter((item) =>
     filter === 'ALL'
@@ -539,15 +542,6 @@ export function AffiliateManagerTab({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            data-testid="affiliate-csv-import-btn"
-            onClick={() => setCsvImportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-colors cursor-pointer"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
-            <span>นำเข้า CSV / Excel</span>
-          </button>
-          <button
-            type="button"
             data-testid="affiliate-add-btn"
             onClick={openAdd}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors cursor-pointer"
@@ -558,7 +552,7 @@ export function AffiliateManagerTab({
         </div>
       </div>
 
-      {/* Collapsible Bulk Paste Accordion (Collapsed by default so it doesn't fill mobile screen) */}
+      {/* Collapsible Bulk Paste & CSV Import Accordion (Collapsed by default so it doesn't fill mobile screen) */}
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
         <button
           type="button"
@@ -573,10 +567,10 @@ export function AffiliateManagerTab({
             </span>
             <div className="min-w-0">
               <h4 className="text-xs sm:text-sm font-bold text-[#0F244A] truncate">
-                วางลิงก์แบบกลุ่ม (Bulk Paste · CSV / TSV / Pipe / URL ล้วน)
+                นำเข้าจำนวนมาก (Bulk Paste &amp; CSV / Excel Import)
               </h4>
               <p className="text-[11px] text-slate-500 truncate">
-                กดเพื่อคลี่กล่องวางลิงก์ Shopee / Lazada หลายรายการพร้อมกัน
+                กดเพื่อคลี่กล่องวางลิงก์ Shopee / Lazada หรืออัปโหลดไฟล์ CSV / Excel
               </p>
             </div>
           </div>
@@ -592,9 +586,20 @@ export function AffiliateManagerTab({
 
         {bulkPasteOpen && (
           <div className="border-t border-slate-100 p-4 space-y-3 bg-slate-50/40">
-            <p className="text-xs text-slate-600 leading-relaxed">
-              รองรับ URL ล้วน, <code>ชื่อสินค้า | ลิงก์ | ราคา | ลิงก์รูป</code>, <code>ชื่อ | URL | ราคา | หมวดหมู่</code>, ตาราง CSV/Tab จาก Shopee Affiliate และโดเมน <code>shopee.co.th</code>, <code>s.shopee.co.th</code>, <code>th.shp.ee</code>, <code>collshp.com</code>, <code>lazada.co.th</code>
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                รองรับ URL ล้วน, <code>ชื่อสินค้า | ลิงก์ | ราคา | ลิงก์รูป</code>, <code>ชื่อ | URL | ราคา | หมวดหมู่</code>, ตาราง CSV/Tab จาก Shopee Affiliate และโดเมน <code>shopee.co.th</code>, <code>s.shopee.co.th</code>, <code>th.shp.ee</code>, <code>collshp.com</code>, <code>lazada.co.th</code>
+              </p>
+              <button
+                type="button"
+                data-testid="affiliate-csv-import-btn"
+                onClick={() => setCsvImportOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0F244A] bg-white hover:bg-blue-50 border border-blue-200 rounded-xl transition-colors cursor-pointer shrink-0"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+                <span>อัปโหลดไฟล์ CSV / Excel</span>
+              </button>
+            </div>
             <textarea
               value={bulkPaste}
               onChange={(event) => setBulkPaste(event.target.value)}
@@ -944,7 +949,7 @@ export function AffiliateManagerTab({
               </button>
               <button
                 type="button"
-                onClick={() => onUpdateItems(items.filter((entry) => entry.id !== item.id))}
+                onClick={() => setPendingDeleteAffiliate(item)}
                 className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-xl cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -955,6 +960,27 @@ export function AffiliateManagerTab({
           );
         })}
       </div>
+
+      <ConfirmActionModal
+        open={Boolean(pendingDeleteAffiliate)}
+        title="ยืนยันการลบร้านแนะนำ Affiliate"
+        description={
+          pendingDeleteAffiliate
+            ? `ต้องการลบ "${pendingDeleteAffiliate.title}" ออกจากรายการร้านแนะนำใช่หรือไม่?`
+            : ''
+        }
+        confirmLabel="ยืนยันลบรายการ"
+        tone="danger"
+        onConfirm={() => {
+          if (!pendingDeleteAffiliate) return;
+          onUpdateItems(
+            items.filter((entry) => entry.id !== pendingDeleteAffiliate.id)
+          );
+          setBulkNotice(`ลบ "${pendingDeleteAffiliate.title}" เรียบร้อยแล้ว`);
+          setPendingDeleteAffiliate(null);
+        }}
+        onCancel={() => setPendingDeleteAffiliate(null)}
+      />
     </div>
   );
 }
