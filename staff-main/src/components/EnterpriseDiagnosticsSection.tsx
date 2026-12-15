@@ -372,7 +372,7 @@ export const EnterpriseDiagnosticsSection: React.FC<EnterpriseDiagnosticsSection
                 onClick={handleLoadTest}
                 disabled={anyBusy}
                 data-testid="diagnostics-load-btn"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1565C0] px-4 py-2 text-xs font-bold text-white hover:bg-blue-600 disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-bold text-white hover:bg-blue-600 disabled:opacity-60 whitespace-nowrap"
               >
                 <Play className="h-3.5 w-3.5" />
                 {busyLoad ? `กำลังยิง ${concurrency} คำขอ...` : 'เริ่มทดสอบโหลด'}

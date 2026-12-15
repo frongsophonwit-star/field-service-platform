@@ -130,7 +130,7 @@ export const SummaryReportView: React.FC<SummaryReportViewProps> = ({
   const quotationSummary = useMemo(() => {
     const groups: Array<{ label: string; count: number; amount: number; color: string }> = [
       { label: 'อนุมัติแล้ว', count: 0, amount: 0, color: '#059669' },
-      { label: 'ส่งเสนอแล้ว', count: 0, amount: 0, color: '#0B3D91' },
+      { label: 'ส่งเสนอแล้ว', count: 0, amount: 0, color: '#0F244A' },
       { label: 'ร่าง', count: 0, amount: 0, color: '#D97706' },
       { label: 'ไม่อนุมัติ / ยกเลิก', count: 0, amount: 0, color: '#DC2626' },
     ];
@@ -609,7 +609,7 @@ export const SummaryReportView: React.FC<SummaryReportViewProps> = ({
                       </div>
                       <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                         <div
-                          className="h-full rounded-full bg-[#1565C0]"
+                          className="h-full rounded-full bg-[#1D4ED8]"
                           style={{ width: `${w}%` }}
                         />
                       </div>

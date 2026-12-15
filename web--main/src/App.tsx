@@ -3842,7 +3842,7 @@ export default function App() {
               rel="noopener noreferrer"
               data-testid="floating-line-inquiry-btn"
               aria-label={lang === 'en' ? 'Contact via LINE' : 'ติดต่อสอบถามผ่าน LINE'}
-              className="fixed right-4 bottom-20 lg:bottom-5 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg transition-colors no-print"
+              className="fixed right-4 bottom-[84px] lg:bottom-6 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg ring-2 ring-white/80 transition-colors no-print"
             >
               <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">
@@ -4023,7 +4023,7 @@ export default function App() {
 
       {clientPortalOpen && (
         <div
-          className="fixed inset-0 z-[70] bg-slate-950/70 p-3 sm:p-6 flex items-center justify-center no-print"
+          className="fixed inset-0 z-[70] bg-[#09152B]/65 backdrop-blur-xs p-0 sm:p-6 flex items-end sm:items-center justify-center no-print"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setClientPortalOpen(false);
@@ -4033,21 +4033,21 @@ export default function App() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="client-portal-title"
-            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl"
+            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto scrollbar-thin rounded-t-2xl sm:rounded-2xl bg-white shadow-2xl border border-slate-200/80"
           >
-            <div className="sticky top-0 z-10 bg-navy-900 text-white px-5 py-4 flex items-center justify-between gap-3">
+            <div className="sticky top-0 z-10 bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] text-white px-5 py-4 flex items-center justify-between gap-3">
               <div>
                 <h2 id="client-portal-title" className="text-lg font-bold">
                   พอร์ทัลลูกค้าองค์กร (Client Portal)
                 </h2>
-                <p className="text-xs text-slate-300">
+                <p className="text-xs text-blue-200">
                   กรองข้อมูลตาม tenantId + siteCode
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setClientPortalOpen(false)}
-                className="p-2 rounded-lg hover:bg-white/10"
+                className="p-2 rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
                 aria-label="ปิดพอร์ทัลลูกค้าองค์กร"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -4061,7 +4061,7 @@ export default function App() {
                   <input
                     value={clientPortalTenantId}
                     onChange={(event) => setClientPortalTenantId(event.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                    className="mt-1 h-11 w-full rounded-xl bg-slate-50/80 border border-slate-200 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     placeholder="เช่น tenant-001"
                   />
                 </label>
@@ -4070,7 +4070,7 @@ export default function App() {
                   <input
                     value={clientPortalSiteCode}
                     onChange={(event) => setClientPortalSiteCode(event.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                    className="mt-1 h-11 w-full rounded-xl bg-slate-50/80 border border-slate-200 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     placeholder="เช่น SITE-A"
                   />
                 </label>
@@ -4081,17 +4081,17 @@ export default function App() {
                   event.preventDefault();
                   handleCreateClientTicket();
                 }}
-                className="rounded-xl border border-slate-200 p-4 space-y-3"
+                className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-3"
               >
-                <h3 className="font-bold text-navy-900 flex items-center gap-2">
-                  <ClipboardList className="w-4 h-4" aria-hidden="true" />
+                <h3 className="font-bold text-[#0F244A] flex items-center gap-2">
+                  <ClipboardList className="w-4 h-4 text-blue-600" aria-hidden="true" />
                   ส่งแจ้งซ่อม (Ticket)
                 </h3>
                 <div className="grid sm:grid-cols-[1fr_140px] gap-3">
                   <input
                     value={clientPortalTicketTitle}
                     onChange={(event) => setClientPortalTicketTitle(event.target.value)}
-                    className="rounded-lg border border-slate-300 px-3 py-2"
+                    className="h-11 rounded-xl bg-white border border-slate-200 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     placeholder="รายละเอียดอุปกรณ์หรือปัญหา"
                   />
                   <select
@@ -4099,7 +4099,7 @@ export default function App() {
                     onChange={(event) =>
                       setClientPortalPriority(event.target.value as ClientTicket['priority'])
                     }
-                    className="rounded-lg border border-slate-300 px-3 py-2"
+                    className="h-11 rounded-xl bg-white border border-slate-200 px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   >
                     <option value="NORMAL">ปกติ</option>
                     <option value="URGENT">เร่งด่วน</option>
@@ -4107,7 +4107,7 @@ export default function App() {
                 </div>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-sm font-semibold"
+                  className="h-11 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow-sm transition-colors cursor-pointer"
                 >
                   ส่ง Ticket
                 </button>
@@ -4126,13 +4126,13 @@ export default function App() {
 
               <div className="space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                  <h3 className="font-bold text-navy-900">Ticket ของไซต์</h3>
+                  <h3 className="font-bold text-[#0F244A]">Ticket ของไซต์</h3>
                   <label className="text-sm font-medium text-slate-700">
                     ผู้เซ็นรับมอบงาน
                     <input
                       value={clientPortalSignedBy}
                       onChange={(event) => setClientPortalSignedBy(event.target.value)}
-                      className="mt-1 w-full sm:w-64 rounded-lg border border-slate-300 px-3 py-2"
+                      className="mt-1 h-11 w-full sm:w-64 rounded-xl bg-slate-50/80 border border-slate-200 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       placeholder="ชื่อผู้รับมอบ"
                     />
                   </label>
@@ -4140,20 +4140,20 @@ export default function App() {
 
                 {clientPortalTenantId.trim() && clientPortalSiteCode.trim() ? (
                   clientPortalTickets.length > 0 ? (
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
                       {clientPortalTickets.map((ticket) => (
                         <article
                           key={ticket.id}
-                          className="rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                         >
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="font-semibold text-navy-900">{ticket.id}</span>
+                              <span className="font-semibold text-[#0F244A]">{ticket.id}</span>
                               <span
-                                className={`text-xs px-2 py-0.5 rounded-full ${
+                                className={`text-xs px-2.5 py-0.5 rounded-full font-medium ${
                                   ticket.priority === 'URGENT'
-                                    ? 'bg-red-100 text-red-700'
-                                    : 'bg-slate-100 text-slate-700'
+                                    ? 'bg-red-50 text-red-700 border border-red-200'
+                                    : 'bg-blue-50 text-blue-700 border border-blue-200'
                                 }`}
                               >
                                 {ticket.priority === 'URGENT' ? 'เร่งด่วน' : 'ปกติ'}
@@ -4171,7 +4171,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => handleSignOffClientTicket(ticket.id)}
-                              className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold"
+                              className="inline-flex h-11 items-center justify-center gap-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-colors cursor-pointer"
                             >
                               <PenLine className="w-4 h-4" aria-hidden="true" />
                               เซ็นรับมอบงาน

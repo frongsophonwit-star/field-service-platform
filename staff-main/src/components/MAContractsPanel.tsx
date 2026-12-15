@@ -230,7 +230,7 @@ export const MAContractsPanel: React.FC<MAContractsPanelProps> = ({
                 type="button"
                 onClick={() => setShowCreate((v) => !v)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-white text-xs font-semibold"
-                style={{ backgroundColor: 'var(--brand-primary, #0B3D91)' }}
+                style={{ backgroundColor: 'var(--brand-primary, #0F244A)' }}
               >
                 <Plus className="w-3.5 h-3.5" />
                 เพิ่มสัญญา MA
@@ -362,7 +362,7 @@ export const MAContractsPanel: React.FC<MAContractsPanelProps> = ({
                 type="submit"
                 disabled={saving}
                 className="px-4 py-1.5 rounded-lg text-white text-xs font-semibold disabled:opacity-50"
-                style={{ backgroundColor: 'var(--brand-primary, #0B3D91)' }}
+                style={{ backgroundColor: 'var(--brand-primary, #0F244A)' }}
               >
                 {saving ? 'กำลังบันทึก...' : 'บันทึกสัญญา MA'}
               </button>

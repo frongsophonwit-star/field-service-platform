@@ -113,7 +113,7 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
   onVerifySlip,
 }) => {
   const brand = branding || DEFAULT_COMPANY_BRANDING;
-  const brandColor = brand.primaryColor || '#0B3D91';
+  const brandColor = brand.primaryColor || '#0F244A';
   const today = useMemo(() => todayYmd(), []);
 
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'UNPAID' | 'OVERDUE' | 'PAID'>('ALL');
@@ -871,8 +871,8 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
 
       {/* Printable A4 Modal */}
       {previewInvoice && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto print:static print:bg-white print:p-0">
-          <div className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden print:shadow-none print:max-w-none">
+        <div className="fixed inset-0 z-50 bg-[#09152B]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto print:static print:bg-white print:p-0">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden print:shadow-none print:max-w-none">
             <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 print:hidden">
               <span className="text-sm font-bold text-slate-900">
                 ตัวอย่างเอกสาร {previewInvoice.id}
@@ -1043,8 +1043,9 @@ export const BillingInvoicesPanel: React.FC<BillingInvoicesPanelProps> = ({
 
       {/* PromptPay Dynamic QR & AI Bank Slip Verification Modal */}
       {qrModalInvoice && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-[#09152B]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200/80 shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:pb-5 space-y-4">
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
             <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
                 <div className="text-xs font-bold text-blue-600 inline-flex items-center gap-1">

@@ -58,7 +58,7 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
         margin: 2,
         errorCorrectionLevel: 'M',
         color: {
-          dark: '#0B3D91',
+          dark: '#0F244A',
           light: '#FFFFFF',
         },
       })
@@ -129,9 +129,9 @@ export const CustomerQrPosterCard: React.FC<CustomerQrPosterCardProps> = React.m
         role="dialog"
         aria-modal="true"
         aria-label="ตัวอย่างป้ายพิมพ์ QR Code แจ้งซ่อมลูกค้า"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-xs sm:p-5 print:static print:bg-white print:p-0"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-[#09152B]/70 p-0 backdrop-blur-xs sm:items-center sm:p-5 print:static print:bg-white print:p-0"
       >
-        <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl sm:p-6 print:max-h-none print:max-w-none print:overflow-visible print:border-0 print:p-0 print:shadow-none">
+        <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200/80 bg-white p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-2xl sm:p-6 print:max-h-none print:max-w-none print:overflow-visible print:border-0 print:p-0 print:shadow-none">
           {/* Modal Controls (no-print) */}
           <div className="no-print mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
             <div>

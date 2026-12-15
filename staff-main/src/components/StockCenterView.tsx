@@ -1352,7 +1352,7 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
                         : id === 'IN'
                           ? 'border-emerald-600 bg-emerald-600 text-white'
                           : id === 'RETURN'
-                            ? 'border-blue-500 bg-[#1565C0] text-white'
+                            ? 'border-blue-500 bg-[#1D4ED8] text-white'
                             : 'border-purple-700 bg-purple-700 text-white'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                   }`}
@@ -1879,12 +1879,13 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="ยืนยันการยกเลิกรายการสต็อก (VOID)"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#09152B]/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
         >
           <form
             onSubmit={handleConfirmVoid}
-            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+            className="w-full max-w-md space-y-4 rounded-t-3xl border border-slate-200/80 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-2xl sm:pb-5"
           >
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold text-red-800">
@@ -1955,12 +1956,13 @@ export const StockCenterView: React.FC<StockCenterViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="แก้ไขข้อมูลอ้างอิง/หมายเหตุประวัติสต็อก"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#09152B]/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
         >
           <form
             onSubmit={handleConfirmEditTx}
-            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+            className="w-full max-w-md space-y-4 rounded-t-3xl border border-slate-200/80 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-2xl sm:pb-5"
           >
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold text-slate-900">

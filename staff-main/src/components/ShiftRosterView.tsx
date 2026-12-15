@@ -703,7 +703,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                   type="button"
                   onClick={() => setActiveBrush(spec.code)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all ${spec.bg} ${spec.text} ${
-                    active ? 'ring-2 ring-[#0B3D91] border-blue-600 scale-[1.03]' : spec.border
+                    active ? 'ring-2 ring-[#0F244A] border-blue-600 scale-[1.03]' : spec.border
                   }`}
                 >
                   {spec.label}
@@ -770,7 +770,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                     <th
                       key={iso}
                       className={`px-1 py-2 text-center min-w-[38px] border-r border-blue-800/60 ${
-                        isWeekend ? 'bg-[#1565C0]' : ''
+                        isWeekend ? 'bg-[#1D4ED8]' : ''
                       }`}
                     >
                       <div className="text-[10px] font-medium opacity-85">{THAI_SHORT_DAYS[dow]}</div>
@@ -828,7 +828,7 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
                                 onClick={() => cycleCellShift(emp, iso)}
                                 onChange={(e) => setCellShift(emp, iso, e.target.value)}
                                 title={`${emp.name} (${iso}) — คลิกเพื่อใส่ ${activeBrush} หรือพิมพ์รหัสกะเอง`}
-                                className={`w-9 h-8 text-center rounded-md border text-[11px] font-bold uppercase cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1565C0] ${
+                                className={`w-9 h-8 text-center rounded-md border text-[11px] font-bold uppercase cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] ${
                                   style.bg
                                 } ${style.text} ${style.border} ${isDirty ? 'ring-1 ring-amber-400' : ''}`}
                               />
@@ -856,8 +856,8 @@ export const ShiftRosterView: React.FC<ShiftRosterViewProps> = ({
 
       {/* Import Excel / CSV / Google Sheets Modal */}
       {showImportModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-[#09152B]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200/80 shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-[#F4F7FB]">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="w-5 h-5 text-emerald-700" />

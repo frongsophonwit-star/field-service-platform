@@ -136,7 +136,7 @@ export function RepairShowcaseSection({
             type="button"
             disabled={refreshing}
             onClick={() => void loadItems(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
+            className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-5 text-xs font-medium shadow-sm transition-colors cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             {refreshing ? 'กำลังดึงผลงาน...' : 'รีเฟรชผลงาน'}
@@ -296,7 +296,7 @@ export function RepairShowcaseSection({
                 <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-3">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                      <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#0B3D91] line-clamp-1">
+                      <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 line-clamp-1">
                         {item.category}
                       </span>
                       <span className="font-mono text-[10px] text-slate-400">
@@ -342,23 +342,23 @@ export function RepairShowcaseSection({
       {/* Zoom Image & Case Detail Modal */}
       {zoomItem && (
         <div
-          className="fixed inset-0 z-[110] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[110] bg-[#09152B]/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) setZoomItem(null);
           }}
         >
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200">
+          <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between gap-2 px-5 py-4 bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] text-white">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-bold text-[#0B3D91]">
+                  <span className="font-mono text-xs font-bold text-blue-200">
                     {zoomItem.workOrderCode}
                   </span>
-                  <span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-bold">
+                  <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 px-2 py-0.5 text-[10px] font-bold">
                     {zoomItem.statusLabel}
                   </span>
                 </div>
-                <h3 className="text-sm font-bold text-slate-900 truncate mt-0.5">
+                <h3 className="text-sm font-bold text-white truncate mt-0.5">
                   {zoomItem.title}
                 </h3>
               </div>
@@ -366,18 +366,18 @@ export function RepairShowcaseSection({
                 type="button"
                 onClick={() => setZoomItem(null)}
                 aria-label="ปิดหน้าต่างซูม"
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                className="p-2 rounded-xl text-blue-100 hover:bg-white/15 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {zoomItem.publicImages.length > 0 && (
-              <div className="bg-slate-950 p-3 flex flex-col items-center gap-2">
+              <div className="bg-[#09152B] p-3 flex flex-col items-center gap-2">
                 <img
                   src={zoomItem.publicImages[zoomPhotoIdx] || zoomItem.publicImages[0]}
                   alt={zoomItem.title}
-                  className="max-h-[55vh] w-auto object-contain rounded-lg"
+                  className="max-h-[55vh] w-auto object-contain rounded-xl"
                 />
                 {zoomItem.publicImages.length > 1 && (
                   <div className="flex items-center gap-2 overflow-x-auto max-w-full py-1">
@@ -398,23 +398,23 @@ export function RepairShowcaseSection({
               </div>
             )}
 
-            <div className="p-4 space-y-3">
-              <div className="text-xs font-bold text-slate-500">{zoomItem.category}</div>
+            <div className="p-5 space-y-3">
+              <div className="text-xs font-bold text-blue-700">{zoomItem.category}</div>
               <p className="text-sm text-slate-700 leading-relaxed">{zoomItem.publicSummary}</p>
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setZoomItem(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="h-11 px-4 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
                 >
                   ปิด
                 </button>
                 <button
                   type="button"
                   onClick={() => handleTriggerSimilar(zoomItem)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B3D91] hover:bg-[#1565C0] text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex h-11 items-center gap-1.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-sm transition-colors cursor-pointer"
                 >
-                  <Wrench className="w-3.5 h-3.5" />
+                  <Wrench className="w-4 h-4" />
                   ส่งซ่อมอาการคล้ายกัน
                 </button>
               </div>

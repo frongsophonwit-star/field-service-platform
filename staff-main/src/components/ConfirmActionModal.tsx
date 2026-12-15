@@ -100,15 +100,16 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#09152B]/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#09152B]/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-action-modal-title"
       data-testid="confirm-action-modal"
     >
       <div
-        className={`w-full max-w-md rounded-2xl border bg-white p-6 shadow-2xl ${style.accentBorderClass}`}
+        className={`w-full max-w-md rounded-t-3xl border bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-2xl sm:p-6 ${style.accentBorderClass}`}
       >
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <div
@@ -184,7 +185,7 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+            className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap cursor-pointer"
           >
             {cancelLabel}
           </button>
@@ -193,7 +194,7 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
             data-testid="confirm-action-submit"
             onClick={handleConfirmClick}
             disabled={busy}
-            className={`min-h-[44px] rounded-xl px-4 py-2 text-sm font-bold shadow-xs transition disabled:opacity-50 whitespace-nowrap cursor-pointer ${style.confirmButtonClass}`}
+            className={`h-11 rounded-xl px-4 text-sm font-bold shadow-xs transition disabled:opacity-50 whitespace-nowrap cursor-pointer ${style.confirmButtonClass}`}
           >
             {busy ? 'กำลังดำเนินการ...' : confirmLabel || style.defaultConfirmLabel}
           </button>

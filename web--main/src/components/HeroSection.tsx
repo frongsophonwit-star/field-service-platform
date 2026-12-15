@@ -173,7 +173,7 @@ export function HeroSection({
       </div>
 
       {/* 3 Shortcut Cards Overlapping Bottom Edge of Hero */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-10 sm:-mt-12 relative z-10">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-6 sm:-mt-8 relative z-10">
         <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
           <button
             type="button"

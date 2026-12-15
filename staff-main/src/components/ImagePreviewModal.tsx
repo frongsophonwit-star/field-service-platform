@@ -31,13 +31,14 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={caption || 'ดูรูปภาพประกอบ'}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#09152B]/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-[#09152B]/75 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className="w-full max-w-md overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white pb-[env(safe-area-inset-bottom,0px)] shadow-2xl sm:rounded-2xl sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
           <p className="truncate text-xs font-bold text-slate-900">
             {caption || 'ภาพประกอบหน้างาน'}

@@ -181,6 +181,7 @@ import {
 } from './services/offlineStore';
 import { registerDeviceBiometric } from './services/webauthnClient';
 import { AppLockScreen } from './components/AppLockScreen';
+import { TechFlowLogo } from './components/TechFlowLogo';
 import { AsyncStateView } from './components/AsyncStateView';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { DashboardView } from './components/DashboardView';
@@ -634,7 +635,7 @@ export default function App() {
       }
       const primary = /^#[0-9A-Fa-f]{6}$/.test(branding.primaryColor || '')
         ? branding.primaryColor!
-        : '#0B3D91';
+        : '#0F244A';
       document.documentElement.style.setProperty('--brand-primary', primary);
     }
   }, [branding.companyName, branding.primaryColor]);
@@ -6173,16 +6174,21 @@ export default function App() {
                   />
                 </div>
               ) : (
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md ring-1 ring-white/20">
-                  <Wrench className="h-5 w-5" aria-hidden="true" />
-                </div>
+                <TechFlowLogo
+                  variant="staff"
+                  size={40}
+                  className="shrink-0 rounded-xl shadow-md ring-1 ring-white/15"
+                />
               )}
               <div className="min-w-0">
                 <div className="truncate font-display text-base font-extrabold tracking-tight leading-tight text-white">
-                  TechFlow
+                  TechFlow Staff OS
                 </div>
-                <div className="truncate text-[10px] font-bold tracking-[0.12em] text-blue-200 uppercase mt-0.5">
-                  SMART MAINTENANCE · Staff OS
+                <div className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200 ring-1 ring-emerald-400/40">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span>
+                    {activeAttendanceLog?.status === 'WORKING' ? 'กำลังปฏิบัติงาน' : 'พร้อมปฏิบัติงาน'}
+                  </span>
                 </div>
               </div>
             </button>
@@ -6245,9 +6251,9 @@ export default function App() {
                       setMobileDrawerOpen(false);
                       navigateTo(id);
                     }}
-                    className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                    className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                       isActive
-                        ? 'bg-[#0F244A] text-white shadow-sm ring-1 ring-emerald-400/30'
+                        ? 'bg-gradient-to-r from-[#0F244A] via-[#173A7A] to-[#059669] text-white shadow-sm'
                         : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                     }`}
                   >
@@ -6284,9 +6290,9 @@ export default function App() {
                     setMobileDrawerOpen(false);
                     navigateTo('form');
                   }}
-                  className={`flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'form'
-                      ? 'bg-[#0F244A] text-white shadow-sm'
+                      ? 'bg-gradient-to-r from-[#0F244A] via-[#173A7A] to-[#059669] text-white shadow-sm'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
@@ -6306,9 +6312,9 @@ export default function App() {
                     setMobileDrawerOpen(false);
                     navigateTo('quotations');
                   }}
-                  className={`flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'quotations'
-                      ? 'bg-[#0F244A] text-white shadow-sm'
+                      ? 'bg-gradient-to-r from-[#0F244A] via-[#173A7A] to-[#059669] text-white shadow-sm'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
@@ -6328,9 +6334,9 @@ export default function App() {
                     setMobileDrawerOpen(false);
                     navigateTo('customer');
                   }}
-                  className={`flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'customer'
-                      ? 'bg-[#0F244A] text-white shadow-sm'
+                      ? 'bg-gradient-to-r from-[#0F244A] via-[#173A7A] to-[#059669] text-white shadow-sm'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
@@ -6373,11 +6379,11 @@ export default function App() {
                         setEmployeesSubTab(tab);
                         navigateTo('employees');
                       }}
-                      className={`flex min-h-[38px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                      className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                         isActive
                           ? tab === 'leave'
-                            ? 'bg-emerald-600 text-white shadow-sm'
-                            : 'bg-[#0F244A] text-white shadow-sm'
+                            ? 'bg-gradient-to-r from-[#1D4ED8] to-[#059669] text-white shadow-sm'
+                            : 'bg-gradient-to-r from-[#0F244A] via-[#173A7A] to-[#059669] text-white shadow-sm'
                           : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                       }`}
                     >
@@ -6430,9 +6436,9 @@ export default function App() {
                     setMobileDrawerOpen(false);
                     navigateTo('summary');
                   }}
-                  className={`flex min-h-[38px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'summary'
-                      ? 'bg-[#0F244A] text-white shadow-sm'
+                      ? 'bg-gradient-to-r from-[#0F244A] via-[#173A7A] to-[#059669] text-white shadow-sm'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
@@ -6452,9 +6458,9 @@ export default function App() {
                     setMobileDrawerOpen(false);
                     navigateTo('settings');
                   }}
-                  className={`flex min-h-[38px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-all cursor-pointer ${
                     activeView === 'settings'
-                      ? 'bg-[#0F244A] text-white shadow-sm'
+                      ? 'bg-gradient-to-r from-[#0F244A] via-[#173A7A] to-[#059669] text-white shadow-sm'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F244A]'
                   }`}
                 >
@@ -6526,10 +6532,10 @@ export default function App() {
           href="https://web-staging-del.pages.dev"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
         >
           <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-          <span>เปิดหน้าร้าน (web--main)</span>
+          <span className="truncate">TechFlow Center (web--main)</span>
         </a>
 
         <button
@@ -6538,7 +6544,7 @@ export default function App() {
             setMobileDrawerOpen(false);
             handleLogout();
           }}
-          className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
         >
           <LogOut className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">ออกจากระบบ</span>
@@ -6581,7 +6587,7 @@ export default function App() {
         <div className="flex min-w-0 flex-1 flex-col print:pb-0">
           {/* Clean, Steady Top App Bar (Zero mobile icon clutter, safe-area aware) */}
           <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md pt-safe">
-            <div className="flex h-14 items-center justify-between gap-2 px-3.5 lg:h-16 lg:px-6">
+            <div className="flex h-[60px] items-center justify-between gap-2 px-3.5 lg:h-16 lg:px-6">
               <div className="flex min-w-0 items-center gap-2.5">
                 <button
                   type="button"
@@ -6593,6 +6599,11 @@ export default function App() {
                 >
                   <Menu className="h-5 w-5" aria-hidden="true" />
                 </button>
+                <TechFlowLogo
+                  variant="staff"
+                  size={26}
+                  className="shrink-0 rounded-lg shadow-xs lg:hidden"
+                />
                 <h1 className="truncate font-display text-[15px] font-bold tracking-tight text-[#0F244A] lg:text-lg">
                   {VIEW_TITLES[activeView]}
                 </h1>
@@ -6773,7 +6784,7 @@ export default function App() {
                         window.location.reload();
                       }
                     }}
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-white px-3 text-xs font-bold text-[#0B3D91] hover:bg-blue-50 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-white px-3 text-xs font-bold text-[#0F244A] hover:bg-blue-50 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     อัปเดตเลย
@@ -6795,27 +6806,28 @@ export default function App() {
             <div
               role="dialog"
               aria-modal="true"
-              className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4"
+              className="no-print fixed inset-0 z-[100] flex items-end justify-center bg-[#09152B]/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
             >
-              <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
-                <h2 className="text-base font-bold text-slate-900">พบข้อมูลชนกัน</h2>
+              <div className="w-full max-w-md rounded-t-3xl bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-2xl sm:p-6">
+                <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
+                <h2 className="text-base font-bold text-[#0F244A]">พบข้อมูลชนกัน</h2>
                 <p className="mt-2 text-sm text-slate-600">
                   Server มีข้อมูลเวอร์ชัน {offlineConflict.serverVersion} แล้ว
                   ขณะที่รายการค้างส่งเป็นเวอร์ชัน {offlineConflict.item.sync_version}
                   เลือกใช้ข้อมูลล่าสุดของ Server หรือบังคับเขียนทับ
                 </p>
-                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
                   <button
                     type="button"
                     onClick={() => void resolveOfflineConflict(false)}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                    className="h-11 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     ใช้ข้อมูลล่าสุดของ Server
                   </button>
                   <button
                     type="button"
                     onClick={() => void resolveOfflineConflict(true)}
-                    className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700"
+                    className="h-11 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700 cursor-pointer"
                   >
                     บังคับเขียนทับ
                   </button>
@@ -6878,7 +6890,7 @@ export default function App() {
               className={`no-print border-b px-3.5 py-1.5 lg:px-8 ${
                 !isOnline
                   ? 'border-amber-200 bg-amber-50 text-amber-950'
-                  : 'border-blue-200 bg-blue-50 text-[#0B3D91]'
+                  : 'border-blue-200 bg-blue-50 text-[#0F244A]'
               }`}
             >
               <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-xs">
@@ -6887,7 +6899,7 @@ export default function App() {
                     <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-700" />
                   ) : (
                     <RefreshCw
-                      className={`h-3.5 w-3.5 shrink-0 text-[#1565C0] ${
+                      className={`h-3.5 w-3.5 shrink-0 text-blue-600 ${
                         isFlushingOfflineQueue ? 'animate-spin' : ''
                       }`}
                     />
@@ -6916,7 +6928,7 @@ export default function App() {
                       type="button"
                       disabled={isFlushingOfflineQueue}
                       onClick={() => void flushOfflineQueue(authToken)}
-                      className="inline-flex min-h-[30px] items-center gap-1 rounded-lg bg-[#0B3D91] px-2.5 text-[11px] font-bold text-white hover:bg-[#1565C0] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-lg bg-blue-600 px-2.5 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap cursor-pointer"
                     >
                       <RefreshCw className={`h-3 w-3 ${isFlushingOfflineQueue ? 'animate-spin' : ''}`} />
                       ซิงก์
@@ -6992,7 +7004,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleLogout()}
-                  className="mt-5 inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-5 py-2 text-xs font-bold text-white hover:bg-[#1565C0]"
+                  className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" />
                   ออกจากระบบ
@@ -7565,7 +7577,7 @@ export default function App() {
                     setQuickCreateOpen(false);
                     navigateTo('form');
                   }}
-                  className="flex min-h-[54px] items-center gap-3 rounded-2xl bg-[#0B3D91] px-3.5 py-3 text-left text-xs font-bold text-white active:scale-[0.98]"
+                  className="flex min-h-[54px] items-center gap-3 rounded-2xl bg-[#0F244A] px-3.5 py-3 text-left text-xs font-bold text-white active:scale-[0.98]"
                 >
                   <Wrench className="h-4.5 w-4.5 shrink-0" />
                   แจ้งซ่อมใหม่
@@ -7580,7 +7592,7 @@ export default function App() {
                   }}
                   className="relative flex min-h-[54px] items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-left text-xs font-bold text-slate-900 active:scale-[0.98]"
                 >
-                  <ClipboardList className="h-4.5 w-4.5 shrink-0 text-[#0B3D91]" />
+                  <ClipboardList className="h-4.5 w-4.5 shrink-0 text-blue-600" />
                   <span>จัดการงานช่าง</span>
                   {urgentJobsSummary.urgentJobsCount > 0 && (
                     <span className="ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-white tabular-nums">
@@ -7637,7 +7649,7 @@ export default function App() {
                   }}
                   className="flex min-h-[54px] items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-left text-xs font-bold text-slate-900 active:scale-[0.98]"
                 >
-                  <BarChart3 className="h-4.5 w-4.5 shrink-0 text-[#1565C0]" />
+                  <BarChart3 className="h-4.5 w-4.5 shrink-0 text-blue-600" />
                   สรุปและรายงาน
                 </button>
               )}
@@ -7677,7 +7689,7 @@ export default function App() {
                   setQuickCreateOpen(false);
                   handleInstallAppClick();
                 }}
-                className="mt-3 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border border-blue-200 bg-blue-50/70 px-4 text-xs font-bold text-[#0B3D91] active:scale-[0.99]"
+                className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-4 text-xs font-bold text-[#0F244A] active:scale-[0.99]"
               >
                 <Download className="h-4 w-4" />
                 {isIOS ? 'วิธีติดตั้งแอปลงหน้าจอ iPhone / iPad' : 'ติดตั้งแอปลงหน้าจอมือถือ (PWA)'}
@@ -7693,10 +7705,10 @@ export default function App() {
           className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-xs sm:items-center sm:p-4"
           onClick={() => setIosInstallGuideOpen(false)}
         >
-          <div
-            className="w-full max-w-md rounded-t-3xl bg-white p-5 pb-[calc(1.75rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-3xl sm:pb-5"
-            onClick={(e) => e.stopPropagation()}
-          >
+            <div
+              className="w-full max-w-md rounded-t-3xl bg-white p-5 pb-[calc(1.75rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-2xl sm:pb-5"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">
@@ -7718,7 +7730,7 @@ export default function App() {
               {isIOS ? (
                 <>
                   <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B3D91] font-mono text-[11px] font-bold text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F244A] font-mono text-[11px] font-bold text-white">
                       1
                     </span>
                     <span>
@@ -7726,7 +7738,7 @@ export default function App() {
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B3D91] font-mono text-[11px] font-bold text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F244A] font-mono text-[11px] font-bold text-white">
                       2
                     </span>
                     <span>
@@ -7735,7 +7747,7 @@ export default function App() {
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B3D91] font-mono text-[11px] font-bold text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F244A] font-mono text-[11px] font-bold text-white">
                       3
                     </span>
                     <span>
@@ -7746,7 +7758,7 @@ export default function App() {
               ) : (
                 <>
                   <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B3D91] font-mono text-[11px] font-bold text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F244A] font-mono text-[11px] font-bold text-white">
                       1
                     </span>
                     <span>
@@ -7754,7 +7766,7 @@ export default function App() {
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B3D91] font-mono text-[11px] font-bold text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F244A] font-mono text-[11px] font-bold text-white">
                       2
                     </span>
                     <span>
@@ -7769,7 +7781,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIosInstallGuideOpen(false)}
-              className="mt-4 flex min-h-[46px] w-full items-center justify-center rounded-2xl bg-[#0B3D91] text-sm font-bold text-white hover:bg-[#1565C0]"
+              className="mt-4 flex h-11 w-full items-center justify-center rounded-xl bg-blue-600 text-sm font-bold text-white hover:bg-blue-700 cursor-pointer"
             >
               เข้าใจแล้ว
             </button>
@@ -7785,7 +7797,7 @@ export default function App() {
           className="mobile-bottom-nav-safe no-print fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/80 bg-white/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(15,36,74,0.06)] pb-safe lg:hidden"
         >
           <div
-            className="grid h-16 max-w-lg mx-auto"
+            className="grid h-[68px] max-w-lg mx-auto"
             style={{ gridTemplateColumns: `repeat(${visibleBottomNav.length}, minmax(0, 1fr))` }}
           >
             {visibleBottomNav.map(({ id, label, Icon }) => {

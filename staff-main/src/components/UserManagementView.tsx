@@ -649,7 +649,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                         checked={checked}
                         disabled={accessRole === 'Admin'}
                         onChange={() => togglePermission(opt.key)}
-                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F244A] focus:ring-[#1565C0]"
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F244A] focus:ring-[#1D4ED8]"
                       />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-slate-900">{opt.label}</div>

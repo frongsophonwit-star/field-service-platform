@@ -102,20 +102,20 @@ function PWAInstallGuideModal({
       aria-modal="true"
       aria-labelledby="pwa-guide-title"
       data-testid="pwa-guide-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 backdrop-blur-xs p-4 no-print"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#09152B]/65 backdrop-blur-xs p-0 sm:p-4 no-print"
     >
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 shadow-xl space-y-4">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-3">
+      <div className="w-full max-w-md bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-2xl">
+        <div className="bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] px-5 py-4 text-white flex items-start justify-between gap-4">
           <div>
             <h3
               id="pwa-guide-title"
-              className="font-display text-base font-semibold text-navy-900"
+              className="font-display text-base font-bold text-white"
             >
               {isEn
                 ? 'Install App on Your Mobile / Desktop'
                 : 'วิธีติดตั้งแอปลงหน้าจอมือถือ / คอมพิวเตอร์'}
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-blue-200 mt-0.5">
               {isEn
                 ? 'Open full-screen like a native app and use offline anytime.'
                 : 'เปิดใช้งานเต็มจอเหมือนแอปจริง และใช้งานได้แม้ออฟไลน์'}
@@ -125,11 +125,13 @@ function PWAInstallGuideModal({
             type="button"
             onClick={onClose}
             aria-label={isEn ? 'Close install guide' : 'ปิดหน้าต่างวิธีติดตั้งแอป'}
-            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-navy-900 hover:bg-slate-100"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-xl text-blue-100 hover:text-white hover:bg-white/15 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        <div className="p-5 space-y-4">
 
         {isIOS ? (
           <ol className="space-y-2.5 text-xs text-slate-700 leading-relaxed">
@@ -177,10 +179,11 @@ function PWAInstallGuideModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
+            className="h-11 px-5 text-xs font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-sm transition-colors cursor-pointer"
           >
             {isEn ? 'Got it' : 'เข้าใจแล้ว'}
           </button>
+        </div>
         </div>
       </div>
     </div>
@@ -214,7 +217,7 @@ export function MobileInstallBanner({ lang = 'th' }: MobileInstallBannerProps) {
     <>
       <div
         data-testid="mobile-install-banner"
-        className="lg:hidden fixed bottom-[4.5rem] inset-x-3 z-30 bg-navy-900 text-white border border-white/15 rounded-xl px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-3 no-print"
+        className="lg:hidden fixed bottom-[136px] inset-x-3 z-30 bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] text-white border border-white/15 rounded-2xl px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-3 no-print"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <img
@@ -339,7 +342,7 @@ export function OfflineIndicator() {
     <div
       role="status"
       data-testid="offline-indicator"
-      className="fixed bottom-20 lg:bottom-4 left-4 z-50 inline-flex items-center gap-2 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg no-print"
+      className="fixed bottom-[84px] lg:bottom-6 left-4 z-50 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg no-print"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
       <span>โหมดออฟไลน์ — กำลังใช้ข้อมูลที่บันทึกไว้ในเครื่อง</span>

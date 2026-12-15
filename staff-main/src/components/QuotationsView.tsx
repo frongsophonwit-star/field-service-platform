@@ -593,7 +593,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
     }
   };
 
-  const brandColor = branding.primaryColor || '#0B3D91';
+  const brandColor = branding.primaryColor || '#0F244A';
 
   return (
     <div className="space-y-5">
@@ -1478,9 +1478,10 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={editingId ? `แก้ไขใบเสนอราคา ${editingId}` : 'สร้างใบเสนอราคาใหม่'}
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-xs sm:p-5"
+          className="no-print fixed inset-0 z-50 flex items-end justify-center bg-[#09152B]/60 p-0 backdrop-blur-xs sm:items-center sm:p-5"
         >
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border border-slate-200/80 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:rounded-2xl sm:p-6">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900 sm:text-lg">

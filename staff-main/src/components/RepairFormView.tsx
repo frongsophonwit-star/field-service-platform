@@ -322,7 +322,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
               id="repair-dept"
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
+              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
             >
               <option value="">-- เลือกสถานที่ / ชั้น / จุดติดตั้ง --</option>
               {effectiveDepartments.map((dept) => (
@@ -351,7 +351,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
               id="repair-issue"
               value={issueGroup}
               onChange={(e) => setIssueGroup(e.target.value)}
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
+              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
             >
               <option value="">-- เลือกหมวดระบบงานซ่อม --</option>
               {selectedTemplate.issueGroups.map((grp) => (
@@ -390,7 +390,7 @@ export const RepairFormView: React.FC<RepairFormViewProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="อธิบายอาการเสียสั้นๆ ตำแหน่งห้อง หรือจุดที่พบปัญหา..."
-              className="mt-1.5 w-full rounded-xl border border-slate-300 p-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-[#1565C0]/15"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 p-3.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
             />
           </div>
 

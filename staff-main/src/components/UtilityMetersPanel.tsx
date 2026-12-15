@@ -1265,8 +1265,8 @@ export const UtilityMetersPanel: React.FC<UtilityMetersPanelProps> = ({
       )}
 
       {editingReading && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs">
-          <div className="flex max-h-[96vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#09152B]/75 p-0 backdrop-blur-xs sm:items-center sm:p-4">
+          <div className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom,0px)] shadow-2xl sm:rounded-2xl sm:pb-0">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div>
                 <p className="text-sm font-bold text-slate-900">เปิดภาพ & กรอกย้อนหลัง</p>

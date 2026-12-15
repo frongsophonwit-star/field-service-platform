@@ -172,39 +172,38 @@ export function ElectronicsRepairSection({
           </div>
         </div>
 
-        {/* 3-Step Process Strip */}
+        {/* 3-Step Process Strip with Connected Circular Icons */}
         <div
           data-testid="electronics-repair-steps"
-          className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80"
+          className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80"
         >
-          <p className="text-xs font-bold text-blue-700 uppercase tracking-wider mb-3">
-            {isEn ? '3 Simple Steps' : 'ขั้นตอนส่งซ่อม 3 สเต็ป'}
+          <p className="text-xs font-bold text-blue-700 uppercase tracking-wider mb-5">
+            {isEn ? '3 Simple Steps' : 'ขั้นตอนส่งซ่อม 3 สเต็ป (แจ้งงาน → ตรวจสอบ → แจ้งผล)'}
           </p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {THREE_STEP_FLOW.map((item, idx) => {
+          <div className="relative grid grid-cols-1 md:grid-cols-3 gap-5">
+            {/* Horizontal connecting line on desktop */}
+            <div
+              className="hidden md:block absolute top-6 left-[16.66%] right-[16.66%] h-0.5 bg-gradient-to-r from-blue-600 via-blue-400 to-blue-200"
+              aria-hidden="true"
+            />
+            {THREE_STEP_FLOW.map((item) => {
               const Icon = item.icon;
               return (
                 <div
                   key={item.step}
-                  className="relative flex items-start gap-3.5 rounded-xl bg-slate-50/90 border border-slate-200/70 p-4"
+                  className="relative flex md:flex-col items-start md:items-center md:text-center gap-3.5 rounded-xl bg-slate-50/80 md:bg-transparent border border-slate-200/70 md:border-0 p-4 md:p-0"
                 >
-                  <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  <div className="relative z-10 w-12 h-12 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-600/20 ring-4 ring-white">
+                    <Icon className="w-5 h-5" aria-hidden="true" />
                   </div>
-                  <div className="min-w-0">
-                    <h3 className="font-display text-sm font-bold text-[#0F244A]">
+                  <div className="min-w-0 md:px-2">
+                    <h3 className="font-display text-sm sm:text-base font-bold text-[#0F244A]">
                       {isEn ? item.titleEn : item.titleTh}
                     </h3>
-                    <p className="mt-1 text-xs text-slate-600 leading-relaxed line-clamp-2">
+                    <p className="mt-1 text-xs text-slate-600 leading-relaxed">
                       {isEn ? item.descEn : item.descTh}
                     </p>
                   </div>
-                  {idx < THREE_STEP_FLOW.length - 1 && (
-                    <ArrowRight
-                      className="hidden md:block w-4 h-4 text-blue-300 absolute -right-3 top-1/2 -translate-y-1/2 z-10"
-                      aria-hidden="true"
-                    />
-                  )}
                 </div>
               );
             })}
@@ -323,7 +322,7 @@ export function ElectronicsRepairSection({
               <button
                 type="button"
                 onClick={() => void handleCopyShopAddress()}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors cursor-pointer"
+                className="w-full h-11 inline-flex items-center justify-center gap-1.5 px-4 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition-colors cursor-pointer"
               >
                 {copiedShopAddr ? (
                   <Check className="w-3.5 h-3.5 text-emerald-200" aria-hidden="true" />

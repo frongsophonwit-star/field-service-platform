@@ -100,7 +100,7 @@ export function OwnerClientPortalPanel({
               value={tenantId}
               onChange={(e) => onChangeTenantId(e.target.value)}
               placeholder="เช่น tenant-galaxy-01"
-              className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+              className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 text-sm text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </label>
           <label className="block space-y-1">
@@ -112,7 +112,7 @@ export function OwnerClientPortalPanel({
               value={siteCode}
               onChange={(e) => onChangeSiteCode(e.target.value)}
               placeholder="เช่น SITE-BKK-01"
-              className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+              className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 text-sm text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </label>
         </div>
@@ -123,7 +123,7 @@ export function OwnerClientPortalPanel({
             value={ticketTitle}
             onChange={(e) => onChangeTicketTitle(e.target.value)}
             placeholder="ระบุอาการเสีย / รายละเอียด Ticket ใหม่..."
-            className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 text-sm text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
           <select
             value={priority}
@@ -131,14 +131,14 @@ export function OwnerClientPortalPanel({
               onChangePriority(e.target.value as ClientTicket['priority'])
             }
             aria-label="ระดับความเร่งด่วน"
-            className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 focus:border-blue-600 focus:outline-none"
+            className="h-11 rounded-xl border border-slate-200 bg-slate-50/80 px-3 text-sm font-medium text-slate-800 focus:bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           >
             <option value="NORMAL">ปกติ (NORMAL)</option>
             <option value="URGENT">ด่วน (URGENT)</option>
           </select>
           <button
             type="submit"
-            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 text-xs sm:text-sm font-bold text-white shadow-xs transition cursor-pointer whitespace-nowrap"
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-5 text-xs sm:text-sm font-medium text-white shadow-sm transition cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>เปิด Ticket</span>
@@ -155,7 +155,7 @@ export function OwnerClientPortalPanel({
               value={signedBy}
               onChange={(e) => onChangeSignedBy(e.target.value)}
               placeholder="เช่น คุณสมชาย (ผู้จัดการอาคาร)"
-              className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+              className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 text-sm text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </label>
         </div>
@@ -229,7 +229,7 @@ export function OwnerClientPortalPanel({
                   <button
                     type="button"
                     onClick={() => setPendingSignOffTicket(ticket)}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#0F244A] hover:bg-blue-700 px-3.5 text-xs font-bold text-white transition cursor-pointer shrink-0"
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 text-xs font-medium text-white shadow-sm transition cursor-pointer shrink-0"
                   >
                     <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                     <span>เซ็นรับมอบงาน</span>

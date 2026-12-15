@@ -220,13 +220,13 @@ export function ConsignmentSubmitModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#09152B]/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5 overflow-y-auto"
     >
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
+      <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden sm:my-auto">
         {/* Header */}
-        <div className="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
+        <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] text-white flex items-start justify-between gap-3 shrink-0">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">
               <Handshake className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
                 {isEn
@@ -236,7 +236,7 @@ export function ConsignmentSubmitModal({
             </div>
             <h2
               id="consignment-modal-title"
-              className="font-display text-base sm:text-lg font-bold text-navy-900 mt-0.5"
+              className="font-display text-base sm:text-lg font-bold text-white mt-0.5"
             >
               {isEn
                 ? 'Submit Motorcycle or Gear for Consignment'
@@ -247,13 +247,13 @@ export function ConsignmentSubmitModal({
             type="button"
             onClick={onClose}
             aria-label="ปิดหน้าต่างฝากขาย"
-            className="p-2 text-slate-500 hover:text-navy-900 hover:bg-slate-100 rounded-lg"
+            className="p-2 text-blue-100 hover:text-white hover:bg-white/15 rounded-xl cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
+        <div className="p-5 sm:p-6 overflow-y-auto scrollbar-thin space-y-5">
           {submittedItem ? (
             <div
               data-testid="consignment-success-panel"

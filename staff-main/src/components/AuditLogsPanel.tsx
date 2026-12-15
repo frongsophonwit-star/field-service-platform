@@ -114,7 +114,7 @@ export const AuditLogsPanel: React.FC<AuditLogsPanelProps> = ({ logs, onRefresh 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="ค้นหาชื่อผู้ทำรายการ, รหัสเอกสาร, หรือรายละเอียด..."
-              className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1565C0]/30"
+              className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/30"
             />
           </div>
           <select

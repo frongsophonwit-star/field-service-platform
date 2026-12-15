@@ -124,7 +124,7 @@ export const MobileNotificationBanner: React.FC<MobileNotificationBannerProps> =
         className={`rounded-2xl bg-white/95 backdrop-blur-md shadow-2xl border overflow-hidden transition-all ${
           isUrgent
             ? 'border-rose-300 ring-2 ring-rose-200/70'
-            : 'border-blue-500/30 ring-2 ring-[#1565C0]/15'
+            : 'border-blue-500/30 ring-2 ring-[#1D4ED8]/15'
         }`}
       >
         <div className={`h-1 w-full ${isUrgent ? 'bg-rose-500' : 'bg-blue-600'}`} />
@@ -449,7 +449,7 @@ export const MobileNotificationDrawer: React.FC<MobileNotificationDrawerProps> =
                           },
                         })
                       }
-                      className="rounded border-slate-300 text-[#0F244A] focus:ring-[#1565C0]"
+                      className="rounded border-slate-300 text-[#0F244A] focus:ring-[#1D4ED8]"
                     />
                     <span className="truncate font-medium text-slate-700">{row.label}</span>
                   </label>

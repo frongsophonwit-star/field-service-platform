@@ -442,42 +442,33 @@ export function CustomerTrackingPortal({
   return (
     <div
       data-testid="customer-tracking-portal"
-      className="min-h-screen bg-slate-50 flex flex-col"
+      className="bg-[#F4F7FB] py-6 sm:py-8 flex flex-col"
     >
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <PackageSearch className="w-5 h-5 text-blue-800 shrink-0" aria-hidden="true" />
-            <span className="font-display text-sm sm:text-base font-bold text-navy-900 truncate">
-              สำหรับลูกค้า · เช็กพัสดุ / ยอดผ่อน / งานซ่อม / วันหมดอายุเช่าระบบ
-            </span>
-          </div>
-          <button
-            type="button"
-            data-testid="tracking-back-site-btn"
-            onClick={onBackToSite}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>กลับหน้าหลัก</span>
-          </button>
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
-        {/* Phone Lookup Card */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-5">
-          <div>
-            <p className="text-xs font-semibold text-blue-800">
-              Customer Self-Service Tracking · ไม่ต้องสมัครสมาชิก
-            </p>
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-navy-900 mt-1">
-              เช็กพัสดุ · สถานะงานซ่อม · จองรถ &amp; วันหมดอายุเช่าระบบ
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1">
-              กรอกเบอร์โทรศัพท์ที่ใช้สั่งซื้อสินค้า ส่งซ่อมเครื่องใช้ไฟฟ้า จองรถ หรือเช่าใช้งานระบบ เพื่อดูสถานะล่าสุด เลขพัสดุ คลิปเทสต์ สแกนจ่าย QR และวันหมดอายุสมาชิก
-            </p>
+      <div className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 space-y-6">
+        {/* Navy Gradient Hero Banner + Phone / REP-XXXX Lookup */}
+        <div className="bg-gradient-to-br from-[#09152B] via-[#0F244A] to-[#173A7A] rounded-2xl p-5 sm:p-7 text-white shadow-md space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/20 px-3 py-1 text-[11px] font-semibold text-blue-100">
+                <PackageSearch className="w-3.5 h-3.5 text-blue-300 shrink-0" aria-hidden="true" />
+                <span>Customer Self-Service Tracking · ไม่ต้องสมัครสมาชิก</span>
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                เช็กสถานะงานซ่อม &amp; พัสดุ
+              </h1>
+              <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed max-w-2xl">
+                กรอกเบอร์โทรศัพท์ 10 หลัก หรือรหัสใบงาน REP-XXXX เพื่อติดตาม Timeline สถานะงานซ่อม เลขพัสดุ คลิปเทสต์ สแกนจ่าย QR และรายการสั่งซื้อ
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="tracking-back-site-btn"
+              onClick={onBackToSite}
+              className="inline-flex h-10 items-center gap-1.5 px-3.5 text-xs font-medium text-white bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 self-start cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>กลับหน้าหลัก</span>
+            </button>
           </div>
 
           <form
@@ -491,13 +482,13 @@ export function CustomerTrackingPortal({
               value={phoneInput}
               onChange={(e) => setPhoneInput(e.target.value)}
               placeholder="กรอกเบอร์โทร 08x-xxx-xxxx หรือรหัสใบงาน REP-XXXX"
-              className="flex-1 px-4 py-3 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-700"
+              className="flex-1 h-12 px-4 text-sm font-mono bg-white text-slate-900 placeholder:text-slate-400 border border-white/20 rounded-xl shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-400"
             />
             <button
               type="submit"
               disabled={loading}
               data-testid="tracking-search-btn"
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-navy-900 rounded-xl hover:bg-navy-800 disabled:opacity-60 transition-colors whitespace-nowrap"
+              className="inline-flex h-12 items-center justify-center gap-2 px-6 text-sm font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-500 shadow-sm disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
             >
               <Search className="w-4 h-4" aria-hidden="true" />
               <span>{loading ? 'กำลังค้นหา...' : 'ค้นหาสถานะ'}</span>
@@ -508,14 +499,14 @@ export function CustomerTrackingPortal({
             <p
               role="alert"
               data-testid="tracking-error"
-              className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5"
+              className="text-xs font-medium text-red-100 bg-red-500/20 border border-red-300/40 rounded-xl px-3.5 py-2.5"
             >
               {errorMsg}
             </p>
           )}
 
-          <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+          <p className="flex items-center gap-1.5 text-[11px] text-blue-200/90">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
             <span>
               ระบบแสดงเฉพาะรายการที่ตรงกับเบอร์โทรของคุณ และปกปิดที่อยู่เต็มเพื่อความเป็นส่วนตัว
             </span>
@@ -703,17 +694,17 @@ export function CustomerTrackingPortal({
                 <div
                   role="tablist"
                   aria-label="รายการสั่งซื้อและงานซ่อม"
-                  className="grid grid-cols-3 gap-2 bg-white border border-slate-200 rounded-xl p-1.5"
+                  className="grid grid-cols-3 gap-2 bg-white border border-slate-200/80 rounded-2xl p-1.5 shadow-xs"
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={activePortalTab === 'ORDERS'}
                     onClick={() => setActivePortalTab('ORDERS')}
-                    className={`px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                    className={`h-11 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                       activePortalTab === 'ORDERS'
-                        ? 'bg-navy-900 text-white'
-                        : 'text-slate-600 hover:bg-slate-50'
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-[#0F244A]'
                     }`}
                   >
                     รายการสั่งซื้ออะไหล่ ({displayedOrders.length})
@@ -723,10 +714,10 @@ export function CustomerTrackingPortal({
                     role="tab"
                     aria-selected={activePortalTab === 'REPAIRS'}
                     onClick={() => setActivePortalTab('REPAIRS')}
-                    className={`px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                    className={`h-11 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                       activePortalTab === 'REPAIRS'
-                        ? 'bg-navy-900 text-white'
-                        : 'text-slate-600 hover:bg-slate-50'
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-[#0F244A]'
                     }`}
                   >
                     รายการส่งซ่อมบอร์ด ({displayedRepairs.length})
@@ -736,10 +727,10 @@ export function CustomerTrackingPortal({
                     role="tab"
                     aria-selected={activePortalTab === 'RENTALS'}
                     onClick={() => setActivePortalTab('RENTALS')}
-                    className={`px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                    className={`h-11 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                       activePortalTab === 'RENTALS'
-                        ? 'bg-navy-900 text-white'
-                        : 'text-slate-600 hover:bg-slate-50'
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-[#0F244A]'
                     }`}
                   >
                     เช่าระบบ / ผ่อนรถ ({displayedMotoBookings.length + displayedSubscriptions.length})
@@ -794,24 +785,42 @@ export function CustomerTrackingPortal({
                             </div>
                           </div>
 
-                          {/* Status Stepper */}
+                          {/* Parcel-App Style Order Status Timeline */}
                           {order.status !== 'CANCELLED' && (
-                            <div className="grid grid-cols-3 gap-2 pt-1">
-                              {ORDER_STEPS.map((st, idx) => {
-                                const done = activeStepIdx >= idx;
-                                return (
-                                  <div
-                                    key={st}
-                                    className={`px-2.5 py-2 rounded-lg border text-center text-[11px] font-semibold ${
-                                      done
-                                        ? 'bg-navy-900 text-white border-navy-900'
-                                        : 'bg-slate-50 text-slate-400 border-slate-200'
-                                    }`}
-                                  >
-                                    {idx + 1}. {ORDER_STATUS_LABELS[st]}
-                                  </div>
-                                );
-                              })}
+                            <div className="relative pt-2 pb-1">
+                              <div className="hidden sm:block absolute top-6 left-[16%] right-[16%] h-0.5 bg-slate-200" aria-hidden="true" />
+                              <div className="grid grid-cols-3 gap-2">
+                                {ORDER_STEPS.map((st, idx) => {
+                                  const done = activeStepIdx >= idx;
+                                  const isCurrent = activeStepIdx === idx;
+                                  return (
+                                    <div key={st} className="relative flex flex-col items-center text-center gap-1.5">
+                                      <div
+                                        className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                                          done
+                                            ? isCurrent
+                                              ? 'bg-blue-600 text-white ring-4 ring-blue-100 shadow-sm'
+                                              : 'bg-emerald-600 text-white'
+                                            : 'bg-slate-100 text-slate-400 border border-slate-200'
+                                        }`}
+                                      >
+                                        {done && !isCurrent ? (
+                                          <Check className="w-4 h-4" aria-hidden="true" />
+                                        ) : (
+                                          idx + 1
+                                        )}
+                                      </div>
+                                      <span
+                                        className={`text-[11px] font-semibold leading-snug ${
+                                          done ? 'text-[#0F244A]' : 'text-slate-400'
+                                        }`}
+                                      >
+                                        {ORDER_STATUS_LABELS[st]}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
                             </div>
                           )}
 
@@ -856,8 +865,8 @@ export function CustomerTrackingPortal({
                 {staffStatusRecords.length > 0 && (
                   <section data-testid="tracking-staff-parity-list" className="space-y-3">
                     <div className="flex items-center gap-2">
-                      <Wrench className="w-4 h-4 text-[#0B3D91]" aria-hidden="true" />
-                      <h2 className="font-display text-base font-bold text-navy-900">
+                      <Wrench className="w-4 h-4 text-blue-600" aria-hidden="true" />
+                      <h2 className="font-display text-base font-bold text-[#0F244A]">
                         สถานะงานซ่อมล่าสุดจากระบบช่าง (Staff-OS Live Sync · {staffStatusRecords.length})
                       </h2>
                     </div>
@@ -868,16 +877,16 @@ export function CustomerTrackingPortal({
                           ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                           : rec.status === 'IN_PROGRESS'
                             ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : 'bg-blue-50 text-[#0B3D91] border-blue-200';
+                            : 'bg-blue-50 text-blue-700 border-blue-200';
                       return (
                         <article
                           key={rec.workOrderCode}
                           data-testid={`staff-parity-card-${rec.workOrderCode}`}
-                          className="bg-white border border-blue-200/80 rounded-xl p-4 sm:p-5 space-y-2.5 shadow-xs"
+                          className="bg-white border border-blue-200/80 rounded-2xl p-4 sm:p-5 space-y-2.5 shadow-sm"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="font-mono text-xs font-bold text-[#0B3D91]">
+                              <p className="font-mono text-xs font-bold text-blue-700">
                                 {rec.workOrderCode} · {rec.category}
                               </p>
                               <h3 className="font-display text-sm sm:text-base font-bold text-navy-900 mt-0.5">
@@ -1016,7 +1025,7 @@ export function CustomerTrackingPortal({
                             </div>
                           </div>
 
-                          {/* 5-Step Repair Progress Bar (or Cancelled State) */}
+                          {/* 5-Step Parcel-App Repair Timeline (or Cancelled State) */}
                           {job.status === 'CANCELLED' ? (
                             <div
                               data-testid={`repair-cancelled-banner-${job.id}`}
@@ -1030,23 +1039,53 @@ export function CustomerTrackingPortal({
                           ) : (
                             <div
                               data-testid={`repair-stepper-${job.id}`}
-                              className="grid grid-cols-2 sm:grid-cols-5 gap-2"
+                              className="relative bg-slate-50/80 border border-slate-200/80 rounded-xl p-4"
                             >
-                              {REPAIR_PROGRESS_STEPS.map((st, idx) => {
-                                const done = activeStepIdx >= idx;
-                                return (
-                                  <div
-                                    key={st}
-                                    className={`px-2 py-2 rounded-lg border text-center text-[11px] font-semibold leading-snug ${
-                                      done
-                                        ? 'bg-navy-900 text-white border-navy-900'
-                                        : 'bg-slate-50 text-slate-400 border-slate-200'
-                                    }`}
-                                  >
-                                    {idx + 1}. {REPAIR_STATUS_LABELS[st]}
-                                  </div>
-                                );
-                              })}
+                              <div
+                                className="hidden sm:block absolute top-8 left-[10%] right-[10%] h-0.5 bg-slate-200"
+                                aria-hidden="true"
+                              />
+                              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 sm:gap-2">
+                                {REPAIR_PROGRESS_STEPS.map((st, idx) => {
+                                  const done = activeStepIdx >= idx;
+                                  const isCurrent = activeStepIdx === idx;
+                                  return (
+                                    <div
+                                      key={st}
+                                      className="relative flex sm:flex-col items-center sm:text-center gap-3 sm:gap-2"
+                                    >
+                                      <div
+                                        className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-all ${
+                                          done
+                                            ? isCurrent
+                                              ? 'bg-blue-600 text-white ring-4 ring-blue-100 shadow-sm'
+                                              : 'bg-emerald-600 text-white'
+                                            : 'bg-white text-slate-400 border border-slate-200'
+                                        }`}
+                                      >
+                                        {done && !isCurrent ? (
+                                          <Check className="w-4 h-4" aria-hidden="true" />
+                                        ) : (
+                                          idx + 1
+                                        )}
+                                      </div>
+                                      <div className="min-w-0">
+                                        <p
+                                          className={`text-[11px] font-semibold leading-snug ${
+                                            isCurrent
+                                              ? 'text-blue-700 font-bold'
+                                              : done
+                                                ? 'text-[#0F244A]'
+                                                : 'text-slate-400'
+                                          }`}
+                                        >
+                                          {REPAIR_STATUS_LABELS[st]}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
                             </div>
                           )}
 
@@ -1394,7 +1433,7 @@ export function CustomerTrackingPortal({
             )}
           </div>
         )}
-      </main>
+      </div>
 
       {/* Repair QR Payment Modal */}
       {payingRepairJob && (
@@ -1405,15 +1444,15 @@ export function CustomerTrackingPortal({
           onClick={(e) => {
             if (e.target === e.currentTarget) setPayingRepairJob(null);
           }}
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#09152B]/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] text-white flex items-center justify-between gap-3">
               <div>
-                <p className="font-mono text-xs font-bold text-blue-800">
+                <p className="font-mono text-xs font-bold text-blue-200">
                   ชำระค่าซ่อม · {payingRepairJob.jobNo}
                 </p>
-                <h3 className="font-display text-sm font-bold text-navy-900">
+                <h3 className="font-display text-sm font-bold text-white">
                   {payingRepairJob.deviceName}
                 </h3>
               </div>
@@ -1421,7 +1460,7 @@ export function CustomerTrackingPortal({
                 type="button"
                 onClick={() => setPayingRepairJob(null)}
                 aria-label="ปิดหน้าต่างชำระค่าซ่อม"
-                className="p-1.5 text-slate-500 hover:text-navy-900 rounded-lg"
+                className="p-2 text-blue-100 hover:text-white hover:bg-white/15 rounded-xl cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1479,7 +1518,7 @@ export function CustomerTrackingPortal({
                 type="submit"
                 disabled={submittingRepairSlip}
                 data-testid="repair-slip-submit-btn"
-                className="w-full py-2.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 disabled:opacity-60"
+                className="w-full h-11 text-xs font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-sm disabled:opacity-60 cursor-pointer"
               >
                 {submittingRepairSlip ? 'กำลังส่งสลิป...' : 'ยืนยันส่งสลิปค่าซ่อม'}
               </button>

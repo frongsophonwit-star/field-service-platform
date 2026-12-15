@@ -245,22 +245,22 @@ export function MailInRepairModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#09152B]/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
     >
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-xl my-auto overflow-hidden max-h-[92vh] flex flex-col">
+      <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-xl sm:my-auto overflow-hidden max-h-[92vh] flex flex-col">
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 bg-white">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-navy-900 text-white flex items-center justify-center shrink-0">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 ring-1 ring-white/20">
               <Wrench className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-blue-800 uppercase tracking-wide">
+              <p className="text-[11px] font-semibold text-blue-200 uppercase tracking-wide">
                 {isEn ? 'Mail-in Repair Request' : 'แจ้งซ่อมพัสดุ & ประเมินราคาฟรี'}
               </p>
               <h3
                 id="mail-in-repair-modal-title"
-                className="font-display text-sm sm:text-base font-bold text-navy-900 truncate"
+                className="font-display text-sm sm:text-base font-bold text-white truncate"
               >
                 {createdJob
                   ? isEn
@@ -277,14 +277,14 @@ export function MailInRepairModal({
             type="button"
             onClick={onClose}
             aria-label={isEn ? 'Close modal' : 'ปิดหน้าต่าง'}
-            className="p-1.5 text-slate-500 hover:text-navy-900 hover:bg-slate-100 rounded-lg transition-colors"
+            className="p-2 text-blue-100 hover:text-white hover:bg-white/15 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto p-5 flex-1">
+        <div className="overflow-y-auto scrollbar-thin p-5 flex-1">
           {createdJob ? (
             <div data-testid="repair-request-success" className="space-y-5 py-2">
               <div className="flex flex-col items-center text-center space-y-2.5">
@@ -390,7 +390,7 @@ export function MailInRepairModal({
                     onClose();
                     onOpenCustomerTracking(targetPhone);
                   }}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-navy-900 rounded-xl hover:bg-navy-800 transition-colors"
+                  className="flex-1 h-11 inline-flex items-center justify-center gap-2 px-4 text-sm font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-sm transition-colors cursor-pointer"
                 >
                   <SearchCheck className="w-4 h-4" aria-hidden="true" />
                   <span>
@@ -400,7 +400,7 @@ export function MailInRepairModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-3 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors"
+                  className="h-11 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer"
                 >
                   {isEn ? 'Close' : 'ปิดหน้าต่าง'}
                 </button>
@@ -424,7 +424,7 @@ export function MailInRepairModal({
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder={isEn ? 'Your full name' : 'เช่น คุณสมชาย ใจดี'}
-                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                    className="w-full h-11 px-3.5 text-sm bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
 
@@ -439,7 +439,7 @@ export function MailInRepairModal({
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="08x-xxx-xxxx"
-                    className="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                    className="w-full h-11 px-3.5 text-sm font-mono bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
               </div>
@@ -461,7 +461,7 @@ export function MailInRepairModal({
                       ? 'e.g. Daikin Inverter Outdoor PCB 12,000 BTU'
                       : 'เช่น บอร์ดคอยล์ร้อนแอร์ Daikin Inverter 12,000 BTU หรือ บอร์ดเครื่องซักผ้า LG'
                   }
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                  className="w-full h-11 px-3.5 text-sm bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
 
@@ -480,7 +480,7 @@ export function MailInRepairModal({
                       ? 'Describe symptoms, error codes, blown fuse, burnt smell, etc.'
                       : 'ระบุอาการเสีย โค้ด Error ไฟไม่เข้า ไฟกระพริบ จิ้งจกเข้า หรือจุดที่เคยซ่อมมาก่อน'
                   }
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 resize-y"
+                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 resize-y"
                 />
               </div>
 
@@ -603,11 +603,11 @@ export function MailInRepairModal({
                 </p>
               )}
 
-              <div className="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 border-t border-slate-100">
+              <div className="pt-3 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50"
+                  className="h-11 px-4 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer"
                 >
                   {isEn ? 'Cancel' : 'ยกเลิก'}
                 </button>
@@ -615,7 +615,7 @@ export function MailInRepairModal({
                   type="submit"
                   disabled={submitting || compressing}
                   data-testid="repair-req-submit-btn"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-navy-900 rounded-xl hover:bg-navy-800 disabled:opacity-60 transition-colors"
+                  className="h-11 inline-flex items-center justify-center gap-2 px-5 text-xs sm:text-sm font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-sm disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   <Wrench className="w-4 h-4" aria-hidden="true" />
                   <span>

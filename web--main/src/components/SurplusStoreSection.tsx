@@ -413,20 +413,24 @@ export function SurplusStoreSection({
       className="bg-[#F4F7FB] py-6 sm:py-8 min-h-[70vh]"
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
-        {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="max-w-2xl">
+        {/* Navy Gradient Header Banner */}
+        <div className="bg-gradient-to-br from-[#09152B] via-[#0F244A] to-[#173A7A] rounded-2xl p-5 sm:p-7 text-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="max-w-2xl space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/20 px-3 py-1 text-[11px] font-semibold text-blue-100">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
+              <span>{isEn ? 'Bench-Tested · 7-Day Warranty' : 'อะไหล่เทสต์จริงก่อนส่ง · ประกันใจ 7 วัน'}</span>
+            </div>
             <EditableText
               as="h2"
               id={`store.title.${lang}`}
-              className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F244A] tracking-tight"
+              className="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight"
               defaultValue={
                 isEn
                   ? 'Tested Spare Parts & Workshop Tools'
                   : 'คลังอะไหล่ & ร้านแนะนำ'
               }
             />
-            <p className="mt-1 text-xs sm:text-sm text-slate-500">
+            <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed">
               {isEn
                 ? 'Bench-tested spare parts with 7-day warranty and PromptPay QR checkout.'
                 : 'อะไหล่และเครื่องมือช่างเทสต์จริงก่อนส่ง ประกันใจ 7 วัน สแกนจ่าย QR พร้อมเพย์'}
@@ -438,7 +442,7 @@ export function SurplusStoreSection({
               <button
                 type="button"
                 onClick={togglePromoMode}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-orange-800 bg-orange-50 border border-orange-200 rounded-xl hover:bg-orange-100 cursor-pointer"
+                className="inline-flex h-11 items-center justify-center gap-1.5 px-4 text-xs font-medium text-white bg-blue-500/30 border border-blue-300/40 rounded-xl hover:bg-blue-500/40 transition-colors cursor-pointer"
               >
                 <Megaphone className="w-3.5 h-3.5" aria-hidden="true" />
                 {promoMode ? 'ปิดโหมดโปรโมต' : 'โหมดโปรโมต Affiliate'}
@@ -448,9 +452,9 @@ export function SurplusStoreSection({
               type="button"
               data-testid="store-consignment-btn"
               onClick={onOpenConsignment}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100 transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex h-11 items-center justify-center gap-1.5 px-4 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl shadow-sm transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Handshake className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+              <Handshake className="w-4 h-4" aria-hidden="true" />
               <span>{isEn ? 'Consign Parts' : 'ฝากขายอะไหล่'}</span>
             </button>
 
@@ -458,9 +462,9 @@ export function SurplusStoreSection({
               type="button"
               data-testid="store-open-tracking-btn"
               onClick={() => onOpenCustomerTracking()}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0F244A] bg-white border border-slate-200/80 rounded-xl hover:bg-slate-50 shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex h-11 items-center justify-center gap-1.5 px-4 text-xs font-medium text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
             >
-              <PackageSearch className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+              <PackageSearch className="w-4 h-4 text-blue-200" aria-hidden="true" />
               <span>{isEn ? 'Track Order' : 'เช็กสถานะคำสั่งซื้อ'}</span>
             </button>
           </div>
@@ -514,7 +518,7 @@ export function SurplusStoreSection({
                   : 'ค้นหาชื่อสินค้า รุ่นอะไหล่ เครื่องมือช่าง เช่น มิเตอร์, ECU, บอร์ดแอร์...'
               }
               aria-label={isEn ? 'Search store products' : 'ค้นหาสินค้าในคลังอะไหล่'}
-              className="w-full pl-11 pr-9 py-2.5 text-sm bg-white border border-slate-200/90 rounded-2xl shadow-xs focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+              className="w-full h-11 pl-11 pr-9 text-sm bg-white border border-slate-200/90 rounded-2xl shadow-xs focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
             />
             {searchInput && (
               <button
@@ -533,13 +537,13 @@ export function SurplusStoreSection({
             <button
               type="submit"
               data-testid="store-search-btn"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex h-11 items-center justify-center gap-1.5 px-5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              <Search className="w-4 h-4" aria-hidden="true" />
               <span>{isEn ? 'Search' : 'ค้นหา'}</span>
             </button>
 
-            <label className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs bg-white border border-slate-200/90 rounded-xl shadow-xs text-slate-700">
+            <label className="inline-flex h-11 items-center gap-1.5 px-3.5 text-xs bg-white border border-slate-200/90 rounded-xl shadow-xs text-slate-700">
               <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
               <select
                 data-testid="store-sort-select"
@@ -849,20 +853,20 @@ export function SurplusStoreSection({
               target="_blank"
               rel="sponsored noopener noreferrer"
               onClick={() => recordAffiliateClick('shopee_storefront')}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white hover:from-orange-600 hover:to-orange-700 transition-colors"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] text-white hover:brightness-110 transition-all shadow-md"
             >
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-orange-100">
-                  Shopee Storefront
+                <p className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/25 border border-blue-300/30 text-[11px] font-bold uppercase tracking-wide text-blue-100">
+                  Shopee Partner Storefront
                 </p>
-                <p className="mt-1 text-lg font-bold">
+                <p className="mt-2 text-lg font-bold">
                   รวมร้านค้าและอุปกรณ์ช่างแนะนำบน Shopee
                 </p>
-                <p className="mt-1 text-xs sm:text-sm text-orange-50">
+                <p className="mt-1 text-xs sm:text-sm text-blue-100/90">
                   เลือกดูเครื่องมือช่าง อะไหล่ และอุปกรณ์เสริมที่คัดสรรจากร้านพาร์ทเนอร์โดยตรง
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-white/15 border border-white/25 text-xs font-semibold whitespace-nowrap shrink-0 self-start sm:self-center">
+              <span className="inline-flex h-11 items-center gap-1.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm whitespace-nowrap shrink-0 self-start sm:self-center">
                 เปิด Shopee Storefront <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </span>
             </a>
@@ -1000,9 +1004,9 @@ export function SurplusStoreSection({
                             recordAffiliateClick(`affiliate_${item.platform.toLowerCase()}`)
                           }
                           data-testid={`affiliate-link-${item.id}`}
-                          className={`w-full inline-flex items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-sm font-semibold py-2 px-2 text-white rounded-lg transition-colors truncate ${
+                          className={`w-full inline-flex h-10 items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold px-3 text-white rounded-xl transition-colors truncate ${
                             item.platform === 'SHOPEE'
-                              ? 'bg-orange-500 hover:bg-orange-600'
+                              ? 'bg-[#0F244A] hover:bg-[#173A7A]'
                               : 'bg-blue-600 hover:bg-blue-700'
                           }`}
                         >
@@ -1035,22 +1039,22 @@ export function SurplusStoreSection({
               role="dialog"
               aria-modal="true"
               aria-label="เปลี่ยนรูปสินค้าแนะนำ"
-              className="fixed inset-0 z-[100] bg-slate-950/60 flex items-center justify-center p-4 no-print"
+              className="fixed inset-0 z-[100] bg-[#09152B]/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print"
               onMouseDown={(e) => {
                 if (e.target === e.currentTarget) setEditingAffiliateImageItem(null);
               }}
             >
               <form
                 onSubmit={handleSaveAffiliateImage}
-                className="w-full max-w-md rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200 overflow-hidden"
+                className="w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200 overflow-hidden"
               >
-                <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
+                <div className="px-5 py-4 bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] text-white flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="text-sm font-bold flex items-center gap-1.5">
-                      <Camera className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+                      <Camera className="w-4 h-4 text-blue-300 shrink-0" aria-hidden="true" />
                       <span>เปลี่ยนรูปสินค้าแนะนำ</span>
                     </h3>
-                    <p className="text-[11px] text-slate-300 truncate mt-0.5">
+                    <p className="text-[11px] text-blue-200 truncate mt-0.5">
                       {editingAffiliateImageItem.title}
                     </p>
                   </div>
@@ -1058,13 +1062,13 @@ export function SurplusStoreSection({
                     type="button"
                     onClick={() => setEditingAffiliateImageItem(null)}
                     aria-label="ปิดหน้าต่าง"
-                    className="p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
+                    className="p-2 rounded-xl text-blue-100 hover:bg-white/15 hover:text-white cursor-pointer"
                   >
                     <X className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
 
-                <div className="p-4 space-y-4">
+                <div className="p-5 space-y-4">
                   <div className="flex items-center justify-center">
                     <div className="w-32 h-32 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
                       {affiliateImgUrlDraft.trim() && !affiliateImgPreviewBroken ? (
@@ -1088,7 +1092,7 @@ export function SurplusStoreSection({
                     </label>
                     <div className="relative">
                       <Link2
-                        className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"
+                        className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
                         aria-hidden="true"
                       />
                       <input
@@ -1101,13 +1105,13 @@ export function SurplusStoreSection({
                           setAffiliateImgError(null);
                         }}
                         placeholder="https://cf.shopee.co.th/file/..."
-                        className="w-full pl-8 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 text-slate-900 focus:outline-none focus:border-blue-600"
+                        className="w-full h-11 pl-9 pr-3 text-xs border border-slate-200 rounded-xl bg-slate-50/80 text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold cursor-pointer transition-colors">
+                    <label className="w-full h-11 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs sm:text-sm font-medium cursor-pointer transition-colors">
                       {affiliateImgBusy ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -1133,17 +1137,17 @@ export function SurplusStoreSection({
                   </div>
 
                   {affiliateImgSummary && (
-                    <p className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                    <p className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
                       {affiliateImgSummary}
                     </p>
                   )}
                   {affiliateImgError && (
-                    <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                    <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
                       {affiliateImgError}
                     </p>
                   )}
 
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                     {affiliateImgUrlDraft.trim() ? (
                       <button
                         type="button"
@@ -1152,7 +1156,7 @@ export function SurplusStoreSection({
                           setAffiliateImgPreviewBroken(false);
                           setAffiliateImgSummary(null);
                         }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200"
+                        className="h-11 px-3.5 rounded-xl text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer"
                       >
                         ลบรูป
                       </button>
@@ -1163,14 +1167,14 @@ export function SurplusStoreSection({
                       <button
                         type="button"
                         onClick={() => setEditingAffiliateImageItem(null)}
-                        className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
+                        className="h-11 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium cursor-pointer"
                       >
                         ยกเลิก
                       </button>
                       <button
                         type="submit"
                         disabled={affiliateImgBusy}
-                        className="px-4 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold disabled:opacity-60"
+                        className="h-11 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-sm disabled:opacity-60 cursor-pointer"
                       >
                         บันทึกรูป
                       </button>
@@ -1193,18 +1197,18 @@ export function SurplusStoreSection({
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedProduct(null);
           }}
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-[#09152B]/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5 overflow-y-auto"
         >
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
+          <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden sm:my-auto">
             {/* Modal Header */}
-            <div className="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
+            <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] text-white flex items-start justify-between gap-3 shrink-0">
               <div>
-                <p className="text-[11px] font-semibold text-blue-800">
+                <p className="text-[11px] font-semibold text-blue-200">
                   สั่งซื้อสินค้า · ชำระผ่าน QR PromptPay พร้อมระบบล็อกสต็อก
                 </p>
                 <h2
                   id="surplus-checkout-title"
-                  className="font-display text-base sm:text-lg font-bold text-navy-900 mt-0.5"
+                  className="font-display text-base sm:text-lg font-bold text-white mt-0.5"
                 >
                   {selectedProduct.title}
                 </h2>
@@ -1213,13 +1217,13 @@ export function SurplusStoreSection({
                 type="button"
                 onClick={() => setSelectedProduct(null)}
                 aria-label="ปิดหน้าต่างสั่งซื้อ"
-                className="p-2 text-slate-500 hover:text-navy-900 hover:bg-slate-100 rounded-lg"
+                className="p-2 text-blue-100 hover:text-white hover:bg-white/15 rounded-xl cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
+            <div className="p-5 sm:p-6 overflow-y-auto scrollbar-thin space-y-5">
               {completedOrder ? (
                 <div
                   data-testid="checkout-success-panel"
@@ -1338,7 +1342,7 @@ export function SurplusStoreSection({
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                         placeholder="เช่น คุณสมชาย ใจดี"
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                        className="w-full h-11 px-3.5 text-sm bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       />
                     </div>
                     <div>
@@ -1352,7 +1356,7 @@ export function SurplusStoreSection({
                         value={customerPhone}
                         onChange={(e) => setCustomerPhone(e.target.value)}
                         placeholder="เช่น 08x-xxx-xxxx"
-                        className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                        className="w-full h-11 px-3.5 text-sm font-mono bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       />
                     </div>
                     <div className="sm:col-span-2">
@@ -1366,7 +1370,7 @@ export function SurplusStoreSection({
                         value={shippingAddress}
                         onChange={(e) => setShippingAddress(e.target.value)}
                         placeholder="กรอกที่อยู่จัดส่งให้ครบถ้วนเพื่อความรวดเร็วในการออกใบปะหน้า"
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                        className="w-full px-3.5 py-2.5 text-sm bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       />
                     </div>
                   </div>
@@ -1447,7 +1451,7 @@ export function SurplusStoreSection({
                     <button
                       type="button"
                       onClick={() => setSelectedProduct(null)}
-                      className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                      className="h-11 px-4 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer"
                     >
                       ยกเลิก
                     </button>
@@ -1455,7 +1459,7 @@ export function SurplusStoreSection({
                       type="submit"
                       disabled={submitting}
                       data-testid="checkout-submit-btn"
-                      className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 disabled:opacity-60 transition-colors"
+                      className="inline-flex h-11 items-center gap-2 px-5 text-xs font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-sm disabled:opacity-60 transition-colors cursor-pointer"
                     >
                       <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                       <span>

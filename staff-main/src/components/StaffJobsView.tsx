@@ -2638,7 +2638,7 @@ export const StaffJobsView: React.FC<StaffJobsViewProps> = ({
                       : [],
                   })
                 }
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F244A] focus:ring-[#1565C0] disabled:cursor-not-allowed"
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F244A] focus:ring-[#1D4ED8] disabled:cursor-not-allowed"
               />
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-bold text-slate-800">

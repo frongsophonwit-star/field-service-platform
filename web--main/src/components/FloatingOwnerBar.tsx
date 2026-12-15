@@ -65,16 +65,16 @@ export function FloatingOwnerBar({
       data-testid="floating-owner-bar"
       role="region"
       aria-label="แถบสถานะโหมดแก้ไขสำหรับเจ้าของระบบ"
-      className="sticky top-0 z-50 bg-slate-950/95 backdrop-blur-md text-white border-b border-amber-400/50 shadow-md no-print"
+      className="sticky top-[60px] lg:top-16 z-20 bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] text-white border-b border-blue-400/25 shadow-md no-print"
     >
       <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-block w-2 h-2 rounded-full bg-amber-400 shrink-0 animate-pulse" />
-          <span className="font-semibold text-amber-200 truncate">
+          <span className="inline-block w-2 h-2 rounded-full bg-blue-400 shrink-0 animate-pulse" />
+          <span className="font-semibold text-blue-100 truncate">
             โหมดแก้ไข (แตะข้อความ ✏️ หรือรูป 📷 เพื่อแก้ได้ทุกหน้า)
           </span>
           {overridesCount > 0 && (
-            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-200 text-[11px] font-mono">
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-blue-500/25 border border-blue-300/40 text-blue-100 text-[11px] font-mono tabular-nums">
               แก้แล้ว {overridesCount} จุด
             </span>
           )}
@@ -92,7 +92,7 @@ export function FloatingOwnerBar({
                 ? 'bg-red-500/20 border-red-400 text-red-200 font-bold'
                 : storageUsage.isNearFull
                   ? 'bg-amber-500/20 border-amber-400 text-amber-200 font-semibold'
-                  : 'bg-slate-800 border-slate-600 text-slate-200'
+                  : 'bg-white/10 border-white/20 text-blue-100'
             }`}
           >
             {storageUsage.isNearFull ? (
@@ -119,9 +119,9 @@ export function FloatingOwnerBar({
             type="button"
             data-testid="owner-bar-export-json-btn"
             onClick={handleExportBackup}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-medium transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white font-medium transition-colors cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 text-blue-200" aria-hidden="true" />
             <span>สำรอง .json</span>
           </button>
 
@@ -129,9 +129,9 @@ export function FloatingOwnerBar({
             type="button"
             data-testid="owner-bar-import-json-btn"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-medium transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white font-medium transition-colors cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" />
+            <Upload className="w-3.5 h-3.5 text-blue-200" aria-hidden="true" />
             <span>กู้คืน .json</span>
           </button>
 
@@ -139,9 +139,9 @@ export function FloatingOwnerBar({
             type="button"
             data-testid="back-to-owner-workspace-btn"
             onClick={onBackToWorkspace}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-medium transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium transition-colors cursor-pointer"
           >
-            <LayoutDashboard className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+            <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />
             <span>จัดการเว็บ</span>
           </button>
 
@@ -150,7 +150,7 @@ export function FloatingOwnerBar({
             target="_blank"
             rel="noopener noreferrer"
             data-testid="owner-bar-staff-backend-btn"
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white hover:bg-slate-100 text-slate-950 font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-[#0F244A] font-semibold transition-colors cursor-pointer"
           >
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             <span>หลังบ้าน</span>
@@ -160,7 +160,7 @@ export function FloatingOwnerBar({
             type="button"
             data-testid="owner-bar-exit-btn"
             onClick={onLockOwnerMode}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-600/90 hover:bg-red-600 text-white font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-600/90 hover:bg-red-600 text-white font-medium transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
             <span>ออกจากโหมด Owner</span>

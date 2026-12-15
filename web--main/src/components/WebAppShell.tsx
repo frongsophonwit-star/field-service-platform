@@ -10,7 +10,6 @@ import {
   Phone,
   Plus,
   ShieldCheck,
-  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -20,6 +19,7 @@ import {
   WebNavItem,
 } from '../config/webNavigation';
 import { EditableText } from './EditableText';
+import { TechFlowLogo } from './TechFlowLogo';
 
 interface WebAppShellProps {
   activeNavId: WebNavId;
@@ -96,15 +96,17 @@ export function WebAppShell({
               onClick={() => handleNavClick('home')}
               className="flex min-w-0 items-center gap-3 text-left rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 cursor-pointer"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md ring-1 ring-white/20">
-                <Wrench className="h-5 w-5" aria-hidden="true" />
-              </div>
+              <TechFlowLogo
+                variant="center"
+                size={40}
+                className="shrink-0 rounded-xl shadow-md ring-1 ring-white/15"
+              />
               <div className="min-w-0">
                 <div className="truncate font-display text-base font-extrabold tracking-tight leading-tight text-white">
-                  TechFlow Center
+                  TechFlow
                 </div>
                 <div className="truncate text-[10px] font-bold tracking-[0.14em] text-blue-200 uppercase mt-0.5">
-                  BUSINESS &amp; SERVICE HUB
+                  SMART MAINTENANCE
                 </div>
               </div>
             </button>
@@ -146,7 +148,7 @@ export function WebAppShell({
                   >
                     <span className="flex min-w-0 items-center gap-3">
                       <Icon
-                        className={`h-4 w-4 shrink-0 ${
+                        className={`w-5 h-5 shrink-0 ${
                           isActive ? 'text-white' : 'text-slate-400'
                         }`}
                         aria-hidden="true"
@@ -196,7 +198,7 @@ export function WebAppShell({
                     >
                       <span className="flex min-w-0 items-center gap-3">
                         <Icon
-                          className={`h-4 w-4 shrink-0 ${
+                          className={`w-5 h-5 shrink-0 ${
                             isActive ? 'text-white' : 'text-slate-400'
                           }`}
                           aria-hidden="true"
@@ -256,9 +258,9 @@ export function WebAppShell({
             setMobileDrawerOpen(false);
             onOpenRepairRequest();
           }}
-          className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 text-xs font-bold text-white shadow-sm transition-colors cursor-pointer"
+          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
         >
-          <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>แจ้งซ่อมบอร์ดใหม่</span>
         </button>
 
@@ -311,7 +313,7 @@ export function WebAppShell({
         {/* Desktop Left Sidebar (260px, sticky) */}
         <aside
           aria-label="แถบนำทางหลัก"
-          className="no-print hidden w-[260px] shrink-0 border-r border-slate-200/80 bg-white lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:flex-col lg:overflow-y-auto"
+          className="no-print scrollbar-thin hidden w-[260px] shrink-0 border-r border-slate-200/80 bg-white lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:flex-col lg:overflow-y-auto"
         >
           {renderSidebarNav()}
         </aside>
@@ -329,7 +331,7 @@ export function WebAppShell({
               onClick={() => setMobileDrawerOpen(false)}
               aria-hidden="true"
             />
-            <aside className="relative z-10 flex h-full w-[276px] max-w-[85vw] flex-col overflow-y-auto bg-white shadow-2xl">
+            <aside className="scrollbar-thin relative z-10 flex h-full w-[276px] max-w-[85vw] flex-col overflow-y-auto bg-white shadow-2xl">
               {renderSidebarNav()}
             </aside>
           </div>
@@ -339,7 +341,7 @@ export function WebAppShell({
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Sticky Top Header Bar */}
           <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-            <div className="grid grid-cols-[auto_1fr_auto] lg:flex min-h-14 items-center lg:justify-between gap-2 px-3.5 py-2 lg:min-h-16 lg:px-6">
+            <div className="grid grid-cols-[auto_1fr_auto] lg:flex h-[60px] lg:h-16 items-center lg:justify-between gap-2 px-3.5 lg:px-6">
               {/* Left: Mobile Drawer Button (and Desktop Page Title) */}
               <div className="flex items-center gap-2.5">
                 <button
@@ -359,8 +361,13 @@ export function WebAppShell({
                 </div>
               </div>
 
-              {/* Center on Mobile: Clean Active Page Title */}
-              <div className="min-w-0 text-center lg:hidden">
+              {/* Center on Mobile: Compact TF Brand Mark + Active Page Title */}
+              <div className="min-w-0 flex items-center justify-center gap-2 lg:hidden">
+                <TechFlowLogo
+                  variant="center"
+                  size={24}
+                  className="shrink-0 rounded-md shadow-xs"
+                />
                 <h1 className="truncate font-display text-[15px] font-bold tracking-tight text-[#0F244A]">
                   {activeNavItem.label}
                 </h1>
@@ -445,12 +452,12 @@ export function WebAppShell({
           {topBanners}
 
           {/* Main Content Canvas */}
-          <main className="flex-1 bg-[#F4F7FB]">
+          <main className="flex-1 bg-[#F4F7FB] pb-28 lg:pb-10">
             {children}
           </main>
 
           {/* Clean Navy Footer with Secret 5-Tap Owner Door (No cursor-pointer) */}
-          <footer className="no-print border-t border-slate-800 bg-[#09152B] text-slate-300 pt-6 pb-24 lg:pb-6">
+          <footer className="no-print border-t border-slate-800 bg-[#09152B] text-slate-300 pt-6 pb-28 lg:pb-6">
             <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
               <p onClick={onFooterSecretTap} className="select-none text-center sm:text-left">
                 <EditableText
@@ -478,7 +485,7 @@ export function WebAppShell({
         data-testid="mobile-bottom-nav"
         className="mobile-bottom-nav-safe lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-4px_16px_rgba(15,36,74,0.06)] pb-safe no-print"
       >
-        <div className="grid grid-cols-4 h-16 max-w-lg mx-auto">
+        <div className="grid grid-cols-4 h-[68px] max-w-lg mx-auto">
           {MOBILE_BOTTOM_NAV_ITEMS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeNavId === tab.id;
@@ -489,18 +496,24 @@ export function WebAppShell({
                 data-testid={`mobile-nav-${tab.id}`}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => handleNavClick(tab.id)}
-                className={`flex flex-col items-center justify-center gap-1 text-[11px] transition-colors cursor-pointer ${
+                className={`relative flex flex-col items-center justify-center gap-1 text-[11px] transition-colors cursor-pointer ${
                   isActive
                     ? 'text-blue-600 font-bold'
                     : 'text-slate-500 font-medium hover:text-[#0F244A]'
                 }`}
               >
+                {isActive && (
+                  <span
+                    className="absolute top-0 inset-x-4 h-[2.5px] rounded-b-full bg-blue-600"
+                    aria-hidden="true"
+                  />
+                )}
                 <span
-                  className={`inline-flex items-center justify-center w-10 h-7 rounded-full transition-colors ${
+                  className={`inline-flex items-center justify-center w-11 h-7 rounded-full transition-colors ${
                     isActive ? 'bg-blue-50 text-blue-600' : 'text-slate-500'
                   }`}
                 >
-                  <Icon className="w-4 h-4" aria-hidden="true" />
+                  <Icon className="w-5 h-5" aria-hidden="true" />
                 </span>
                 <span className="w-full px-0.5 text-center leading-none truncate">
                   {tab.label}

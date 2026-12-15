@@ -144,7 +144,7 @@ export const SmartRoutePanel: React.FC<SmartRoutePanelProps> = ({
                 setServerResult(null);
               }}
               placeholder="เช่น 13.756300"
-              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1565C0]/30"
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/30"
             />
           </div>
           <div>
@@ -157,7 +157,7 @@ export const SmartRoutePanel: React.FC<SmartRoutePanelProps> = ({
                 setServerResult(null);
               }}
               placeholder="เช่น 100.501800"
-              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1565C0]/30"
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/30"
             />
           </div>
           <div className="flex items-end">

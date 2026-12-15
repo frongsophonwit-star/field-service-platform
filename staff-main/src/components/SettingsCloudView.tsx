@@ -708,7 +708,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
         companyTaxId: brandForm.companyTaxId.trim(),
         promptPayId: (brandForm.promptPayId || '').trim(),
         logoUrl: brandForm.logoUrl || '',
-        primaryColor: brandForm.primaryColor || '#0B3D91',
+        primaryColor: brandForm.primaryColor || '#0F244A',
         packageTier: brandForm.packageTier || 'enterprise',
       });
       if (res && res.gasError) {
@@ -1541,14 +1541,14 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
                     {[
-                      { hex: '#0B3D91', name: 'น้ำเงินกรมท่า (ค่าเริ่มต้น)' },
+                      { hex: '#0F244A', name: 'น้ำเงินกรมท่า (ค่าเริ่มต้น)' },
                       { hex: '#0F766E', name: 'เขียวเทอร์ควอยซ์' },
                       { hex: '#1D4ED8', name: 'น้ำเงินโคบอลต์' },
                       { hex: '#4338CA', name: 'น้ำเงินคราม' },
                       { hex: '#B45309', name: 'อำพันวิศวกรรม' },
                       { hex: '#1E293B', name: 'สเลทเข้ม' },
                     ].map((preset) => {
-                      const active = (brandForm.primaryColor || '#0B3D91').toUpperCase() === preset.hex;
+                      const active = (brandForm.primaryColor || '#0F244A').toUpperCase() === preset.hex;
                       return (
                         <button
                           key={preset.hex}
@@ -1567,13 +1567,13 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                       <input
                         type="color"
                         disabled={!isAdmin || busyBrand}
-                        value={brandForm.primaryColor || '#0B3D91'}
+                        value={brandForm.primaryColor || '#0F244A'}
                         onChange={(e) =>
                           setBrandForm((prev) => ({ ...prev, primaryColor: e.target.value.toUpperCase() }))
                         }
                         className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0"
                       />
-                      <span>{(brandForm.primaryColor || '#0B3D91').toUpperCase()}</span>
+                      <span>{(brandForm.primaryColor || '#0F244A').toUpperCase()}</span>
                     </label>
                   </div>
                 </div>
@@ -1614,7 +1614,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                         }
                         className={`flex flex-col justify-between rounded-xl border p-3 text-left transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 ${
                           selected
-                            ? 'border-blue-600 bg-white ring-1 ring-[#0B3D91]/20'
+                            ? 'border-blue-600 bg-white ring-1 ring-[#0F244A]/20'
                             : 'border-slate-200 bg-white/70 hover:bg-white'
                         }`}
                       >
@@ -1668,7 +1668,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                 </p>
                 <div
                   className="mt-2 flex items-start gap-3 border-b-2 pb-3"
-                  style={{ borderColor: brandForm.primaryColor || '#0B3D91' }}
+                  style={{ borderColor: brandForm.primaryColor || '#0F244A' }}
                 >
                   <img
                     src={brandForm.logoUrl || '/icon.svg'}
@@ -1679,7 +1679,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                   <div>
                     <p
                       className="text-base font-extrabold"
-                      style={{ color: brandForm.primaryColor || '#0B3D91' }}
+                      style={{ color: brandForm.primaryColor || '#0F244A' }}
                     >
                       {brandForm.companyName.trim() || DEFAULT_COMPANY_BRANDING.companyName}
                     </p>
@@ -1722,7 +1722,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
                     type="submit"
                     disabled={busyBrand || !brandForm.companyName.trim()}
                     className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60"
-                    style={{ backgroundColor: brandForm.primaryColor || '#0B3D91' }}
+                    style={{ backgroundColor: brandForm.primaryColor || '#0F244A' }}
                   >
                     <Check className="h-4 w-4" />
                     {busyBrand ? 'กำลังบันทึกข้อมูลแบรนด์...' : 'บันทึกข้อมูลแบรนด์ลงระบบ & ชีต'}

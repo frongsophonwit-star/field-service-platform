@@ -87,20 +87,20 @@ export function OwnerPinModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="owner-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 backdrop-blur-xs p-4 no-print"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#09152B]/65 backdrop-blur-xs p-0 sm:p-4 no-print"
     >
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
+      <div className="w-full max-w-md bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-2xl">
+        <div className="bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] px-5 py-4 text-white flex items-start justify-between gap-4">
           <div>
             <h2
               id="owner-modal-title"
-              className="font-display text-lg font-semibold text-navy-900"
+              className="font-display text-lg font-bold text-white"
             >
               {mode === 'unlock'
                 ? 'ปลดล็อกโหมดเจ้าของเว็บ'
                 : 'เปลี่ยนรหัสผ่านเจ้าของเว็บ'}
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-blue-200 mt-0.5">
               {mode === 'unlock'
                 ? 'สำหรับเจ้าของเว็บใช้จัดการโปรเจค แก้ไขข้อมูลหน้าเว็บ เปลี่ยนรหัส PIN และส่งออกไฟล์ HTML'
                 : 'ตั้งรหัส PIN ใหม่เป็นตัวเลข 6 หลักเท่านั้น'}
@@ -110,13 +110,13 @@ export function OwnerPinModal({
             type="button"
             onClick={onClose}
             aria-label="ปิดหน้าต่าง"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 hover:text-navy-900 hover:bg-slate-100 transition-colors"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-blue-100 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {mode === 'unlock' ? (
             <div>
               <label
@@ -139,13 +139,13 @@ export function OwnerPinModal({
                     setError(null);
                   }}
                   placeholder="กรอกรหัส PIN 6 หลัก"
-                  className="w-full pl-3.5 pr-11 py-2.5 text-sm font-mono tracking-widest text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                  className="w-full h-11 pl-3.5 pr-11 text-sm font-mono tracking-widest text-slate-900 bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPw((prev) => !prev)}
                   aria-label={showPw ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-500 hover:text-navy-900"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-[#0F244A] cursor-pointer"
                 >
                   {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -176,7 +176,7 @@ export function OwnerPinModal({
                     setError(null);
                   }}
                   placeholder="กรอกรหัส PIN 6 หลักปัจจุบัน"
-                  className="w-full px-3.5 py-2.5 text-sm font-mono tracking-widest text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                  className="w-full h-11 px-3.5 text-sm font-mono tracking-widest text-slate-900 bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
 
@@ -199,7 +199,7 @@ export function OwnerPinModal({
                     setError(null);
                   }}
                   placeholder="กรอกตัวเลข 6 หลัก"
-                  className="w-full px-3.5 py-2.5 text-sm font-mono tracking-widest text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                  className="w-full h-11 px-3.5 text-sm font-mono tracking-widest text-slate-900 bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
 
@@ -222,7 +222,7 @@ export function OwnerPinModal({
                     setError(null);
                   }}
                   placeholder="กรอกรหัส PIN 6 หลักใหม่อีกครั้ง"
-                  className="w-full px-3.5 py-2.5 text-sm font-mono tracking-widest text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                  className="w-full h-11 px-3.5 text-sm font-mono tracking-widest text-slate-900 bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
 
@@ -231,7 +231,7 @@ export function OwnerPinModal({
                   type="checkbox"
                   checked={showPw}
                   onChange={(e) => setShowPw(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded border-slate-300 text-navy-900"
+                  className="w-4 h-4 rounded border-slate-300 text-blue-600"
                 />
                 <span>แสดงรหัสผ่านที่พิมพ์</span>
               </label>
@@ -239,7 +239,7 @@ export function OwnerPinModal({
           )}
 
           {error && (
-            <p role="alert" className="text-xs font-medium text-red-700">
+            <p role="alert" className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
               {error}
             </p>
           )}
@@ -248,13 +248,13 @@ export function OwnerPinModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+              className="h-11 px-4 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-semibold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-colors"
+              className="inline-flex h-11 items-center gap-1.5 px-5 text-xs font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-sm transition-colors cursor-pointer"
             >
               <Lock className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{mode === 'unlock' ? 'ปลดล็อก' : 'บันทึกรหัสผ่านใหม่'}</span>

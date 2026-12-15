@@ -18,21 +18,23 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
+          'favicon.svg',
           'favicon.ico',
-          'apple-touch-icon.png',
           'icon.svg',
+          'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
+          'pwa-maskable-192x192.png',
           'pwa-maskable-512x512.png',
         ],
         manifest: {
           id: '/',
-          name: 'โสภณวิชญ์ สุขสวัสดิ์ — พอร์ตโฟลิโอ & โชว์รูมรถ',
-          short_name: 'Sophonwit',
+          name: 'TechFlow Center',
+          short_name: 'TechFlow',
           description:
-            'พอร์ตโฟลิโอช่างอาคาร MEP & Civil ระบบเว็บแอป โชว์รูมรถมอเตอร์ไซค์ สด-ผ่อน และศูนย์จัดการหลังบ้าน',
-          theme_color: '#0F172A',
-          background_color: '#FFFFFF',
+            'คลังอะไหล่ช่าง ศูนย์ซ่อมบอร์ดอิเล็กทรอนิกส์ บริการงานช่างอาคาร และแพลตฟอร์มบริหารงานภาคสนาม',
+          theme_color: '#09152B',
+          background_color: '#09152B',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: '/',
@@ -55,7 +57,7 @@ export default defineConfig(() => {
             {
               name: 'ซอฟต์แวร์ & ระบบเว็บ',
               short_name: 'ซอฟต์แวร์',
-              description: 'ระบบเว็บแอป Galaxy STAFF Service และประเมินราคา',
+              description: 'ระบบเว็บแอป TechFlow Staff OS และประเมินราคา',
               url: '/?tab=software',
               icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
@@ -72,6 +74,12 @@ export default defineConfig(() => {
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
+            },
+            {
+              src: '/pwa-maskable-192x192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'maskable',
             },
             {
               src: '/pwa-maskable-512x512.png',

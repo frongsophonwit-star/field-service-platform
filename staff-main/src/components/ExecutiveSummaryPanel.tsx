@@ -139,72 +139,78 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
         </div>
       </div>
 
-      {/* Interactive Screen Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between no-print">
-        <div className="flex items-start gap-2.5">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
-            <FileText className="h-5 w-5" />
+      {/* Interactive Screen Header (TechFlow Navy Gradient Overview Banner) */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#09152B] via-[#0F244A] to-[#173A7A] p-5 text-white shadow-sm no-print">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-emerald-300 ring-1 ring-white/20">
+              <FileText className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-extrabold tracking-tight text-white sm:text-lg">
+                รายงานสรุปส่งผู้บริหาร (Executive Summary)
+              </h2>
+              <p className="mt-0.5 text-xs text-blue-200/90">
+                รวมตัวชี้วัดงานซ่อมบำรุง แผน PM ดิจิทัล และค่าน้ำ-ค่าไฟรายเดือน พร้อมพิมพ์ A4 และส่ง LINE ผู้บริหารในคลิกเดียว
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-base font-bold text-slate-900 sm:text-lg">
-              รายงานสรุปส่งผู้บริหาร (Executive Summary)
-            </h2>
-            <p className="text-xs text-slate-500">
-              รวมตัวชี้วัดงานซ่อมบำรุง แผน PM ดิจิทัล และค่าน้ำ-ค่าไฟรายเดือน พร้อมพิมพ์ A4 และส่ง LINE ผู้บริหารในคลิกเดียว
-            </p>
-          </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            aria-label="เลือกรอบเดือนรายงานผู้บริหาร"
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none"
-          >
-            {monthOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                รอบ: {opt.label}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              aria-label="เลือกรอบเดือนรายงานผู้บริหาร"
+              className="h-11 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white focus:border-blue-400 focus:bg-[#0F244A] focus:outline-none"
+            >
+              {monthOptions.map((opt) => (
+                <option key={opt.value} value={opt.value} className="bg-[#0F244A] text-white">
+                  รอบ: {opt.label}
+                </option>
+              ))}
+            </select>
 
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            พิมพ์ / PDF (A4)
-          </button>
-
-          {onSendExecutiveLineSummary && (
             <button
               type="button"
-              disabled={sendingLine}
-              onClick={handleSendLine}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60 transition cursor-pointer"
+              onClick={() => window.print()}
+              className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-bold text-[#0F244A] shadow-sm hover:bg-blue-50 transition cursor-pointer"
             >
-              <Bell className="h-3.5 w-3.5" />
-              {sendingLine ? 'กำลังส่ง LINE...' : 'ส่งสรุปผู้บริหารเข้า LINE'}
+              <Printer className="h-3.5 w-3.5 text-blue-600" />
+              พิมพ์ / PDF (A4)
             </button>
-          )}
+
+            {onSendExecutiveLineSummary && (
+              <button
+                type="button"
+                disabled={sendingLine}
+                onClick={handleSendLine}
+                className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-60 transition cursor-pointer"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                {sendingLine ? 'กำลังส่ง LINE...' : 'ส่งสรุปผู้บริหารเข้า LINE'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* 4 Executive KPI Cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* 4 Executive KPI Cards (2x2 mobile / 4-col desktop) */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* KPI 1: Repairs */}
-        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-600">
-            <span className="inline-flex items-center gap-1.5">
-              <Wrench className="h-3.5 w-3.5 text-[#0F244A]" /> งานซ่อมบำรุง
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-600">
+            <span className="truncate">งานซ่อมบำรุง</span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+              <Wrench className="h-4 w-4" />
             </span>
-            <span className="font-mono text-[#0F244A]">{summary.repairsCompletionPct}% ปิดงาน</span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold text-slate-900 tabular-nums">{summary.repairsDone}</span>
-            <span className="text-xs font-semibold text-slate-500">/ {summary.repairsTotal} ใบงาน</span>
+            <span className="text-2xl font-extrabold text-[#0F244A] tabular-nums">
+              {(Number(summary.repairsDone) || 0).toLocaleString('th-TH')}
+            </span>
+            <span className="text-xs font-semibold text-slate-500">
+              / {(Number(summary.repairsTotal) || 0).toLocaleString('th-TH')} ({summary.repairsCompletionPct}%)
+            </span>
           </div>
           <div className="mt-1.5 text-[11px] text-slate-600">
             รอทำ {summary.repairsWait} · กำลังทำ {summary.repairsDoing}
@@ -215,19 +221,21 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
         </div>
 
         {/* KPI 2: PM Compliance */}
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
-          <div className="flex items-center justify-between text-xs font-bold text-emerald-800">
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarClock className="h-3.5 w-3.5" /> แผน PM ดิจิทัล
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-600">
+            <span className="truncate">แผน PM ดิจิทัล</span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <CalendarClock className="h-4 w-4" />
             </span>
-            <span className="font-mono">{summary.pmActiveCount} แผน</span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold text-emerald-900 tabular-nums">{summary.pmCompliancePct}%</span>
-            <span className="text-xs font-semibold text-emerald-700">ตรงตามรอบ</span>
+            <span className="text-2xl font-extrabold text-emerald-700 tabular-nums">
+              {(Number(summary.pmCompliancePct) || 0).toLocaleString('th-TH')}%
+            </span>
+            <span className="text-xs font-semibold text-slate-500">({summary.pmActiveCount} แผน)</span>
           </div>
-          <div className="mt-1.5 text-[11px] text-emerald-900">
-            ตรวจแล้วรอบนี้ {summary.pmCompletedInMonth} · ใกล้ครบ {summary.pmDueSoonCount}
+          <div className="mt-1.5 text-[11px] text-slate-600">
+            ตรวจแล้ว {summary.pmCompletedInMonth} · ใกล้ครบ {summary.pmDueSoonCount}
             {summary.pmOverdueCount > 0 && (
               <span className="ml-1 font-bold text-rose-700">· เลยกำหนด {summary.pmOverdueCount}</span>
             )}
@@ -235,37 +243,43 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
         </div>
 
         {/* KPI 3: Electricity */}
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
-          <div className="flex items-center justify-between text-xs font-bold text-amber-900">
-            <span className="inline-flex items-center gap-1.5">
-              <Zap className="h-3.5 w-3.5 text-amber-600" /> การใช้ไฟฟ้า
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-600">
+            <span className="truncate">การใช้ไฟฟ้า</span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+              <Zap className="h-4 w-4" />
             </span>
-            <span className="font-mono text-amber-950">฿{Math.round(summary.electricCost).toLocaleString('th-TH')}</span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold text-amber-950 tabular-nums">
-              {summary.electricUsage.toLocaleString('th-TH')}
+            <span className="text-2xl font-extrabold text-[#0F244A] tabular-nums">
+              {(Number(summary.electricUsage) || 0).toLocaleString('th-TH')}
             </span>
-            <span className="text-xs font-semibold text-amber-800">kWh</span>
+            <span className="text-xs font-semibold text-slate-500">kWh</span>
           </div>
-          <div className="mt-1.5">{renderDeltaBadge(summary.electricDeltaPct)}</div>
+          <div className="mt-1 text-[11px] font-semibold text-amber-700 tabular-nums">
+            ฿{(Number(Math.round(summary.electricCost)) || 0).toLocaleString('th-TH')}
+          </div>
+          <div className="mt-1">{renderDeltaBadge(summary.electricDeltaPct)}</div>
         </div>
 
         {/* KPI 4: Water */}
-        <div className="rounded-2xl border border-sky-200 bg-sky-50/50 p-4">
-          <div className="flex items-center justify-between text-xs font-bold text-sky-900">
-            <span className="inline-flex items-center gap-1.5">
-              <Droplets className="h-3.5 w-3.5 text-sky-600" /> การใช้น้ำประปา
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-600">
+            <span className="truncate">การใช้น้ำประปา</span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600">
+              <Droplets className="h-4 w-4" />
             </span>
-            <span className="font-mono text-sky-950">฿{Math.round(summary.waterCost).toLocaleString('th-TH')}</span>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold text-sky-950 tabular-nums">
-              {summary.waterUsage.toLocaleString('th-TH')}
+            <span className="text-2xl font-extrabold text-[#0F244A] tabular-nums">
+              {(Number(summary.waterUsage) || 0).toLocaleString('th-TH')}
             </span>
-            <span className="text-xs font-semibold text-sky-800">ลบ.ม.</span>
+            <span className="text-xs font-semibold text-slate-500">ลบ.ม.</span>
           </div>
-          <div className="mt-1.5">{renderDeltaBadge(summary.waterDeltaPct)}</div>
+          <div className="mt-1 text-[11px] font-semibold text-sky-700 tabular-nums">
+            ฿{(Number(Math.round(summary.waterCost)) || 0).toLocaleString('th-TH')}
+          </div>
+          <div className="mt-1">{renderDeltaBadge(summary.waterDeltaPct)}</div>
         </div>
       </div>
 
@@ -281,9 +295,9 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
               <li key={r.id}>
                 • <strong>{r.meterName}</strong> ({r.location}) วันที่ {r.readingDate}: ใช้ไป{' '}
                 <strong>
-                  +{r.usage.toLocaleString('th-TH')} {r.unit}
+                  +{(Number(r.usage) || 0).toLocaleString('th-TH')} {r.unit}
                 </strong>{' '}
-                (~฿{Math.round(r.estimatedCost).toLocaleString('th-TH')}){r.note ? ` — ${r.note}` : ''}
+                (~฿{(Number(Math.round(r.estimatedCost)) || 0).toLocaleString('th-TH')}){r.note ? ` — ${r.note}` : ''}
               </li>
             ))}
           </ul>
@@ -299,7 +313,7 @@ export const ExecutiveSummaryPanel: React.FC<ExecutiveSummaryPanelProps> = ({
               สรุปการใช้น้ำ-ไฟแยกตามจุดมิเตอร์ ({summary.monthLabelThai})
             </h3>
             <span className="font-mono text-xs font-bold text-[#0F244A] tabular-nums">
-              รวมประมาณ ฿{Math.round(summary.totalUtilityCost).toLocaleString('th-TH')}
+              รวมประมาณ ฿{(Number(Math.round(summary.totalUtilityCost)) || 0).toLocaleString('th-TH')}
             </span>
           </div>
 

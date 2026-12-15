@@ -47,7 +47,7 @@ export const UploadProgressBanner: React.FC<UploadProgressBannerProps> = ({
       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/80">
         <div
           className={`h-full rounded-full transition-all duration-200 ${
-            isDone ? 'bg-emerald-500' : 'bg-[#1565C0]'
+            isDone ? 'bg-emerald-500' : 'bg-[#1D4ED8]'
           }`}
           style={{ width: `${pct}%` }}
         />

@@ -522,7 +522,7 @@ export const WorkShiftsPanel: React.FC<WorkShiftsPanelProps> = ({
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
             <div
               className={`h-full rounded-full transition-all ${
-                nearLimit ? 'bg-amber-500' : 'bg-[#1565C0]'
+                nearLimit ? 'bg-amber-500' : 'bg-[#1D4ED8]'
               }`}
               style={{ width: `${Math.max(2, pctUsed)}%` }}
             />

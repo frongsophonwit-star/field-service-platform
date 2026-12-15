@@ -83,7 +83,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F4F7FB] p-6">
         <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-[#0B3D91]" />
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-[#0F244A]" />
           <p className="mt-4 text-sm font-bold text-slate-700">กำลังโหลดเอกสาร...</p>
         </div>
       </div>
@@ -160,7 +160,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
         <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
           <header
             className="flex flex-col justify-between gap-4 border-b-2 pb-5 sm:flex-row"
-            style={{ borderColor: activeBrand.primaryColor || '#0B3D91' }}
+            style={{ borderColor: activeBrand.primaryColor || '#0F244A' }}
           >
             <div className="flex items-start gap-3">
               {activeBrand.logoUrl && (
@@ -174,7 +174,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
               <div>
                 <h1
                   className="text-xl font-extrabold"
-                  style={{ color: activeBrand.primaryColor || '#0B3D91' }}
+                  style={{ color: activeBrand.primaryColor || '#0F244A' }}
                 >
                   {activeBrand.companyName}
                 </h1>
@@ -202,7 +202,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
               <div className="text-lg font-extrabold text-slate-900">ใบเสนอราคา / ใบแจ้งยอด</div>
               <div
                 className="mt-0.5 font-mono text-sm font-bold"
-                style={{ color: activeBrand.primaryColor || '#0B3D91' }}
+                style={{ color: activeBrand.primaryColor || '#0F244A' }}
               >
                 {q.id}
               </div>
@@ -232,7 +232,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
               )}
               <div
                 className="pt-1 font-bold"
-                style={{ color: activeBrand.primaryColor || '#0B3D91' }}
+                style={{ color: activeBrand.primaryColor || '#0F244A' }}
               >
                 สถานะเอกสาร: {q.status}
               </div>
@@ -245,7 +245,7 @@ export const PublicDocumentView: React.FC<PublicDocumentViewProps> = ({
               <thead>
                 <tr
                   className="text-white"
-                  style={{ backgroundColor: activeBrand.primaryColor || '#0B3D91' }}
+                  style={{ backgroundColor: activeBrand.primaryColor || '#0F244A' }}
                 >
                   <th className="rounded-tl-xl px-3 py-2.5 text-center">#</th>
                   <th className="px-3 py-2.5">รายการ</th>

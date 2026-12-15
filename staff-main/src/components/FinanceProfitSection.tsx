@@ -204,7 +204,7 @@ export const FinanceProfitSection: React.FC<FinanceProfitSectionProps> = ({
 
         {/* 4 Financial KPI Cards */}
         <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl bg-gradient-to-br from-[#0B3D91] to-[#1565C0] p-4 text-white">
+          <div className="rounded-2xl bg-gradient-to-br from-[#0F244A] to-[#1D4ED8] p-4 text-white">
             <div className="flex items-center justify-between text-xs text-blue-100">
               <span>รายรับจริง (POSTED)</span>
               <DollarSign className="h-4 w-4" />

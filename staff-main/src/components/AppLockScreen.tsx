@@ -58,6 +58,7 @@ import {
   verifyPinAgainstGasRbac,
 } from '../utils/gasModeClient';
 import { createUnifiedAdminUser, verifyUnifiedAdminPin } from '../utils/pinSecurity';
+import { TechFlowLogo } from './TechFlowLogo';
 
 export interface LoginAttendanceNotice {
   activeLog?: AttendanceLog | null;
@@ -611,12 +612,14 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                   />
                 </div>
               ) : (
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md ring-1 ring-white/20">
-                  {isCustomerMode ? <Wrench className="h-5 w-5" /> : <KeyRound className="h-5 w-5" />}
-                </div>
+                <TechFlowLogo
+                  variant={isCustomerMode ? 'center' : 'staff'}
+                  size={44}
+                  className="shrink-0 rounded-xl shadow-md ring-1 ring-white/15"
+                />
               )}
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h1 className="truncate font-display text-lg font-extrabold tracking-tight text-white">
                     {isCustomerMode
                       ? branding?.companyName ||
@@ -624,6 +627,12 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                         'TechFlow'
                       : 'TechFlow Staff OS'}
                   </h1>
+                  {!isCustomerMode && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200 ring-1 ring-emerald-400/40">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      พร้อมปฏิบัติงาน
+                    </span>
+                  )}
                 </div>
                 <p className="mt-0.5 truncate text-[11px] font-medium text-blue-200">
                   {isCustomerMode
@@ -1387,7 +1396,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
             <button
               type="submit"
               disabled={loading || pin.length < 6}
-              className="min-h-[48px] w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+              className="h-11 w-full rounded-xl bg-blue-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
             >
               {loading ? 'กำลังตรวจสอบสิทธิ์ผู้ใช้งาน...' : 'เข้าสู่ระบบ'}
             </button>
@@ -1397,7 +1406,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 type="button"
                 onClick={() => void handleEmergencyPinRecovery()}
                 disabled={loading || recoveryLoading}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
               >
                 <KeyRound className="h-4 w-4" />
                 {recoveryLoading ? 'กำลังขอ PIN ชั่วคราว...' : 'กู้คืน PIN สำหรับ Admin'}
@@ -1409,7 +1418,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 type="button"
                 onClick={handleBiometricUnlock}
                 disabled={biometricLoading || loading}
-                className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#0F244A] transition hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-[#0F244A] transition hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
               >
                 <Fingerprint className="h-5 w-5 text-blue-600" />
                 <ScanFace className="h-5 w-5 text-blue-600" />
@@ -1433,7 +1442,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }
             }}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-100/80 cursor-pointer"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-4 text-xs font-bold text-blue-700 transition hover:bg-blue-100/80 cursor-pointer"
           >
             {isCustomerMode ? (
               <>

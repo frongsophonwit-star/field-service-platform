@@ -238,18 +238,18 @@ export function SpreadsheetImportModal({
       role="dialog"
       aria-modal="true"
       aria-label="พรีวิวข้อมูลก่อนนำเข้า"
-      className="fixed inset-0 z-[100] bg-slate-950/55 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] bg-[#09152B]/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-slate-100 shadow-2xl border border-slate-300">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-slate-900 border-b border-slate-700 px-5 py-4">
+      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto scrollbar-thin rounded-t-2xl sm:rounded-2xl bg-white shadow-2xl border border-slate-200">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-gradient-to-r from-[#09152B] via-[#0F244A] to-[#173A7A] px-5 py-4 text-white">
           <div>
             <h2 className="font-display text-lg font-bold text-white">
               พรีวิวข้อมูลก่อนนำเข้า
             </h2>
-            <p className="text-xs text-slate-300 mt-0.5">
+            <p className="text-xs text-blue-200 mt-0.5">
               ตรวจสอบรายการและราคา แล้วกดยืนยันนำเข้า
             </p>
           </div>
@@ -257,7 +257,7 @@ export function SpreadsheetImportModal({
             type="button"
             onClick={onClose}
             aria-label="ปิดหน้าต่าง"
-            className="p-2 rounded-lg text-slate-300 hover:bg-slate-800"
+            className="p-2 rounded-xl text-blue-100 hover:bg-white/15 hover:text-white cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -265,7 +265,7 @@ export function SpreadsheetImportModal({
 
         <div className="p-5 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-slate-950 bg-amber-500 rounded-xl hover:bg-orange-600 cursor-pointer">
+            <label className="inline-flex h-11 items-center justify-center gap-2 px-4 text-sm font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-sm cursor-pointer transition-colors">
               <Upload className="w-4 h-4" aria-hidden="true" />
               เลือกไฟล์ CSV / Excel
               <input
@@ -279,18 +279,18 @@ export function SpreadsheetImportModal({
             <button
               type="button"
               onClick={() => downloadCsvTemplate(target)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-navy-900 bg-white border border-slate-300 rounded-xl hover:bg-slate-50"
+              className="inline-flex h-11 items-center justify-center gap-2 px-4 text-sm font-medium text-[#0F244A] bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer"
             >
-              <Download className="w-4 h-4" aria-hidden="true" />
+              <Download className="w-4 h-4 text-blue-600" aria-hidden="true" />
               โหลดไฟล์ตัวอย่าง (.csv)
             </button>
             <button
               type="button"
               onClick={downloadCsvTemplatesAll}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-slate-900 bg-slate-100 border border-slate-300 rounded-xl hover:bg-slate-200"
+              className="inline-flex h-11 items-center justify-center gap-2 px-4 text-sm font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 cursor-pointer"
             >
-              <Download className="w-4 h-4" aria-hidden="true" />
-              📄 โหลดไฟล์แม่แบบ CSV ทุกหมวด
+              <Download className="w-4 h-4 text-blue-600" aria-hidden="true" />
+              โหลดไฟล์แม่แบบ CSV ทุกหมวด
             </button>
           </div>
 
@@ -300,13 +300,13 @@ export function SpreadsheetImportModal({
               value={googleSheetUrl}
               onChange={(event) => setGoogleSheetUrl(event.target.value)}
               placeholder="https://docs.google.com/spreadsheets/d/... หรือลิงก์ CSV"
-              className="flex-1 px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+              className="flex-1 h-11 px-3.5 text-xs font-mono bg-slate-50/80 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
             />
             <button
               type="button"
               disabled={busy}
               onClick={handleFetchGoogleSheet}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-sky-600 border border-sky-700 rounded-lg hover:bg-sky-700 disabled:opacity-60"
+              className="inline-flex h-11 items-center justify-center gap-2 px-4 text-xs font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-sm disabled:opacity-60 cursor-pointer"
             >
               {busy ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -335,7 +335,7 @@ export function SpreadsheetImportModal({
                   <button
                     type="button"
                     onClick={onMoveTarget}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-orange-600 rounded-lg hover:bg-orange-700"
+                    className="inline-flex h-10 items-center gap-2 px-4 text-xs font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 cursor-pointer"
                   >
                     ย้ายไปนำเข้าในหมวดที่ถูกต้องทันที
                   </button>
@@ -464,7 +464,7 @@ export function SpreadsheetImportModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              className="h-11 px-4 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer"
             >
               ยกเลิก
             </button>
@@ -472,7 +472,7 @@ export function SpreadsheetImportModal({
               type="button"
               disabled={!items.length || wrongTarget || confirming}
               onClick={handleConfirm}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-950 bg-amber-500 rounded-lg hover:bg-orange-600 disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 px-5 text-xs font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-sm disabled:opacity-50 cursor-pointer"
             >
               {confirming && (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />

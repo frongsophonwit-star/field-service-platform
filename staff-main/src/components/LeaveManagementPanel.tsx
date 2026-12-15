@@ -312,7 +312,7 @@ export const LeaveManagementPanel: React.FC<LeaveManagementPanelProps> = ({
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: Submit Leave Request Form */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs lg:col-span-5">
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:col-span-5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
               <FilePlus2 className="h-4 w-4" />
@@ -430,7 +430,7 @@ export const LeaveManagementPanel: React.FC<LeaveManagementPanelProps> = ({
               type="submit"
               disabled={submitting || estimatedDays <= 0}
               data-testid="leave-submit-btn"
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
             >
               <CalendarCheck2 className="h-4 w-4" />
               {submitting ? 'กำลังส่งคำขอลา...' : 'ส่งคำขอลา'}
@@ -439,7 +439,7 @@ export const LeaveManagementPanel: React.FC<LeaveManagementPanelProps> = ({
         </section>
 
         {/* Right: Leave Requests List & Approval Queue */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs lg:col-span-7">
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:col-span-7">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <CalendarClock className="h-4 w-4 text-[#0F244A]" />
@@ -447,17 +447,22 @@ export const LeaveManagementPanel: React.FC<LeaveManagementPanelProps> = ({
                 รายการคำขอลา ({(Number(visibleRequests.length) || 0).toLocaleString()})
               </h3>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Filter className="h-3.5 w-3.5 text-slate-400" />
+            <div
+              role="tablist"
+              aria-label="กรองสถานะคำขอลา"
+              className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-slate-100/90 p-1 ring-1 ring-slate-200/70 no-scrollbar"
+            >
               {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((st) => (
                 <button
                   key={st}
                   type="button"
+                  role="tab"
+                  aria-selected={statusFilter === st}
                   onClick={() => setStatusFilter(st)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                  className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                     statusFilter === st
-                      ? 'bg-[#0F244A] text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-[#0F244A] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-white hover:text-[#0F244A]'
                   }`}
                 >
                   {st === 'ALL' ? 'ทั้งหมด' : LEAVE_STATUS_LABELS[st]}
@@ -492,7 +497,7 @@ export const LeaveManagementPanel: React.FC<LeaveManagementPanelProps> = ({
                     <article
                       key={item.id}
                       data-testid={`leave-card-${item.id}`}
-                      className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-blue-200"
+                      className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:border-blue-200"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
@@ -552,7 +557,7 @@ export const LeaveManagementPanel: React.FC<LeaveManagementPanelProps> = ({
                             onClick={() =>
                               setReviewTarget({ request: item, decision: 'REJECTED' })
                             }
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50 cursor-pointer"
+                            className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-4 text-xs font-bold text-rose-700 transition hover:bg-rose-50 cursor-pointer"
                           >
                             <XCircle className="h-3.5 w-3.5" />
                             ปฏิเสธ
@@ -563,7 +568,7 @@ export const LeaveManagementPanel: React.FC<LeaveManagementPanelProps> = ({
                             onClick={() =>
                               setReviewTarget({ request: item, decision: 'APPROVED' })
                             }
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 cursor-pointer"
+                            className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 cursor-pointer"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             อนุมัติวันลา

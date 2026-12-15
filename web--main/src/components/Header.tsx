@@ -5,6 +5,7 @@ import { DEFAULT_SITE_CONFIG, SiteConfig } from '../utils/portfolioLogic';
 import { PublicCategoryId } from './CategoryShortcutCards';
 import { EditableText } from './EditableText';
 import { PWAInstallButton, ShareAppButton } from './PWAControls';
+import { TechFlowLogo } from './TechFlowLogo';
 
 interface HeaderProps {
   lang: PortfolioLang;
@@ -79,8 +80,13 @@ export function Header({
         <button
           type="button"
           onClick={() => onSelectCategory(siteConfig.showStore ? 'store' : 'software')}
-          className="font-display text-base sm:text-lg font-bold tracking-tight text-navy-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 rounded-sm cursor-pointer"
+          className="inline-flex items-center gap-2.5 font-display text-base sm:text-lg font-bold tracking-tight text-navy-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 rounded-sm cursor-pointer"
         >
+          <TechFlowLogo
+            variant="center"
+            size={30}
+            className="shrink-0 rounded-lg shadow-xs"
+          />
           <EditableText id="header.brandName" defaultValue={t.brandName} />
         </button>
 

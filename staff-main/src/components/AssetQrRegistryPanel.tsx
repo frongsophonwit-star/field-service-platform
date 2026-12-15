@@ -103,7 +103,7 @@ export const AssetQrRegistryPanel: React.FC<AssetQrRegistryPanelProps> = ({
     QRCode.toDataURL(targetUrl, {
       width: 320,
       margin: 2,
-      color: { dark: '#0B3D91', light: '#FFFFFF' },
+      color: { dark: '#0F244A', light: '#FFFFFF' },
     })
       .then((dataUrl) => {
         if (active) setStickerQrUrl(dataUrl);
@@ -519,8 +519,9 @@ export const AssetQrRegistryPanel: React.FC<AssetQrRegistryPanelProps> = ({
 
       {/* Printable QR Sticker Modal */}
       {stickerAsset && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-[#09152B]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white border border-slate-200/80 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:pb-5 shadow-2xl space-y-4">
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
             <div className="flex items-center justify-between print:hidden">
               <h3 className="text-base font-bold text-slate-900">สติกเกอร์ QR ประจำเครื่องจักร</h3>
               <button

@@ -1941,125 +1941,155 @@ export function TechnicianOSView({
       </details>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-blue-600" />
-              <h2 className="font-display text-base font-bold text-[#0F244A]">ด่านบังคับ LOTO ก่อนเริ่มงาน</h2>
-            </div>
-            {gate.requires_loto && (
-              <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-700">
-                LOTO + PPE
-              </span>
-            )}
-          </div>
-          <div className="space-y-3">
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={gate.requires_loto}
-                onChange={(event) => updateGate('requires_loto', event.target.checked)}
-              />
-              งานนี้ต้องตัดแยกพลังงาน (LOTO)
-            </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={gate.ppe_checked}
-                onChange={(event) => updateGate('ppe_checked', event.target.checked)}
-              />
-              ตรวจอุปกรณ์ PPE ครบถ้วน
-            </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={gate.risk_assessed}
-                onChange={(event) => updateGate('risk_assessed', event.target.checked)}
-              />
-              ประเมินความเสี่ยงแล้ว
-            </label>
-            {gate.requires_loto && (
-              <>
-                <label className="flex items-center gap-2 text-sm text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={gate.loto_verified}
-                    onChange={(event) => updateGate('loto_verified', event.target.checked)}
-                  />
-                  ยืนยัน LOTO / ตัดแยกพลังงานแล้ว
-                </label>
-                <label className="flex items-center gap-2 text-sm text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={padlockChecked}
-                    onChange={(event) => {
-                      setPadlockChecked(event.target.checked);
-                      setWorkStarted(false);
-                    }}
-                  />
-                  คล้องแม่กุญแจ Padlock &amp; ติดป้าย Tagout ครบถ้วน
-                </label>
-                <input
-                  type="text"
-                  value={gate.permit_number || ''}
-                  onChange={(event) => updateGate('permit_number', event.target.value)}
-                  placeholder="เลขใบอนุญาต Work Permit / LOTO"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                />
-              </>
-            )}
-          </div>
-          <div
-            className={`mt-4 rounded-xl px-3 py-2 text-sm font-semibold ${
-              gateResult.allowed && (!gate.requires_loto || padlockChecked)
-                ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border border-rose-200 bg-rose-50 text-rose-800'
-            }`}
-          >
-            {gateResult.allowed && (!gate.requires_loto || padlockChecked)
-              ? 'ผ่านด่านความปลอดภัย LOTO + PPE + Padlock (พร้อมปฏิบัติงาน)'
-              : gate.requires_loto && !padlockChecked
-                ? 'กรุณายืนยันการคล้องแม่กุญแจ Padlock & Tagout'
-                : gateResult.reason}
-          </div>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              disabled={!gateResult.allowed || (gate.requires_loto && !padlockChecked)}
-              onClick={handleStartWork}
-              className="min-h-[44px] flex-1 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 cursor-pointer"
+        {(() => {
+          const isLotoSafe = gateResult.allowed && (!gate.requires_loto || padlockChecked);
+          return (
+            <article
+              className={`rounded-2xl border p-4 shadow-sm transition-all ${
+                isLotoSafe
+                  ? 'border-emerald-300 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-50/40 ring-1 ring-emerald-200/80'
+                  : 'border-slate-200/80 bg-white'
+              }`}
             >
-              {workStarted ? 'กำลังปฏิบัติงาน (LOTO ปลอดภัย)' : 'ยืนยันเริ่มงานปลอดภัย'}
-            </button>
-            {workStarted && gate.requires_loto && (
-              <button
-                type="button"
-                onClick={() => setLotoUnlockModalOpen(true)}
-                className="min-h-[44px] rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-bold text-amber-900 transition hover:bg-amber-100 cursor-pointer"
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
+                      isLotoSafe
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'bg-rose-50 text-rose-600 ring-1 ring-rose-200'
+                    }`}
+                  >
+                    <ShieldCheck className="h-5 w-5" />
+                  </span>
+                  <h2 className="font-display text-base font-bold text-[#0F244A]">
+                    ด่านบังคับ LOTO ก่อนเริ่มงาน
+                  </h2>
+                </div>
+                {gate.requires_loto && (
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
+                      isLotoSafe
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-rose-200 bg-rose-50 text-rose-700'
+                    }`}
+                  >
+                    {isLotoSafe ? 'LOTO ปลอดภัย' : 'LOTO + PPE'}
+                  </span>
+                )}
+              </div>
+              <div className="space-y-3">
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={gate.requires_loto}
+                    onChange={(event) => updateGate('requires_loto', event.target.checked)}
+                  />
+                  งานนี้ต้องตัดแยกพลังงาน (LOTO)
+                </label>
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={gate.ppe_checked}
+                    onChange={(event) => updateGate('ppe_checked', event.target.checked)}
+                  />
+                  ตรวจอุปกรณ์ PPE ครบถ้วน
+                </label>
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={gate.risk_assessed}
+                    onChange={(event) => updateGate('risk_assessed', event.target.checked)}
+                  />
+                  ประเมินความเสี่ยงแล้ว
+                </label>
+                {gate.requires_loto && (
+                  <>
+                    <label className="flex items-center gap-2 text-sm text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={gate.loto_verified}
+                        onChange={(event) => updateGate('loto_verified', event.target.checked)}
+                      />
+                      ยืนยัน LOTO / ตัดแยกพลังงานแล้ว
+                    </label>
+                    <label className="flex items-center gap-2 text-sm text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={padlockChecked}
+                        onChange={(event) => {
+                          setPadlockChecked(event.target.checked);
+                          setWorkStarted(false);
+                        }}
+                      />
+                      คล้องแม่กุญแจ Padlock &amp; ติดป้าย Tagout ครบถ้วน
+                    </label>
+                    <input
+                      type="text"
+                      value={gate.permit_number || ''}
+                      onChange={(event) => updateGate('permit_number', event.target.value)}
+                      placeholder="เลขใบอนุญาต Work Permit / LOTO"
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"
+                    />
+                  </>
+                )}
+              </div>
+              <div
+                className={`mt-4 flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                  isLotoSafe
+                    ? 'border border-emerald-300 bg-emerald-600 text-white shadow-sm'
+                    : 'border border-rose-200 bg-rose-50 text-rose-800'
+                }`}
               >
-                ปลดล็อก LOTO
-              </button>
-            )}
-          </div>
-          <ConfirmActionModal
-            open={lotoUnlockModalOpen}
-            variant="loto"
-            title="ยืนยันการปลดล็อก LOTO และคืนพลังงานระบบ"
-            description="กรุณาตรวจสอบว่าพื้นที่ปลอดภัย บุคลากรออกจากจุดเสี่ยงครบถ้วน และพร้อมคืนพลังงานก่อนปลดล็อกแม่กุญแจ LOTO"
-            details={[
-              `ใบงาน: ${(reportWorkOrderCode || workOrderCode || 'WO-H-LOTO').trim()}`,
-              `เลขใบอนุญาต Work Permit: ${(gate.permit_number || '-').trim()}`,
-              'ระบบจะตรวจสอบสิทธิ์ฝั่งเซิร์ฟเวอร์และบันทึกลง 08_audit_log แบบ Append-Only',
-            ]}
-            confirmLabel="ยืนยันปลดล็อก LOTO"
-            requireReason
-            reasonLabel="เหตุผล / ผลตรวจความปลอดภัยก่อนปลดล็อก LOTO"
-            reasonPlaceholder="เช่น ตรวจเช็กพื้นที่เรียบร้อย เครื่องจักรพร้อมเดินระบบ..."
-            busy={lotoUnlockBusy}
-            onConfirm={handleConfirmLotoUnlock}
-            onCancel={() => setLotoUnlockModalOpen(false)}
-          />
-        </article>
+                <ShieldCheck className="h-4.5 w-4.5 shrink-0" />
+                <span>
+                  {isLotoSafe
+                    ? 'ผ่านด่านความปลอดภัย LOTO + PPE + Padlock (พร้อมปฏิบัติงาน)'
+                    : gate.requires_loto && !padlockChecked
+                      ? 'กรุณายืนยันการคล้องแม่กุญแจ Padlock & Tagout'
+                      : gateResult.reason}
+                </span>
+              </div>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={!isLotoSafe}
+                  onClick={handleStartWork}
+                  className="h-11 flex-1 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 cursor-pointer"
+                >
+                  {workStarted ? 'กำลังปฏิบัติงาน (LOTO ปลอดภัย)' : 'ยืนยันเริ่มงานปลอดภัย'}
+                </button>
+                {workStarted && gate.requires_loto && (
+                  <button
+                    type="button"
+                    onClick={() => setLotoUnlockModalOpen(true)}
+                    className="h-11 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-900 transition hover:bg-amber-100 cursor-pointer"
+                  >
+                    ปลดล็อก LOTO
+                  </button>
+                )}
+              </div>
+              <ConfirmActionModal
+                open={lotoUnlockModalOpen}
+                variant="loto"
+                title="ยืนยันการปลดล็อก LOTO และคืนพลังงานระบบ"
+                description="กรุณาตรวจสอบว่าพื้นที่ปลอดภัย บุคลากรออกจากจุดเสี่ยงครบถ้วน และพร้อมคืนพลังงานก่อนปลดล็อกแม่กุญแจ LOTO"
+                details={[
+                  `ใบงาน: ${(reportWorkOrderCode || workOrderCode || 'WO-H-LOTO').trim()}`,
+                  `เลขใบอนุญาต Work Permit: ${(gate.permit_number || '-').trim()}`,
+                  'ระบบจะตรวจสอบสิทธิ์ฝั่งเซิร์ฟเวอร์และบันทึกลง 08_audit_log แบบ Append-Only',
+                ]}
+                confirmLabel="ยืนยันปลดล็อก LOTO"
+                requireReason
+                reasonLabel="เหตุผล / ผลตรวจความปลอดภัยก่อนปลดล็อก LOTO"
+                reasonPlaceholder="เช่น ตรวจเช็กพื้นที่เรียบร้อย เครื่องจักรพร้อมเดินระบบ..."
+                busy={lotoUnlockBusy}
+                onConfirm={handleConfirmLotoUnlock}
+                onCancel={() => setLotoUnlockModalOpen(false)}
+              />
+            </article>
+          );
+        })()}
 
         <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
           <div className="mb-4 flex items-center gap-2">

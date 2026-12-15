@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Delete, Lock, Play } from 'lucide-react';
+import { Delete, Play } from 'lucide-react';
+import { TechFlowLogo } from './TechFlowLogo';
 import {
   STAFF_DEMO_PIN,
   StaffMember,
@@ -116,9 +117,11 @@ export function AppLockScreen({
       <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
         {/* Title & Clear Demo Context */}
         <div className="text-center space-y-2">
-          <div className="w-11 h-11 rounded-xl bg-slate-100 text-navy-900 flex items-center justify-center mx-auto">
-            <Lock className="w-5 h-5" aria-hidden="true" />
-          </div>
+          <TechFlowLogo
+            variant="staff"
+            size={48}
+            className="mx-auto rounded-2xl shadow-md"
+          />
           <h3 className="font-display text-xl font-bold text-navy-900">
             เข้าสู่ระบบพนักงาน
           </h3>

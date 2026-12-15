@@ -763,7 +763,7 @@ export const BeforeAfterImpactPanel: React.FC<BeforeAfterImpactPanelProps> = ({
                   onClick={() => setSelectedScenarioId(scenario.id)}
                   className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition cursor-pointer ${
                     isSelected
-                      ? 'border-blue-600 bg-blue-50/40 ring-1 ring-[#0B3D91]/20'
+                      ? 'border-blue-600 bg-blue-50/40 ring-1 ring-[#0F244A]/20'
                       : 'border-slate-200 bg-white hover:bg-slate-50'
                   }`}
                 >

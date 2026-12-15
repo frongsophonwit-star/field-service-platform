@@ -1,34 +1,46 @@
 @import "tailwindcss";
 
+:root {
+  --tf-bg: #F4F7FB;
+  --tf-surface: #FFFFFF;
+  --tf-navy-950: #09152B;
+  --tf-navy-900: #0F244A;
+  --tf-navy-800: #173A7A;
+  --tf-blue-600: #1D4ED8;
+  --tf-blue-500: #2563EB;
+}
+
 @theme {
-  --font-display: "Prompt", system-ui, -apple-system, sans-serif;
+  --font-display: "IBM Plex Sans Thai", "Prompt", system-ui, -apple-system, sans-serif;
   --font-sans: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-navy-950: #09152b;
-  --color-navy-900: #0f244a;
-  --color-navy-800: #173a7a;
-  --color-navy-700: #1e4b9b;
-  --color-surface: #f4f7fb;
-  --color-electric: #1d4ed8;
+  --color-navy-950: #09152B;
+  --color-navy-900: #0F244A;
+  --color-navy-800: #173A7A;
+  --color-navy-700: #1E4B9B;
+  --color-surface: #F4F7FB;
+  --color-electric: #1D4ED8;
 }
 
 @layer base {
   html {
-    font-family: var(--font-sans);
+    font-family: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
     scroll-padding-top: 5rem;
-    background-color: #f4f7fb;
-    color: #0f172a;
+    background-color: var(--tf-bg);
+    color: #0F172A;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    background-color: #f4f7fb;
-    color: #0f172a;
+    font-family: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+    background-color: var(--tf-bg);
+    color: #0F172A;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+    letter-spacing: -0.015em;
   }
 }
 
@@ -38,6 +50,35 @@
 
 .text-balance {
   text-wrap: balance;
+}
+
+/* Clean Thin Scrollbar */
+.scrollbar-thin,
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 36, 74, 0.22) transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar,
+html::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track,
+html::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb,
+html::-webkit-scrollbar-thumb {
+  background-color: rgba(15, 36, 74, 0.2);
+  border-radius: 9999px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover,
+html::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(29, 78, 216, 0.45);
 }
 
 .pb-safe {

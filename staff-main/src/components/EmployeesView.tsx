@@ -213,7 +213,7 @@ const ATTENDANCE_STATUS_META: Record<
   COMPLETED: {
     label: 'ออกงานปกติ',
     badgeClass: 'border-blue-200 bg-blue-50 text-[#0F244A]',
-    dotClass: 'bg-[#1565C0]',
+    dotClass: 'bg-[#1D4ED8]',
   },
   AUTO_CLOSED: {
     label: 'ปิดรอบอัตโนมัติ (รอตรวจสอบ)',
@@ -2110,7 +2110,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                                 type="checkbox"
                                 checked={checked}
                                 onChange={() => togglePermissionKey(opt.key)}
-                                className="h-4 w-4 rounded border-slate-300 text-[#0F244A] focus:ring-[#1565C0]"
+                                className="h-4 w-4 rounded border-slate-300 text-[#0F244A] focus:ring-[#1D4ED8]"
                               />
                               <span className="truncate">{opt.label}</span>
                             </label>
@@ -3695,8 +3695,8 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
 
       {/* Employee Profile & Assigned Jobs Modal */}
       {inspectEmployee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#09152B]/60 p-0 backdrop-blur-xs sm:items-center sm:p-4 overflow-y-auto">
+          <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
