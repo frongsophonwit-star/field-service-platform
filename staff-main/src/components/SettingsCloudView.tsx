@@ -97,6 +97,7 @@ interface SettingsCloudViewProps {
   lineDeliveryMode?: LineDeliveryMode;
   lineLogs: LineNotificationLog[];
   isSyncing: boolean;
+  isOnline?: boolean;
   isInstallable: boolean;
   isInstalled: boolean;
   isIOS: boolean;
@@ -194,6 +195,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
   lineDeliveryMode = 'unconfigured',
   lineLogs,
   isSyncing,
+  isOnline,
   isInstallable,
   isInstalled,
   isIOS,
@@ -241,6 +243,26 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
 }) => {
   const isAdmin = currentUser.accessRole === 'Admin';
   const canViewAuditLogs = isAdmin || Boolean(currentUser.granular?.canViewAuditLogs);
+  const [isBrowserOnline, setIsBrowserOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => setIsBrowserOnline(true);
+    const handleOffline = () => setIsBrowserOnline(false);
+    setIsBrowserOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+  const liveNavigatorOnline = typeof navigator !== 'undefined' ? navigator.onLine : isBrowserOnline;
+  const effectiveOnline =
+    isOnline === undefined || (!isOnline && (isBrowserOnline || liveNavigatorOnline))
+      ? isBrowserOnline || liveNavigatorOnline
+      : isOnline;
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() =>
     getNativeNotificationPermission()
   );
@@ -495,12 +517,19 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
       });
       return;
     }
+    if (!effectiveOnline) {
+      setCloudMsg({
+        text: 'อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง',
+        isError: true,
+      });
+      return;
+    }
     setBusyGas(true);
     try {
       await onSaveGasUrl(trimmed);
       const testRes = await onTestGasConnection(trimmed);
       setCloudMsg({
-        text: `เชื่อมต่อ Google Apps Script สำเร็จ (${testRes.spreadsheetName} · ${testRes.latencyMs} ms)`,
+        text: `เชื่อมต่อ Google Apps Script สำเร็จ (${testRes.spreadsheetName} · ${(Number(testRes.latencyMs) || 0).toLocaleString('th-TH')} ms)`,
       });
     } catch (err) {
       setCloudMsg({
@@ -531,11 +560,18 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
 
   const handleTestGas = async () => {
     setCloudMsg(null);
+    if (!effectiveOnline) {
+      setCloudMsg({
+        text: 'อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง',
+        isError: true,
+      });
+      return;
+    }
     setBusyGas(true);
     try {
       const res = await onTestGasConnection(gasUrlInput.trim() || undefined);
       setCloudMsg({
-        text: `ทดสอบเชื่อมต่อสำเร็จ: "${res.spreadsheetName}" (ตอบกลับใน ${res.latencyMs} ms)`,
+        text: `ทดสอบเชื่อมต่อสำเร็จ: "${res.spreadsheetName}" (ตอบกลับใน ${(Number(res.latencyMs) || 0).toLocaleString('th-TH')} ms)`,
       });
     } catch (err) {
       setCloudMsg({
@@ -549,11 +585,18 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
 
   const handlePullGas = async () => {
     setCloudMsg(null);
+    if (!effectiveOnline) {
+      setCloudMsg({
+        text: 'อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง',
+        isError: true,
+      });
+      return;
+    }
     setBusyGas(true);
     try {
       const counts = await onPullFromGas();
       setCloudMsg({
-        text: `ดึงข้อมูลล่าสุดจาก Google Apps Script สำเร็จ (งานซ่อม ${counts.repairs} · อะไหล่ ${counts.products} · ใบเสนอราคา ${counts.quotations})`,
+        text: `ดึงข้อมูลล่าสุดจาก Google Apps Script สำเร็จ (งานซ่อม ${(Number(counts.repairs) || 0).toLocaleString('th-TH')} · อะไหล่ ${(Number(counts.products) || 0).toLocaleString('th-TH')} · ใบเสนอราคา ${(Number(counts.quotations) || 0).toLocaleString('th-TH')})`,
       });
     } catch (err) {
       setCloudMsg({
@@ -1939,10 +1982,18 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <span
               className={`text-xs font-bold ${
-                backupConfig.gasWebAppUrl ? 'text-emerald-700' : 'text-amber-700'
+                !effectiveOnline
+                  ? 'text-rose-700'
+                  : backupConfig.gasWebAppUrl
+                    ? 'text-emerald-700'
+                    : 'text-amber-700'
               }`}
             >
-              {backupConfig.gasWebAppUrl ? '● เชื่อมต่อ Web App URL แล้ว' : '● ยังไม่ได้ตั้งค่า URL'}
+              {!effectiveOnline
+                ? '● ออฟไลน์ (ตรวจสอบอินเทอร์เน็ต)'
+                : backupConfig.gasWebAppUrl
+                  ? '● ออนไลน์ · เชื่อมต่อ Web App URL แล้ว'
+                  : '● ออนไลน์ · ยังไม่ได้ตั้งค่า URL'}
             </span>
             {backupConfig.gasWebAppUrl && (
               <button
@@ -2012,12 +2063,12 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
             </label>
           </div>
 
-          {backupConfig.gasWebAppUrl && (
+          {(backupConfig.gasWebAppUrl || /\/exec(\?|$)/i.test(gasUrlInput.trim())) && (
             <div className="flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={handlePullGas}
-                disabled={busyGas || isSyncing}
+                disabled={busyGas || isSyncing || !effectiveOnline}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${busyGas || isSyncing ? 'animate-spin' : ''}`} />
@@ -2027,7 +2078,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               <button
                 type="button"
                 onClick={onRequestBackupToSheet}
-                disabled={busyGas || isSyncing}
+                disabled={busyGas || isSyncing || !effectiveOnline}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 <Cloud className="h-3.5 w-3.5" />
@@ -2037,7 +2088,7 @@ export const SettingsCloudView: React.FC<SettingsCloudViewProps> = ({
               <button
                 type="button"
                 onClick={handleTestGas}
-                disabled={busyGas || isSyncing}
+                disabled={busyGas || isSyncing || !effectiveOnline}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
               >
                 ทดสอบการเชื่อมต่อ

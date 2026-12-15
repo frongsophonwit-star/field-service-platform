@@ -110,7 +110,12 @@ import {
   MobileNotificationBanner,
   MobileNotificationDrawer,
 } from './components/MobileNotificationBanner';
-import { formatThaiDateTime, isWebStorefrontRepairTicket } from './utils/repairLogic';
+import {
+  buildSheetRowsFromRepairs,
+  formatThaiDateTime,
+  isWebStorefrontRepairTicket,
+  parseRepairsFromSheetRows,
+} from './utils/repairLogic';
 import {
   isUrgentOrLotoWorkOrder,
   sendStaffLineAlertBestEffort,
@@ -155,7 +160,6 @@ import {
   SESSION_STORAGE_KEYS,
   type GalaxyHistoryState,
 } from './utils/appHistory';
-import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import {
   cacheEmployeesOffline,
@@ -189,7 +193,12 @@ import { MeterOcrScanner } from './components/MeterOcrScanner';
 import { QuickGuideDrawer } from './components/QuickGuideDrawer';
 import type { QuickGuideTopicId } from './utils/quickGuides';
 import { DEFAULT_IMPACT_BASELINE } from './utils/impactAnalytics';
-import { getEffectiveGasUrl } from './utils/gasModeClient';
+import {
+  getActiveGasMode,
+  getEffectiveGasUrl,
+  readGasModeConfig,
+  saveGasModeConfig,
+} from './utils/gasModeClient';
 import {
   DEFAULT_INDUSTRY_PROFILE_CONFIG,
   normalizeIndustryProfileConfig,
@@ -347,7 +356,22 @@ function resolveOfflineSyncState(
 }
 
 export default function App() {
-  const isOnline = useOnlineStatus();
+  const [isBrowserOnline, setIsBrowserOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => setIsBrowserOnline(true);
+    const handleOffline = () => setIsBrowserOnline(false);
+    setIsBrowserOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+  const isOnline = isBrowserOnline;
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
   const [iosInstallGuideOpen, setIosInstallGuideOpen] = useState(false);
@@ -2871,194 +2895,428 @@ export default function App() {
     };
   };
 
-  const handleSaveGasUrl = async (gasWebAppUrl: string) => {
-    if (!authToken || authToken === 'offline-verified') {
-      throw new Error('กรุณาเชื่อมต่อออนไลน์เพื่อตั้งค่า Google Apps Script');
-    }
-    const res = await fetch('/api/gas/config', {
-      method: 'POST',
-      headers: authHeaders(authToken),
-      body: JSON.stringify({ gasWebAppUrl }),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      backupConfig?: CloudBackupConfig;
-      error?: string;
-      forceLogout?: boolean;
-    };
-    if (!res.ok || !data.backupConfig) {
-      if (data.forceLogout) handleLogout(data.error);
-      throw new Error(data.error || 'บันทึก Web App URL ไม่สำเร็จ');
-    }
-    setBackupConfig(data.backupConfig);
+  const isBrowserCurrentlyOnline = () =>
+    isBrowserOnline || (typeof navigator !== 'undefined' && navigator.onLine);
+
+  const persistGasUrlLocally = (nextUrl: string) => {
     try {
-      const lineRes = await fetch('/api/line/status', {
-        headers: authHeaders(authToken),
-      });
-      if (lineRes.ok) {
-        const lineData = (await lineRes.json()) as {
-          configured?: boolean;
-          deliveryMode?: LineDeliveryMode;
-        };
-        setLineConfigured(Boolean(lineData.configured));
-        if (lineData.deliveryMode) setLineDeliveryMode(lineData.deliveryMode);
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const activeMode = getActiveGasMode(window.localStorage);
+        const currentCfg = readGasModeConfig(activeMode, window.localStorage);
+        saveGasModeConfig(
+          activeMode,
+          {
+            ...currentCfg,
+            gasUrl: nextUrl,
+          },
+          window.localStorage
+        );
       }
     } catch {
-      // Ignore transient refresh failure
+      // Ignore storage restrictions in Incognito or sandboxed contexts
     }
   };
 
+  const handleSaveGasUrl = async (gasWebAppUrl: string) => {
+    const trimmed = gasWebAppUrl.trim();
+    if (trimmed && !isBrowserCurrentlyOnline()) {
+      throw new Error('อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตเพื่อตั้งค่า Google Apps Script');
+    }
+    if (trimmed && !/^https:\/\/.+/i.test(trimmed)) {
+      throw new Error('URL ของ Google Apps Script ต้องขึ้นต้นด้วย https:// และลงท้ายด้วย /exec');
+    }
+
+    persistGasUrlLocally(trimmed);
+    setBackupConfig((prev) => ({
+      ...prev,
+      gasWebAppUrl: trimmed || null,
+    }));
+
+    if (authToken && authToken !== 'offline-verified') {
+      try {
+        const res = await fetch('/api/gas/config', {
+          method: 'POST',
+          headers: authHeaders(authToken),
+          body: JSON.stringify({ gasWebAppUrl: trimmed }),
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const data = (await res.json().catch(() => ({}))) as {
+            backupConfig?: CloudBackupConfig;
+            error?: string;
+            forceLogout?: boolean;
+          };
+          if (!res.ok || !data.backupConfig) {
+            if (data.forceLogout) handleLogout(data.error);
+            if (res.status !== 404 && res.status !== 405 && data.error) {
+              throw new Error(data.error);
+            }
+          } else {
+            setBackupConfig(data.backupConfig);
+          }
+        }
+        const lineRes = await fetch('/api/line/status', {
+          headers: authHeaders(authToken),
+        }).catch(() => null);
+        if (lineRes && lineRes.ok) {
+          const lineData = (await lineRes.json().catch(() => ({}))) as {
+            configured?: boolean;
+            deliveryMode?: LineDeliveryMode;
+          };
+          setLineConfigured(Boolean(lineData.configured));
+          if (lineData.deliveryMode) setLineDeliveryMode(lineData.deliveryMode);
+        }
+      } catch (err) {
+        if (err instanceof Error && !/Failed to fetch|NetworkError/i.test(err.message)) {
+          throw err;
+        }
+      }
+    }
+  };
+
+  const testGasConnectionDirect = async (targetUrl: string) => {
+    const startedAt = Date.now();
+    const url = new URL(targetUrl);
+    url.searchParams.set('action', 'ping');
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      cache: 'no-store',
+    });
+    const rawText = await res.text();
+    let parsed: {
+      ok?: boolean;
+      suspended?: boolean;
+      spreadsheetId?: string;
+      spreadsheetName?: string;
+      spreadsheetUrl?: string;
+      tabs?: unknown[];
+      branding?: CompanyBranding;
+      error?: string;
+    } = {};
+    try {
+      parsed = JSON.parse(rawText) as typeof parsed;
+    } catch {
+      if (!res.ok) {
+        throw new Error(`Google Apps Script ตอบกลับ HTTP ${res.status}`);
+      }
+      throw new Error(
+        'Google Apps Script ไม่ได้ส่งข้อมูล JSON กลับมา (กรุณาตรวจสอบ Deploy URL ลงท้าย /exec และสิทธิ์เป็น Anyone)'
+      );
+    }
+    if (parsed.suspended) {
+      setSystemSuspended({
+        message: parsed.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์',
+      });
+      setAuthToken(null);
+      throw new Error(parsed.error || 'ระบบถูกระงับการใช้งานชั่วคราว');
+    }
+    if (!res.ok || parsed.ok === false) {
+      throw new Error(
+        parsed.error || `ทดสอบเชื่อมต่อ Google Apps Script ไม่สำเร็จ (HTTP ${res.status})`
+      );
+    }
+    const latencyMs = Math.max(1, Date.now() - startedAt);
+    const spreadsheetName = parsed.spreadsheetName || backupConfig.spreadsheetName || 'ระบบงานช่าง';
+    const tabs = Array.isArray(parsed.tabs) ? parsed.tabs.map((t) => String(t)) : [];
+    setBackupConfig((prev) => ({
+      ...prev,
+      gasWebAppUrl: targetUrl,
+      spreadsheetId: parsed.spreadsheetId || prev.spreadsheetId,
+      spreadsheetName,
+      spreadsheetUrl: parsed.spreadsheetUrl || prev.spreadsheetUrl,
+      folderPath: `Google Apps Script Web App → ${spreadsheetName}`,
+    }));
+    if (parsed.branding) {
+      setBranding(parsed.branding);
+    }
+    return {
+      spreadsheetName,
+      latencyMs,
+      tabs,
+    };
+  };
+
   const handleTestGasConnection = async (gasWebAppUrl?: string) => {
-    if (!authToken || authToken === 'offline-verified') {
-      throw new Error('กรุณาเชื่อมต่อออนไลน์เพื่อทดสอบการเชื่อมต่อ');
+    if (!isBrowserCurrentlyOnline()) {
+      throw new Error('อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตเพื่อทดสอบการเชื่อมต่อ');
+    }
+    const targetUrl = (gasWebAppUrl ?? backupConfig.gasWebAppUrl ?? getEffectiveGasUrl('PROD') ?? '').trim();
+    if (!targetUrl) {
+      throw new Error('กรุณาระบุ Google Apps Script Web App URL (ลงท้ายด้วย /exec)');
     }
     setIsSyncing(true);
     try {
-      const res = await fetch('/api/gas/test', {
-        method: 'POST',
-        headers: authHeaders(authToken),
-        body: JSON.stringify(gasWebAppUrl ? { gasWebAppUrl } : {}),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        suspended?: boolean;
-        spreadsheetName?: string;
-        latencyMs?: number;
-        tabs?: string[];
-        backupConfig?: CloudBackupConfig;
-        branding?: CompanyBranding;
-        error?: string;
-        forceLogout?: boolean;
-      };
-      if (res.status === 503 && data.suspended) {
-        setSystemSuspended({
-          message: data.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์',
-        });
-        setAuthToken(null);
-        throw new Error(data.error || 'ระบบถูกระงับการใช้งานชั่วคราว');
+      if (authToken && authToken !== 'offline-verified') {
+        const res = await fetch('/api/gas/test', {
+          method: 'POST',
+          headers: authHeaders(authToken),
+          body: JSON.stringify({ gasWebAppUrl: targetUrl }),
+        }).catch(() => null);
+        const contentType = res?.headers.get('content-type') || '';
+        if (res && contentType.includes('application/json') && res.status !== 404 && res.status !== 405) {
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            suspended?: boolean;
+            spreadsheetName?: string;
+            latencyMs?: number;
+            tabs?: string[];
+            backupConfig?: CloudBackupConfig;
+            branding?: CompanyBranding;
+            error?: string;
+            forceLogout?: boolean;
+          };
+          if (res.status === 503 && data.suspended) {
+            setSystemSuspended({
+              message: data.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์',
+            });
+            setAuthToken(null);
+            throw new Error(data.error || 'ระบบถูกระงับการใช้งานชั่วคราว');
+          }
+          if (!res.ok || !data.ok) {
+            if (data.forceLogout) handleLogout(data.error);
+            throw new Error(data.error || 'ทดสอบเชื่อมต่อ Google Apps Script ไม่สำเร็จ');
+          }
+          if (data.backupConfig) {
+            setBackupConfig(data.backupConfig);
+          }
+          if (data.branding) {
+            setBranding(data.branding);
+          }
+          return {
+            spreadsheetName: data.spreadsheetName || 'ระบบงานช่าง',
+            latencyMs: data.latencyMs || 0,
+            tabs: data.tabs || [],
+          };
+        }
       }
-      if (!res.ok || !data.ok) {
-        if (data.forceLogout) handleLogout(data.error);
-        throw new Error(data.error || 'ทดสอบเชื่อมต่อ Google Apps Script ไม่สำเร็จ');
-      }
-      if (data.backupConfig) {
-        setBackupConfig(data.backupConfig);
-      }
-      if (data.branding) {
-        setBranding(data.branding);
-      }
-      return {
-        spreadsheetName: data.spreadsheetName || 'ระบบงานช่าง',
-        latencyMs: data.latencyMs || 0,
-        tabs: data.tabs || [],
-      };
+      return await testGasConnectionDirect(targetUrl);
     } finally {
       setIsSyncing(false);
     }
   };
 
+  const pullFromGasDirect = async (targetUrl: string) => {
+    const url = new URL(targetUrl);
+    url.searchParams.set('action', 'pull');
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      cache: 'no-store',
+    });
+    const rawText = await res.text();
+    let parsed: {
+      ok?: boolean;
+      suspended?: boolean;
+      spreadsheetId?: string;
+      spreadsheetName?: string;
+      spreadsheetUrl?: string;
+      branding?: CompanyBranding;
+      repairs?: RepairTicket[];
+      products?: StockProduct[];
+      transactions?: StockTransaction[];
+      employees?: Employee[];
+      quotations?: Quotation[];
+      tabs?: Record<string, unknown>;
+      pulledAt?: string;
+      error?: string;
+    } = {};
+    try {
+      parsed = JSON.parse(rawText) as typeof parsed;
+    } catch {
+      if (!res.ok) {
+        throw new Error(`ดึงข้อมูลจาก Google Apps Script ไม่สำเร็จ (HTTP ${res.status})`);
+      }
+      throw new Error(
+        'Google Apps Script ไม่ได้ส่งข้อมูล JSON กลับมา (กรุณาตรวจสอบ Deploy URL ลงท้าย /exec และสิทธิ์เป็น Anyone)'
+      );
+    }
+    if (parsed.suspended) {
+      setSystemSuspended({
+        message: parsed.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์',
+      });
+      setAuthToken(null);
+      throw new Error(parsed.error || 'ระบบถูกระงับการใช้งานชั่วคราว');
+    }
+    if (!res.ok || parsed.ok === false) {
+      throw new Error(parsed.error || `ดึงข้อมูลจาก Google Apps Script ไม่สำเร็จ (HTTP ${res.status})`);
+    }
+
+    if (parsed.branding) {
+      setBranding(parsed.branding);
+    }
+
+    let pulledRepairs: RepairTicket[] = [];
+    if (Array.isArray(parsed.repairs)) {
+      pulledRepairs = parsed.repairs;
+    } else if (parsed.tabs && Array.isArray(parsed.tabs['การตอบแบบฟอร์ม 1'])) {
+      pulledRepairs = parseRepairsFromSheetRows(parsed.tabs['การตอบแบบฟอร์ม 1'] as string[][]);
+    }
+    if (pulledRepairs.length > 0 || Array.isArray(parsed.repairs) || Boolean(parsed.tabs?.['การตอบแบบฟอร์ม 1'])) {
+      setRepairs(pulledRepairs);
+      await cacheRepairsOffline(pulledRepairs);
+    }
+
+    if (Array.isArray(parsed.products) && Array.isArray(parsed.transactions)) {
+      setProducts(parsed.products);
+      setTransactions(parsed.transactions);
+      await cacheStockOffline(parsed.products, parsed.transactions);
+    }
+    if (Array.isArray(parsed.employees)) {
+      setEmployees(parsed.employees);
+      await cacheEmployeesOffline(parsed.employees, activeEmployeeId);
+    }
+    if (Array.isArray(parsed.quotations)) {
+      setQuotations(parsed.quotations);
+      await cacheQuotationsOffline(parsed.quotations);
+    }
+
+    const tabCount = (name: string) => {
+      const rows = parsed.tabs?.[name];
+      return Array.isArray(rows) ? Math.max(0, rows.length - 1) : 0;
+    };
+    const counts = {
+      repairs: pulledRepairs.length,
+      products: Array.isArray(parsed.products) ? parsed.products.length : tabCount('Stock_Products'),
+      transactions: Array.isArray(parsed.transactions)
+        ? parsed.transactions.length
+        : tabCount('Stock_Transactions'),
+      quotations: Array.isArray(parsed.quotations) ? parsed.quotations.length : tabCount('Quotations'),
+    };
+
+    const spreadsheetName = parsed.spreadsheetName || backupConfig.spreadsheetName || 'ระบบงานช่าง';
+    setBackupConfig((prev) => ({
+      ...prev,
+      gasWebAppUrl: targetUrl,
+      spreadsheetId: parsed.spreadsheetId || prev.spreadsheetId,
+      spreadsheetName,
+      spreadsheetUrl: parsed.spreadsheetUrl || prev.spreadsheetUrl,
+      folderPath: `Google Apps Script Web App → ${spreadsheetName}`,
+      lastPullAt: parsed.pulledAt || new Date().toISOString(),
+    }));
+    try {
+      window.localStorage.setItem('galaxy_cloud_hydrated_v1', new Date().toISOString());
+    } catch {
+      // Ignore storage restrictions in Incognito
+    }
+    markHydratedFromCloud(true);
+    showToast(
+      `ดึงข้อมูลผ่าน Apps Script สำเร็จ (งานซ่อม ${counts.repairs} · อะไหล่ ${counts.products} · ใบเสนอราคา ${counts.quotations})`
+    );
+    return counts;
+  };
+
   const handlePullFromGas = async () => {
-    if (!authToken || authToken === 'offline-verified') {
-      throw new Error('กรุณาเชื่อมต่อออนไลน์เพื่อดึงข้อมูลจาก Google Apps Script');
+    if (!isBrowserCurrentlyOnline()) {
+      throw new Error('อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตเพื่อดึงข้อมูลจาก Google Apps Script');
+    }
+    const targetUrl = (backupConfig.gasWebAppUrl || getEffectiveGasUrl('PROD') || '').trim();
+    if (!targetUrl) {
+      throw new Error('กรุณาระบุ Google Apps Script Web App URL (ลงท้ายด้วย /exec) ก่อนดึงข้อมูล');
     }
     setIsSyncing(true);
     try {
-      const res = await fetch('/api/gas/pull', {
-        method: 'POST',
-        headers: authHeaders(authToken),
-        body: JSON.stringify({}),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        suspended?: boolean;
-        counts?: { repairs: number; products: number; transactions: number; quotations: number };
-        repairs?: RepairTicket[];
-        products?: StockProduct[];
-        transactions?: StockTransaction[];
-        employees?: Employee[];
-        attendanceLogs?: AttendanceLog[];
-        workShifts?: WorkShift[];
-        departments?: DepartmentConfig[];
-        attendanceArchiveStats?: AttendanceArchiveStats;
-        quotations?: Quotation[];
-        pmSchedules?: PMSchedule[];
-        assets?: AssetRecord[];
-        utilityMeters?: UtilityMeter[];
-        utilityReadings?: UtilityMeterReading[];
-        contracts?: MAContract[];
-        warehouses?: WarehouseLocation[];
-        purchaseRequests?: PurchaseRequest[];
-        backupConfig?: CloudBackupConfig;
-        branding?: CompanyBranding;
-        error?: string;
-        forceLogout?: boolean;
-      };
-      if (res.status === 503 && data.suspended) {
-        setSystemSuspended({
-          message: data.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์',
-        });
-        setAuthToken(null);
-        throw new Error(data.error || 'ระบบถูกระงับการใช้งานชั่วคราว');
+      if (authToken && authToken !== 'offline-verified') {
+        const res = await fetch('/api/gas/pull', {
+          method: 'POST',
+          headers: authHeaders(authToken),
+          body: JSON.stringify({}),
+        }).catch(() => null);
+        const contentType = res?.headers.get('content-type') || '';
+        if (res && contentType.includes('application/json') && res.status !== 404 && res.status !== 405) {
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            suspended?: boolean;
+            counts?: { repairs: number; products: number; transactions: number; quotations: number };
+            repairs?: RepairTicket[];
+            products?: StockProduct[];
+            transactions?: StockTransaction[];
+            employees?: Employee[];
+            attendanceLogs?: AttendanceLog[];
+            workShifts?: WorkShift[];
+            departments?: DepartmentConfig[];
+            attendanceArchiveStats?: AttendanceArchiveStats;
+            quotations?: Quotation[];
+            pmSchedules?: PMSchedule[];
+            assets?: AssetRecord[];
+            utilityMeters?: UtilityMeter[];
+            utilityReadings?: UtilityMeterReading[];
+            contracts?: MAContract[];
+            warehouses?: WarehouseLocation[];
+            purchaseRequests?: PurchaseRequest[];
+            backupConfig?: CloudBackupConfig;
+            branding?: CompanyBranding;
+            error?: string;
+            forceLogout?: boolean;
+          };
+          if (res.status === 503 && data.suspended) {
+            setSystemSuspended({
+              message: data.error || 'ระบบถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบคลาวด์',
+            });
+            setAuthToken(null);
+            throw new Error(data.error || 'ระบบถูกระงับการใช้งานชั่วคราว');
+          }
+          if (!res.ok || !data.ok) {
+            if (data.forceLogout) handleLogout(data.error);
+            throw new Error(data.error || 'ดึงข้อมูลจาก Google Apps Script ไม่สำเร็จ');
+          }
+          if (data.branding) {
+            setBranding(data.branding);
+          }
+          if (data.repairs) {
+            setRepairs(data.repairs);
+            await cacheRepairsOffline(data.repairs);
+          }
+          if (data.products && data.transactions) {
+            setProducts(data.products);
+            setTransactions(data.transactions);
+            await cacheStockOffline(data.products, data.transactions);
+          }
+          if (data.employees) {
+            setEmployees(data.employees);
+            await cacheEmployeesOffline(data.employees, activeEmployeeId);
+          }
+          if (Array.isArray(data.attendanceLogs)) {
+            setAttendanceLogs(data.attendanceLogs);
+          }
+          if (Array.isArray(data.workShifts) && data.workShifts.length > 0) {
+            setWorkShifts(data.workShifts);
+          }
+          if (Array.isArray(data.departments) && data.departments.length > 0) {
+            setDepartments(data.departments);
+          }
+          if (data.attendanceArchiveStats) {
+            setAttendanceArchiveStats(data.attendanceArchiveStats);
+          }
+          if (data.quotations) {
+            setQuotations(data.quotations);
+            await cacheQuotationsOffline(data.quotations);
+          }
+          if (Array.isArray(data.pmSchedules)) {
+            setPmSchedules(data.pmSchedules);
+            await cachePmSchedulesOffline(data.pmSchedules);
+          }
+          if (Array.isArray(data.assets)) setAssets(data.assets);
+          if (Array.isArray(data.utilityMeters)) setUtilityMeters(data.utilityMeters);
+          if (Array.isArray(data.utilityReadings)) setUtilityReadings(data.utilityReadings);
+          if (Array.isArray(data.contracts)) setContracts(data.contracts);
+          if (Array.isArray(data.warehouses) && data.warehouses.length > 0) setWarehouses(data.warehouses);
+          if (Array.isArray(data.purchaseRequests)) setPurchaseRequests(data.purchaseRequests);
+          if (data.backupConfig) {
+            setBackupConfig(data.backupConfig);
+          }
+          try {
+            window.localStorage.setItem('galaxy_cloud_hydrated_v1', new Date().toISOString());
+          } catch {
+            // Ignore storage restrictions in Incognito
+          }
+          markHydratedFromCloud(true);
+          const counts = data.counts || { repairs: 0, products: 0, transactions: 0, quotations: 0 };
+          showToast(
+            `ดึงข้อมูลผ่าน Apps Script สำเร็จ (งานซ่อม ${counts.repairs} · อะไหล่ ${counts.products} · ใบเสนอราคา ${counts.quotations})`
+          );
+          return counts;
+        }
       }
-      if (!res.ok || !data.ok) {
-        if (data.forceLogout) handleLogout(data.error);
-        throw new Error(data.error || 'ดึงข้อมูลจาก Google Apps Script ไม่สำเร็จ');
-      }
-      if (data.branding) {
-        setBranding(data.branding);
-      }
-      if (data.repairs) {
-        setRepairs(data.repairs);
-        await cacheRepairsOffline(data.repairs);
-      }
-      if (data.products && data.transactions) {
-        setProducts(data.products);
-        setTransactions(data.transactions);
-        await cacheStockOffline(data.products, data.transactions);
-      }
-      if (data.employees) {
-        setEmployees(data.employees);
-        await cacheEmployeesOffline(data.employees, activeEmployeeId);
-      }
-      if (Array.isArray(data.attendanceLogs)) {
-        setAttendanceLogs(data.attendanceLogs);
-      }
-      if (Array.isArray(data.workShifts) && data.workShifts.length > 0) {
-        setWorkShifts(data.workShifts);
-      }
-      if (Array.isArray(data.departments) && data.departments.length > 0) {
-        setDepartments(data.departments);
-      }
-      if (data.attendanceArchiveStats) {
-        setAttendanceArchiveStats(data.attendanceArchiveStats);
-      }
-      if (data.quotations) {
-        setQuotations(data.quotations);
-        await cacheQuotationsOffline(data.quotations);
-      }
-      if (Array.isArray(data.pmSchedules)) {
-        setPmSchedules(data.pmSchedules);
-        await cachePmSchedulesOffline(data.pmSchedules);
-      }
-      if (Array.isArray(data.assets)) setAssets(data.assets);
-      if (Array.isArray(data.utilityMeters)) setUtilityMeters(data.utilityMeters);
-      if (Array.isArray(data.utilityReadings)) setUtilityReadings(data.utilityReadings);
-      if (Array.isArray(data.contracts)) setContracts(data.contracts);
-      if (Array.isArray(data.warehouses) && data.warehouses.length > 0) setWarehouses(data.warehouses);
-      if (Array.isArray(data.purchaseRequests)) setPurchaseRequests(data.purchaseRequests);
-      if (data.backupConfig) {
-        setBackupConfig(data.backupConfig);
-      }
-      try {
-        window.localStorage.setItem('galaxy_cloud_hydrated_v1', new Date().toISOString());
-      } catch {
-        // Ignore storage restrictions in Incognito
-      }
-      markHydratedFromCloud(true);
-      const counts = data.counts || { repairs: 0, products: 0, transactions: 0, quotations: 0 };
-      showToast(
-        `ดึงข้อมูลผ่าน Apps Script สำเร็จ (งานซ่อม ${counts.repairs} · อะไหล่ ${counts.products} · ใบเสนอราคา ${counts.quotations})`
-      );
-      return counts;
+      return await pullFromGasDirect(targetUrl);
     } finally {
       setIsSyncing(false);
     }
@@ -3484,8 +3742,14 @@ export default function App() {
   };
 
   const handleConfirmBackup = async () => {
-    if (!authToken || authToken === 'offline-verified') {
-      showToast('กรุณาเชื่อมต่อออนไลน์ก่อนสำรองข้อมูล', 'error');
+    if (!isBrowserCurrentlyOnline()) {
+      showToast('อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนสำรองข้อมูล', 'error');
+      setConfirmBackupOpen(false);
+      return;
+    }
+    const targetUrl = (backupConfig.gasWebAppUrl || getEffectiveGasUrl('PROD') || '').trim();
+    if (!targetUrl) {
+      showToast('กรุณาวาง Google Apps Script Web App URL ก่อนสำรองข้อมูล', 'error');
       setConfirmBackupOpen(false);
       return;
     }
@@ -3500,28 +3764,81 @@ export default function App() {
     }
     setIsSyncing(true);
     try {
-      const res = await fetch('/api/gas/sync', {
+      if (authToken && authToken !== 'offline-verified') {
+        const res = await fetch('/api/gas/sync', {
+          method: 'POST',
+          headers: authHeaders(authToken),
+          body: JSON.stringify({}),
+        }).catch(() => null);
+        const contentType = res?.headers.get('content-type') || '';
+        if (res && contentType.includes('application/json') && res.status !== 404 && res.status !== 405) {
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            success?: boolean;
+            updatedCount?: number;
+            backupConfig?: CloudBackupConfig;
+            error?: string;
+            forceLogout?: boolean;
+          };
+          if (!res.ok || !data.ok || data.success === false) {
+            if (data.forceLogout) handleLogout(data.error);
+            throw new Error(data.error || 'สำรองข้อมูลไปยัง Google Apps Script ไม่สำเร็จ');
+          }
+          if (data.backupConfig) {
+            setBackupConfig(data.backupConfig);
+          }
+          showToast(
+            `สำรองข้อมูลลง "${data.backupConfig?.spreadsheetName || 'ระบบงานช่าง'}" ผ่าน Apps Script สำเร็จ (${data.updatedCount ?? repairs.length} งานซ่อม)`
+          );
+          return;
+        }
+      }
+
+      const tabs: Record<string, string[][]> = {
+        'การตอบแบบฟอร์ม 1': buildSheetRowsFromRepairs(repairs),
+      };
+      const directRes = await fetch(targetUrl, {
         method: 'POST',
-        headers: authHeaders(authToken),
-        body: JSON.stringify({}),
+        mode: 'cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'sync_all',
+          tabs,
+        }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
+      const rawText = await directRes.text();
+      let parsed: {
         ok?: boolean;
         success?: boolean;
+        spreadsheetName?: string;
         updatedCount?: number;
-        backupConfig?: CloudBackupConfig;
         error?: string;
-        forceLogout?: boolean;
-      };
-      if (!res.ok || !data.ok || data.success === false) {
-        if (data.forceLogout) handleLogout(data.error);
-        throw new Error(data.error || 'สำรองข้อมูลไปยัง Google Apps Script ไม่สำเร็จ');
+      } = {};
+      try {
+        parsed = JSON.parse(rawText) as typeof parsed;
+      } catch {
+        if (!directRes.ok) {
+          throw new Error(`สำรองข้อมูลไปยัง Google Apps Script ไม่สำเร็จ (HTTP ${directRes.status})`);
+        }
+        throw new Error(
+          'Google Apps Script ไม่ได้ส่งข้อมูล JSON กลับมา (กรุณาตรวจสอบสิทธิ์ Web App: Anyone)'
+        );
       }
-      if (data.backupConfig) {
-        setBackupConfig(data.backupConfig);
+      if (!directRes.ok || parsed.ok === false || parsed.success === false) {
+        throw new Error(
+          parsed.error || `สำรองข้อมูลไปยัง Google Apps Script ไม่สำเร็จ (HTTP ${directRes.status})`
+        );
       }
+      const spreadsheetName = parsed.spreadsheetName || backupConfig.spreadsheetName || 'ระบบงานช่าง';
+      setBackupConfig((prev) => ({
+        ...prev,
+        gasWebAppUrl: targetUrl,
+        spreadsheetName,
+        lastBackupAt: new Date().toISOString(),
+        lastBackupCount: parsed.updatedCount ?? repairs.length,
+      }));
       showToast(
-        `สำรองข้อมูลลง "${data.backupConfig?.spreadsheetName || 'ระบบงานช่าง'}" ผ่าน Apps Script สำเร็จ (${data.updatedCount ?? repairs.length} งานซ่อม)`
+        `สำรองข้อมูลลง "${spreadsheetName}" ผ่าน Apps Script สำเร็จ (${parsed.updatedCount ?? repairs.length} งานซ่อม)`
       );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'สำรองข้อมูลไม่สำเร็จ', 'error');
@@ -6724,40 +7041,116 @@ export default function App() {
             <div
               role="status"
               aria-live="polite"
+              data-testid={
+                !isBrowserOnline || pendingOfflineCount > 0 || isFlushingOfflineQueue
+                  ? 'offline-sync-banner'
+                  : 'cloud-sync-status-banner'
+              }
               className={`no-print border-b px-3.5 py-2 text-xs lg:px-8 ${
                 offlineSyncState === 'DLQ_CONFLICT'
                   ? 'border-rose-200 bg-rose-50 text-rose-800'
-                  : offlineSyncState === 'CLOUD_ACKED'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                  : !isBrowserOnline
+                    ? 'border-amber-200 bg-amber-50 text-amber-950'
+                    : pendingOfflineCount > 0 || isFlushingOfflineQueue
+                      ? 'border-amber-200 bg-amber-50 text-amber-900'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-800'
               }`}
             >
-              <div className="mx-auto flex max-w-7xl items-center gap-2 font-semibold">
-                {offlineSyncState === 'DLQ_CONFLICT' ? (
-                  <>
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <span>ค้างใน DLQ — ต้องตรวจสอบข้อมูลก่อนซิงก์ใหม่</span>
-                  </>
-                ) : offlineSyncState === 'CLOUD_ACKED' ? (
-                  <>
-                    <Cloud className="h-4 w-4 shrink-0" />
-                    <span>ซิงก์ขึ้นคลาวด์แล้ว</span>
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw
-                      className={`h-4 w-4 shrink-0 ${
-                        offlineSyncState === 'SYNCING' ? 'animate-spin' : ''
-                      }`}
-                    />
-                    <span>
-                      {offlineSyncState === 'SYNCING'
-                        ? 'กำลังซิงก์ข้อมูลออฟไลน์...'
-                        : `รอซิงก์ (${pendingOfflineCount} รายการ)`}
-                    </span>
-                  </>
-                )}
+              <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 font-semibold">
+                <div className="flex min-w-0 items-center gap-2">
+                  {offlineSyncState === 'DLQ_CONFLICT' ? (
+                    <>
+                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                      <span className="truncate">ค้างใน DLQ — ต้องตรวจสอบข้อมูลก่อนซิงก์ใหม่</span>
+                    </>
+                  ) : !isBrowserOnline ? (
+                    <>
+                      <WifiOff className="h-4 w-4 shrink-0 text-amber-700" />
+                      <span className="truncate">
+                        {pendingOfflineCount > 0
+                          ? `ออฟไลน์ · รอซิงก์ (${pendingOfflineCount} รายการ)`
+                          : 'โหมดออฟไลน์ · บันทึกคิวอัตโนมัติ'}
+                      </span>
+                    </>
+                  ) : isFlushingOfflineQueue || offlineSyncState === 'SYNCING' ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 shrink-0 animate-spin" />
+                      <span className="truncate">
+                        กำลังซิงก์คิวค้างส่ง ({pendingOfflineCount} รายการ)...
+                      </span>
+                    </>
+                  ) : pendingOfflineCount > 0 ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 shrink-0" />
+                      <span className="truncate">รอซิงก์ ({pendingOfflineCount} รายการ)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Cloud className="h-4 w-4 shrink-0" />
+                      <span className="truncate">ซิงก์ขึ้นคลาวด์แล้ว</span>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {pendingOfflineCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowOfflineQueueDetail((v) => !v)}
+                      className="min-h-[30px] rounded-lg border border-current/20 bg-white/80 px-2.5 text-[11px] font-bold hover:bg-white whitespace-nowrap cursor-pointer"
+                    >
+                      {showOfflineQueueDetail ? 'ซ่อน' : `คิว (${pendingOfflineCount})`}
+                    </button>
+                  )}
+                  {isBrowserOnline &&
+                    pendingOfflineCount > 0 &&
+                    authToken &&
+                    authToken !== 'offline-verified' && (
+                      <button
+                        type="button"
+                        disabled={isFlushingOfflineQueue}
+                        onClick={() => void flushOfflineQueue(authToken)}
+                        className="inline-flex min-h-[30px] items-center gap-1 rounded-lg bg-blue-600 px-2.5 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                      >
+                        <RefreshCw className={`h-3 w-3 ${isFlushingOfflineQueue ? 'animate-spin' : ''}`} />
+                        ซิงก์
+                      </button>
+                    )}
+                </div>
               </div>
+
+              {showOfflineQueueDetail && pendingOfflineItems.length > 0 && (
+                <div className="mx-auto mt-2 max-w-7xl rounded-xl border border-current/15 bg-white/95 p-2.5 text-[11px] text-slate-700">
+                  <ul className="space-y-1">
+                    {pendingOfflineItems.slice(0, 8).map((item) => (
+                      <li key={item.id} className="flex items-center justify-between gap-2 py-0.5">
+                        <span className="truncate font-semibold text-slate-800">
+                          • {item.label || item.kind}
+                        </span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="font-mono text-[10px] text-slate-500">
+                            {item.lastError ? item.lastError : 'รอส่งขึ้นชีต'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isFlushingOfflineQueue}
+                            onClick={() => void removeOfflineSyncItem(item.id)}
+                            title="นำรายการนี้ออกจากคิว"
+                            className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 cursor-pointer"
+                          >
+                            ลบ
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  {pendingOfflineItems.length > 8 && (
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      และอีก {pendingOfflineItems.length - 8} รายการ...
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -6880,97 +7273,6 @@ export default function App() {
                 </div>
               </div>
             )}
-
-          {/* Persistent Offline / Pending Sync Queue Banner */}
-          {(!isOnline || pendingOfflineCount > 0 || isFlushingOfflineQueue) && (
-            <div
-              role="status"
-              aria-live="polite"
-              data-testid="offline-sync-banner"
-              className={`no-print border-b px-3.5 py-1.5 lg:px-8 ${
-                !isOnline
-                  ? 'border-amber-200 bg-amber-50 text-amber-950'
-                  : 'border-blue-200 bg-blue-50 text-[#0F244A]'
-              }`}
-            >
-              <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-xs">
-                <div className="flex min-w-0 items-center gap-2">
-                  {!isOnline ? (
-                    <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-                  ) : (
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 shrink-0 text-blue-600 ${
-                        isFlushingOfflineQueue ? 'animate-spin' : ''
-                      }`}
-                    />
-                  )}
-                  <span className="truncate font-semibold">
-                    {isFlushingOfflineQueue
-                      ? `กำลังซิงก์คิวค้างส่ง (${pendingOfflineCount})...`
-                      : pendingOfflineCount > 0
-                        ? `${!isOnline ? 'ออฟไลน์ · ' : ''}รอซิงก์ ${pendingOfflineCount} รายการ`
-                        : 'โหมดออฟไลน์ · บันทึกคิวอัตโนมัติ'}
-                  </span>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {pendingOfflineCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowOfflineQueueDetail((v) => !v)}
-                      className="min-h-[30px] rounded-lg border border-current/20 bg-white/80 px-2.5 text-[11px] font-bold hover:bg-white whitespace-nowrap cursor-pointer"
-                    >
-                      {showOfflineQueueDetail ? 'ซ่อน' : `คิว (${pendingOfflineCount})`}
-                    </button>
-                  )}
-                  {isOnline && pendingOfflineCount > 0 && authToken && authToken !== 'offline-verified' && (
-                    <button
-                      type="button"
-                      disabled={isFlushingOfflineQueue}
-                      onClick={() => void flushOfflineQueue(authToken)}
-                      className="inline-flex min-h-[30px] items-center gap-1 rounded-lg bg-blue-600 px-2.5 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap cursor-pointer"
-                    >
-                      <RefreshCw className={`h-3 w-3 ${isFlushingOfflineQueue ? 'animate-spin' : ''}`} />
-                      ซิงก์
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {showOfflineQueueDetail && pendingOfflineItems.length > 0 && (
-                <div className="mx-auto mt-2 max-w-7xl rounded-xl border border-current/15 bg-white/95 p-2.5 text-[11px] text-slate-700">
-                  <ul className="space-y-1">
-                    {pendingOfflineItems.slice(0, 8).map((item) => (
-                      <li key={item.id} className="flex items-center justify-between gap-2 py-0.5">
-                        <span className="truncate font-semibold text-slate-800">
-                          • {item.label || item.kind}
-                        </span>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span className="font-mono text-[10px] text-slate-500">
-                            {item.lastError ? item.lastError : 'รอส่งขึ้นชีต'}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={isFlushingOfflineQueue}
-                            onClick={() => void removeOfflineSyncItem(item.id)}
-                            title="นำรายการนี้ออกจากคิว"
-                            className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 cursor-pointer"
-                          >
-                            ลบ
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  {pendingOfflineItems.length > 8 && (
-                    <p className="mt-1 text-[10px] text-slate-500">
-                      และอีก {pendingOfflineItems.length - 8} รายการ...
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
 
           {/* Toast Feedback Banner */}
           {toastMsg && (
@@ -7354,6 +7656,7 @@ export default function App() {
                         lineDeliveryMode={lineDeliveryMode}
                         lineLogs={lineLogs}
                         isSyncing={isSyncing}
+                        isOnline={isBrowserOnline}
                         isInstallable={isInstallable}
                         isInstalled={isInstalled}
                         isIOS={isIOS}
