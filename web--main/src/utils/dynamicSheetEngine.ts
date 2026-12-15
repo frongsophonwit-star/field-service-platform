@@ -710,6 +710,7 @@ export async function postDynamicSheetAction(
     const res = await fetchWithTimeout(valid.value, {
       method: 'POST',
       mode: 'cors',
+      redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
       signal: controller.signal,

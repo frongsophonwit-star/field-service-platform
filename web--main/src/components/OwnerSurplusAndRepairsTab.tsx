@@ -1259,6 +1259,7 @@ interface OwnerRepairsTabProps {
         | 'isPaid'
         | 'trackingNo'
         | 'carrierName'
+        | 'allowPublicShowcase'
       >
     >
   ) => void;
@@ -1906,6 +1907,42 @@ export function OwnerRepairsTab({
                     className="px-3 py-2 text-xs font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap"
                   >
                     บันทึกลิงก์เทสต์
+                  </button>
+                </div>
+
+                {/* Opt-in PDPA-Safe Public Showcase Toggle */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-[#0F244A]">
+                      อนุญาตโชว์เป็นผลงานหน้าเว็บ (Opt-in)
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      ระบบจะแสดงเฉพาะรุ่นอุปกรณ์ อาการ/ผลซ่อม และรูปอุปกรณ์ (ซ่อนชื่อและเบอร์โทรลูกค้าอัตโนมัติ)
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(job.allowPublicShowcase)}
+                    data-testid={`repair-showcase-toggle-${job.id}`}
+                    onClick={() => {
+                      const next = !job.allowPublicShowcase;
+                      onUpdateRepairJob(job.id, { allowPublicShowcase: next });
+                      setNotice(
+                        next
+                          ? `เปิดแสดงใบงาน ${job.jobNo} ในหน้าผลงานการซ่อมจริงแล้ว`
+                          : `ปิดการแสดงใบงาน ${job.jobNo} บนหน้าผลงานแล้ว`
+                      );
+                    }}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                      job.allowPublicShowcase ? 'bg-emerald-600' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                        job.allowPublicShowcase ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
                   </button>
                 </div>
 

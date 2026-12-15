@@ -1,6 +1,5 @@
 import { ReactNode, useEffect, useState } from 'react';
 import {
-  Building2,
   Download,
   ExternalLink,
   LogOut,
@@ -35,11 +34,9 @@ interface WebAppShellProps {
   onSelectNav: (id: WebNavId) => void;
   onOpenRepairRequest: () => void;
   onOpenTracking: () => void;
-  onOpenClientPortal?: () => void;
   onBackupJson: () => void;
   onLockOwnerMode: () => void;
   onFooterSecretTap: () => void;
-  onGoContact: () => void;
   children: ReactNode;
 }
 
@@ -57,18 +54,15 @@ export function WebAppShell({
   onSelectNav,
   onOpenRepairRequest,
   onOpenTracking,
-  onOpenClientPortal,
   onBackupJson,
   onLockOwnerMode,
   onFooterSecretTap,
-  onGoContact,
   children,
 }: WebAppShellProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const resolvedStaffUrl = staffAppUrl?.trim() || STAFF_BACKEND_URL;
   const lineHref = `https://line.me/ti/p/~${encodeURIComponent(lineId)}`;
 
-  // Close mobile drawer on Escape
   useEffect(() => {
     if (!mobileDrawerOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -106,7 +100,7 @@ export function WebAppShell({
                   TechFlow
                 </div>
                 <div className="truncate text-[10px] font-bold tracking-[0.14em] text-blue-200 uppercase mt-0.5">
-                  SMART MAINTENANCE
+                  CORE PLATFORM
                 </div>
               </div>
             </button>
@@ -124,10 +118,10 @@ export function WebAppShell({
 
         {/* Navigation Lists */}
         <div className="p-3.5 space-y-5">
-          {/* Storefront Menu Group */}
+          {/* Storefront Menu Group (5 Core Menus) */}
           <div>
             <p className="px-3 pb-1.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-              เมนูบริการ
+              เมนูหน้าร้าน
             </p>
             <nav aria-label="เมนูหน้าร้าน" className="space-y-1">
               {storefrontItems.map((item) => {
@@ -172,14 +166,14 @@ export function WebAppShell({
             </nav>
           </div>
 
-          {/* Owner Menu Group (Visible ONLY when Owner Mode is unlocked) */}
+          {/* Company Management OS (Visible ONLY when 6-digit PIN is unlocked) */}
           {isOwnerMode && ownerItems.length > 0 && (
             <div className="border-t border-slate-200/80 pt-4">
               <p className="flex items-center gap-1.5 px-3 pb-1.5 text-[11px] font-bold tracking-wider text-blue-700 uppercase">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                จัดการร้าน (Owner)
+                ระบบจัดการบริษัท (OS)
               </p>
-              <nav aria-label="เมนูจัดการร้าน" className="space-y-1">
+              <nav aria-label="เมนูจัดการบริษัท" className="space-y-1">
                 {ownerItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeNavId === item.id;
@@ -227,10 +221,9 @@ export function WebAppShell({
 
       {/* Sidebar Bottom Contact Card + Primary CTA */}
       <div className="p-3.5 space-y-2.5 border-t border-slate-200/80 bg-slate-50/70">
-        {/* Contact Card */}
         <div className="rounded-xl border border-slate-200/80 bg-white p-3 shadow-xs space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-slate-500">ติดต่อเรา</span>
+            <span className="text-[11px] font-semibold text-slate-500">ติดต่อช่างโดยตรง</span>
             <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
           </div>
           <a
@@ -251,7 +244,6 @@ export function WebAppShell({
           </a>
         </div>
 
-        {/* Primary CTA */}
         <button
           type="button"
           onClick={() => {
@@ -264,7 +256,6 @@ export function WebAppShell({
           <span>แจ้งซ่อมบอร์ดใหม่</span>
         </button>
 
-        {/* Owner Quick Controls */}
         {isOwnerMode && (
           <div className="pt-1 space-y-1.5 border-t border-slate-200/80">
             <a
@@ -276,20 +267,6 @@ export function WebAppShell({
               <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>เปิดระบบหลังบ้านช่าง</span>
             </a>
-            {onOpenClientPortal && (
-              <button
-                type="button"
-                data-testid="sidebar-client-portal-btn"
-                onClick={() => {
-                  setMobileDrawerOpen(false);
-                  onOpenClientPortal();
-                }}
-                className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-[#0F244A] cursor-pointer"
-              >
-                <Building2 className="h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden="true" />
-                <span>พอร์ทัลลูกค้าองค์กร (Client Portal)</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={() => {
@@ -310,10 +287,10 @@ export function WebAppShell({
   return (
     <div className="min-h-[100dvh] min-w-0 overflow-x-clip bg-[#F4F7FB] text-slate-900">
       <div className="flex min-h-[100dvh]">
-        {/* Desktop Left Sidebar (260px, sticky) */}
+        {/* Desktop Left Sidebar */}
         <aside
           aria-label="แถบนำทางหลัก"
-          className="no-print scrollbar-thin hidden w-[260px] shrink-0 border-r border-slate-200/80 bg-white lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:flex-col lg:overflow-y-auto"
+          className="no-print scrollbar-thin hidden w-[264px] shrink-0 border-r border-slate-200/80 bg-white lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:flex-col lg:overflow-y-auto"
         >
           {renderSidebarNav()}
         </aside>
@@ -331,7 +308,7 @@ export function WebAppShell({
               onClick={() => setMobileDrawerOpen(false)}
               aria-hidden="true"
             />
-            <aside className="scrollbar-thin relative z-10 flex h-full w-[276px] max-w-[85vw] flex-col overflow-y-auto bg-white shadow-2xl">
+            <aside className="scrollbar-thin relative z-10 flex h-full w-[280px] max-w-[85vw] flex-col overflow-y-auto bg-white shadow-2xl">
               {renderSidebarNav()}
             </aside>
           </div>
@@ -342,7 +319,6 @@ export function WebAppShell({
           {/* Sticky Top Header Bar */}
           <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
             <div className="grid grid-cols-[auto_1fr_auto] lg:flex h-[60px] lg:h-16 items-center lg:justify-between gap-2 px-3.5 lg:px-6">
-              {/* Left: Mobile Drawer Button (and Desktop Page Title) */}
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
@@ -361,7 +337,6 @@ export function WebAppShell({
                 </div>
               </div>
 
-              {/* Center on Mobile: Compact TF Brand Mark + Active Page Title */}
               <div className="min-w-0 flex items-center justify-center gap-2 lg:hidden">
                 <TechFlowLogo
                   variant="center"
@@ -373,7 +348,6 @@ export function WebAppShell({
                 </h1>
               </div>
 
-              {/* Right: Quick Actions & Owner Controls */}
               <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
                 {isOwnerMode && (
                   <>
@@ -384,18 +358,6 @@ export function WebAppShell({
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                       Owner
                     </span>
-
-                    <a
-                      href={resolvedStaffUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-testid="header-staff-backend-link"
-                      title="เปิดระบบหลังบ้านช่าง (staff-main)"
-                      className="inline-flex h-9 lg:h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-2.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100 whitespace-nowrap"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="hidden sm:inline">หลังบ้าน</span>
-                    </a>
 
                     <button
                       type="button"
@@ -448,38 +410,43 @@ export function WebAppShell({
             </div>
           </header>
 
-          {/* Optional Top Banners (Site Announcement) */}
           {topBanners}
 
-          {/* Main Content Canvas */}
           <main className="flex-1 bg-[#F4F7FB] pb-28 lg:pb-10">
             {children}
           </main>
 
-          {/* Clean Navy Footer with Secret 5-Tap Owner Door (No cursor-pointer) */}
+          {/* Clean Navy Footer with Secret 5-Tap Owner Door */}
           <footer className="no-print border-t border-slate-800 bg-[#09152B] text-slate-300 pt-6 pb-28 lg:pb-6">
             <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
               <p onClick={onFooterSecretTap} className="select-none text-center sm:text-left">
                 <EditableText
                   id="footer.compact.info"
-                  defaultValue="Tech Flow · โสภณวิชญ์ สุขสวัสดิ์ · โทร. 080-384-8064 · Line: @techflow.official"
+                  defaultValue={`TechFlow · โทร. ${phoneDisplay} · Line: ${lineId}`}
                 />
               </p>
               <div className="flex items-center gap-4">
-                <button
-                  type="button"
-                  onClick={onGoContact}
-                  className="text-slate-300 hover:text-white transition-colors cursor-pointer"
+                <a
+                  href={lineHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-slate-300 hover:text-white transition-colors"
                 >
-                  ช่องทางติดต่อ
-                </button>
+                  แชท LINE
+                </a>
+                <a
+                  href={phoneHref}
+                  className="text-slate-300 hover:text-white transition-colors"
+                >
+                  โทร {phoneDisplay}
+                </a>
               </div>
             </div>
           </footer>
         </div>
       </div>
 
-      {/* Mobile Fixed Bottom Navigation Bar (4 Tabs, No Account Tab) */}
+      {/* Mobile Fixed Bottom Navigation Bar */}
       <nav
         aria-label="แถบเมนูหลักบนมือถือ"
         data-testid="mobile-bottom-nav"

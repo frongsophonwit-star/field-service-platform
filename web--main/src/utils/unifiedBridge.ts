@@ -44,11 +44,22 @@ export async function pushToUnifiedSheet(
       syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
     };
   }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return {
+      ok: false,
+      skipped: true,
+      reason: 'OFFLINE',
+      mode: 'LOCAL_DEVICE_ONLY',
+      syncLabel: SYNC_STATUS_BADGE_LABELS.LOCAL_DEVICE_ONLY,
+    };
+  }
   const safeRecord: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(payload.record)) safeRecord[k] = cleanVal(v);
 
   const res = await safeFetchJson<Record<string, unknown>>(gasUrl, {
     method: 'POST',
+    mode: 'cors',
+    redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     timeoutMs: DEFAULT_HTTP_TIMEOUT_MS,
     allowTextJson: true,

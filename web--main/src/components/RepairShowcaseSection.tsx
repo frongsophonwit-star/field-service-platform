@@ -16,6 +16,7 @@ import {
   loadRepairShowcaseWithSwr,
   PublicRepairShowcaseItem,
 } from '../utils/repairShowcaseBridge';
+import type { RepairJob } from '../utils/commerceHubLogic';
 
 export interface SimilarRepairPrefill {
   category: string;
@@ -27,6 +28,7 @@ interface RepairShowcaseSectionProps {
   lang?: PortfolioLang;
   isOwnerMode?: boolean;
   gasUrl?: string;
+  localShowcaseJobs?: RepairJob[];
   variant?: 'page' | 'home';
   maxItems?: number;
   onViewAll?: () => void;
@@ -37,6 +39,7 @@ export function RepairShowcaseSection({
   lang = 'th',
   isOwnerMode = false,
   gasUrl,
+  localShowcaseJobs = [],
   variant = 'page',
   maxItems,
   onViewAll,
@@ -80,21 +83,55 @@ export function RepairShowcaseSection({
     void loadItems(false);
   }, [loadItems]);
 
+  const mergedItems = useMemo<PublicRepairShowcaseItem[]>(() => {
+    const byCode = new Map<string, PublicRepairShowcaseItem>();
+    for (const remoteItem of items) {
+      byCode.set(remoteItem.workOrderCode.toUpperCase(), remoteItem);
+    }
+    for (const job of localShowcaseJobs) {
+      if (!job.allowPublicShowcase) continue;
+      const code = job.jobNo.toUpperCase();
+      if (byCode.has(code)) continue;
+      const photos: string[] = [];
+      if (Array.isArray(job.faultPhotos)) {
+        for (const p of job.faultPhotos) {
+          if (typeof p === 'string' && p.trim()) photos.push(p.trim());
+        }
+      }
+      if (job.testMediaUrl && /^data:image\/|^https?:\/\/.+\.(?:png|jpe?g|webp|gif)/i.test(job.testMediaUrl)) {
+        photos.push(job.testMediaUrl);
+      }
+      byCode.set(code, {
+        id: job.id,
+        workOrderCode: code,
+        status: 'COMPLETED',
+        statusLabel: 'ซ่อมเสร็จแล้ว',
+        category: 'ซ่อมบอร์ด / Power Supply',
+        title: job.deviceName || 'เคสซ่อมบอร์ดอิเล็กทรอนิกส์',
+        publicSummary: job.repairDetail?.trim() || job.faultDescription || 'ผ่านการซ่อมและเทสต์โหลดจริงบนโต๊ะช่าง',
+        publicImages: photos,
+        completedAt: job.updatedAt || job.createdAt,
+        publishToWeb: true,
+      });
+    }
+    return Array.from(byCode.values());
+  }, [items, localShowcaseJobs]);
+
   const categories = useMemo(() => {
     const set = new Set<string>();
-    for (const item of items) {
+    for (const item of mergedItems) {
       if (item.category) set.add(item.category);
     }
     return Array.from(set);
-  }, [items]);
+  }, [mergedItems]);
 
   const filteredItems = useMemo(() => {
     const base =
       selectedCategory === 'ALL'
-        ? items
-        : items.filter((item) => item.category === selectedCategory);
+        ? mergedItems
+        : mergedItems.filter((item) => item.category === selectedCategory);
     return maxItems && maxItems > 0 ? base.slice(0, maxItems) : base;
-  }, [items, selectedCategory, maxItems]);
+  }, [mergedItems, selectedCategory, maxItems]);
 
   const handleHideItem = (id: string) => {
     addHiddenShowcaseId(id);
@@ -114,7 +151,7 @@ export function RepairShowcaseSection({
   };
 
   // If not loading and no opt-in items exist, hide quietly on Home and for visitors
-  if (!loading && items.length === 0) {
+  if (!loading && mergedItems.length === 0) {
     if (variant === 'home' || !isOwnerMode) {
       return null;
     }

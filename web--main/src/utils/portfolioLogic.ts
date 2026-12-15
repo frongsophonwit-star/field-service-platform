@@ -292,6 +292,8 @@ export async function verifyOwnerPin(
       try {
         const res = await fetch(remoteUrl, {
           method: 'POST',
+          mode: 'cors',
+          redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           signal: controller.signal,
           body: JSON.stringify({

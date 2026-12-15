@@ -78,10 +78,25 @@ export async function fetchWithTimeout(
     }
   }
 
+  const isGasPost =
+    /script\.google\.com\/macros\/s\/.+\/exec/i.test(url) &&
+    String(restInit.method || 'GET').toUpperCase() === 'POST';
+
+  const normalizedInit: RequestInit = isGasPost
+    ? {
+        ...restInit,
+        mode: restInit.mode ?? 'cors',
+        redirect: 'follow',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8',
+        },
+      }
+    : restInit;
+
   const timer = setTimeout(() => controller.abort(), effectiveTimeout);
   try {
     return await fetchImpl(url, {
-      ...restInit,
+      ...normalizedInit,
       signal: controller.signal,
     });
   } finally {

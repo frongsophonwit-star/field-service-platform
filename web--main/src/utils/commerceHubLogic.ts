@@ -175,6 +175,7 @@ export interface RepairJob {
   isPaid: boolean;
   trackingNo?: string;
   carrierName?: string;
+  allowPublicShowcase?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -196,6 +197,7 @@ export interface RepairJobDraft {
   testMediaUrl?: string;
   trackingNo?: string;
   carrierName?: string;
+  allowPublicShowcase?: boolean;
 }
 
 export interface CustomerRepairRequestDraft {
@@ -254,13 +256,13 @@ export const ORDER_STATUS_LABELS: Record<SurplusOrderStatus, string> = {
 };
 
 export const REPAIR_STATUS_LABELS: Record<RepairJobStatus, string> = {
-  WAITING_PARCEL: 'รอรับพัสดุ / รอประเมิน',
+  WAITING_PARCEL: 'รอรับพัสดุ',
   PENDING_QUOTE: 'รอประเมินราคา',
-  QUOTED_WAIT_SHIP: 'แจ้งราคาแล้ว / รอส่งพัสดุ',
-  RECEIVED_REPAIRING: 'ได้รับพัสดุ / กำลังซ่อม',
-  REPAIRED_UNPAID: 'ซ่อมเสร็จ / รอชำระเงิน',
-  SHIPPED_BACK: 'จัดส่งกลับแล้ว',
-  CANCELLED: 'ยกเลิกโดยลูกค้า',
+  QUOTED_WAIT_SHIP: 'แจ้งราคาแล้ว / รอรับพัสดุ',
+  RECEIVED_REPAIRING: 'กำลังซ่อม/เทสต์',
+  REPAIRED_UNPAID: 'รอชำระเงิน',
+  SHIPPED_BACK: 'ส่งกลับแล้ว',
+  CANCELLED: 'ยกเลิกแล้ว',
 };
 
 export function normalizeRepairJobStatus(raw?: string): RepairJobStatus {
@@ -545,6 +547,7 @@ export function parseStoredCommerceHubState(raw: string | null): StoredCommerceH
               r.slipDriveUrl && validateMotoApiUrl(r.slipDriveUrl).ok
                 ? r.slipDriveUrl
                 : undefined,
+            allowPublicShowcase: Boolean(r.allowPublicShowcase),
           }))
       : fallback.repairJobs;
 
@@ -1204,6 +1207,7 @@ export function updateRepairJob(
       | 'isPaid'
       | 'trackingNo'
       | 'carrierName'
+      | 'allowPublicShowcase'
     >
   >
 ): RepairJob[] {
@@ -2080,6 +2084,7 @@ export async function lookupCustomerTrackingRemote(
   }>(valid.value, {
     method: 'POST',
     mode: 'cors',
+    redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({
       action: 'customerTrack',
@@ -2116,6 +2121,7 @@ export async function submitSurplusOrderRemote(
   }>(valid.value, {
     method: 'POST',
     mode: 'cors',
+    redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({
       action: 'createOrder',
@@ -2229,6 +2235,7 @@ export async function submitRepairToStaffMainBridge(
     {
       method: 'POST',
       mode: 'cors',
+      redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
       timeoutMs: STAFF_BRIDGE_TIMEOUT_MS,
@@ -2256,6 +2263,7 @@ export async function submitRepairRequestRemote(
   const res = await safeFetchJson<{ ok?: boolean; jobNo?: string; error?: string }>(valid.value, {
     method: 'POST',
     mode: 'cors',
+    redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({
       action: 'submitRepairRequest',
@@ -2291,6 +2299,7 @@ export async function submitRepairInboundRemote(
   const res = await safeFetchJson<{ ok?: boolean; error?: string }>(valid.value, {
     method: 'POST',
     mode: 'cors',
+    redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({
       ...payload,
@@ -2321,6 +2330,7 @@ export async function submitRepairSlipRemote(
     {
       method: 'POST',
       mode: 'cors',
+      redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'submitRepairSlip',
@@ -2355,6 +2365,7 @@ export async function callCommerceOwnerApi<T = Record<string, unknown>>(
   const res = await safeFetchJson<{ ok?: boolean; error?: string } & T>(valid.value, {
     method: 'POST',
     mode: 'cors',
+    redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({
       action,

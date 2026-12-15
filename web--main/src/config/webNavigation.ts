@@ -1,16 +1,12 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Bike,
-  Building2,
   ClipboardList,
   Database,
   Home,
-  Layers,
   LayoutDashboard,
   PackageSearch,
   ShoppingBag,
   Sparkles,
-  Tag,
   Wrench,
 } from 'lucide-react';
 
@@ -20,19 +16,14 @@ export type StorefrontNavId =
   | 'home'
   | 'store'
   | 'repair'
-  | 'tracking'
   | 'showcase'
-  | 'software'
-  | 'showroom';
+  | 'tracking';
 
 export type OwnerNavId =
-  | 'owner_dashboard'
-  | 'owner_sales'
+  | 'owner_overview'
+  | 'owner_commerce'
   | 'owner_repairs'
-  | 'owner_affiliate'
-  | 'owner_showroom'
-  | 'owner_client_portal'
-  | 'owner_backup';
+  | 'owner_settings';
 
 export type WebNavId = StorefrontNavId | OwnerNavId;
 
@@ -47,112 +38,76 @@ export interface WebNavItem {
 }
 
 /**
- * Single Source of Truth สำหรับเมนูทั้งหมด 13 โมดูลใน TechFlow Center
- * - กลุ่มหน้าร้านสาธารณะ (Storefront): หน้าหลัก, คลังอะไหล่, แจ้งซ่อม, เช็กสถานะ, ผลงานจริง, ระบบพร้อมใช้ (+ โชว์รูมเมื่อ Owner เปิดแสดง)
- * - กลุ่มโหมด Owner (7 โมดูลจัดการ): Dashboard, ร้าน & ออเดอร์, งานซ่อมพัสดุ, Affiliate, โชว์รูม/ซอฟต์แวร์, Client Portal, สำรองข้อมูล & LINE
+ * Single Source of Truth สำหรับเมนู TechFlow Core Platform
+ * - ชั้นหน้าบ้าน (Public Storefront): 5 เมนูหลัก
+ * - ชั้นหลังบ้าน (Company Management OS — ปลดล็อกด้วย PIN 6 หลัก): 4 เมนูหลัก
  */
 export const WEB_NAVIGATION_ITEMS: WebNavItem[] = [
-  // ================= กลุ่มเมนูหน้าร้านสาธารณะ (Storefront) =================
+  // ================= ชั้นหน้าบ้าน (Public Storefront: 5 เมนูหลัก) =================
   {
     id: 'home',
-    label: 'หน้าหลัก & ภาพรวมบริการ',
+    label: 'หน้าหลัก',
     icon: Home,
     group: 'storefront',
-    description: 'ภาพรวมบริการหลัก พร้อมสรุปสถิติจริงทันทีเมื่อเข้าโหมด Owner',
+    description: 'ศูนย์ซ่อม Power Supply 12V/24V บอร์ดอิเล็กทรอนิกส์ และคลังอะไหล่คัดเกรด',
   },
   {
     id: 'store',
-    label: 'คลังอะไหล่ & ร้านแนะนำ',
+    label: 'คลังอะไหล่ & สินค้าแนะนำ',
     icon: ShoppingBag,
     group: 'storefront',
-    description: 'อะไหล่พร้อมส่ง ระบบสั่งซื้อ QR PromptPay และร้านพาร์ทเนอร์ Shopee / Lazada',
+    description: 'สินค้าพร้อมส่งชำระผ่าน QR PromptPay และสินค้าแนะนำผ่านลิงก์ Affiliate',
   },
   {
     id: 'repair',
-    label: 'ส่งซ่อมบอร์ด & แจ้งซ่อม',
+    label: 'แจ้งซ่อม & ส่งซ่อมบอร์ด',
     icon: Wrench,
     group: 'storefront',
-    description: 'ฟอร์มแจ้งซ่อม REP-XXXX เชื่อม staff-main และแจ้งเตือน LINE อัตโนมัติ',
-  },
-  {
-    id: 'tracking',
-    label: 'เช็กสถานะงานซ่อม & พัสดุ',
-    icon: PackageSearch,
-    group: 'storefront',
-    description: 'ค้นหาด้วยเบอร์โทร 10 หลัก พร้อมแสดง Timeline สถานะจริงและเลขพัสดุ',
+    description: 'ลงทะเบียนส่งซ่อมรับรหัส REP-XXXX พร้อมที่อยู่จัดส่งพัสดุและแจ้งเตือน LINE ทันที',
   },
   {
     id: 'showcase',
     label: 'ผลงานการซ่อมจริง',
     icon: Sparkles,
     group: 'storefront',
-    description: 'เคสซ่อมจริงแบบ Opt-in PDPA-Safe (ซ่อนอัตโนมัติถ้ายังไม่มีเคส)',
+    description: 'เคสซ่อมจริงแบบ Opt-in PDPA-Safe (ซ่อนอัตโนมัติหากยังไม่มีเคสที่เปิดแสดง)',
   },
   {
-    id: 'software',
-    label: 'ระบบ & แอปพร้อมใช้',
-    icon: Layers,
+    id: 'tracking',
+    label: 'เช็กสถานะงานซ่อม & พัสดุ',
+    icon: PackageSearch,
     group: 'storefront',
-    description: 'ระบบบริหารงานช่าง แอปหน้างาน แพ็กเกจซอฟต์แวร์ และช่องทางติดต่อ',
-  },
-  {
-    id: 'showroom',
-    label: 'โชว์รูมรถคัดสภาพ',
-    icon: Bike,
-    group: 'storefront',
-    hidden: true,
-    description: 'แสดงเฉพาะเมื่อ Owner เปิดใช้งานหมวดโชว์รูมบนหน้าร้าน',
+    description: 'กรอกเบอร์โทร 10 หลักดูความคืบหน้าใบงาน ยอดชำระ และเลขพัสดุในหน้าเดียว',
   },
 
-  // ================= กลุ่มเมนูโหมด Owner (7 โมดูลจัดการธุรกิจ) =================
+  // ================= ชั้นหลังบ้าน (Company Management OS: 4 เมนูหลัก) =================
   {
-    id: 'owner_dashboard',
-    label: 'Dashboard ภาพรวมธุรกิจ',
+    id: 'owner_overview',
+    label: '1. ภาพรวม & บัญชีบริษัท',
     icon: LayoutDashboard,
     group: 'owner',
-    description: 'ยอดขายจริง ออเดอร์รอตรวจสลิป และงานซ่อมค้าง ดึงจากข้อมูลจริงเท่านั้น',
+    description: 'รายรับรวม รายจ่าย/ต้นทุนอะไหล่ กำไรสุทธิ และฟอร์มบันทึกรายรับ-รายจ่ายบริษัท',
   },
   {
-    id: 'owner_sales',
-    label: 'จัดการร้าน & ออเดอร์',
+    id: 'owner_commerce',
+    label: '2. จัดการออเดอร์ & คลังสินค้า',
     icon: ShoppingBag,
     group: 'owner',
-    description: 'ตรวจสลิป PromptPay อัปเดตเลขพัสดุ คลังอะไหล่ และงานฝากขาย',
+    description: 'ตรวจสลิป ใส่เลขพัสดุ จัดการสินค้าพร้อมส่ง และลิงก์ Affiliate (รองรับ CSV/Excel)',
   },
   {
     id: 'owner_repairs',
-    label: 'จัดการงานซ่อมพัสดุ',
+    label: '3. จัดการใบงานซ่อม (REP-XXXX)',
     icon: ClipboardList,
     group: 'owner',
-    description: 'ใบงานซ่อมบอร์ด REP-XXXX ประเมินราคา และซิงก์สถานะงานซ่อม',
+    description: 'เปลี่ยนสถานะ ใส่ค่าซ่อม คลิปเทสต์ เลขพัสดุ และสวิตช์โชว์ผลงานหน้าเว็บ (Opt-in)',
   },
   {
-    id: 'owner_affiliate',
-    label: 'ร้านแนะนำ Affiliate',
-    icon: Tag,
-    group: 'owner',
-    description: 'จัดการสินค้าพาร์ทเนอร์ Shopee / Lazada พร้อม Bulk Paste & CSV Accordion',
-  },
-  {
-    id: 'owner_showroom',
-    label: 'โชว์รูมรถ & ซอฟต์แวร์',
-    icon: Layers,
-    group: 'owner',
-    description: 'จัดการโชว์รูมรถมือ 2 สัญญาผ่อน แค็ตตาล็อกซอฟต์แวร์ และออกบิล',
-  },
-  {
-    id: 'owner_client_portal',
-    label: 'พอร์ทัลลูกค้าองค์กร',
-    icon: Building2,
-    group: 'owner',
-    description: 'Client Portal เปิด Ticket และเซ็นรับมอบงานสำหรับลูกค้าองค์กร',
-  },
-  {
-    id: 'owner_backup',
-    label: 'สำรองข้อมูล, Code.gs & LINE',
+    id: 'owner_settings',
+    label: '4. ทีมงาน & ตั้งค่าฐานข้อมูล (PROD/DEV)',
     icon: Database,
     group: 'owner',
-    description: 'สำรอง/กู้คืน .json เชื่อม Google Sheets Code.gs ทดสอบแจ้งเตือน LINE และ PIN',
+    description: 'จัดการทีมงาน ตั้งค่า Google Apps Script (PROD/DEV) ทดสอบ LINE และสำรอง/กู้คืน .json',
   },
 ];
 
@@ -161,10 +116,6 @@ export interface ResolveWebNavOptions {
   showcaseCount: number;
   pendingRepairsCount?: number;
   pendingOrdersCount?: number;
-  showStore?: boolean;
-  showMep?: boolean;
-  showSoftware?: boolean;
-  showShowroom?: boolean;
 }
 
 export function isOwnerNavId(id: WebNavId): id is OwnerNavId {
@@ -181,10 +132,6 @@ export function resolveVisibleWebNavItems(options: ResolveWebNavOptions): {
     showcaseCount,
     pendingRepairsCount = 0,
     pendingOrdersCount = 0,
-    showStore = true,
-    showMep = true,
-    showSoftware = true,
-    showShowroom = false,
   } = options;
 
   const storefront: WebNavItem[] = [];
@@ -196,24 +143,15 @@ export function resolveVisibleWebNavItems(options: ResolveWebNavOptions): {
       let badge: string | number | undefined = rawItem.badge;
       if (rawItem.id === 'owner_repairs' && pendingRepairsCount > 0) {
         badge = pendingRepairsCount > 99 ? '99+' : pendingRepairsCount;
-      } else if (rawItem.id === 'owner_sales' && pendingOrdersCount > 0) {
+      } else if (rawItem.id === 'owner_commerce' && pendingOrdersCount > 0) {
         badge = pendingOrdersCount > 99 ? '99+' : pendingOrdersCount;
       }
       owner.push({ ...rawItem, badge });
       continue;
     }
 
-    // Storefront visibility rules
-    if (rawItem.id === 'showroom') {
-      if (!showShowroom) continue;
-      storefront.push({ ...rawItem, hidden: false });
-      continue;
-    }
-
     if (rawItem.hidden) continue;
-    if (rawItem.id === 'store' && !showStore) continue;
-    if (rawItem.id === 'repair' && !showMep) continue;
-    if (rawItem.id === 'software' && !showSoftware) continue;
+    // ซ่อนเมนูผลงานการซ่อมจริงอัตโนมัติหากยังไม่มีเคสที่เปิดแสดง
     if (rawItem.id === 'showcase' && showcaseCount <= 0) continue;
 
     let badge: string | number | undefined = rawItem.badge;
@@ -238,17 +176,10 @@ export function getWebNavItemById(id: WebNavId): WebNavItem {
   );
 }
 
-/**
- * รองรับ URL Query และ Hash เดิม (?tab=..., ?view=..., ?track=..., #contact)
- * เพื่อให้ลิงก์เก่าที่ลูกค้าหรือแอดมินเคยแชร์ไว้ยังเปิดได้ตรงหน้าเดิม 100%
- */
 export function parseInitialWebNavFromLocation(
   search: string,
-  hash: string,
-  hasSubscriptionUpgradeIntent = false
+  hash: string
 ): WebNavId {
-  if (hasSubscriptionUpgradeIntent) return 'software';
-
   const params = new URLSearchParams(search);
   if (params.get('track') !== null) return 'tracking';
 
@@ -259,27 +190,13 @@ export function parseInitialWebNavFromLocation(
   if (tab === 'store' || tab === 'surplus' || tab === 'parts') return 'store';
   if (tab === 'mep' || tab === 'repair' || tab === 'board') return 'repair';
   if (tab === 'showcase' || tab === 'cases') return 'showcase';
-  if (tab === 'tracking' || tab === 'status' || tab === 'track') return 'tracking';
-  if (tab === 'showroom' || tab === 'moto' || tab === 'bikes' || tab === 'motorcycles') {
-    return 'showroom';
-  }
   if (
-    tab === 'services' ||
-    tab === 'software' ||
-    tab === 'code' ||
-    tab === 'pricing' ||
-    tab === 'profile' ||
-    tab === 'overview' ||
-    tab === 'domains' ||
-    tab === 'resume' ||
-    cleanHash === 'profile' ||
-    cleanHash === 'domains' ||
-    cleanHash === 'contact' ||
-    cleanHash === 'code' ||
-    cleanHash === 'software' ||
-    cleanHash === 'pricing'
+    tab === 'tracking' ||
+    tab === 'status' ||
+    tab === 'track' ||
+    cleanHash === 'tracking'
   ) {
-    return 'software';
+    return 'tracking';
   }
 
   return 'home';
