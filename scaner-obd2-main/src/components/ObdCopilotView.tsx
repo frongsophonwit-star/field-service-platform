@@ -1242,6 +1242,30 @@ export function ObdCopilotView() {
               </div>
             )}
 
+            {healthAlerts.length > 0 && (
+              <div className="tf-health-alert ${healthAlerts.some((a) => a.level === 'CRIT') ? 'crit' : 'warn'}">
+                <div style={{ fontSize: 12, fontWeight: 800 }}>
+                  ⚡ แจ้งเตือนสุขภาพระบบ & แนวโน้มอาการ
+                </div>
+                {healthAlerts.map((item) => (
+                  <div key={item.id} className="tf-health-item">
+                    <div>
+                      <strong>{item.title}</strong>
+                      <div>{item.detail}</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="tf-btn tf-btn-outline tf-btn-sm"
+                      disabled={Boolean(busyText)}
+                      onClick={() => void sendChatMessage(item.promptForAi)}
+                    >
+                      ถาม AI
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {batteryInfo && (
               <div
                 className={`tf-metric-card ${
