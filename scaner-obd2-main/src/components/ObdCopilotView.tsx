@@ -49,8 +49,19 @@ interface GraphPoint {
   v: number;
 }
 
+type UiTheme = 'dark' | 'light';
+
 const MAX_CHAT_MESSAGES = 40;
 const MAX_GRAPH_POINTS = 30;
+const THEME_KEY = 'tf_obd_theme';
+
+function readInitialTheme(): UiTheme {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
 
 function detectBrowserHint(): string | null {
   if (typeof navigator === 'undefined') return null;
@@ -76,6 +87,83 @@ function providerLabel(p: AiProvider): string {
   return 'วิเคราะห์ในเครื่อง (Offline)';
 }
 
+function RadialGauge({
+  label,
+  value,
+  displayText,
+  unit,
+  min,
+  max,
+  accent,
+  tone,
+}: {
+  label: string;
+  value: number | null;
+  displayText: string;
+  unit: string;
+  min: number;
+  max: number;
+  accent: string;
+  tone: 'normal' | 'warn' | 'crit';
+}) {
+  const radius = 38;
+  const sweepDeg = 240;
+  const circumference = 2 * Math.PI * radius;
+  const arcLen = circumference * (sweepDeg / 360);
+  const clamped =
+    value === null ? 0 : Math.min(1, Math.max(0, (value - min) / Math.max(max - min, 1)));
+  const dashOffset = arcLen * (1 - clamped);
+
+  return (
+    <div className={`tf-gauge-card ${tone === 'crit' ? 'crit' : tone === 'warn' ? 'warn' : ''}`}>
+      <svg viewBox="0 0 100 84" className="tf-gauge-svg" aria-label={label}>
+        <g transform="translate(50 50) rotate(150)">
+          <circle
+            r={radius}
+            fill="none"
+            stroke="var(--tf-gauge-track)"
+            strokeWidth="8.5"
+            strokeLinecap="round"
+            strokeDasharray={`${arcLen} ${circumference}`}
+          />
+          {value !== null && clamped > 0 && (
+            <>
+              <circle
+                r={radius}
+                fill="none"
+                stroke={accent}
+                strokeOpacity="0.22"
+                strokeWidth="12.5"
+                strokeLinecap="round"
+                strokeDasharray={`${arcLen} ${circumference}`}
+                strokeDashoffset={dashOffset}
+                className="tf-gauge-arc"
+              />
+              <circle
+                r={radius}
+                fill="none"
+                stroke={accent}
+                strokeWidth="8.5"
+                strokeLinecap="round"
+                strokeDasharray={`${arcLen} ${circumference}`}
+                strokeDashoffset={dashOffset}
+                className="tf-gauge-arc"
+              />
+            </>
+          )}
+        </g>
+        <text x="50" y="51" textAnchor="middle" className="tf-gauge-value">
+          {displayText}
+        </text>
+        <text x="50" y="67" textAnchor="middle" className="tf-gauge-unit">
+          {unit}
+        </text>
+      </svg>
+      <div className="tf-gauge-label">{label}</div>
+    </div>
+  );
+}
+
 function MiniSvgChart({ label, unit, points }: { label: string; unit: string; points: GraphPoint[] }) {
   const latest = points.length > 0 ? points[points.length - 1].v : null;
   const values = points.map((p) => p.v);
@@ -99,18 +187,18 @@ function MiniSvgChart({ label, unit, points }: { label: string; unit: string; po
     <div className="tf-chart-card">
       <div className="tf-chart-head">
         <span>{label}</span>
-        <span style={{ color: '#0284c7' }}>
+        <span className="tf-num" style={{ color: 'var(--tf-accent)' }}>
           {latest !== null ? `${latest} ${unit}` : 'รอข้อมูล...'}
         </span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="tf-chart-svg" preserveAspectRatio="none">
         {coords.length === 1 && (
-          <circle cx={coords[0].x} cy={coords[0].y} r="4" fill="#0284c7" />
+          <circle cx={coords[0].x} cy={coords[0].y} r="4" fill="#38bdf8" />
         )}
         {coords.length > 1 && (
           <polyline
             fill="none"
-            stroke="#0284c7"
+            stroke="#38bdf8"
             strokeWidth="2.5"
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -118,7 +206,7 @@ function MiniSvgChart({ label, unit, points }: { label: string; unit: string; po
           />
         )}
       </svg>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#64748b', marginTop: 2 }}>
+      <div className="tf-num" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: 'var(--tf-muted)', marginTop: 2 }}>
         <span>ต่ำสุด {values.length > 0 ? minVal : '-'}</span>
         <span>{points.length} จุดล่าสุด</span>
         <span>สูงสุด {values.length > 0 ? maxVal : '-'}</span>
@@ -143,6 +231,7 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollingBusyRef = useRef(false);
 
+  const [theme, setTheme] = useState<UiTheme>(readInitialTheme);
   const [driverStatus, setDriverStatus] = useState<ObdDriverStatus>(() => driverRef.current!.getStatus());
   const [logs, setLogs] = useState<ObdLogEntry[]>([]);
   const [vehicleType, setVehicleType] = useState<VehicleType>('CAR');
@@ -162,7 +251,6 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
     },
   ]);
 
-  // Manual panel states
   const [confirmedDtcs, setConfirmedDtcs] = useState<DecodedDtc[]>([]);
   const [pendingDtcs, setPendingDtcs] = useState<DecodedDtc[]>([]);
   const [hasScannedDtc, setHasScannedDtc] = useState(false);
@@ -170,7 +258,6 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
   const [livePids, setLivePids] = useState<LivePidReading[]>([]);
   const [pendingClear, setPendingClear] = useState<PendingClearState | null>(null);
 
-  // Pro Drawer (closed by default for stability & simple mobile UI)
   const [showProDrawer, setShowProDrawer] = useState(false);
   const [proTab, setProTab] = useState<'GRAPH' | 'FREEZE' | 'LOG'>('GRAPH');
   const [selectedGraphPids, setSelectedGraphPids] = useState<string[]>(['010C', '0105']);
@@ -181,6 +268,18 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
   const [rawCmdNotice, setRawCmdNotice] = useState('');
 
   const bleSupported = driverRef.current.isWebBluetoothSupported();
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next: UiTheme = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     mountedRef.current = true;
@@ -338,7 +437,6 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
 
       setBusyText('กำลังวิเคราะห์คำถาม...');
       try {
-        // รอบที่ 1: ให้ AI เลือกเครื่องมือที่จำเป็น
         const ai1 = await requestObdAi({
           message: clean,
           vehicleType,
@@ -347,9 +445,9 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
         });
         if (!mountedRef.current || seq !== reqSeqRef.current) return;
 
-        const readTools = ai1.requested_tools.filter(
-          (t): t is AllowedObdToolName => t !== 'request_clear_dtc'
-        ).slice(0, 3);
+        const readTools = ai1.requested_tools
+          .filter((t): t is AllowedObdToolName => t !== 'request_clear_dtc')
+          .slice(0, 3);
 
         if (ai1.requires_clear_dtc_confirmation) {
           appendMessage({
@@ -394,7 +492,6 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
           return;
         }
 
-        // รันคำสั่งอ่านจริงทีละชุดตามคิว BLE
         setBusyText(`กำลังดึงค่าจากรถ (${readTools.length} รายการ)...`);
         const executedResults: ObdToolExecutionResult[] = [];
         for (const toolName of readTools) {
@@ -408,7 +505,6 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
           executedResults.push(res);
         }
 
-        // รอบที่ 2 (จำกัดสูงสุด 1 รอบตามเงื่อนไขกันลูป): ให้ AI สรุปจากตัวเลขจริง
         setBusyText('กำลังสรุปผลจากค่าจริง...');
         const ai2 = await requestObdAi({
           message: clean,
@@ -495,7 +591,7 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
       });
     }
     if (results.length === 0) {
-      setUiError('ยังไม่มีค่าที่สแกนไว้ กรุณากดปุ่ม อ่านโค้ดเสีย / เช็กแบต / อ่านค่าสด ก่อนส่งให้ AI ครับ');
+      setUiError('ยังไม่มีค่าที่สแกนไว้ กรุณากดปุ่ม อ่านโค้ด / เช็กแบต / อ่านค่าสด ก่อนส่งให้ AI ครับ');
       return;
     }
 
@@ -525,7 +621,6 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
     }
   };
 
-  // Pro Drawer: Live Graph polling (recursive setTimeout — NEVER setInterval)
   useEffect(() => {
     const canPoll =
       graphRunning &&
@@ -667,21 +762,69 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
   };
 
   const isConnected = driverStatus.state === 'CONNECTED';
-  const voltageDisplay =
-    sourceMode === 'MOCK_ECU'
-      ? '12.7V'
-      : driverStatus.batteryVoltage !== null
-      ? `${driverStatus.batteryVoltage.toFixed(1)}V`
+  const protoShort =
+    driverStatus.protocolEra === 'LEGACY_KLINE_2000_2007'
+      ? 'K-LINE'
+      : driverStatus.protocolEra === 'STANDARD_CAN_2008_2027'
+      ? 'CAN'
       : null;
 
+  // Derive gauge readouts strictly from existing state (ZERO extra BLE polling!)
+  const gaugeVolt: number | null =
+    batteryInfo?.voltage !== undefined && batteryInfo?.voltage !== null
+      ? batteryInfo.voltage
+      : sourceMode === 'MOCK_ECU'
+      ? 12.7
+      : driverStatus.batteryVoltage;
+
+  const voltTone: 'normal' | 'warn' | 'crit' =
+    gaugeVolt === null
+      ? 'normal'
+      : gaugeVolt < 11.5 || gaugeVolt > 14.9
+      ? 'crit'
+      : gaugeVolt < 12.1
+      ? 'warn'
+      : 'normal';
+  const voltColor = voltTone === 'crit' ? '#ef4444' : voltTone === 'warn' ? '#f59e0b' : '#10b981';
+
+  const latestRpmFromGraph = graphData['010C']?.length ? graphData['010C'][graphData['010C'].length - 1].v : null;
+  const gaugeRpm: number | null =
+    latestRpmFromGraph !== null
+      ? latestRpmFromGraph
+      : livePids.find((p) => p.pid === '010C')?.value ?? null;
+  const rpmMax = vehicleType === 'MOTO' ? 12000 : 6000;
+  const rpmTone: 'normal' | 'warn' | 'crit' =
+    gaugeRpm === null ? 'normal' : gaugeRpm >= rpmMax * 0.85 ? 'crit' : gaugeRpm >= rpmMax * 0.7 ? 'warn' : 'normal';
+  const rpmColor = rpmTone === 'crit' ? '#ef4444' : rpmTone === 'warn' ? '#f59e0b' : '#38bdf8';
+
+  const latestTempFromGraph = graphData['0105']?.length ? graphData['0105'][graphData['0105'].length - 1].v : null;
+  const gaugeTemp: number | null =
+    latestTempFromGraph !== null
+      ? latestTempFromGraph
+      : livePids.find((p) => p.pid === '0105')?.value ?? null;
+  const tempTone: 'normal' | 'warn' | 'crit' =
+    gaugeTemp === null ? 'normal' : gaugeTemp >= 108 ? 'crit' : gaugeTemp >= 100 ? 'warn' : 'normal';
+  const tempColor =
+    tempTone === 'crit'
+      ? '#ef4444'
+      : tempTone === 'warn'
+      ? '#f59e0b'
+      : gaugeTemp !== null && gaugeTemp < 70
+      ? '#38bdf8'
+      : '#10b981';
+
   return (
-    <div className="tf-obd-root">
+    <div className="tf-obd-root" data-theme={theme}>
       <div className="tf-obd-shell">
-        {/* แถบบน 1 ชุด อ่านสถานะทันที */}
+        {/* แถบบน TechFlow Navy Cockpit */}
         <header className="tf-topbar">
           <div className="tf-topbar-row">
             <div className="tf-brand-group">
-              <span className="tf-brand-title">OBD2 AI Copilot</span>
+              <div className="tf-brand-mark" aria-hidden="true">TF</div>
+              <div style={{ lineHeight: 1.15 }}>
+                <span className="tf-brand-title">OBD2 AI Copilot</span>
+                <span className="tf-brand-sub">TechFlow MotoDiag</span>
+              </div>
               <span
                 className={`tf-status-pill ${
                   sourceMode === 'MOCK_ECU'
@@ -693,17 +836,29 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
                     : 'tf-status-off'
                 }`}
               >
+                <span
+                  className={`tf-led ${
+                    sourceMode === 'MOCK_ECU'
+                      ? 'tf-led-wait'
+                      : isConnected
+                      ? 'tf-led-on'
+                      : driverStatus.state === 'RECONNECTING' || driverStatus.state === 'CONNECTING'
+                      ? 'tf-led-wait'
+                      : 'tf-led-off'
+                  }`}
+                />
                 {sourceMode === 'MOCK_ECU'
-                  ? '🧪 โหมดจำลอง ECU'
+                  ? 'โหมดจำลอง ECU'
                   : isConnected
-                  ? `● ${driverStatus.deviceName || 'JF327'}`
+                  ? driverStatus.deviceName || 'JF327'
                   : driverStatus.state === 'RECONNECTING'
-                  ? '◌ กำลังต่อกลับ...'
+                  ? 'กำลังต่อกลับ...'
                   : driverStatus.state === 'CONNECTING'
-                  ? '◌ กำลังเชื่อม...'
-                  : '○ ยังไม่เชื่อม'}
+                  ? 'กำลังเชื่อม...'
+                  : 'ยังไม่เชื่อม'}
               </span>
-              {voltageDisplay && <span className="tf-volt-pill">⚡ {voltageDisplay}</span>}
+              {gaugeVolt !== null && <span className="tf-volt-pill">⚡ {gaugeVolt.toFixed(1)}V</span>}
+              {protoShort && isConnected && <span className="tf-proto-pill">{protoShort}</span>}
             </div>
 
             <div className="tf-brand-group">
@@ -721,6 +876,14 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
                 onClick={() => handleSwitchMode(sourceMode === 'MOCK_ECU' ? 'LIVE_BLE' : 'MOCK_ECU')}
               >
                 {sourceMode === 'MOCK_ECU' ? 'กลับโหมดจริง' : '🧪 จำลอง'}
+              </button>
+              <button
+                type="button"
+                className="tf-btn tf-btn-dark tf-btn-sm"
+                onClick={toggleTheme}
+                title={theme === 'dark' ? 'สลับเป็นโหมดสว่างกลางแจ้ง' : 'สลับเป็นโหมดมืด Cockpit'}
+              >
+                {theme === 'dark' ? '☀️ สว่าง' : '🌙 มืด'}
               </button>
               {onOpenClassic && (
                 <button
@@ -756,7 +919,6 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
           </div>
         </header>
 
-        {/* แจ้งเตือนเบราว์เซอร์เมื่อไม่รองรับ BLE (เช่น iPhone Safari) */}
         {!bleSupported && sourceMode === 'LIVE_BLE' && (
           <div className="tf-banner tf-banner-info">{detectBrowserHint()}</div>
         )}
@@ -767,11 +929,10 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
 
         {uiError && <div className="tf-banner tf-banner-err">{uiError}</div>}
 
-        {/* การ์ดยืนยันลบโค้ด 2 ชั้น (ต้องให้มนุษย์กดเองเท่านั้น) */}
         {pendingClear && (
           <div className="tf-confirm-card">
             <div className="tf-confirm-title">ยืนยันการลบไฟเครื่องยนต์ (Mode 04)</div>
-            <div style={{ fontSize: 13, color: '#7f1d1d' }}>
+            <div style={{ fontSize: 13, color: 'var(--tf-bad-fg)' }}>
               {pendingClear.blockedReason
                 ? pendingClear.blockedReason
                 : `ความเร็วรถปัจจุบัน ${pendingClear.speedKmh} km/h — แนะนำจดบันทึกรหัส DTC เดิมไว้ก่อนกดยืนยันลบ`}
@@ -796,7 +957,7 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
           </div>
         )}
 
-        {/* สลับแท็บบนมือถือ (จอแท็บเล็ต/MacBook >= 960px กางคู่กันอัตโนมัติ) */}
+        {/* แท็บสลับบนมือถือ (จอแท็บเล็ต/MacBook >= 960px แสดงคู่กันอัตโนมัติ) */}
         <div className="tf-mode-tabs">
           <button
             type="button"
@@ -810,15 +971,17 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
             className={`tf-mode-tab ${mobileTab === 'MANUAL' ? 'active' : ''}`}
             onClick={() => setMobileTab('MANUAL')}
           >
-            🛠️ เช็กเอง
+            🛠️ เช็กเอง & เกจ
           </button>
         </div>
 
         <main className="tf-grid">
-          {/* ฝั่งซ้าย: เช็กเอง (Simple Cards + Collapsible Pro Drawer) */}
+          {/* ฝั่งซ้าย: หน้าปัด SVG + เช็กเอง + Pro Drawer */}
           <section className={`tf-panel ${mobileTab !== 'MANUAL' ? 'tf-panel-hidden-mobile' : ''}`}>
             <div className="tf-panel-head">
-              <h2 className="tf-panel-title">🛠️ เช็กเอง ({vehicleType === 'MOTO' ? 'มอเตอร์ไซค์' : 'รถยนต์'})</h2>
+              <h2 className="tf-panel-title">
+                🛠️ เช็กเอง ({vehicleType === 'MOTO' ? 'มอเตอร์ไซค์' : 'รถยนต์'})
+              </h2>
               <button
                 type="button"
                 className="tf-btn tf-btn-primary tf-btn-sm"
@@ -827,6 +990,40 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
               >
                 ✨ ส่งให้ AI วิเคราะห์
               </button>
+            </div>
+
+            {/* หน้าปัดเกจวงกลม SVG เบา ลื่น 60fps — ใช้ค่าจริงที่มีอยู่ ไม่ยิง BLE เพิ่ม */}
+            <div className="tf-gauge-grid">
+              <RadialGauge
+                label="แรงดันไฟ / แบต"
+                value={gaugeVolt}
+                displayText={gaugeVolt !== null ? gaugeVolt.toFixed(1) : '--'}
+                unit="Volt"
+                min={8}
+                max={16}
+                accent={voltColor}
+                tone={voltTone}
+              />
+              <RadialGauge
+                label="รอบเครื่องยนต์"
+                value={gaugeRpm}
+                displayText={gaugeRpm !== null ? String(Math.round(gaugeRpm)) : '--'}
+                unit="RPM"
+                min={0}
+                max={rpmMax}
+                accent={rpmColor}
+                tone={rpmTone}
+              />
+              <RadialGauge
+                label="อุณหภูมิน้ำ"
+                value={gaugeTemp}
+                displayText={gaugeTemp !== null ? String(Math.round(gaugeTemp)) : '--'}
+                unit="°C"
+                min={0}
+                max={120}
+                accent={tempColor}
+                tone={tempTone}
+              />
             </div>
 
             <div className="tf-manual-actions">
@@ -856,23 +1053,23 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
               </button>
             </div>
 
-            {/* สรุปแบตเตอรี่ */}
             {batteryInfo && (
               <div
                 className={`tf-metric-card ${
                   batteryInfo.health === 'CRITICAL' ? 'crit' : batteryInfo.health === 'WARNING' ? 'warn' : ''
                 }`}
               >
-                <div className="tf-metric-label">ระบบไฟ / แบตเตอรี่</div>
+                <div className="tf-metric-label">สรุประบบไฟ / แบตเตอรี่</div>
                 <div className="tf-metric-val">
                   {batteryInfo.voltage !== null ? batteryInfo.voltage.toFixed(1) : '-'}
                   <span className="tf-metric-unit">V</span>
                 </div>
-                <div style={{ fontSize: 12.5, color: '#334155', marginTop: 4 }}>{batteryInfo.summaryTh}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--tf-text-soft)', marginTop: 4 }}>
+                  {batteryInfo.summaryTh}
+                </div>
               </div>
             )}
 
-            {/* รหัส DTC */}
             {hasScannedDtc && (
               <div className="tf-dtc-box">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
@@ -889,12 +1086,14 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
                   )}
                 </div>
                 {confirmedDtcs.length === 0 && pendingDtcs.length === 0 ? (
-                  <div style={{ color: '#065f46', fontWeight: 700 }}>🟢 ไม่พบรหัสผิดปกติค้างในกล่อง ECU</div>
+                  <div style={{ color: 'var(--tf-ok-fg)', fontWeight: 700 }}>
+                    🟢 ไม่พบรหัสผิดปกติค้างในกล่อง ECU
+                  </div>
                 ) : (
                   [...confirmedDtcs, ...pendingDtcs].map((d) => (
                     <div key={`${d.status}-${d.code}`} className="tf-dtc-item">
                       <span className="tf-dtc-code">{d.code}</span>
-                      <span>
+                      <span style={{ color: 'var(--tf-text-soft)' }}>
                         <strong>{d.status === 'PENDING' ? '[รอดูอาการ] ' : ''}</strong>
                         {d.descriptionTh}
                       </span>
@@ -904,7 +1103,6 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
               </div>
             )}
 
-            {/* การ์ดค่าเซนเซอร์สด */}
             {livePids.length > 0 && (
               <div className="tf-card-grid">
                 {livePids.map((r) => (
@@ -925,12 +1123,11 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
             )}
 
             {!batteryInfo && !hasScannedDtc && livePids.length === 0 && (
-              <div style={{ fontSize: 13.5, color: '#64748b', textAlign: 'center', padding: '16px 8px' }}>
-                กดปุ่ม <strong>อ่านโค้ด / เช็กแบต / อ่านค่าสด</strong> ด้านบนเพื่อดูตัวเลขจริงครับ
+              <div style={{ fontSize: 13, color: 'var(--tf-muted)', textAlign: 'center', padding: '10px 8px' }}>
+                กดปุ่ม <strong>อ่านโค้ด / เช็กแบต / อ่านค่าสด</strong> เพื่อให้หน้าปัดและค่าเซนเซอร์ทำงานครับ
               </div>
             )}
 
-            {/* ลิ้นชักช่างละเอียด (ปิดเป็นค่าเริ่มต้นเพื่อความนิ่งและไม่เลื่อนยาว) */}
             <button
               type="button"
               className="tf-drawer-toggle"
@@ -942,7 +1139,7 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
               }}
             >
               <span>{showProDrawer ? '▾ ซ่อนข้อมูลช่างละเอียด' : '▸ ข้อมูลช่างละเอียด (Pro Drawer)'}</span>
-              <span style={{ fontSize: 12, color: '#64748b' }}>กราฟ · Freeze · Log</span>
+              <span style={{ fontSize: 12, color: 'var(--tf-muted)' }}>กราฟ · Freeze · Log</span>
             </button>
 
             {showProDrawer && (
@@ -979,7 +1176,7 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
 
                 {proTab === 'GRAPH' && (
                   <>
-                    <div style={{ fontSize: 12, color: '#475569' }}>
+                    <div style={{ fontSize: 12, color: 'var(--tf-text-soft)' }}>
                       เลือกได้สูงสุด 3 เซนเซอร์ (อ่านทีละคิวเพื่อกัน ECU ค้างและหยุดอัตโนมัติเมื่อพับลิ้นชัก):
                     </div>
                     <div className="tf-chip-wrap">
@@ -1053,19 +1250,27 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
                         </div>
                         <div className="tf-metric-card">
                           <div className="tf-metric-label">Freeze RPM (020C)</div>
-                          <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12, marginTop: 4 }}>
+                          <div style={{ fontFamily: 'var(--tf-mono)', fontSize: 12, marginTop: 4 }}>
                             {readiness.freezeFrameRpm}
                           </div>
                         </div>
                         <div className="tf-metric-card">
                           <div className="tf-metric-label">Freeze ECT (0205)</div>
-                          <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12, marginTop: 4 }}>
+                          <div style={{ fontFamily: 'var(--tf-mono)', fontSize: 12, marginTop: 4 }}>
                             {readiness.freezeFrameTemp}
+                          </div>
+                        </div>
+                        <div className="tf-metric-card" style={{ gridColumn: '1 / -1' }}>
+                          <div className="tf-metric-label">Raw Readiness (0101)</div>
+                          <div style={{ fontFamily: 'var(--tf-mono)', fontSize: 12, marginTop: 4 }}>
+                            {readiness.raw0101}
                           </div>
                         </div>
                       </div>
                     ) : (
-                      <div style={{ fontSize: 12.5, color: '#64748b' }}>กดปุ่มด้านบนเพื่ออ่านข้อมูลสภาพรถตอนไฟเครื่องติด</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--tf-muted)' }}>
+                        กดปุ่มด้านบนเพื่ออ่านข้อมูลสภาพรถตอนไฟเครื่องติด
+                      </div>
                     )}
                   </>
                 )}
@@ -1111,7 +1316,11 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
                         ส่ง
                       </button>
                     </div>
-                    {rawCmdNotice && <div style={{ fontSize: 12, color: '#0369a1', fontWeight: 700 }}>{rawCmdNotice}</div>}
+                    {rawCmdNotice && (
+                      <div style={{ fontSize: 12, color: 'var(--tf-accent)', fontWeight: 600 }}>
+                        {rawCmdNotice}
+                      </div>
+                    )}
                     <div className="tf-log-box">
                       {logs.length === 0 ? (
                         <div style={{ color: '#64748b' }}>ยังไม่มีประวัติ TX/RX</div>
@@ -1138,7 +1347,7 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
           <section className={`tf-panel ${mobileTab !== 'CHAT' ? 'tf-panel-hidden-mobile' : ''}`}>
             <div className="tf-panel-head">
               <h2 className="tf-panel-title">💬 คุยกับ AI Copilot</h2>
-              <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>
+              <span style={{ fontSize: 12, color: 'var(--tf-muted)', fontWeight: 600 }}>
                 {busyText || 'พร้อมรับคำสั่ง'}
               </span>
             </div>
@@ -1210,7 +1419,7 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
                 </div>
               ))}
               {busyText && (
-                <div className="tf-msg tf-msg-ai" style={{ color: '#0284c7', fontWeight: 700 }}>
+                <div className="tf-msg tf-msg-ai" style={{ color: 'var(--tf-accent)', fontWeight: 700 }}>
                   ◌ {busyText}
                 </div>
               )}
