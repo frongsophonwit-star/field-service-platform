@@ -1,7 +1,6 @@
-import { ObdAppShell } from './components/ObdAppShell';
+import { ObdCopilotView } from './components/ObdCopilotView';
 import { UnifiedSyncFloatingButton } from './components/UnifiedSyncFloatingButton';
 import { createRoot } from 'react-dom/client';
-import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { registerPwaAutoUpdate } from './services/pwaUpdate';
 import './index.css';
@@ -20,7 +19,7 @@ if (import.meta.env.PROD) {
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
-    <><ObdAppShell ClassicApp={App} /><UnifiedSyncFloatingButton sourceApp="OBD2_SCANNER" /></>
+    <><ObdCopilotView /><UnifiedSyncFloatingButton sourceApp="OBD2_SCANNER" /></>
   </ErrorBoundary>
 );
 

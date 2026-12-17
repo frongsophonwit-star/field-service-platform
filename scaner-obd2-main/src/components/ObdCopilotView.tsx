@@ -215,7 +215,7 @@ function MiniSvgChart({ label, unit, points }: { label: string; unit: string; po
   );
 }
 
-export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }) {
+export function ObdCopilotView() {
   const driverRef = useRef<Jf327BleDriver | null>(null);
   const executorRef = useRef<ObdToolExecutor | null>(null);
   if (!driverRef.current) {
@@ -885,19 +885,7 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
               >
                 {theme === 'dark' ? '☀️ สว่าง' : '🌙 มืด'}
               </button>
-              {onOpenClassic && (
-                <button
-                  type="button"
-                  className="tf-btn tf-btn-dark tf-btn-sm"
-                  onClick={() => {
-                    setGraphRunning(false);
-                    driverRef.current?.disconnect();
-                    onOpenClassic();
-                  }}
-                >
-                  หน้าเดิม
-                </button>
-              )}
+              
             </div>
           </div>
 
@@ -1052,6 +1040,23 @@ export function ObdCopilotView({ onOpenClassic }: { onOpenClassic?: () => void }
                 อ่านค่าสด
               </button>
             </div>
+
+            {isConnected && sourceMode === 'LIVE_BLE' && (
+              <div className="tf-hw-strip">
+                <div>
+                  <div className="tf-hw-label">รุ่นชิป (ATZ)</div>
+                  <div className="tf-hw-val">{driverStatus.firmwareVersion || '--'}</div>
+                </div>
+                <div>
+                  <div className="tf-hw-label">แรงดันไฟ (ATRV)</div>
+                  <div className="tf-hw-val">{driverStatus.batteryVoltage !== null ? `${driverStatus.batteryVoltage.toFixed(1)} V` : '--'}</div>
+                </div>
+                <div className="tf-hw-full">
+                  <div className="tf-hw-label">โปรโตคอล (ATDP)</div>
+                  <div className="tf-hw-val">{driverStatus.protocolDescription || '--'}</div>
+                </div>
+              </div>
+            )}
 
             {batteryInfo && (
               <div
