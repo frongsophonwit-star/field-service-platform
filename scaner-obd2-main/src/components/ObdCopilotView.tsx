@@ -164,6 +164,166 @@ function RadialGauge({
   );
 }
 
+
+interface HealthAlertItem {
+  id: string;
+  level: 'WARN' | 'CRIT';
+  title: string;
+  detail: string;
+  promptForAi: string;
+}
+
+interface RepairGuideMatch {
+  code: string;
+  summaryTh: string;
+  checkSteps: string[];
+  partName: string;
+  partSku: string;
+  estPriceThb: number;
+}
+
+const DTC_REPAIR_GUIDES: Record<string, Omit<RepairGuideMatch, 'code'>> = {
+  P0171: {
+    summaryTh: 'ส่วนผสมบางเกินไป (Bank 1 Too Lean) — อากาศเข้าเกินหรือน้ำมัน/แรงดันเชื้อเพลิงไม่พอ',
+    checkSteps: [
+      'ตรวจท่อแวคคั่มหลังลิ้นปีกผีเสื้อและซีลท่อร่วมไอดีว่ามีรอยรั่วหรือหลุดไหม',
+      'เช็กเซนเซอร์ MAF/MAP และแรงดันปั๊มเชื้อเพลิงขณะเดินเบา',
+    ],
+    partName: 'เซนเซอร์ออกซิเจน (O2 Sensor) / ท่อแวคคั่ม & ชุดตรวจรั่วไอดี',
+    partSku: 'PART-O2-VAC-KIT',
+    estPriceThb: 650,
+  },
+  P0107: {
+    summaryTh: 'สัญญาณเซนเซอร์ MAP ต่ำผิดปกติ — สายไฟขาด/ช็อตลงกราวด์ หรือ MAP เซ็นเซอร์เสื่อม',
+    checkSteps: [
+      'วัดไฟเลี้ยง 5V และสายสัญญาณ MAP ที่ปลั๊กเรือนลิ้นเร่ง/กล่อง ECM (ตรวจจุดพับคอรถถ้าเป็นมอเตอร์ไซค์)',
+      'ตรวจท่อลมเข้า MAP เซ็นเซอร์ว่าไม่อุดตันหรือรั่ว',
+    ],
+    partName: 'MAP Sensor / ชุดสายไฟซ่อมปลั๊ก MAP',
+    partSku: 'PART-MAP-HARN',
+    estPriceThb: 390,
+  },
+  P0351: {
+    summaryTh: 'วงจรคอยล์จุดระเบิด A (Primary/Secondary) ผิดปกติ — คอยล์เสื่อมหรือสายไฟ/ปลั๊กมีปัญหา',
+    checkSteps: [
+      'ตรวจปลั๊กคอยล์จุดระเบิดสูบ 1 และวัดความต้านทานขดลวดเทียบสเปกรถ',
+      'ตรวจสภาพหัวเทียนและประกายไฟเบื้องต้น',
+    ],
+    partName: 'คอยล์จุดระเบิด + ปลั๊กซ่อมคอยล์',
+    partSku: 'PART-IGN-COIL',
+    estPriceThb: 450,
+  },
+  P0113: {
+    summaryTh: 'สัญญาณเซนเซอร์อุณหภูมิอากาศไอดี (IAT) สูงเกินเกณฑ์ — ปลั๊กหลุดหรือสายขาด',
+    checkSteps: [
+      'ตรวจปลั๊กและสายไฟเซนเซอร์ IAT บริเวณกรองอากาศ/ท่อไอดี',
+      'เทียบค่าอุณหภูมิ IAT กับอุณหภูมิภายนอกขณะดับเครื่อง',
+    ],
+    partName: 'เซนเซอร์อุณหภูมิอากาศไอดี (IAT)',
+    partSku: 'PART-IAT-SENS',
+    estPriceThb: 280,
+  },
+  P0118: {
+    summaryTh: 'สัญญาณเซนเซอร์อุณหภูมิน้ำหล่อเย็น (ECT) สูงเกินเกณฑ์',
+    checkSteps: [
+      'ตรวจปลั๊กสายไฟ ECT และระดับน้ำหล่อเย็นในหม้อพัก',
+      'ตรวจการทำงานของพัดลมหม้อน้ำและวาล์วน้ำ',
+    ],
+    partName: 'เซนเซอร์ ECT / วาล์วน้ำ',
+    partSku: 'PART-ECT-THRM',
+    estPriceThb: 350,
+  },
+  P0122: {
+    summaryTh: 'สัญญาณเซนเซอร์ตำแหน่งลิ้นเร่ง (TPS A) ต่ำกว่าเกณฑ์',
+    checkSteps: [
+      'ตรวจปลั๊กสายไฟ TPS ที่เรือนลิ้นเร่งและดูค่าองศาลิ้นเร่งขณะไม่แตะคันเร่ง',
+      'ทำความสะอาดคราบเขม่าบริเวณลิ้นเร่ง',
+    ],
+    partName: 'TPS Sensor / ชุดทำความสะอาดลิ้นเร่ง',
+    partSku: 'PART-TPS-CLEAN',
+    estPriceThb: 420,
+  },
+};
+
+function buildHealthAlerts(params: {
+  voltage: number | null;
+  livePids: LivePidReading[];
+  vehicleType: VehicleType;
+}): HealthAlertItem[] {
+  const alerts: HealthAlertItem[] = [];
+  const { voltage, livePids, vehicleType } = params;
+
+  if (voltage !== null && voltage > 0) {
+    if (voltage < 11.5) {
+      alerts.push({
+        id: 'volt-crit',
+        level: 'CRIT',
+        title: `แรงดันไฟต่ำมาก (${voltage.toFixed(1)} V)`,
+        detail: 'เสี่ยงสตาร์ตไม่ติดหรือระบบไฟเลี้ยงกล่อง ECU ไม่เสถียร ควรเช็กแบตเตอรี่และขั้วไฟ',
+        promptForAi: `แรงดันไฟวัดได้ ${voltage.toFixed(1)}V ต่ำผิดปกติ ช่วยวิเคราะห์สาเหตุและจุดเช็กให้หน่อย`,
+      });
+    } else if (voltage < 12.2) {
+      alerts.push({
+        id: 'volt-warn',
+        level: 'WARN',
+        title: `แรงดันไฟค่อนข้างต่ำ (${voltage.toFixed(1)} V)`,
+        detail: 'หากติดเครื่องอยู่ควรตรวจระบบชาร์จ (ปกติติดเครื่องชาร์จ ~13.5–14.8V)',
+        promptForAi: `แรงดันไฟอยู่ที่ ${voltage.toFixed(1)}V สำหรับ${vehicleType === 'MOTO' ? 'มอเตอร์ไซค์' : 'รถยนต์'} ควรเช็กอะไรบ้าง`,
+      });
+    } else if (voltage > 14.9) {
+      alerts.push({
+        id: 'volt-high',
+        level: 'CRIT',
+        title: `แรงดันไฟเกินเกณฑ์ (${voltage.toFixed(1)} V)`,
+        detail: 'เสี่ยงเรกูเลเตอร์/ไดชาร์จโอเวอร์ชาร์จ ทำให้อุปกรณ์อิเล็กทรอนิกส์เสียหายได้',
+        promptForAi: `แรงดันไฟสูงเกินไปที่ ${voltage.toFixed(1)}V มีความเสี่ยงอะไรและต้องเช็กจุดไหน`,
+      });
+    }
+  }
+
+  for (const r of livePids) {
+    if (r.pid === '0107' && Math.abs(r.value) >= 12) {
+      alerts.push({
+        id: 'ltft-drift',
+        level: Math.abs(r.value) >= 20 ? 'CRIT' : 'WARN',
+        title: `ค่าชดเชยน้ำมันระยะยาว LTFT ${r.value > 0 ? '+' : ''}${r.value}%`,
+        detail: r.value > 0 ? 'กล่องสั่งจ่ายเชื้อเพลิงเพิ่มมาก อาจมีอากาศรั่วหรือแรงดันน้ำมันตก' : 'กล่องลดเชื้อเพลิงมาก อาจมีหัวฉีดรั่วหรือแรงดันน้ำมันสูงเกิน',
+        promptForAi: `ค่า LTFT ได้ ${r.value}% ช่วยวิเคราะห์อาการและจุดที่ควรตรวจเช็กให้หน่อย`,
+      });
+    }
+    if (r.pid === '0105' && r.value >= 100) {
+      alerts.push({
+        id: 'ect-hot',
+        level: r.value >= 108 ? 'CRIT' : 'WARN',
+        title: `อุณหภูมิน้ำหล่อเย็นสูง (${r.value} °C)`,
+        detail: 'ควรเช็กพัดลมหม้อน้ำ วาล์วน้ำ และระดับน้ำหล่อเย็น',
+        promptForAi: `อุณหภูมิน้ำหล่อเย็นอยู่ที่ ${r.value}°C ช่วยแนะนำจุดตรวจเช็กให้หน่อย`,
+      });
+    }
+  }
+
+  return alerts.slice(0, 3);
+}
+
+function resolveRepairGuide(dtc: DecodedDtc): RepairGuideMatch {
+  const cleanCode = String(dtc.code || '').trim().toUpperCase();
+  const known = DTC_REPAIR_GUIDES[cleanCode];
+  if (known) {
+    return { code: cleanCode, ...known };
+  }
+  return {
+    code: cleanCode || 'DTC',
+    summaryTh: dtc.descriptionTh || 'ตรวจพบรหัสความผิดปกติในระบบควบคุมเครื่องยนต์',
+    checkSteps: [
+      'ตรวจสอบปลั๊ก สายไฟ และขั้วต่อที่เกี่ยวข้องกับรหัสนี้ให้แน่นและสะอาด',
+      'เทียบค่าเซนเซอร์สดและข้อมูล Freeze Frame ก่อนตัดสินใจเปลี่ยนอะไหล่',
+    ],
+    partName: 'อะไหล่ตรงรุ่นตามรหัสที่ตรวจพบ (ประเมินหลังวัดจริง)',
+    partSku: 'PART-DIAG-VERIFY',
+    estPriceThb: 500,
+  };
+}
+
 function MiniSvgChart({ label, unit, points }: { label: string; unit: string; points: GraphPoint[] }) {
   const latest = points.length > 0 ? points[points.length - 1].v : null;
   const values = points.map((p) => p.v);
@@ -1055,6 +1215,30 @@ export function ObdCopilotView() {
                   <div className="tf-hw-label">โปรโตคอล (ATDP)</div>
                   <div className="tf-hw-val">{driverStatus.protocolDescription || '--'}</div>
                 </div>
+              </div>
+            )}
+
+            {healthAlerts.length > 0 && (
+              <div className="tf-health-alert ${healthAlerts.some((a) => a.level === 'CRIT') ? 'crit' : 'warn'}">
+                <div style={{ fontSize: 12, fontWeight: 800 }}>
+                  ⚡ แจ้งเตือนสุขภาพระบบ & แนวโน้มอาการ
+                </div>
+                {healthAlerts.map((item) => (
+                  <div key={item.id} className="tf-health-item">
+                    <div>
+                      <strong>{item.title}</strong>
+                      <div>{item.detail}</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="tf-btn tf-btn-outline tf-btn-sm"
+                      disabled={Boolean(busyText)}
+                      onClick={() => void sendChatMessage(item.promptForAi)}
+                    >
+                      ถาม AI
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
 
