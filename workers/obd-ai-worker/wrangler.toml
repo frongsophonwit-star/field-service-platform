@@ -1,0 +1,6 @@
+name = "obd-ai-worker"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+[vars]
+GEMINI_MODEL = "gemini-3.5-flash-lite"
